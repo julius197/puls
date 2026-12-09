@@ -19,6 +19,9 @@ import { zielPruefen } from "./ziel.mjs";
 
 const pw = await import(process.env.PLAYWRIGHT_MODUL || "playwright");
 const [, , basis = "http://localhost:8790"] = process.argv;
+// v2.6: Das Demo-Brain zeigt alle Demo-Daten – 44 Einträge (inkl. Kernregeln) + 6 Test-Patienten (TP-01 … TP-06) +
+// 32 Notizen = 82 Knoten (v2.5: 3 Patienten, 6 Notizen = 53). Neue Demo-Daten → hier nachziehen.
+const DEMO_KNOTEN = 82;
 if (/gabi\.automatilabs\.de|workers\.dev/.test(basis)) { console.error("Diese Tests laufen nur lokal – nie gegen die Live-Seite oder den Live-Worker."); process.exit(2); }
 await zielPruefen(basis, { live: false });
 
@@ -132,7 +135,7 @@ async function fund1(browser, motor) {
       if (m.scrollW > m.clientW + 1 || m.raus) ueber.push(`${k.titel} ${m.scrollW}/${m.clientW}`);
       if (m.minH !== null) kleinsterChip = Math.min(kleinsterChip, m.minH);
     }
-    pruefe(alle.length >= 53 && ueber.length === 0, `${name}: Detail – kein Eintrag läuft seitlich über (${alle.length} geöffnet, darunter „Leistungen“ und „Team“ mit Verbindungen von Hand; übergelaufen: ${ueber.length}${ueber.length ? ` – ${ueber.slice(0, 3).join(", ")}` : ""})`);
+    pruefe(alle.length >= DEMO_KNOTEN && ueber.length === 0, `${name}: Detail – kein Eintrag läuft seitlich über (${alle.length} geöffnet, darunter „Leistungen“ und „Team“ mit Verbindungen von Hand; übergelaufen: ${ueber.length}${ueber.length ? ` – ${ueber.slice(0, 3).join(", ")}` : ""})`);
     if (touch) {
       waechter(kleinsterChip >= 43.5, `${name}: Chips im Detail bleiben am Touch-Gerät mindestens 44 px hoch (kleinster ${Math.round(kleinsterChip * 10) / 10} px – die Chip-Regel steht vor dem Touch-Block)`);
       // „Team“: ein langer Titel in „Verbindungen von Hand“ wird gekürzt – mit „…“, nicht hart abgeschnitten
@@ -228,7 +231,7 @@ async function fund3(browser, motor) {
     m = await masse(page, "#nachrichten .quelle.brain-quelle");
     pruefe(gross(m), `${name}: Quellen-Chips unter der Antwort (${zeig(m)})`);
     m = await masse(page, "#chips-leiste .chip");
-    pruefe(m.length === 5 && gross(m), `${name}: die Leiste über dem Eingabefeld – alle fünf Chips, auch „Brain füllen“ (${zeig(m.slice(-2))})`);
+    pruefe(m.length === 6 && gross(m), `${name}: die Leiste über dem Eingabefeld – alle sechs Chips (v2.6: + „Rezept fotografieren“), auch „Brain füllen“ (${zeig(m.slice(-2))})`);
     await fragen(page, "Habt ihr einen Wickeltisch?");
     await antwortFertig(page);
     await page.waitForSelector('.nachricht:last-child [data-aktion="brain-luecke-eintragen"]');
@@ -737,7 +740,7 @@ async function fund10(browser, motor) {
     if (s.knopf) { if (touch) await page.tap('#brain-graph-stand [data-brain="filter-weg"]'); else await page.click('#brain-graph-stand [data-brain="filter-weg"]'); } else await page.evaluate(() => document.querySelector('[data-brain="filter-weg"]').click());
     await warte(350);
     s = await page.evaluate(GRAPH_STAND);
-    pruefe(Boolean(s.sichtbareKnoten >= 53) && s.text === "" && (await fokusAuf(page, "#brain-filter-knopf")), `${name}: der Knopf setzt die Filter zurück – alle ${s.sichtbareKnoten} Knoten wieder da, Fokus auf „Filter“ (${await aktiv(page)})`);
+    pruefe(Boolean(s.sichtbareKnoten >= DEMO_KNOTEN) && s.text === "" && (await fokusAuf(page, "#brain-filter-knopf")), `${name}: der Knopf setzt die Filter zurück – alle ${s.sichtbareKnoten} Knoten wieder da, Fokus auf „Filter“ (${await aktiv(page)})`);
     await page.evaluate(() => { if (document.querySelector("#brain-filter-mehr")) document.querySelector("#brain-filter-knopf").click(); });
     // Fokus-Modus und Suche zugleich: Leiste und Trefferzahl stehen untereinander
     const id = await idVon(page, "Gibt es an den Standorten Parkplätze – und sind die Praxen barrierefrei?");

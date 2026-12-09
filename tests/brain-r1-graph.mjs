@@ -15,6 +15,9 @@ import { zielPruefen } from "./ziel.mjs";
 
 const pw = await import(process.env.PLAYWRIGHT_MODUL || "playwright");
 const [, , basis = "http://localhost:8790"] = process.argv;
+// v2.6: Das Demo-Brain zeigt alle Demo-Daten – 44 Einträge (inkl. Kernregeln) + 6 Test-Patienten (TP-01 … TP-06) +
+// 32 Notizen = 82 Knoten (v2.5: 3 Patienten, 6 Notizen = 53). Neue Demo-Daten → hier nachziehen.
+const DEMO_KNOTEN = 82;
 if (/gabi\.automatilabs\.de|workers\.dev/.test(basis)) { console.error("Diese Tests laufen nur lokal – nie gegen die Live-Seite oder den Live-Worker."); process.exit(2); }
 
 // Auch nicht gegen eine Vorschau, die mit einem echten Worker spricht – siehe tests/ziel.mjs.
@@ -68,10 +71,10 @@ const messen = (page) => page.evaluate(() => window.GabiBrainAnsicht.aktuell.mes
 const ort = (page, id) => page.evaluate((i) => window.GabiBrainAnsicht.aktuell.ort(i), id);
 const idVon = (page, titel) => page.evaluate((t) => { const k = window.GabiBrainAnsicht.aktuell.brain.findeTitel(t); return k ? k.id : null; }, titel);
 const graphRuht = (page) => page.waitForFunction(() => { const m = window.GabiBrainAnsicht.aktuell.messen(); return Boolean(m && m.ruht); }, null, { timeout: 30000 });
-/** Graph vollständig da (53 Knoten im Demo), Layout in Ruhe, Einpass-Flug vorbei. */
+/** Graph vollständig da (DEMO_KNOTEN im Demo), Layout in Ruhe, Einpass-Flug vorbei. */
 async function graphFertig(page) {
   await page.waitForSelector("canvas.brain-graph-flaeche");
-  await page.waitForFunction(() => { const a = window.GabiBrainAnsicht.aktuell; const m = a.messen(); return a.brain.knoten().length === 53 && m && m.knoten === 53; }, null, { timeout: 20000 });
+  await page.waitForFunction((n) => { const a = window.GabiBrainAnsicht.aktuell; const m = a.messen(); return a.brain.knoten().length === n && m && m.knoten === n; }, DEMO_KNOTEN, { timeout: 20000 });
   await graphRuht(page);
   await warte(700);
 }
@@ -363,7 +366,7 @@ async function fund1Wege(browser, motor) {
     await page.goto(`${basis}/?demo=1#/brain/s-standorte`);
     await page.waitForFunction(BEREIT, null, { timeout: 20000 });
     await detailOffen(page);
-    await page.waitForFunction(() => { const m = window.GabiBrainAnsicht.aktuell.messen(); return m && m.knoten === 53 && m.ruht; }, null, { timeout: 30000 });
+    await page.waitForFunction((n) => { const m = window.GabiBrainAnsicht.aktuell.messen(); return m && m.knoten === n && m.ruht; }, DEMO_KNOTEN, { timeout: 30000 });
     await warte(1000);
     const m = await messen(page);
     const frei = await freierBereich(page);
@@ -383,7 +386,7 @@ async function fund1Wege(browser, motor) {
   {
     const ctx = await kontext(browser, { geraet: "handy" });
     const { page } = await demoSeite(ctx);
-    await page.waitForFunction(() => { const m = window.GabiBrainAnsicht.aktuell.messen(); return m && m.knoten === 53; }, null, { timeout: 20000 });
+    await page.waitForFunction((n) => { const m = window.GabiBrainAnsicht.aktuell.messen(); return m && m.knoten === n; }, DEMO_KNOTEN, { timeout: 20000 });
     await warte(350);
     const id = await idVon(page, "Leistungen");
     const o = await ort(page, id);
@@ -474,7 +477,7 @@ async function fund1Laptop(browser, motor) {
   await page2.goto(`${basis}/?demo=1#/brain/s-standorte`);
   await page2.waitForFunction(BEREIT, null, { timeout: 20000 });
   await detailOffen(page2);
-  await page2.waitForFunction(() => { const m = window.GabiBrainAnsicht.aktuell.messen(); return m && m.knoten === 53 && m.ruht; }, null, { timeout: 30000 });
+  await page2.waitForFunction((n) => { const m = window.GabiBrainAnsicht.aktuell.messen(); return m && m.knoten === n && m.ruht; }, DEMO_KNOTEN, { timeout: 30000 });
   await warte(1000);
   const frei2 = await freierBereich(page2);
   const orte = (await alleOrte(page2)).filter((k) => k.x != null);

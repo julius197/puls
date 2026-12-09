@@ -79,12 +79,14 @@ const werkzeugeMit = (brain) => erstelleWerkzeuge({ speicher: arbeitsspeicher(),
 // ---------- Ohne Brain: unverändert ----------
 // v2.5 (15.11.2026): Prompt und Werkzeugliste bewusst erweitert – Werkzeug notiz_aenderung_vorschlagen, Regeln zum Ändern
 // von Notizen, Bedienung der Änderungskarte und der Prüfliste. Die Fingerabdrücke unten sind der neue, freigegebene Stand.
+// v2.6 (09.12.2026): wieder bewusst erweitert – Werkzeug patient_verlauf, ein Berichtsformat (Diagnose + Rezeptdatum aus dem
+// Rezept), Hinweis „Namen siehst du nicht“, Bedienung von Not-Aus, Rezept-Foto und Akte. Neue Fingerabdrücke = dieser Stand.
 describe("Ohne Brain bleibt alles wie in Worker 2.0.1 (seit v2.5: mit Änderungsvorschlag)", () => {
   it("CHAT_PROMPT ist Wort für Wort der alte (Fingerabdruck ohne den Wissensblock)", () => {
     expect(CHAT_PROMPT.split(WISSEN)).toHaveLength(2);
     const rahmen = CHAT_PROMPT.replace(WISSEN, "§WISSEN§");
-    expect(rahmen).toHaveLength(6212);
-    expect(sha(rahmen)).toBe("22191e9c5db7adb1a6b57e9eb6f23a96266f0f66286eb9f69da9f66aca103f32");
+    expect(rahmen).toHaveLength(7245); // v2.6 (v2.5: 6212)
+    expect(sha(rahmen)).toBe("860cdf9dd623d22da4197b36b6a66b0b5fbb72438dfad91c7f516f0d7d097ba6");
   });
 
   it("die Anfrage an die KI ist Byte für Byte die alte: System, Werkzeuge, Nachrichten (Fingerabdruck der ganzen Anfrage)", async () => {
@@ -98,14 +100,14 @@ describe("Ohne Brain bleibt alles wie in Worker 2.0.1 (seit v2.5: mit Änderungs
     expect(b.tools).toEqual(WERKZEUGE);
     expect(b.messages).toEqual(verlauf);
     b.system[0].text = b.system[0].text.replace(WISSEN, "§WISSEN§");
-    expect(sha(JSON.stringify(b))).toBe("4c291dda80e4bff3a5ff2b870739946637702608e2bbeb463a6b301a8d628437");
+    expect(sha(JSON.stringify(b))).toBe("23b9892fd04cafee188964e12d3dd0bddcb3da338b50133414e79b592f35d894"); // v2.6
     expect(s.ereignisse).toEqual([{ t: "text", d: "Hallo" }]); // kein Filter, keine zusätzlichen Ereignisse
   });
 
   it("Werkzeuge ohne Brain: dieselbe Liste (dasselbe Objekt), Brain-Werkzeuge unbekannt", async () => {
     const w = werkzeugeMit(null);
     expect(w.definitionen).toBe(WERKZEUGE);
-    expect(WERKZEUGE.map((x) => x.name)).toEqual(["patienten_auflisten", "notizen_suchen", "notiz_lesen", "heute_ueberblick", "notiz_entwurf_erstellen", "notiz_aenderung_vorschlagen", "bericht_erstellen"]);
+    expect(WERKZEUGE.map((x) => x.name)).toEqual(["patienten_auflisten", "notizen_suchen", "notiz_lesen", "heute_ueberblick", "notiz_entwurf_erstellen", "notiz_aenderung_vorschlagen", "bericht_erstellen", "patient_verlauf"]);
     const r = await w.ausfuehren("brain_eintrag_vorschlagen", { titel: "Parken", inhalt: "Hof" }, {});
     expect(r).toMatchObject({ fehler: true, meldung: "Unbekanntes Werkzeug." });
   });
@@ -1069,12 +1071,12 @@ describe("Route /api/chat mit Brain", () => {
     expect(chatAnfrage(frage("x", { aktion, brainKontext: kontext() }))).toMatchObject({ aktion: { typ: "brain_antwort", knoten: { id: "s-frage-parken", titel: "Parken?", inhalt: "" }, antwort: "weiß ich nicht" }, brain: null });
   });
 
-  it("Status: Version 2.1.0-brain, Funktion „brain“, Brain-Speicher bleibt auf dem Gerät", async () => {
+  it("Status: Version 2.6.0, Funktion „brain“, Brain-Speicher bleibt auf dem Gerät", async () => {
     const { rufe } = neueApp();
     const d = await (await rufe("/api/status", { code: null })).json();
-    expect(VERSION).toBe("2.1.0-brain");
-    expect(d.version).toBe("2.1.0-brain");
-    expect(d.funktionen).toEqual(["notizen", "chat", "bericht", "brain"]);
+    expect(VERSION).toBe("2.6.0"); // v2.6 (vorher 2.1.0-brain)
+    expect(d.version).toBe("2.6.0");
+    expect(d.funktionen).toEqual(["notizen", "chat", "bericht", "brain", "stammdaten", "rezept", "dokumente", "verlauf"]); // v2.6: + Stammdaten, Rezept, Dokumente, Verlauf
     expect(d.brain).toEqual({ speicher: "geraet", abruf: "oberflaeche" });
   });
 

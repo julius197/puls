@@ -440,10 +440,9 @@ async function ansichten(motor, schema, breite, { bilder = true, kontrast = true
 
   // Bericht über die Schnellaktion
   await page.click('#chips-leiste [data-schnell="bericht"]');
-  await page.locator('[data-aktion="waehle"]:has-text("TP-02")').last().click();
-  await page.locator('[data-aktion="waehle"][data-wert="verlauf"]').last().click();
+  await page.locator('[data-aktion="waehle"]:has-text("TP-02")').last().click(); // v2.6: direkt der Therapiebericht
   await page.waitForSelector(".karte-bericht", { timeout: 15000 });
-  await antwortAbwarten(page, "Verlaufsbericht für TP-02");
+  await antwortAbwarten(page, "Therapiebericht für TP-02");
   await page.evaluate(() => { const k = document.querySelector(".karte-bericht"); window.scrollBy(0, k.getBoundingClientRect().top - (innerWidth < 1024 ? 76 : 24)); });
   await ansicht(page, "06", "bericht");
 

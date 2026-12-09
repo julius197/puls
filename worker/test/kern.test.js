@@ -3,7 +3,8 @@
 import { createRequire } from "node:module";
 import { describe, expect, it, vi } from "vitest";
 import { neueApp } from "./hilfen.js";
-import { WERKZEUGE, berichtBauen as workerBerichtBauen, erstelleWerkzeuge } from "../src/chat.js";
+import { WERKZEUGE, erstelleWerkzeuge } from "../src/chat.js";
+import { berichtText as workerBerichtText } from "../src/app.js";
 import { arbeitsspeicher } from "../src/speicher.js";
 import { normalisieren } from "../src/notiz.js";
 import { WISSEN } from "../src/wissen.js";
@@ -113,7 +114,10 @@ describe("Demo-Assistent", () => {
     expect(art("Letzte Notiz von tp 3")).toBe("letzte");
     expect(art("Was steht heute an?")).toBe("heute");
     expect(art("Erstelle eine Zusammenfassung für TP-01")).toBe("bericht");
-    expect(DEMO.absichtErkennen("Zusammenfassung TP-01", KUERZEL).berichtArt).toBe("zusammenfassung");
+    expect(DEMO.absichtErkennen("Zusammenfassung TP-01", KUERZEL)).toEqual({ art: "bericht", kuerzel: "TP-01" }); // v2.6: ein Berichtsformat
+    // v2.6: Fragen zur Historie über viele Termine
+    expect(art("Wie hat sich die Flexion bei TP-01 seit Beginn entwickelt?")).toBe("verlauf");
+    expect(art("Was war beim Erstbefund von TP-02?")).toBe("verlauf");
     expect(art("Welche Übung empfiehlst du?")).toBe("rat");
     expect(art("Was ist die Diagnose von TP-02?")).toBe("rat");
     expect(art("Wo sind die Standorte?")).toBe("praxis");
@@ -138,22 +142,27 @@ describe("Demo-Assistent", () => {
     const speicher = arbeitsspeicher();
     const { patienten } = await api.anfrage("/api/patienten");
     const zuordnung = {};
-    for (const p of patienten) zuordnung[p.id] = await speicher.neuerPatient({ kuerzel: p.kuerzel, pseudonym: p.pseudonym });
+    for (const p of patienten) {
+      // v2.6: mit Stammdaten und Rezepten (gleiche Reihenfolge wie in der Demo)
+      zuordnung[p.id] = await speicher.neuerPatient({ kuerzel: p.kuerzel, pseudonym: p.pseudonym, vorname: p.vorname, nachname: p.nachname, geburtsdatum: p.geburtsdatum, strasse: p.strasse, plz: p.plz, ort: p.ort, telefon: p.telefon });
+      const { verordnungen } = await api.anfrage(`/api/patienten/${p.id}`);
+      for (const v of [...verordnungen].reverse()) { const { id, patient_id, erstellt_am, ...rest } = v; await speicher.neueVerordnung({ patient_id: zuordnung[p.id].id, ...rest }); }
+    }
     const { notizen } = await api.anfrage("/api/notizen");
     for (const n of notizen) {
       const neu = await speicher.neueNotiz({ patient_id: zuordnung[n.patient_id].id, rohtext: "x", strukturiert: normalisieren(n.strukturiert), suchtext: JSON.stringify(n.strukturiert).toLowerCase() });
       await speicher.notizAendern(neu.id, { erstellt_am: n.erstellt_am });
     }
-    const worker = erstelleWerkzeuge({ speicher, strukturieren: vi.fn(), berichten: async ({ notizen: l, art }) => DEMO.demoBerichtInhalt({ notizen: l, art }) });
-    const ohneIds = (x) => JSON.parse(JSON.stringify(x).replace(/"(id|notiz_id)":"[^"]+"/g, '"$1":"…"').replace(/"erstellt_am":"[^"]+"/g, '"erstellt_am":"…"'));
-    for (const [name, eingabe] of [["patienten_auflisten", {}], ["notizen_suchen", { kuerzel: "TP-02" }], ["notizen_suchen", { suchbegriff: "theraband" }], ["notizen_suchen", { kuerzel: "XX-9" }], ["bericht_erstellen", { kuerzel: "TP-01", art: "verlauf" }]]) {
+    const worker = erstelleWerkzeuge({ speicher, strukturieren: vi.fn(), berichten: async ({ notizen: l }) => DEMO.demoBerichtInhalt({ notizen: l }) });
+    const ohneIds = (x) => JSON.parse(JSON.stringify(x).replace(/"(id|notiz_id)":"[^"]+"/g, '"$1":"…"').replace(/"erstellt_am":"[^"]+"/g, '"erstellt_am":"…"').replace(/"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"/g, '"…"')); // v2.6: auch id-Listen (patient_verlauf)
+    for (const [name, eingabe] of [["patienten_auflisten", {}], ["notizen_suchen", { kuerzel: "TP-02" }], ["notizen_suchen", { suchbegriff: "theraband" }], ["notizen_suchen", { kuerzel: "XX-9" }], ["bericht_erstellen", { kuerzel: "TP-01" }], ["bericht_erstellen", { kuerzel: "TP-04" }], ["patient_verlauf", { kuerzel: "TP-04" }], ["patient_verlauf", { kuerzel: "TP-06" }]]) {
       const a = await demo.ausfuehren(name, eingabe, {});
       const b = await worker.ausfuehren(name, eingabe, {});
       expect(ohneIds(a.ergebnis ?? a.meldung), `${name} ${JSON.stringify(eingabe)}`).toEqual(ohneIds(b.ergebnis ?? b.meldung));
     }
-    const ba = DEMO.berichtBauen({ patient: { kuerzel: "TP-01" }, notizen: [{ id: "a", erstellt_am: "2026-11-01T10:00:00Z" }], art: "verlauf", inhalt: { verlauf: [{ nr: 1, punkte: ["x"] }, { nr: 2, punkte: ["y"] }] }, erstellt: new Date("2026-11-08T10:00:00Z") });
-    const bb = workerBerichtBauen({ patient: { kuerzel: "TP-01" }, notizen: [{ id: "a", erstellt_am: "2026-11-01T10:00:00Z" }], art: "verlauf", inhalt: { verlauf: [{ nr: 1, punkte: ["x"] }, { nr: 2, punkte: ["y"] }] }, erstellt: new Date("2026-11-08T10:00:00Z") });
-    expect(ba).toEqual(bb);
+    // v2.6: Demo und Worker bauen den Bericht mit derselben Datei (praxislogik.js) – ungültige Quellen fallen weg
+    const ba = DEMO.berichtBauen({ patient: { kuerzel: "TP-01" }, notizen: [{ id: "a", erstellt_am: "2026-11-01T10:00:00Z" }], inhalt: { verlauf: [{ text: "x", quellen: [1, 2] }] }, erstellt: new Date("2026-11-08T10:00:00Z") });
+    expect(ba.abschnitte.find((a) => a.id === "verlauf").punkte).toEqual([{ text: "x", quellen: [{ nr: 1, notiz_id: "a", datum: "2026-11-01T10:00:00Z" }] }]);
   });
 
   it("feste Abläufe: gleiche Ereignisse und Texte wie die Worker-Route", async () => {
@@ -169,11 +178,15 @@ describe("Demo-Assistent", () => {
     const worker = (await r.text()).trim().split("\n").map((z) => JSON.parse(z));
     expect(text(demoDiktat)).toBe(worker.find((e) => e.t === "text").d);
     expect(text(demoDiktat)).toBe(DEMO.entwurfText("TP-01", 1));
-    const bericht = await ereignisse(api, { nachrichten: [{ rolle: "nutzer", text: "Bericht" }], aktion: { typ: "bericht", patient_id: tp01.id, art: "verlauf" } });
-    expect(bericht.find((e) => e.t === "bericht").bericht).toMatchObject({ art: "verlauf", kuerzel: "TP-01", anzahl: 2 });
-    expect(text(bericht)).toBe(DEMO.berichtText("verlauf", "TP-01", 2));
-    expect(DEMO.berichtText("verlauf", "TP-01", 2)).toMatch(/Du kannst ihn als PDF/);
-    expect(DEMO.berichtText("zusammenfassung", "TP-01", 1)).toMatch(/aus einer Notiz\. Du kannst sie als PDF/);
+    // v2.6: ein Berichtsformat – auch eine alte Oberfläche („verlauf“) bekommt den einheitlichen Bericht
+    for (const art of ["bericht", "verlauf"]) {
+      const bericht = await ereignisse(api, { nachrichten: [{ rolle: "nutzer", text: "Bericht" }], aktion: { typ: "bericht", patient_id: tp01.id, art } });
+      expect(bericht.find((e) => e.t === "bericht").bericht).toMatchObject({ art: "bericht", format: 2, kuerzel: "TP-01", anzahl: 2, titel: "Therapiebericht" });
+      expect(text(bericht)).toBe(DEMO.berichtText("TP-01", 2, ["Diagnose", "Rezeptdatum"]));
+    }
+    expect(DEMO.berichtText("TP-01", 2)).toBe(workerBerichtText("TP-01", 2)); // gleicher Satz wie die Worker-Route
+    expect(DEMO.berichtText("TP-01", 2)).toMatch(/Du kannst ihn als PDF/);
+    expect(DEMO.berichtText("TP-01", 1)).toMatch(/aus einer Sitzung\. Du kannst ihn als PDF/);
     await expect(api.chatten({ nachrichten: [{ rolle: "nutzer", text: "x" }], aktion: { typ: "diktat", patient_id: "gibts-nicht" } }, () => {})).rejects.toThrow(/nicht gefunden/);
   });
 
@@ -214,8 +227,8 @@ describe("Demo-Assistent", () => {
     expect(await fall("Brauche ich ein Rezept?")).toMatch(/^Ob du für eine Behandlung ein Rezept brauchst, steht nicht auf der Website/);
     expect(await fall("Wann kann man bei euch trainieren?")).toMatch(/Trainingszeiten: Mo–Do 7:00–19:00/);
     expect(await fall("Welche Vereine betreut ihr?")).toMatch(/^Laut Website behandelt PhysioWorks alle/);
-    expect(DEMO.absichtErkennen("Fasse TP-02 kurz zusammen", KUERZEL)).toMatchObject({ art: "bericht", berichtArt: "zusammenfassung" });
-    expect(DEMO.absichtErkennen("Fass TP-01 zusammen", KUERZEL).berichtArt).toBe("zusammenfassung");
+    expect(DEMO.absichtErkennen("Fasse TP-02 kurz zusammen", KUERZEL)).toEqual({ art: "bericht", kuerzel: "TP-02" }); // v2.6: ein Format
+    expect(DEMO.absichtErkennen("Fass TP-01 zusammen", KUERZEL).art).toBe("bericht");
     // lange Nachricht mit „super“ ist eine Frage, kein Smalltalk
     expect(DEMO.absichtErkennen("Super, kannst du mir alle Notizen mit Theraband zeigen?", KUERZEL).art).toBe("suche");
     // Suchbegriff in der Antwort so, wie getippt

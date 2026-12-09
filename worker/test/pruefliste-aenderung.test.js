@@ -319,7 +319,7 @@ describe("Prompt-Regeln: nur Gesagtes ändern, nachfragen, nichts erfinden, kein
     });
   }
   it("kein Werkzeug schreibt: nur lesen und vorschlagen", () => {
-    for (const w of WERKZEUGE) expect(w.name).toMatch(/^(patienten_auflisten|notizen_suchen|notiz_lesen|heute_ueberblick|notiz_entwurf_erstellen|notiz_aenderung_vorschlagen|bericht_erstellen)$/);
+    for (const w of WERKZEUGE) expect(w.name).toMatch(/^(patienten_auflisten|notizen_suchen|notiz_lesen|heute_ueberblick|notiz_entwurf_erstellen|notiz_aenderung_vorschlagen|bericht_erstellen|patient_verlauf)$/); // v2.6: + patient_verlauf (liest nur)
     const t = WERKZEUGE.find((w) => w.name === "notiz_aenderung_vorschlagen");
     expect(t.description).toContain("Speichert NICHT");
     expect(t.input_schema.properties.aenderungen.items.properties.abschnitt.enum).toEqual(["befund", "massnahmen", "verlauf", "hausaufgaben"]);

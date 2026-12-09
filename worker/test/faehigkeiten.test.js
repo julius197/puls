@@ -11,8 +11,9 @@ import { FAEHIGKEITEN, PHASEN, STATUS_WERTE, STUFEN, STUFEN_TEXT, faehigkeitZu }
 import { normalisieren } from "../src/notiz.js";
 import { arbeitsspeicher } from "../src/speicher.js";
 
-const SCHREIBEND = ["neueNotiz", "notizAendern", "notizLoeschen", "neuerPatient"];
-const LESEND = ["patienten", "patient", "notizen", "notiz"];
+// v2.6: dazu Stammdaten, Rezepte und Befunde – Werkzeuge dürfen sie lesen, nie schreiben
+const SCHREIBEND = ["neueNotiz", "notizAendern", "notizLoeschen", "neuerPatient", "patientAendern", "neueVerordnung", "verordnungLoeschen", "neuesDokument", "dokumentLoeschen"];
+const LESEND = ["patienten", "patient", "notizen", "notiz", "verordnungen", "dokumente", "dokument"];
 const FESTE_AKTIONEN = ["diktat", "bericht", "brain_antwort"];
 
 const BRAIN = brainKontextPruefen({ v: 1, knoten: [{ id: "s-kontakt", art: "praxiswissen", status: "bestaetigt", titel: "Kontakt", inhalt: "Telefon: +49 911 23 99 823" }] });
@@ -74,6 +75,7 @@ describe("Register: Form und Vollständigkeit", () => {
     expect(Object.fromEntries(alle.map((n) => [n, faehigkeitZu(n).id]))).toEqual({
       patienten_auflisten: "patienten-liste", notizen_suchen: "notizen-suchen", notiz_lesen: "notizen-suchen", heute_ueberblick: "heute-ueberblick",
       notiz_entwurf_erstellen: "diktat-entwurf", notiz_aenderung_vorschlagen: "notiz-per-gespraech-aendern", bericht_erstellen: "bericht", brain_eintrag_vorschlagen: "brain-merken", brain_aenderung_vorschlagen: "brain-aendern",
+      patient_verlauf: "patient-verlauf", // v2.6
     });
   });
 
@@ -144,7 +146,8 @@ describe("Kein Werkzeug speichert, ändert oder löscht", () => {
       notiz_lesen: { id: notiz.id },
       heute_ueberblick: {},
       notiz_entwurf_erstellen: { kuerzel: "TP-01", diktat: "Knie rechts, Flexion 95 Grad" },
-      bericht_erstellen: { kuerzel: "TP-01", art: "verlauf" },
+      bericht_erstellen: { kuerzel: "TP-01" },
+      patient_verlauf: { kuerzel: "TP-01" }, // v2.6
       notiz_aenderung_vorschlagen: { id: notiz.id, aenderungen: [{ abschnitt: "befund", vorher: "Flexion Knie rechts 95°", nachher: "Flexion Knie rechts 110°" }] },
       brain_eintrag_vorschlagen: { titel: "Parken", inhalt: "Drei Parkplätze im Hof." },
       brain_aenderung_vorschlagen: { eintrag: "K1", inhalt: "Telefon: 0911 111" },

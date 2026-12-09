@@ -21,10 +21,14 @@ function seitenText(doc, seite) {
 }
 
 describe("Demo-Modus: Fake-API", () => {
-  it("startet mit 3 erfundenen Test-Patienten und je 2 Notizen", async () => {
+  it("startet mit 6 erfundenen Test-Patienten: TP-01 … TP-03 nur mit Kürzel, TP-04 … TP-06 mit Stammdaten und Rezept (v2.6)", async () => {
     const api = demoApi();
     const { patienten } = await api.anfrage("/api/patienten");
-    expect(patienten.map((p) => [p.kuerzel, p.anzahl])).toEqual([["TP-01", 2], ["TP-02", 2], ["TP-03", 2]]);
+    expect(patienten.map((p) => [p.kuerzel, p.anzahl])).toEqual([["TP-01", 2], ["TP-02", 2], ["TP-03", 2], ["TP-04", 24], ["TP-05", 2], ["TP-06", 0]]);
+    // v2.6: drei heißen „Michael Maurer“, zwei mit demselben Geburtsdatum – für die sichere Zuordnung beim Rezept-Foto
+    expect(patienten.filter((p) => p.nachname === "Maurer").map((p) => p.geburtsdatum)).toEqual(["1961-04-03", "1985-09-17", "1961-04-03"]);
+    expect(patienten.slice(3).every((p) => p.verordnung && p.verordnung.rezeptdatum && p.verordnung.diagnose)).toBe(true);
+    expect(patienten.slice(0, 3).every((p) => !p.vorname && p.verordnung === null)).toBe(true);
     for (const p of patienten) expect(p.kuerzel).toMatch(/^[A-Z0-9-]+$/); // nur Kürzel
     const { notizen } = await api.anfrage(`/api/notizen?patient_id=${patienten[0].id}`);
     expect(notizen).toHaveLength(2);
@@ -187,17 +191,17 @@ describe("Versionsstempel", () => {
   const geladen = [...html.matchAll(/<(?:script|link)\b[^>]*?\b(?:src|href)="([^"#?:]+)(?:\?v=([^"]*))?"/g)].map((m) => [m[1], m[2] || ""]);
 
   it("VERSION in app.js passt zu jedem ?v= in index.html (sonst lädt jeder Start einmal neu oder zeigt „aktualisiert“)", () => {
-    const eigene = [...html.matchAll(/(?:src|href)="(style\.css|darstellung\.js|config\.js|kern\.js|notizlogik\.js|pdf\.js|demo\.js|aufnahme\.js|gespraeche\.js|app\.js)\?v=([^"]+)"/g)];
-    expect(eigene.map((m) => m[1]).sort()).toEqual(["app.js", "aufnahme.js", "config.js", "darstellung.js", "demo.js", "gespraeche.js", "kern.js", "notizlogik.js", "pdf.js", "style.css"]);
+    const eigene = [...html.matchAll(/(?:src|href)="(style\.css|darstellung\.js|config\.js|marke\.js|kern\.js|notizlogik\.js|praxislogik\.js|pdf\.js|demo\.js|aufnahme\.js|gespraeche\.js|app\.js)\?v=([^"]+)"/g)];
+    expect(eigene.map((m) => m[1]).sort()).toEqual(["app.js", "aufnahme.js", "config.js", "darstellung.js", "demo.js", "gespraeche.js", "kern.js", "marke.js", "notizlogik.js", "pdf.js", "praxislogik.js", "style.css"]);
     for (const m of eigene) expect(`${m[1]}?v=${m[2]}`).toBe(`${m[1]}?v=${version}`);
   });
 
-  it("die Fassung mit Prüfliste und Änderungsvorschlag heißt 2.5.0 – und passt unverändert in eine Adresse", () => {
-    expect(version).toBe("2.5.0");
+  it("die Fassung mit Rezept-Foto, Akte und einheitlichem Bericht heißt 2.6.0 – und passt unverändert in eine Adresse", () => {
+    expect(version).toBe("2.6.0");
     expect(encodeURIComponent(version)).toBe(version);
     // jede eigene Datei in index.html trägt den Stempel – keine ohne, keine mit einem alten (nur die fremde Bibliothek hat ihre eigene Nummer)
     const eigene = geladen.filter(([datei]) => !datei.startsWith("vendor/") && /\.(js|css)$/.test(datei));
-    expect(eigene).toHaveLength(10); // v2.4: dazu darstellung.js im <head>, v2.5: notizlogik.js
+    expect(eigene).toHaveLength(12); // v2.4: dazu darstellung.js im <head>, v2.5: notizlogik.js, v2.6: marke.js + praxislogik.js
     for (const [datei, stempel] of eigene) expect(`${datei}?v=${stempel}`).toBe(`${datei}?v=${version}`);
     expect(geladen.filter(([datei]) => datei.startsWith("vendor/"))).toEqual([["vendor/jspdf.umd.min.js", "4.2.1"]]);
   });

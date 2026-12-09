@@ -186,7 +186,7 @@ async function demoAblauf(geraet, schema) {
   await page.waitForSelector("#ansicht-chat:not([hidden]) .vorschlag");
   await page.evaluate(() => document.fonts.ready);
   pruefe((await page.textContent("#test-badge")).includes("Demo"), `${name}: Demo-Modus, Badge statt Banner`);
-  pruefe((await page.locator(".vorschlag").count()) === 4, `${name}: Begrüßung mit 4 Schnellaktionen`);
+  pruefe((await page.locator(".vorschlag").count()) === 5, `${name}: Begrüßung mit 5 Schnellaktionen (v2.6: + „Rezept fotografieren“)`);
   const dunkel = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
   // v2.3: PhysioWorks-Grund – Hell #EDF4FA, Dunkel Marine #072D53 (vorher #F3F3F0 / #0C1213)
   pruefe(schema === "dark" ? dunkel === "rgb(7, 45, 83)" : dunkel === "rgb(237, 244, 250)", `${name}: Farben folgen dem System (${dunkel})`);
@@ -228,14 +228,13 @@ async function demoAblauf(geraet, schema) {
 
   // Bericht über die Schnellaktion
   await page.click('#chips-leiste [data-schnell="bericht"]');
-  await page.locator('[data-aktion="waehle"]:has-text("TP-02")').last().click();
-  await page.locator('[data-aktion="waehle"][data-wert="verlauf"]').last().click();
+  await page.locator('[data-aktion="waehle"]:has-text("TP-02")').last().click(); // v2.6: ein Berichtsformat – keine Auswahl mehr
   await page.waitForSelector(".karte-bericht", { timeout: 15000 });
-  await antwortAbwarten(page, "Verlaufsbericht für TP-02");
-  pruefe((await page.locator(".karte-bericht .zeitpunkt").count()) === 2, `${name}: Verlaufsbericht mit 2 Einträgen`);
+  await antwortAbwarten(page, "Therapiebericht für TP-02");
+  pruefe((await page.locator(".karte-bericht .quelle-s").count()) >= 2 && /2 Sitzungen/.test(await page.locator(".karte-bericht .karte-meta").last().textContent()), `${name}: Therapiebericht aus 2 Sitzungen, mit Quellen`);
   await page.locator(".karte-bericht").scrollIntoViewIfNeeded();
   await bild("05", "bericht");
-  const pdf = await pdfLaden(page, '[data-aktion="bericht-pdf"]', /^PhysioWorks_Bericht_TP-02_\d{4}-\d{2}-\d{2}\.pdf$/);
+  const pdf = await pdfLaden(page, '[data-aktion="bericht-pdf"]', /^PhysioWorks_Therapiebericht_TP-02_\d{4}-\d{2}-\d{2}\.pdf$/);
   pruefe(pdf.ok, `${name}: Bericht als PDF (${pdf.name}, ${pdf.kb} KB)`);
 
   // Heute, Praxis, keine Ratschläge
@@ -356,9 +355,8 @@ for (const geraet of ["handy", "laptop"]) for (const schema of ["light", "dark"]
   messungen.push(["Entwurf", await breite(page)]);
   await page.click('#chips-leiste [data-schnell="bericht"]');
   await page.locator('[data-aktion="waehle"]:has-text("TP-03")').last().click();
-  await page.locator('[data-aktion="waehle"][data-wert="zusammenfassung"]').last().click();
   await page.waitForSelector(".karte-bericht");
-  await antwortAbwarten(page, "Zusammenfassung");
+  await antwortAbwarten(page, "Therapiebericht");
   messungen.push(["Bericht", await breite(page)]);
   for (const h of ["#/notizen", "#/notizen/p/7e3c1a52-0002-4000-8000-000000000002", "#/notizen/n/7e3c1a52-0202-4000-8000-000000000202"]) {
     await page.evaluate((x) => { location.hash = x; }, h);
@@ -602,7 +600,7 @@ for (const [fall, antwort, text] of [
   await page.waitForSelector("#modus-pill:not([hidden])");
   await page.evaluate(() => { location.hash = "#/notizen/p/7e3c1a52-0002-4000-8000-000000000002"; });
   await page.click('[data-ordner="bericht"]');
-  await page.waitForSelector('[data-aktion="waehle"][data-wert="verlauf"]');
+  await page.waitForSelector(".karte-bericht", { timeout: 15000 }); // v2.6: Bericht kommt direkt
   pruefe(await page.isHidden("#modus-pill"), "Handy: „Bericht“ im Notizordner beendet einen offenen Diktat-Modus (kein Entwurf beim falschen Patienten)");
   // b) Bericht-Auswahl bietet keinen neuen Test-Patienten an (ohne Notiz kein Bericht)
   await page.click('#chips-leiste [data-schnell="bericht"]');
@@ -689,9 +687,8 @@ for (const [fall, antwort, text] of [
   // c) Bericht auf niedrigem Bildschirm: Kopf der Karte sichtbar
   await page.click('#chips-leiste [data-schnell="bericht"]');
   await page.locator('[data-aktion="waehle"]:has-text("TP-02")').last().click();
-  await page.locator('[data-aktion="waehle"][data-wert="verlauf"]').last().click();
   await page.waitForSelector(".karte-bericht");
-  await antwortAbwarten(page, "Verlaufsbericht");
+  await antwortAbwarten(page, "Therapiebericht");
   const kopfBericht = await page.evaluate(() => [...document.querySelectorAll(".karte-bericht .karte-kopf")].pop().getBoundingClientRect().top);
   pruefe(kopfBericht >= 0 && kopfBericht < 560, `Laptop 1280 × 600: neuer Bericht ist von oben zu sehen (Kopf bei ${Math.round(kopfBericht)} px)`);
 
@@ -898,7 +895,7 @@ for (const [w, h] of [[390, 844], [768, 1024], [1440, 900]]) for (const schema o
   await page.goto(`${basis}/?demo=1#/notizen`);
   await page.waitForSelector(".patient-karte");
   await page.click('[data-ordner="patient-neu"]');
-  await page.fill("#patient-kuerzel", "TP-04");
+  await page.fill("#patient-kuerzel", "TP-08"); // v2.6: TP-04 … TP-06 gibt es in der Demo schon (mit Notizen)
   await page.click("#patient-anlegen");
   await page.waitForSelector(".leer h2");
   await warte(600);
@@ -2648,9 +2645,8 @@ if (!LIVE) {
   await page.waitForSelector(".karte-entwurf.erledigt");
   await page.click('#chips-leiste [data-schnell="bericht"]');
   await page.locator('[data-aktion="waehle"]:has-text("TP-01")').last().click();
-  await page.locator('[data-aktion="waehle"][data-wert="verlauf"]').last().click();
   await page.waitForSelector(".karte-bericht");
-  const pdf = await pdfLaden(page, '[data-aktion="bericht-pdf"]', /^PhysioWorks_Bericht_TP-01_/);
+  const pdf = await pdfLaden(page, '[data-aktion="bericht-pdf"]', /^PhysioWorks_Therapiebericht_TP-01_/);
   pruefe(pdf.ok, `safari: Diktat → Entwurf → Speichern → Bericht als PDF (${pdf.name})`);
   const adresse = page.url();
   await ctx.addInitScript(() => { window.__zeichnen = 0; document.addEventListener("animationstart", (e) => { if (e.animationName === "zeichnen") window.__zeichnen++; }, true); });

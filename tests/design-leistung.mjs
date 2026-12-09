@@ -61,7 +61,6 @@ async function gespraechAufbauen(page) {
       await page.click('#chips-leiste [data-schnell="bericht"]');
       await antwort(page, vorher);
       await page.locator(`[data-aktion="waehle"]:has-text("${patienten[(runde + 1) % 3]}")`).last().click();
-      await page.locator('[data-aktion="waehle"][data-wert="verlauf"]').last().click();
       await page.waitForFunction((n) => document.querySelectorAll("#nachrichten .karte-bericht").length > n, await page.evaluate(() => document.querySelectorAll("#nachrichten .karte-bericht").length - 1), { timeout: 20000 });
       await ruhig(page);
     } else {

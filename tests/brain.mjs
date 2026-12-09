@@ -21,6 +21,9 @@ import { zielPruefen } from "./ziel.mjs";
 
 const pw = await import(process.env.PLAYWRIGHT_MODUL || "playwright");
 const WURZEL = resolve(fileURLToPath(new URL("..", import.meta.url)));
+// v2.6: Das Demo-Brain zeigt alle Demo-Daten – 44 Einträge (inkl. Kernregeln) + 6 Test-Patienten (TP-01 … TP-06) +
+// 32 Notizen = 82 Knoten (v2.5: 3 Patienten, 6 Notizen = 53). Neue Demo-Daten → hier nachziehen.
+const DEMO_KNOTEN = 82;
 const [, , aus = join(WURZEL, "screenshots", "brain"), basis = "http://localhost:8790"] = process.argv;
 if (/gabi\.automatilabs\.de|workers\.dev/.test(basis)) { console.error("Diese Tests laufen nur lokal – nie gegen die Live-Seite oder den Live-Worker."); process.exit(2); }
 
@@ -147,7 +150,7 @@ async function teil1(browser, motor) {
   pruefe(await page.evaluate(() => !window.GabiBrain && !window.GabiBrainAnsicht && !window.GabiBrainGraph), `${motor} ohne Schalter: keine Brain-Globalen`);
   pruefe(await page.evaluate(() => document.querySelector('.navi a[data-navi="brain"]').hidden && document.querySelector("#schublade-brain").hidden && document.querySelector("#ansicht-brain").hidden && !document.querySelector("#ansicht-brain").children.length), `${motor} ohne Schalter: kein Brain in Navigation, Schublade und Inhalt`);
   pruefe((await hash(page)) === "#/", `${motor} ohne Schalter: #/brain führt ins Gespräch (${await hash(page)})`);
-  pruefe(await page.evaluate(() => document.querySelectorAll("#chips-leiste .chip").length === 4 && !document.querySelector("#brain-start")), `${motor} ohne Schalter: vier Schnellaktionen, kein Brain-Hinweis`);
+  pruefe(await page.evaluate(() => document.querySelectorAll("#chips-leiste .chip").length === 5 && !document.querySelector("#brain-start")), `${motor} ohne Schalter: fünf Schnellaktionen (v2.6), kein Brain-Hinweis`);
   await fragen(page, "Wo sind die Standorte?");
   await antwortFertig(page, "Kieslingstraße 82");
   pruefe(await page.evaluate(() => !document.querySelector(".brain-quelle") && !document.querySelector(".brain-luecke-hinweis")), `${motor} ohne Schalter: Praxisfrage wie bisher aus dem eingebauten Wissen, ohne Brain-Chips`);
@@ -169,10 +172,10 @@ async function teil2(browser, motor, { geraet, schema, wenigBewegung = false, bi
 
   // --- Graph öffnen ---
   await page.waitForSelector("canvas.brain-graph-flaeche");
-  await page.waitForFunction(() => window.GabiBrainAnsicht.aktuell.brain.knoten().length === 53, null, { timeout: 15000 });
-  await page.waitForFunction(() => { const m = window.GabiBrainAnsicht.aktuell.messen(); return m && m.knoten === 53; }, null, { timeout: 15000 });
+  await page.waitForFunction((n) => window.GabiBrainAnsicht.aktuell.brain.knoten().length === n, DEMO_KNOTEN, { timeout: 15000 });
+  await page.waitForFunction((n) => { const m = window.GabiBrainAnsicht.aktuell.messen(); return m && m.knoten === n; }, DEMO_KNOTEN, { timeout: 15000 });
   let m = await messen(page);
-  pruefe(m.knoten === 53 && m.kanten > 50, `${name}: Graph zeigt das Demo-Brain (${m.knoten} Knoten, ${m.kanten} Kanten: 43 Einträge, Kernregeln, 3 Test-Patienten, 6 Notizen)`);
+  pruefe(m.knoten === DEMO_KNOTEN && m.kanten > 50, `${name}: Graph zeigt das Demo-Brain (${m.knoten} Knoten, ${m.kanten} Kanten: 43 Einträge, Kernregeln, 6 Test-Patienten, 32 Notizen)`);
   await graphRuht(page);
   m = await messen(page);
   pruefe(m.ruht && m.worker === true, `${name}: Layout kommt zur Ruhe, gerechnet im Web Worker (CSP erlaubt ihn) – ${m.ticks} Schritte${m.layoutMs ? `, ${Math.round(m.layoutMs)} ms` : ""}`);
@@ -332,7 +335,7 @@ async function teil2(browser, motor, { geraet, schema, wenigBewegung = false, bi
     await page.keyboard.press("Escape");
     await page.waitForSelector("#brain-detail", { state: "hidden" });
     pruefe(await page.evaluate(() => document.activeElement && document.activeElement.matches("canvas.brain-graph-flaeche")), `${name}: Esc schließt das Detail, der Fokus geht zurück in den Graphen`);
-    pruefe(await page.evaluate(() => document.querySelectorAll("canvas.brain-graph-flaeche a").length >= 53 && document.querySelector("canvas.brain-graph-flaeche").getAttribute("aria-label").length > 20), `${name}: der Graph hat eine Liste für Hilfstechnik (Ersatzinhalt im Canvas) und einen Namen`);
+    pruefe(await page.evaluate((n) => document.querySelectorAll("canvas.brain-graph-flaeche a").length >= n && document.querySelector("canvas.brain-graph-flaeche").getAttribute("aria-label").length > 20, DEMO_KNOTEN), `${name}: der Graph hat eine Liste für Hilfstechnik (Ersatzinhalt im Canvas) und einen Namen`);
   }
 
   // --- Fokus-Modus ---
@@ -365,7 +368,7 @@ async function teil2(browser, motor, { geraet, schema, wenigBewegung = false, bi
   await reiter(page, "liste");
   await page.waitForSelector(".brain-zeile");
   let zeilen = await page.$$eval(".brain-zeile", (z) => z.length);
-  pruefe(zeilen === 53 && (await page.$$eval(".brain-gruppe", (g) => g.length)) >= 6, `${name}: Liste zeigt alle ${zeilen} Einträge, gruppiert nach Art`);
+  pruefe(zeilen === DEMO_KNOTEN && (await page.$$eval(".brain-gruppe", (g) => g.length)) >= 6, `${name}: Liste zeigt alle ${zeilen} Einträge, gruppiert nach Art`);
   await page.selectOption('[data-brain-wahl="gruppierung"]', "keine");
   await page.selectOption('[data-brain-wahl="sortierung"]', "nutzung");
   await warte(150);
@@ -660,7 +663,7 @@ async function teil2(browser, motor, { geraet, schema, wenigBewegung = false, bi
   const zoom1 = (await messen(page)).zoom;
   await page.reload();
   await page.waitForFunction(BEREIT, null, { timeout: 20000 });
-  await page.waitForFunction(() => { const m = window.GabiBrainAnsicht.aktuell.messen(); return m && m.knoten >= 53; }, null, { timeout: 15000 });
+  await page.waitForFunction((n) => { const m = window.GabiBrainAnsicht.aktuell.messen(); return m && m.knoten >= n; }, DEMO_KNOTEN, { timeout: 15000 });
   await graphRuht(page);
   await warte(400);
   const lagen2 = await page.evaluate((ids) => ids.map((i) => window.GabiBrainAnsicht.aktuell.ort(i)), idsFuerLage);

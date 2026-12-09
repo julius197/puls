@@ -4,6 +4,7 @@ import { erstelleBegrenzer } from "./begrenzer.js";
 import { arbeitsspeicherMitTestdaten, supabaseSpeicher } from "./speicher.js";
 import { claudeStrukturierung } from "./strukturierung.js";
 import { claudeBericht, claudeChat } from "./chat.js";
+import { claudeRezeptLeser } from "./rezept.js";
 import { whisperTranskription } from "./transkription.js";
 import { claudeBrainVorschlag } from "./brain_vorschlag.js";
 import { brainKontextAusSpeicher, supabaseBrain } from "./brain_abruf.js";
@@ -33,6 +34,7 @@ export default {
       strukturieren: claudeStrukturierung(env),
       chatten: claudeChat(env),
       berichten: claudeBericht(env),
+      rezeptLesen: claudeRezeptLeser(env), // v2.6 Rezept per Foto (Claude liest das Bild)
       brainVorschlagen: claudeBrainVorschlag(env),
       brainSpeicher,
       brainAbruf: env.BRAIN_QUELLE === "supabase" ? (frage) => brainKontextAusSpeicher({ brainSpeicher, kontextWaehlen: BRAIN_SUCHE.kontextWaehlen, frage }) : null,

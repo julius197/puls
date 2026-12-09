@@ -8,13 +8,20 @@ import { StrukturFehler } from "./strukturierung.js";
 import { ChatFehler, MAX_NACHRICHTEN, MAX_ZEICHEN_NACHRICHT, MAX_ZEICHEN_VERLAUF, erstelleWerkzeuge, kiFehler } from "./chat.js";
 import { BrainFehler, brainAktionPruefen, brainKontextPruefen, brainPatientenBezug, brainPatientenHinweis, brainVorschlagInhalt } from "./brain.js";
 import { BRAIN_ROUTEN, MAX_JSON_STAPEL, brainRoute, istBrainPfad } from "./brain_abruf.js";
+import MARKE from "../../marke.js"; // v2.6: Name der Assistenz nur in marke.js
+import PRAXIS from "../../praxislogik.js"; // v2.6: Stammdaten, Pflichtfelder, Rezept, Zuordnung (dieselbe Datei wie Oberfläche/Demo)
+import { MAX_REZEPT_BYTES, RezeptFehler, rezeptAuswerten, rezeptBildPruefen } from "./rezept.js";
 
-export const VERSION = "2.1.0-brain";
+export const VERSION = "2.6.0"; // v2.6: Stammdaten, Rezept per Foto, Befunde, einheitlicher Bericht mit Verlauf (vorher 2.1.0-brain = Worker zu v2.5)
 export const MAX_AUDIO_BASE64 = 14_000_000; // ≈ 10 MB WAV ≈ 5 Minuten bei 16 kHz mono
 const MIN_AUDIO_BASE64 = 200;
 const MAX_JSON = 300_000;
 const MAX_SUCHE = 200;
 const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
+const MAX_REZEPT_JSON = Math.ceil((MAX_REZEPT_BYTES * 4) / 3) + 4096; // Base64 eines 5-MB-Fotos + Hülle
+export const MAX_DOKUMENT_BYTES = 10_000_000; // Befunde/MRT-Berichte: PDF oder Foto bis 10 MB
+export const DOKUMENT_TYPEN = { "application/pdf": "%PDF", "image/jpeg": "\xff\xd8", "image/png": "\x89PNG" };
+export const DOKUMENT_ARTEN = ["befund", "mrt", "arztbrief", "rezept", "sonstiges"];
 const ROUTEN = [
   [/^\/api\/status$/, "GET"],
   [/^\/api\/pruefen$/, "GET"],
@@ -24,6 +31,13 @@ const ROUTEN = [
   [/^\/api\/patienten$/, "GET, POST"],
   [/^\/api\/notizen$/, "GET, POST"],
   [/^\/api\/notizen\/[^/]+$/, "GET, PATCH, DELETE"],
+  // v2.6
+  [/^\/api\/patienten\/[^/]+$/, "GET, PATCH"],
+  [/^\/api\/patienten\/[^/]+\/verordnungen$/, "POST"],
+  [/^\/api\/verordnungen\/[^/]+$/, "DELETE"],
+  [/^\/api\/patienten\/[^/]+\/dokumente$/, "POST"],
+  [/^\/api\/dokumente\/[^/]+$/, "GET, DELETE"],
+  [/^\/api\/rezept\/lesen$/, "POST"],
 ];
 const SICHERHEIT = {
   "Cache-Control": "no-store",
@@ -50,7 +64,7 @@ function corsHeaders(origin, env) {
     h["Access-Control-Allow-Origin"] = origin;
     // PUT brauchen nur die Brain-Routen (Entwurf, Schalter BRAIN_SPEICHER) – ohne Schalter bleibt die Kopfzeile wie bisher
     h["Access-Control-Allow-Methods"] = env.BRAIN_SPEICHER === "supabase" ? "GET, POST, PUT, PATCH, DELETE, OPTIONS" : "GET, POST, PATCH, DELETE, OPTIONS";
-    h["Access-Control-Allow-Headers"] = "Content-Type, X-Gabi-Zugang";
+    h["Access-Control-Allow-Headers"] = "Content-Type, X-Gabi-Zugang, X-Datei-Name"; // v2.6: Dateiname beim Hochladen von Befunden
     h["Access-Control-Max-Age"] = "86400";
   }
   return h;
@@ -166,7 +180,8 @@ export function chatAnfrage(daten) {
     const a = daten.aktion;
     if (typeof a !== "object" || Array.isArray(a) || !["diktat", "bericht"].includes(a.typ)) throw new HttpFehler(400, "Ungültige Aktion.");
     if (!istUuid(a.patient_id)) throw new HttpFehler(400, "Bitte einen Test-Patienten wählen.");
-    if (a.typ === "bericht" && !["verlauf", "zusammenfassung"].includes(a.art)) throw new HttpFehler(400, "Ungültige Berichtsart.");
+    // v2.6: ein Berichtsformat („bericht“); „verlauf“/„zusammenfassung“ der Oberfläche bis v2.5 ergeben denselben Bericht
+    if (a.typ === "bericht" && !["bericht", "verlauf", "zusammenfassung"].includes(a.art)) throw new HttpFehler(400, "Ungültige Berichtsart.");
     // Diktat ausdrücklich mitgeschickt: nur dieser Text wird zur Notiz (nie der zusammengefasste Verlauf)
     const text = a.typ === "diktat" ? textFeld(a.text, "text").replace(/\r\n?/g, "\n").trim() : "";
     if (text.length > MAX_ROHTEXT) throw new HttpFehler(413, "Diktat zu lang.");
@@ -225,10 +240,34 @@ function audioPruefen(b64) {
   if (kopf.slice(0, 4) !== "RIFF" || kopf.slice(8, 12) !== "WAVE") throw new HttpFehler(400, "Keine gültige Aufnahme (WAV erwartet).");
 }
 
+/** v2.6: Text zur Bericht-Karte – gleich wie in der Demo (demo.js berichtText). */
+export function berichtText(kuerzel, anzahl, fehlt = []) {
+  const hinweis = fehlt.length ? ` Im Kopf fehlt noch: ${fehlt.join(" und ")} – bitte das Rezept in der Akte ergänzen.` : "";
+  return `Hier ist der Therapiebericht für **${kuerzel}** aus ${anzahl === 1 ? "einer Sitzung" : `${anzahl} Sitzungen`}. Du kannst ihn als PDF speichern.${hinweis}`;
+}
+
+/** v2.6 Stammdaten aus einer Anfrage: gesäubert und geprüft (ungültige Angaben → 400 mit deutschem Satz). */
+function stammdatenAus(daten) {
+  const roh = {};
+  for (const f of PRAXIS.STAMMFELDER) roh[f] = daten[f] === undefined || daten[f] === null ? "" : textFeld(daten[f], f);
+  const { werte, fehler } = PRAXIS.stammdatenPruefen(roh);
+  if (fehler.length) throw new HttpFehler(400, fehler[0].text);
+  return werte;
+}
+/** Für den Speicher: leeres Geburtsdatum als null (Spalte vom Typ date). */
+const stammFuerSpeicher = (s) => ({ ...s, geburtsdatum: s.geburtsdatum || null });
+/** v2.6 Rezept (Verordnung) aus einer Anfrage: Diagnose und Rezeptdatum sind Pflicht. */
+function verordnungAus(roh) {
+  const daten = objektFeld(roh, "verordnung");
+  const { verordnung, fehler } = PRAXIS.verordnungPruefen(daten);
+  if (fehler.length) throw new HttpFehler(400, fehler.map((f) => f.text).join(" "));
+  return { ...verordnung, rezeptdatum: verordnung.rezeptdatum || null };
+}
+
 // Brain (alles optional): brainVorschlagen = Vorschlag aus einer Interview-Antwort ({ knoten, antwort }) → { inhalt };
 // brainAbruf = serverseitiger Abruf (frage) → geprüfter Kontext (Schalter BRAIN_QUELLE); brainSpeicher = Ablage in
 // Supabase für die Routen /api/brain… (Schalter BRAIN_SPEICHER). Ohne sie verhält sich die API wie bisher.
-export function erstelleApp({ speicher, transkribieren, strukturieren, chatten = null, berichten = null, brainVorschlagen = null, brainAbruf = null, brainSpeicher = null, jetzt = () => new Date(), begrenzer = erstelleBegrenzer(), grenzen = GRENZEN }) {
+export function erstelleApp({ speicher, transkribieren, strukturieren, chatten = null, berichten = null, rezeptLesen = null, brainVorschlagen = null, brainAbruf = null, brainSpeicher = null, jetzt = () => new Date(), begrenzer = erstelleBegrenzer(), grenzen = GRENZEN }) {
   function begrenzen(schluessel, grenze) {
     const r = begrenzer.treffer(schluessel, grenze);
     if (!r.erlaubt) throw zuViele(r.warteS);
@@ -261,7 +300,7 @@ export function erstelleApp({ speicher, transkribieren, strukturieren, chatten =
         // bereit = Zugangscode und Datenbank eingerichtet; sonst lokal Demo-Modus, auf der echten Adresse eine Hinweisseite
         bereit: Boolean(env.GABI_ZUGANGSCODE) && datenbank,
         // „brain“: dieser Server versteht brainKontext in /api/chat (Quellen, Lücken, Vorschläge)
-        funktionen: ["notizen", "chat", "bericht", "brain"],
+        funktionen: ["notizen", "chat", "bericht", "brain", "stammdaten", "rezept", "dokumente", "verlauf"],
         brain: { speicher: env.BRAIN_SPEICHER === "supabase" ? "supabase" : "geraet", abruf: brainAbruf ? "server" : "oberflaeche" },
         eingerichtet: {
           zugang: Boolean(env.GABI_ZUGANGSCODE),
@@ -361,31 +400,137 @@ export function erstelleApp({ speicher, transkribieren, strukturieren, chatten =
             senden({ t: "text", d: `Hier ist dein Entwurf für **${patient.kuerzel}**. Prüf ihn kurz – gespeichert wird erst, wenn du auf „Speichern“ tippst.${n ? ` ${n === 1 ? "Schau dir bitte den Punkt unter „Bitte prüfen“ an." : `Schau dir bitte die ${n} Punkte unter „Bitte prüfen“ an.`}` : ""}` });
             return;
           }
-          const r = await werkzeuge.ausfuehren("bericht_erstellen", { kuerzel: patient.kuerzel, art: anfrage.aktion.art }, { ...kontext, senden });
+          const r = await werkzeuge.ausfuehren("bericht_erstellen", { kuerzel: patient.kuerzel }, { ...kontext, senden });
           if (r.fehler && r.technisch) throw new ChatFehler(r.meldung);
           if (r.fehler) { senden({ t: "text", d: r.meldung }); return; }
-          const b = r.ergebnis;
-          senden({ t: "text", d: `${b.art === "verlauf" ? "Hier ist der Verlaufsbericht" : "Hier ist die Zusammenfassung"} für **${patient.kuerzel}** aus ${b.notizen === 1 ? "einer Notiz" : `${b.notizen} Notizen`}. Du kannst ${b.art === "verlauf" ? "ihn" : "sie"} als PDF speichern.` });
+          senden({ t: "text", d: berichtText(patient.kuerzel, r.ergebnis.sitzungen, r.ergebnis.fehlt || []) });
         });
       }
-      if (!chatten) throw new HttpFehler(503, "Gabi ist auf dem Server noch nicht eingerichtet (KI-Schlüssel fehlt).");
+      if (!chatten) throw new HttpFehler(503, `${MARKE.NAME} ist auf dem Server noch nicht eingerichtet (KI-Schlüssel fehlt).`);
       return ndjsonAntwort((senden, signal) => chatten({ verlauf: anfrage.verlauf, werkzeuge, kontext, senden, signal, jetzt: jetzt(), brain }));
     }
 
     if (pfad === "/api/patienten" && m === "GET") return json({ patienten: await speicher.patienten() });
 
     if (pfad === "/api/patienten" && m === "POST") {
+      // v2.6: mit Stammdaten (Vorname, Nachname, Geburtsdatum, Adresse, Telefon) – das Kürzel entsteht dann aus den
+      // Initialen (MM-01 …), wenn keins mitkommt. pflicht: true (Anlage über das Rezept) verlangt alle Pflichtfelder;
+      // verordnung legt das Rezept gleich mit an. Ohne Stammdaten wie bisher: Test-Patient mit Kürzel + Beschreibung.
       const daten = await jsonLesen(request);
-      const k = kuerzelPruefen(textFeld(daten.kuerzel, "kuerzel"));
-      if (k.fehler) throw new HttpFehler(400, k.fehler);
+      const stamm = stammdatenAus(daten);
+      const mitStamm = PRAXIS.hatStammdaten(stamm);
       const p = pseudonymPruefen(textFeld(daten.pseudonym, "pseudonym"));
       if (p.fehler) throw new HttpFehler(400, p.fehler);
-      try {
-        return json({ patient: await speicher.neuerPatient({ kuerzel: k.kuerzel, pseudonym: p.pseudonym }) }, 201);
-      } catch (e) {
-        if (e instanceof SpeicherFehler && e.status === 409) throw new HttpFehler(409, `Kürzel ${k.kuerzel} gibt es schon.`);
-        throw e;
+      const verordnung = daten.verordnung !== undefined && daten.verordnung !== null ? verordnungAus(daten.verordnung) : null;
+      if (daten.pflicht === true) {
+        const fehlt = PRAXIS.pflichtfelderFehlen({ patient: stamm, verordnung: verordnung || {} });
+        if (fehlt.length) throw new HttpFehler(400, `Es fehlen noch Pflichtfelder: ${fehlt.join(", ")}.`);
       }
+      const roh = textFeld(daten.kuerzel, "kuerzel");
+      let kuerzel;
+      if (roh || !mitStamm) {
+        const k = kuerzelPruefen(roh);
+        if (k.fehler) throw new HttpFehler(400, k.fehler);
+        kuerzel = k.kuerzel;
+      }
+      for (let versuch = 0; ; versuch++) {
+        const k = kuerzel || PRAXIS.kuerzelVorschlag(stamm.vorname, stamm.nachname, (await speicher.patienten()).map((x) => x.kuerzel));
+        try {
+          const patient = await speicher.neuerPatient({ kuerzel: k, pseudonym: p.pseudonym, ...(mitStamm ? stammFuerSpeicher(stamm) : {}) });
+          if (verordnung) await speicher.neueVerordnung({ patient_id: patient.id, ...verordnung, quelle: daten.quelle === "foto" ? "foto" : "hand" });
+          return json({ patient: verordnung ? await speicher.patient(patient.id) : patient }, 201);
+        } catch (e) {
+          if (e instanceof SpeicherFehler && e.status === 409) {
+            if (!kuerzel && versuch < 3) continue; // automatisches Kürzel war eben vergeben (zwei Tabs): nächstes nehmen
+            throw new HttpFehler(409, `Kürzel ${k} gibt es schon.`);
+          }
+          throw e;
+        }
+      }
+    }
+
+    if (pfad === "/api/rezept/lesen") {
+      // v2.6 Rezept per Foto: lesen (KI), säubern, Pflichtfelder prüfen, Zuordnung vorschlagen – gespeichert wird nichts
+      const daten = await jsonLesen(request, MAX_REZEPT_JSON);
+      const typ = textFeld(daten.typ, "typ");
+      const bild = textFeld(daten.bild, "bild");
+      try { rezeptBildPruefen(bild, typ); } catch (e) { if (e instanceof RezeptFehler) throw new HttpFehler(400, e.message); throw e; }
+      if (!rezeptLesen) throw new HttpFehler(503, "Rezept-Lesen ist auf dem Server noch nicht eingerichtet (KI-Schlüssel fehlt).");
+      begrenzen(`strukturieren:${ip}`, grenzen.strukturieren); // zählt wie jeder KI-Aufruf
+      const beispiel = typeof daten.beispiel === "string" ? daten.beispiel.slice(0, 40) : ""; // nur die Demo liest das
+      let roh;
+      try { roh = await rezeptLesen({ bild, typ, beispiel }); } catch (e) { if (e instanceof RezeptFehler) throw new HttpFehler(422, e.message); throw e; }
+      return json({ ...rezeptAuswerten({ roh, patienten: await speicher.patienten(), jetzt: jetzt() }), ...(roh && roh.demo ? { demo: true } : {}) });
+    }
+
+    let treffer = pfad.match(/^\/api\/patienten\/([^/]+)(\/verordnungen|\/dokumente)?$/);
+    if (treffer) {
+      const [, pid, unter] = treffer;
+      if (!istUuid(pid)) throw new HttpFehler(400, "Ungültiger Patient.");
+      const patient = await speicher.patient(pid);
+      if (!patient) throw new HttpFehler(404, "Patient nicht gefunden.");
+      if (!unter && m === "GET") {
+        const [verordnungen, dokumente] = await Promise.all([speicher.verordnungen(pid), speicher.dokumente(pid)]);
+        return json({ patient, verordnungen, dokumente, fehlt: PRAXIS.pflichtfelderFehlen({ patient, verordnung: verordnungen[0] || null }) });
+      }
+      if (!unter && m === "PATCH") {
+        const daten = await jsonLesen(request);
+        const aenderung = {};
+        if (PRAXIS.STAMMFELDER.some((f) => f in daten)) Object.assign(aenderung, stammFuerSpeicher(stammdatenAus({ ...patient, ...daten })));
+        if ("pseudonym" in daten) {
+          const ps = pseudonymPruefen(textFeld(daten.pseudonym, "pseudonym"));
+          if (ps.fehler) throw new HttpFehler(400, ps.fehler);
+          aenderung.pseudonym = ps.pseudonym;
+        }
+        if (!Object.keys(aenderung).length) throw new HttpFehler(400, "Keine Änderung.");
+        return json({ patient: await speicher.patientAendern(pid, aenderung) });
+      }
+      if (unter === "/verordnungen") {
+        const daten = await jsonLesen(request);
+        const v = verordnungAus(daten);
+        const verordnung = await speicher.neueVerordnung({ patient_id: pid, ...v, quelle: daten.quelle === "foto" ? "foto" : "hand" });
+        return json({ verordnung, patient: await speicher.patient(pid) }, 201);
+      }
+      // POST /api/patienten/:id/dokumente – Befund, MRT-Bericht, Arztbrief als PDF oder Foto (Rohdaten im Körper)
+      const typ = (request.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
+      if (!DOKUMENT_TYPEN[typ]) throw new HttpFehler(415, "Bitte eine PDF-Datei oder ein Foto (JPEG, PNG) hochladen.");
+      laengePruefen(request, MAX_DOKUMENT_BYTES, "Die Datei ist zu groß (höchstens 10 MB).");
+      const bytes = new Uint8Array(await request.arrayBuffer());
+      if (!bytes.length) throw new HttpFehler(400, "Die Datei ist leer.");
+      if (bytes.length > MAX_DOKUMENT_BYTES) throw new HttpFehler(413, "Die Datei ist zu groß (höchstens 10 MB).");
+      const kopf = String.fromCharCode(...bytes.slice(0, 4));
+      if (!kopf.startsWith(DOKUMENT_TYPEN[typ])) throw new HttpFehler(400, "Die Datei passt nicht zu ihrem Typ.");
+      const art = DOKUMENT_ARTEN.includes(url.searchParams.get("art")) ? url.searchParams.get("art") : "befund";
+      const titel = String(url.searchParams.get("titel") || "").replace(/\s+/g, " ").trim().slice(0, 120) || "Befund";
+      const datum = PRAXIS.datumLesen(url.searchParams.get("datum") || "");
+      if (datum === null) throw new HttpFehler(400, "Datum bitte als TT.MM.JJJJ.");
+      let dateiname = "";
+      try { dateiname = decodeURIComponent(request.headers.get("X-Datei-Name") || ""); } catch { dateiname = ""; }
+      dateiname = dateiname.replace(/[\\/\u0000-\u001f]/g, "_").slice(0, 120);
+      begrenzen(`hochladen:${ip}`, grenzen.hochladen);
+      const dokument = await speicher.neuesDokument({ patient_id: pid, titel, art, datum: datum || null, dateiname, typ, groesse: bytes.length }, bytes);
+      return json({ dokument }, 201);
+    }
+
+    treffer = pfad.match(/^\/api\/verordnungen\/([^/]+)$/);
+    if (treffer) {
+      if (!istUuid(treffer[1])) throw new HttpFehler(400, "Ungültiges Rezept.");
+      if (!(await speicher.verordnungLoeschen(treffer[1]))) throw new HttpFehler(404, "Rezept nicht gefunden.");
+      return new Response(null, { status: 204 });
+    }
+
+    treffer = pfad.match(/^\/api\/dokumente\/([^/]+)$/);
+    if (treffer) {
+      const did = treffer[1];
+      if (!istUuid(did)) throw new HttpFehler(400, "Ungültiges Dokument.");
+      if (m === "DELETE") {
+        if (!(await speicher.dokumentLoeschen(did))) throw new HttpFehler(404, "Dokument nicht gefunden.");
+        return new Response(null, { status: 204 });
+      }
+      const datei = await speicher.dokumentDatei(did);
+      if (!datei || !datei.bytes) throw new HttpFehler(404, "Dokument nicht gefunden.");
+      const name = (datei.meta.dateiname || `${datei.meta.titel || "Dokument"}`).replace(/["\r\n]/g, "");
+      return new Response(datei.bytes, { status: 200, headers: { "Content-Type": datei.meta.typ, "Content-Disposition": `inline; filename*=UTF-8''${encodeURIComponent(name)}`, "Content-Length": String(datei.bytes.length) } });
     }
 
     if (pfad === "/api/notizen" && m === "GET") {

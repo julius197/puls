@@ -19,6 +19,19 @@ abgeschnitten (Chromium und Safari); jetzt 18 px Innenabstand im Textfeld selbst
 eindeutig passendem Fachbegriff (sonst „(unklar)“, jede Korrektur unter „Bitte prüfen“), und Gabi ergänzt nie Geschlecht,
 Alter oder andere Merkmale, die nicht in der Notiz stehen.
 
+**v2.6 (Branch `gabi-v2-6`, nicht live – Feedback-Call mit Philipp vom 09.12.2026):**
+- **Aufnahme-Knopf:** Nach dem Loslassen stoppt die Aufnahme immer – auch wenn das Loslassen nicht beim Knopf ankommt
+  (Freigabe-Abfrage, App-Wechsel, Mitteilungen). Ein neuer Druck beendet eine laufende Aufnahme, daneben steht ein
+  sichtbarer Not-Aus „Stopp“. Regressionstest `tests/v26-aufnahme.mjs` (alter Stand rot, neuer grün).
+- **Rezept fotografieren:** Claude liest das Rezept (Name, Geburtsdatum, Adresse, Rezeptdatum, Diagnose, ICD-10,
+  Heilmittel, Arzt); zugeordnet wird nur über Name + Geburtsdatum (+ Adresse) und nie still – bei 17 × „Michael
+  Maurer“ eine Auswahlkarte. Pflichtfelder der Anlage: Vorname, Nachname, Adresse, Geburtsdatum, Diagnose, Rezeptdatum,
+  Telefon. Fotos werden nicht gespeichert.
+- **Akte beim Patienten:** Stammdaten, Rezepte (Rezeptdatum mit 28-Tage-Hinweis), Befunde/MRT-Berichte als PDF oder Foto.
+- **Ein Berichtsformat** für alle Krankheitsbilder (Therapiebericht): Kopf mit Diagnose und Rezeptdatum aus dem Rezept,
+  feste Abschnitte, jeder Punkt mit Quellen (Sitzungen); auch bei 20–100 Sitzungen (Verlauf verdichtet).
+- **Name an einer Stelle:** `marke.js` (eine Zeile). Protokoll und Livegang-Reihenfolge: `GABI-V2-LOG.md` „v2.6“.
+
 **v2.2.0-brain (Prototyp, nur auf dem Branch `gabi-brain`, nicht live):** Gabi bekommt ein **Gedächtnis** – das
 **Brain**, ein sichtbarer, bearbeitbarer Wissensgraph der Praxis (Bereich „Brain“, `#/brain`). Praxisfragen beantwortet
 Gabi dann **nur aus dem Brain**, zeigt die Quellen als Chips, merkt sich Lücken und füllt sie im Interview („Brain
@@ -351,6 +364,12 @@ PLAYWRIGHT_MODUL=/pfad/zu/playwright/index.mjs node tests/eingabefelder.mjs [scr
 PLAYWRIGHT_MODUL=/pfad/zu/playwright/index.mjs node tests/design.mjs [screenshots/design] [http://localhost:8788]
 # v2.5 Prüfliste und Änderungsvorschlag (npm run lokal; legt eigene Test-Patienten „TV-1234“ an, nur im Arbeitsspeicher):
 PLAYWRIGHT_MODUL=/pfad/zu/playwright/index.mjs node tests/v25.mjs [http://localhost:8788] [screenshots/v25]
+# v2.6 Aufnahme-Knopf: 17 Randfälle × Chromium/WebKit × Handy/Laptop × Gespräch/Diktat (Mikrofon als Attrappe, stumm):
+PLAYWRIGHT_MODUL=/pfad/zu/playwright/index.mjs node tests/v26-aufnahme.mjs [http://localhost:8788] [screenshots/v26]
+# v2.6 Abläufe (Demo): Rezept-Foto, Zuordnung, Pflichtfelder, Akte, Befund, einheitlicher Bericht, Verlauf, Umbenennen:
+PLAYWRIGHT_MODUL=/pfad/zu/playwright/index.mjs node tests/v26-ablaeufe.mjs [http://localhost:8788] [screenshots/v26]
+# erfundene Test-Rezepte (Bilder, „Handyfotos“, Druck-PDF) für den echten Foto-Test neu erzeugen:
+PLAYWRIGHT_MODUL=/pfad/zu/playwright/index.mjs node tests/testrezepte-erzeugen.mjs [testrezepte/]
 # Einstellungen (gegen beide Server: ohne und mit Brain-Schalter):
 PLAYWRIGHT_MODUL=/pfad/zu/playwright/index.mjs node tests/einstellungen.mjs [http://localhost:8788]
 PLAYWRIGHT_MODUL=/pfad/zu/playwright/index.mjs node tests/design-leistung.mjs [http://localhost:8788] [ergebnis.json]
@@ -410,6 +429,9 @@ Prüfen: `https://gabi-api.<konto>.workers.dev/api/status` zeigt `"bereit": true
 | `ERLAUBTE_ORIGINS` | `wrangler.toml` [vars] | erlaubte Web-Adressen (CORS) |
 | `ANTHROPIC_MODELL` | `wrangler.toml` [vars] | Modell, Standard `claude-opus-5-5` |
 | `ANTHROPIC_EFFORT` | `wrangler.toml` [vars] | Denktiefe, Standard `low` (schnell) |
+| `ANTHROPIC_EFFORT_BERICHT` | `wrangler.toml` [vars] | v2.6: Denktiefe für Berichte, Standard `medium` |
+| `ANTHROPIC_EFFORT_REZEPT` | `wrangler.toml` [vars] | v2.6: Denktiefe beim Lesen von Rezept-Fotos, Standard `medium` |
+| `GABI_REZEPT_BEISPIEL` | nur lokal | v2.6: welches Demo-Rezept der lokale Server ohne Schlüssel „liest“ (sonst der Reihe nach) |
 | `GABI_ZUGANGSCODE`, `ANTHROPIC_API_KEY`, `GABI_WHISPER_CMD`, `GABI_AUDIO_ABLAGE`, `PORT` | nur lokal | lokaler Modus |
 | `GABI_BRAIN=1` | nur lokal (`npm run brain`, `npm run brain:staging`) | Brain-Prototyp AN: `config.js` meldet `brain: true` |
 | `GABI_API=<adresse>` | nur lokal (`npm run brain:staging`) | Adresse des Staging-Workers für die Vorschau |
@@ -419,6 +441,12 @@ Prüfen: `https://gabi-api.<konto>.workers.dev/api/status` zeigt `"bereit": true
 
 ## Datenschutz der Testversion
 - Nur Testdaten. Kürzel ohne Ziffer werden abgelehnt (Schutz vor Klarnamen); Beschreibung höchstens 60 Zeichen, fiktiv.
+- **v2.6 Stammdaten, Rezepte, Befunde:** Namen, Adressen, Telefonnummern, Rezepte und Befunde nur **erfunden** – echte
+  erst nach AV-Verträgen. Rezept-Fotos gehen zum Lesen an Anthropic (USA) und werden nirgends gespeichert (nur die
+  geprüften Felder nach „Speichern“). Nicht ausgelesen werden Versicherten-, Kassen-, Arzt- und Betriebsstättennummer.
+  Claude sieht im Gespräch und beim Bericht weiter nur Kürzel, Diagnose und Rezeptdatum – nie Name, Geburtsdatum,
+  Adresse oder Telefon (Tests prüfen das). Befunde liegen im privaten Supabase-Bucket `dokumente-test` (Frankfurt),
+  abrufbar nur über den Worker mit Zugangscode.
 - Datenbank in Frankfurt, Zugriff nur über den Worker (RLS an, Browser-Schlüssel haben keine Rechte).
 - Spracherkennung bei Cloudflare (Workers AI, ohne Speicherung), Strukturierung bei Anthropic (USA). Für echte Daten
   braucht es vorher AV-Verträge und eine Prüfung der Verarbeitungsorte (Baustein 2+).

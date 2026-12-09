@@ -1,10 +1,11 @@
+import MARKE from "../../marke.js";
 // Kernregeln von Gabi – EINE Quelle, im Code. Über das Brain sind sie nicht änderbar: Brain-Regeln und Persona dürfen
 // Gabi nur zusätzlich einschränken oder den Ton ergänzen, nie eine dieser Regeln schwächen.
 // `text` (einfache Sprache) zeigt die Oberfläche als geschützten Knoten „Kernregeln (im Code)“ – nur zum Lesen.
 // `beleg` ist ein Textstück, das wörtlich im Systemprompt stehen muss (CHAT_PROMPT und BRAIN_PROMPT, Zeilenumbrüche
 // zählen nicht) – ein Test prüft das. Wer eine Regel im Prompt umformuliert, muss den Beleg hier mitziehen.
 
-export const KERNREGELN = [
+const REGELN = [
   {
     id: "sprache",
     titel: "Deutsch, per Du, kurz",
@@ -55,6 +56,9 @@ export const KERNREGELN = [
   },
 ];
 
+// v2.6: der Name der Assistenz steht nur in marke.js – Texte hier nennen den Platzhalter „Gabi“
+export const KERNREGELN = REGELN.map((r) => ({ ...r, titel: MARKE.einsetzen(r.titel), text: MARKE.einsetzen(r.text) }));
+
 /** Hinweis für die Anzeige unter den Kernregeln. */
-export const KERNREGELN_HINWEIS =
-  "Diese Regeln stehen fest im Code von Gabi. Über das Brain lassen sie sich nicht ändern – eigene Regeln können Gabi nur zusätzlich einschränken oder ihren Ton prägen.";
+export const KERNREGELN_HINWEIS = MARKE.einsetzen(
+  "Diese Regeln stehen fest im Code von Gabi. Über das Brain lassen sie sich nicht ändern – eigene Regeln können Gabi nur zusätzlich einschränken oder ihren Ton prägen.");

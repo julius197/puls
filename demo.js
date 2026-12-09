@@ -14,6 +14,8 @@
   const TAG_MS = 86400000;
   // v2.5: Prüfliste und Änderungsvorschlag – dieselbe Logik wie Oberfläche und Worker (notizlogik.js)
   const NL = typeof module === "object" && module.exports ? require("./notizlogik.js") : globalThis.GabiNotizLogik;
+  const MARKE = typeof module === "object" && module.exports ? require("./marke.js") : globalThis.GabiMarke; // v2.6: Name an einer Stelle
+  const PL = typeof module === "object" && module.exports ? require("./praxislogik.js") : globalThis.GabiPraxisLogik; // v2.6: Stammdaten, Rezept, Zuordnung, Verlauf, Bericht
   const ABSCHNITTE = ["befund", "massnahmen", "verlauf", "hausaufgaben"];
   const MAX_ROHTEXT = 50000;
   const DEMO_HINWEIS = "Demo-Modus: Beispiel-Zuordnung ohne KI – bitte prüfen";
@@ -95,6 +97,78 @@
       },
     },
   ];
+
+  // v2.6: erfundene Patienten MIT Stammdaten (Pflichtfelder) – drei heißen „Michael Maurer“, zwei davon haben sogar dasselbe
+  // Geburtsdatum: So wird beim Rezept-Foto sichtbar, dass nur Name + Geburtsdatum (+ Adresse) zuordnen und nie still.
+  // Straßen und Telefonnummern sind erfunden (Telefon mit 0 nach der Vorwahl gibt es nicht).
+  const PATIENTEN_V26 = [
+    { id: "7e3c1a52-0004-4000-8000-000000000004", kuerzel: "TP-04", pseudonym: "", vorname: "Michael", nachname: "Maurer", geburtsdatum: "1961-04-03", strasse: "Musterweg 12", plz: "90402", ort: "Nürnberg", telefon: "0911 000 0104" },
+    { id: "7e3c1a52-0005-4000-8000-000000000005", kuerzel: "TP-05", pseudonym: "", vorname: "Michael", nachname: "Maurer", geburtsdatum: "1985-09-17", strasse: "Beispielstraße 88", plz: "90429", ort: "Nürnberg", telefon: "0911 000 0105" },
+    { id: "7e3c1a52-0006-4000-8000-000000000006", kuerzel: "TP-06", pseudonym: "", vorname: "Michael", nachname: "Maurer", geburtsdatum: "1961-04-03", strasse: "Testgasse 5", plz: "90461", ort: "Nürnberg", telefon: "0911 000 0106" },
+  ];
+  const ARZT = "Dr. med. Erika Beispiel (erfunden)";
+  const VERORDNUNGEN_V26 = [
+    { id: "7e3c1a52-0401-4000-8000-00000000a401", kuerzel: "TP-04", tageZurueck: 62, diagnose: "Bandscheibenvorfall L4/L5 mit Ausstrahlung links", icd10: ["M51.2"], diagnosegruppe: "WS", leitsymptomatik: "b", heilmittel: "MT", anzahl: 10, frequenz: "2x wöchentlich", arzt: ARZT, dringlich: false, hausbesuch: false, therapiebericht: false },
+    { id: "7e3c1a52-0402-4000-8000-00000000a402", kuerzel: "TP-04", tageZurueck: 24, diagnose: "Bandscheibenvorfall L4/L5", icd10: ["M51.2"], diagnosegruppe: "WS", leitsymptomatik: "b", heilmittel: "KG, KG-Gerät", anzahl: 10, frequenz: "2x wöchentlich", arzt: ARZT, dringlich: false, hausbesuch: false, therapiebericht: true },
+    { id: "7e3c1a52-0501-4000-8000-00000000a501", kuerzel: "TP-05", tageZurueck: 13, diagnose: "Gonarthrose rechts", icd10: ["M17.1"], diagnosegruppe: "EX", leitsymptomatik: "a", heilmittel: "KG", anzahl: 6, frequenz: "1-2x wöchentlich", arzt: ARZT, dringlich: false, hausbesuch: false, therapiebericht: false },
+    { id: "7e3c1a52-0601-4000-8000-00000000a601", kuerzel: "TP-06", tageZurueck: 5, diagnose: "Impingement-Syndrom Schulter rechts", icd10: ["M75.4"], diagnosegruppe: "EX", leitsymptomatik: "a", heilmittel: "MT", anzahl: 6, frequenz: "2x wöchentlich", arzt: ARZT, dringlich: false, hausbesuch: false, therapiebericht: false },
+  ];
+  /** 24 Sitzungen LWS für TP-04 (Erstbefund vor gut 8 Wochen) – zeigt Verlauf und Verdichtung im Bericht. */
+  function verlaufTP04() {
+    const anzahl = 24;
+    return Array.from({ length: anzahl }, (_, i) => {
+      const nr = i + 1;
+      const nrs = Math.max(2, 7 - Math.floor(i / 4));
+      const fba = Math.max(10, 40 - Math.round(i * 1.3));
+      const befund = nr === 1
+        ? ["Diagnose laut Verordnung: Bandscheibenvorfall L4/L5", "Erstbefund", `Pat.: Schmerz LWS mit Ausstrahlung ins linke Bein, NRS ${nrs}`, `FBA ${fba} cm`, "Lasègue links positiv bei 45°"]
+        : [`Pat.: Schmerz LWS NRS ${nrs}`, ...(nr % 3 === 0 ? [`FBA ${fba} cm`] : []), ...(nr === 22 ? ["Lasègue links negativ bei 70° (unklar)"] : [])];
+      const massnahmen = nr <= 8 ? ["Manuelle Therapie LWS, 20 min", "Entlastungslagerung"]
+        : nr <= 16 ? ["KG mit Rumpfstabilisation, 25 min", ...(nr % 2 ? ["Mobilisation ISG links"] : [])]
+          : ["KG am Gerät, 30 min", "Rumpfkräftigung"];
+      const verlauf = nr === 12 ? ["Ausstrahlung ins Bein nicht mehr vorhanden"] : nr === 20 ? ["Pat.: wieder 30 min Gehen ohne Schmerz"] : nr === 24 ? ["Pat.: Büroarbeit ganztags möglich"] : [];
+      const hausaufgaben = nr <= 8 ? ["Beckenkippen 3 × 10 Wdh., täglich"] : nr <= 16 ? ["Vierfüßlerstand 3 × 10 Wdh., täglich"] : ["Unterarmstütz 3 × 30 s, täglich"];
+      const unklar = nr === 22 ? ["Lasègue: „bei 70 oder 80 Grad“ unklar"] : [];
+      const roh = [`LWS, ${nr === 1 ? "Erstbefund" : `${nr}. Behandlung`}.`, ...befund, ...massnahmen, ...verlauf, `Zu Hause: ${hausaufgaben.join(", ")}.`].join(" ");
+      return { id: `7e3c1a52-04${String(nr).padStart(2, "0")}-4000-8000-0000000004${String(nr).padStart(2, "0")}`, kuerzel: "TP-04", tageZurueck: 58 - Math.round(i * 2.45), uhrzeit: nr % 2 ? "09:00" : "17:30", rohtext: roh, strukturiert: { befund, massnahmen, verlauf, hausaufgaben, unklar } };
+    });
+  }
+  const NOTIZEN_V26 = [
+    ...verlaufTP04(),
+    {
+      id: "7e3c1a52-0501-4000-8000-000000000501", kuerzel: "TP-05", tageZurueck: 8, uhrzeit: "11:00",
+      rohtext: "Knie rechts, Erstbefund. Gonarthrose laut Rezept. Schmerz beim Treppensteigen NRS fünf, Flexion 100 Grad. Krankengymnastik zwanzig Minuten. Zu Hause Quadrizeps anspannen dreimal zehn.",
+      strukturiert: { befund: ["Erstbefund", "Pat.: Schmerz beim Treppensteigen NRS 5", "Flexion Knie rechts 100°"], massnahmen: ["KG, 20 min"], verlauf: [], hausaufgaben: ["Quadrizeps anspannen 3 × 10 Wdh."], unklar: [] },
+    },
+    {
+      id: "7e3c1a52-0502-4000-8000-000000000502", kuerzel: "TP-05", tageZurueck: 3, uhrzeit: "11:30",
+      rohtext: "Knie rechts, zweite Behandlung. Flexion 110 Grad, Treppensteigen NRS drei. Krankengymnastik am Gerät. Hausaufgaben weiter.",
+      strukturiert: { befund: ["Flexion Knie rechts 110°", "Pat.: Treppensteigen NRS 3"], massnahmen: ["KG am Gerät, 20 min"], verlauf: [], hausaufgaben: ["Quadrizeps anspannen 3 × 10 Wdh. (weiter)"], unklar: [] },
+    },
+  ];
+
+  /**
+   * v2.6 Beispiel-Rezepte für den Demo-Modus (und den lokalen Server ohne KI-Schlüssel): so, wie die KI ein Foto ausliest.
+   * Alle erfunden. Sie decken die Zuordnungsfälle ab: eindeutig, mehrdeutig (gleicher Name + Geburtsdatum, Adresse
+   * unleserlich), neu (mit fehlendem Rezeptdatum) und Geburtsdatum unleserlich. tage = Rezeptdatum vor so vielen Tagen.
+   */
+  const REZEPT_BEISPIELE = [
+    { id: "eindeutig", titel: "Michael Maurer, geb. 17.09.1985", text: "eindeutig zuzuordnen",
+      roh: { lesbar: true, vorname: "Michael", nachname: "Maurer", geburtsdatum: "1985-09-17", strasse: "Beispielstraße 88", plz: "90429", ort: "Nürnberg", tage: 2, diagnose: "Gonarthrose rechts", icd10: ["M17.1"], diagnosegruppe: "EX", leitsymptomatik: "a", heilmittel: "KG", anzahl: 6, frequenz: "1-2x wöchentlich", arzt: ARZT, dringlich: false, hausbesuch: false, therapiebericht: true, unsicher: [] } },
+    { id: "mehrdeutig", titel: "Michael Maurer, geb. 03.04.1961", text: "zwei mit gleichem Namen und Geburtsdatum",
+      roh: { lesbar: true, vorname: "Michael", nachname: "Maurer", geburtsdatum: "1961-04-03", strasse: null, plz: null, ort: null, tage: 4, diagnose: "Bandscheibenvorfall L4/L5", icd10: ["M51.2"], diagnosegruppe: "WS", leitsymptomatik: "b", heilmittel: "KG", anzahl: 6, frequenz: "2x wöchentlich", arzt: ARZT, dringlich: false, hausbesuch: false, therapiebericht: false, unsicher: ["strasse", "plz", "ort"] } },
+    { id: "neu", titel: "Erika Musterfrau, geb. 12.06.1978", text: "neue Patientin, Rezeptdatum unleserlich",
+      roh: { lesbar: true, vorname: "Erika", nachname: "Musterfrau", geburtsdatum: "1978-06-12", strasse: "Lindenweg 3", plz: "90491", ort: "Nürnberg", tage: null, diagnose: "LWS-Syndrom", icd10: ["M54.5"], diagnosegruppe: "WS", leitsymptomatik: "a", heilmittel: "KG", anzahl: 6, frequenz: "2x wöchentlich", arzt: ARZT, dringlich: false, hausbesuch: false, therapiebericht: false, unsicher: ["rezeptdatum"] } },
+    { id: "ohne-geburtsdatum", titel: "Michael Maurer, Geburtsdatum unleserlich", text: "ohne Geburtsdatum keine Zuordnung",
+      roh: { lesbar: true, vorname: "Michael", nachname: "Maurer", geburtsdatum: null, strasse: null, plz: null, ort: null, tage: 1, diagnose: "Impingement-Syndrom Schulter rechts", icd10: ["M75.4"], diagnosegruppe: "EX", leitsymptomatik: "a", heilmittel: "MT", anzahl: 6, frequenz: "2x wöchentlich", arzt: ARZT, dringlich: false, hausbesuch: false, therapiebericht: false, unsicher: ["geburtsdatum", "strasse", "plz", "ort"] } },
+  ];
+  /** Beispiel-Rezept wie von der KI gelesen (Rezeptdatum relativ zu heute). Ohne passende id: der Reihe nach. */
+  let beispielZaehler = 0;
+  function rezeptBeispiel(id, jetzt = Date.now()) {
+    const b = REZEPT_BEISPIELE.find((x) => x.id === id) || REZEPT_BEISPIELE[beispielZaehler++ % REZEPT_BEISPIELE.length];
+    const { tage, ...roh } = b.roh;
+    return { ...kopie(roh), rezeptdatum: tage === null ? null : PL.heuteIso(jetzt - tage * TAG_MS), demo: true, beispiel: b.id };
+  }
 
   // Beispieldiktate für die Fake-Spracherkennung (der Reihe nach) – mit einer Notiz, wie die KI sie schreiben soll
   const DIKTATE = [
@@ -294,7 +368,7 @@
   const ALLE = [...ABSCHNITTE, "unklar"];
   const TITEL = { befund: "Befund", massnahmen: "Maßnahmen", verlauf: "Verlauf", hausaufgaben: "Hausaufgaben", unklar: "Unklar" };
 
-  const WERKZEUG_NAMEN = ["patienten_auflisten", "notizen_suchen", "notiz_lesen", "heute_ueberblick", "notiz_entwurf_erstellen", "notiz_aenderung_vorschlagen", "bericht_erstellen"];
+  const WERKZEUG_NAMEN = ["patienten_auflisten", "notizen_suchen", "notiz_lesen", "heute_ueberblick", "notiz_entwurf_erstellen", "notiz_aenderung_vorschlagen", "bericht_erstellen", "patient_verlauf"];
   const STATUS = {
     patienten_auflisten: "Schaue in die Patientenliste …",
     notizen_suchen: "Durchsuche die Notizen …",
@@ -302,6 +376,7 @@
     heute_ueberblick: "Schaue, was heute anliegt …",
     notiz_entwurf_erstellen: "Strukturiere das Diktat …",
     bericht_erstellen: "Schreibe den Bericht …",
+    patient_verlauf: "Lese den Verlauf …",
     notiz_aenderung_vorschlagen: "Bereite die Änderung vor …",
   };
 
@@ -310,53 +385,17 @@
     const n = anzahlUnklar;
     return `Hier ist dein Entwurf für **${kuerzel}**. Prüf ihn kurz – gespeichert wird erst, wenn du auf „Speichern“ tippst.${n ? ` ${n === 1 ? "Schau dir bitte den Punkt unter „Bitte prüfen“ an." : `Schau dir bitte die ${n} Punkte unter „Bitte prüfen“ an.`}` : ""}`;
   }
-  function berichtText(art, kuerzel, anzahl) {
-    return `${art === "verlauf" ? "Hier ist der Verlaufsbericht" : "Hier ist die Zusammenfassung"} für **${kuerzel}** aus ${anzahl === 1 ? "einer Notiz" : `${anzahl} Notizen`}. Du kannst ${art === "verlauf" ? "ihn" : "sie"} als PDF speichern.`;
+  function berichtText(kuerzel, anzahl, fehlt = []) {
+    // v2.6: ein Berichtsformat für alle Krankheitsbilder (vorher Verlaufsbericht oder Zusammenfassung)
+    const hinweis = fehlt.length ? ` Im Kopf fehlt noch: ${fehlt.join(" und ")} – bitte das Rezept in der Akte ergänzen.` : "";
+    return `Hier ist der Therapiebericht für **${kuerzel}** aus ${anzahl === 1 ? "einer Sitzung" : `${anzahl} Sitzungen`}. Du kannst ihn als PDF speichern.${hinweis}`;
   }
 
-  /** Bericht aus den Notizen ohne KI – in derselben Form, wie die Bericht-KI antwortet (Notizen alt → neu). */
-  function demoBerichtInhalt({ notizen, art }) {
-    const s = notizen.map((n) => normalisieren(n.strukturiert));
-    const neueste = s[s.length - 1] || normalisieren({});
-    const zusammenfassung = punkte([...neueste.verlauf.slice(0, 2), ...neueste.befund.slice(0, 2), ...neueste.massnahmen.slice(0, 1)]).slice(0, 5);
-    const verlauf = art === "verlauf"
-      ? s.map((x, i) => ({ nr: i + 1, punkte: punkte([x.befund[0], x.massnahmen[0], x.verlauf[0]].filter(Boolean)).slice(0, 3) })).filter((v) => v.punkte.length)
-      : [];
-    const mitAufgaben = [...s].reverse().find((x) => x.hausaufgaben.length);
-    return { zusammenfassung, verlauf, hausaufgaben: mitAufgaben ? mitAufgaben.hausaufgaben : [], offen: punkte(s.flatMap((x) => x.unklar)).slice(0, 6) };
-  }
-
-  /** Wie berichtBauen im Worker: Daten kommen aus den Notizen, ungültige Nummern fallen weg. */
-  function berichtBauen({ patient, notizen, art, inhalt, erstellt }) {
-    const d = inhalt && typeof inhalt === "object" ? inhalt : {};
-    const verlauf = [];
-    if (art === "verlauf" && Array.isArray(d.verlauf)) {
-      const gesehen = new Set();
-      for (const v of d.verlauf) {
-        const nr = v && Number.isInteger(v.nr) ? v.nr : NaN;
-        if (!(nr >= 1 && nr <= notizen.length) || gesehen.has(nr)) continue;
-        const liste = punkte(v.punkte).slice(0, 6);
-        if (!liste.length) continue;
-        gesehen.add(nr);
-        verlauf.push({ nr, notiz_id: notizen[nr - 1].id, datum: notizen[nr - 1].erstellt_am, punkte: liste });
-      }
-      verlauf.sort((a, b) => a.nr - b.nr);
-    }
-    return {
-      art,
-      titel: art === "verlauf" ? "Verlaufsbericht" : "Zusammenfassung",
-      kuerzel: patient.kuerzel,
-      pseudonym: patient.pseudonym || "",
-      erstellt_am: new Date(erstellt).toISOString(),
-      von: notizen[0].erstellt_am,
-      bis: notizen[notizen.length - 1].erstellt_am,
-      anzahl: notizen.length,
-      zusammenfassung: punkte(d.zusammenfassung).slice(0, 8),
-      verlauf: verlauf.map(({ nr, ...rest }) => rest),
-      hausaufgaben: punkte(d.hausaufgaben).slice(0, 10),
-      offen: punkte(d.offen).slice(0, 10),
-    };
-  }
+  const offenePunkte = (st) => NL.offenePunkte(normalisieren(st));
+  /** Bericht aus den Notizen ohne KI – in derselben Form, wie die Bericht-KI antwortet (praxislogik.js, alt → neu). */
+  function demoBerichtInhalt({ notizen }) { return PL.demoBerichtInhalt({ notizen: notizen.map((n) => ({ ...n, strukturiert: normalisieren(n.strukturiert) })), offenePunkte }); }
+  /** Wie im Worker: einheitlicher Bericht, Daten und Quellen aus den Notizen, ungültige Nummern fallen weg. */
+  function berichtBauen(args) { return PL.berichtBauen(args); }
 
   class WerkzeugFehler extends Error {}
 
@@ -393,7 +432,7 @@
     const AUS = {
       async patienten_auflisten() {
         const alle = (await api.anfrage("/api/patienten")).patienten;
-        return { anzahl: alle.length, patienten: alle.map((p) => ({ kuerzel: p.kuerzel, beschreibung: p.pseudonym || "", notizen: p.anzahl || 0 })) };
+        return { anzahl: alle.length, patienten: alle.map((p) => ({ kuerzel: p.kuerzel, beschreibung: p.pseudonym || "", notizen: p.anzahl || 0, ...(p.verordnung ? { diagnose: p.verordnung.diagnose || "", rezeptdatum: p.verordnung.rezeptdatum || "" } : {}) })) };
       },
       async notizen_suchen(e, k) {
         const anzahl = Number.isInteger(e.anzahl) ? Math.min(10, Math.max(1, e.anzahl)) : 5;
@@ -461,13 +500,31 @@
       },
       async bericht_erstellen(e, k) {
         const patient = await patientSuchen(e.kuerzel);
-        const art = e.art === "zusammenfassung" ? "zusammenfassung" : "verlauf";
-        const liste = (await alleNotizen(patient.id)).slice(0, 30).reverse();
+        const liste = (await alleNotizen(patient.id)).slice(0, 200).reverse();
         if (!liste.length) throw new WerkzeugFehler(`Für ${patient.kuerzel} ist noch keine Notiz gespeichert.`);
-        const bericht = berichtBauen({ patient, notizen: liste, art, inhalt: demoBerichtInhalt({ notizen: liste, art }), erstellt: jetzt() });
+        const verordnung = patient.verordnung ? ((await api.anfrage(`/api/patienten/${encodeURIComponent(patient.id)}`)).verordnungen || [])[0] || null : null;
+        const verdichtung = PL.verlaufVerdichten(liste, { offenePunkte });
+        const bericht = berichtBauen({ patient, verordnung, notizen: liste, inhalt: demoBerichtInhalt({ notizen: liste }), erstellt: jetzt(), verdichtung });
         if (k.senden) k.senden({ t: "bericht", bericht });
         const tagText = (z) => anzeigeZeit(z).split(",").slice(0, 2).join(",");
-        return { angezeigt: true, art, kuerzel: patient.kuerzel, notizen: liste.length, zeitraum: `${tagText(bericht.von)} bis ${tagText(bericht.bis)}`, zusammenfassung: bericht.zusammenfassung };
+        return { angezeigt: true, kuerzel: patient.kuerzel, sitzungen: liste.length, zeitraum: `${tagText(bericht.von)} bis ${tagText(bericht.bis)}`, aktueller_stand: bericht.zusammenfassung, ...(bericht.fehlt.length ? { fehlt: bericht.fehlt } : {}) };
+      },
+      async patient_verlauf(e, k) {
+        const patient = await patientSuchen(e.kuerzel);
+        const liste = (await alleNotizen(patient.id)).slice(0, 200).reverse();
+        if (!liste.length) throw new WerkzeugFehler(`Für ${patient.kuerzel} ist noch keine Notiz gespeichert.`);
+        const v = PL.verlaufVerdichten(liste, { budget: 14000, vollErste: 1, vollLetzte: 4, offenePunkte });
+        const voll = v.sitzungen.filter((x) => x.art === "voll").map((x) => liste[x.nr - 1]);
+        if (k.senden) k.senden({ t: "quellen", notizen: voll.slice(-5).map(quelle) });
+        const rezept = patient.verordnung;
+        return {
+          kuerzel: patient.kuerzel,
+          sitzungen: liste.length,
+          ...(rezept ? { rezept: { diagnose: rezept.diagnose || "", rezeptdatum: rezept.rezeptdatum || "" } } : { rezept: "keins gespeichert" }),
+          hinweis: `Sitzung 1 ist die älteste. ${v.voll} vollständig, ${v.kern} als Kernzeile${v.nurDatum ? `, ${v.nurDatum} nur mit Datum` : ""}. ids[nr-1] ist die id für notiz_lesen.`,
+          verlauf: v.text,
+          ids: liste.map((n) => n.id),
+        };
       },
     };
 
@@ -561,7 +618,9 @@
     const aenderung = aenderungErkennen(text, kuerzel);
     if (aenderung) return aenderung;
     if (kuerzel && t.length > 40 && hat(/notiz für|diktat|dokumentier|schreib.*notiz|neue notiz|behandlung (heute|eben)/)) return { art: "entwurf", kuerzel };
-    if (hat(/bericht|zusammenfass|verlauf (von|für)|fasse? .*zusammen/)) return { art: "bericht", kuerzel, berichtArt: hat(/zusammenfass|fasse? .*zusammen/) ? "zusammenfassung" : "verlauf" };
+    if (hat(/bericht|zusammenfass|verlauf (von|für)|fasse? .*zusammen/)) return { art: "bericht", kuerzel };
+    // v2.6: Fragen zur Historie über viele Termine
+    if (kuerzel && hat(/entwickel|seit (beginn|anfang|start)|erstbefund|historie|veränder|veraender|im verlauf|über die (zeit|wochen|termine)|alle (sitzungen|termine)|wie war (es|das) (am anfang|zu beginn)/)) return { art: "verlauf", kuerzel };
     if (hat(/\bheute\b|steht an|tagesüberblick|überblick|termin/)) return { art: "heute" };
     if (kuerzel && hat(/hausaufgabe|heimübung|zu ?hause/)) return { art: "hausaufgaben", kuerzel };
     if (kuerzel && hat(/wollte|anliegen|beschwerde|gesagt|berichtet|erzählt|wie geht/)) return { art: "anliegen", kuerzel };
@@ -636,8 +695,8 @@
 
   const ANTWORT = {
     rat: "Das entscheidest du als Therapeutin oder Therapeut – Diagnosen und Empfehlungen gebe ich nicht. Ich kann dir aber zeigen, was in den Notizen steht, zum Beispiel mit „Letzte Notiz von TP-01“.",
-    hallo: "Hallo! Ich bin Gabi. Ich bereite Behandlungsnotizen vor, suche in deinen Notizen, schreibe Berichte und beantworte Fragen zur Praxis. Womit fangen wir an?",
-    hilfe: "Ich bin Gabi, die Assistenz für PhysioWorks. Ich kann:\n- eine Behandlung aus deinem Diktat als Notiz vorbereiten\n- Notizen durchsuchen, z. B. „Was wollte TP-01?“\n- Verlaufsberichte und Zusammenfassungen als PDF erstellen\n- Fragen zur Praxis beantworten, z. B. „Wo sind die Standorte?“",
+    hallo: `Hallo! Ich bin ${MARKE.NAME}. Ich bereite Behandlungsnotizen vor, suche in deinen Notizen, schreibe Berichte und beantworte Fragen zur Praxis. Womit fangen wir an?`,
+    hilfe: `Ich bin ${MARKE.NAME}, die Assistenz für PhysioWorks. Ich kann:\n- eine Behandlung aus deinem Diktat als Notiz vorbereiten\n- Notizen durchsuchen, z. B. „Was wollte TP-01?“\n- den Therapiebericht als PDF erstellen – ein Format für alle Krankheitsbilder, aus allen Sitzungen\n- ein Rezept per Foto auslesen und dem richtigen Patienten zuordnen (du bestätigst)\n- Fragen zur Praxis beantworten, z. B. „Wo sind die Standorte?“`,
     danke: "Gern! Sag Bescheid, wenn du noch etwas brauchst.",
     tschuess: "Bis bald!",
     befinden: "Danke der Nachfrage – mir geht's gut. Womit kann ich dir helfen?",
@@ -846,8 +905,23 @@
 
     if (a.art === "bericht") {
       if (!a.kuerzel) return sag(`Für welchen Test-Patienten soll ich den Bericht schreiben? Vorhanden: ${kuerzelListe.map((x) => `**${x}**`).join(", ")}.`);
-      const r = await nutze("bericht_erstellen", { kuerzel: a.kuerzel, art: a.berichtArt });
-      return sag(r.fehler ? r.meldung : berichtText(a.berichtArt, a.kuerzel, r.ergebnis.notizen));
+      const r = await nutze("bericht_erstellen", { kuerzel: a.kuerzel });
+      return sag(r.fehler ? r.meldung : berichtText(a.kuerzel, r.ergebnis.sitzungen, r.ergebnis.fehlt || []));
+    }
+
+    if (a.art === "verlauf") {
+      // v2.6: Historie aus allen Sitzungen – mit Sitzung und Datum als Quelle (ohne KI nur Erstbefund, Messwerte, zuletzt)
+      const r = await nutze("patient_verlauf", { kuerzel: a.kuerzel });
+      if (r.fehler) return sag(r.meldung);
+      const e = r.ergebnis;
+      const bloecke = [...e.verlauf.matchAll(/<sitzung nr="(\d+)" datum="([^"]+)"(?: nur-datum="ja"\/>|>([\s\S]*?)<\/sitzung>)/g)].map((m) => ({ nr: Number(m[1]), datum: m[2].slice(0, 6), text: (m[3] || "").trim() }));
+      const zeile = (b) => (b.text.match(/Befund: ([^\n]+)/) || [, b.text.split("\n")[0]])[1].split("; ").filter((x) => /\d/.test(x)).slice(0, 2).join("; ");
+      const erste = bloecke[0];
+      const letzte = bloecke[bloecke.length - 1];
+      const mitte = bloecke.slice(1, -1).filter((b) => /\d/.test(b.text)).filter((_, i, l) => i % Math.max(1, Math.ceil(l.length / 3)) === 0).slice(0, 3);
+      const punkte = [`Erstbefund (Sitzung ${erste.nr} am ${erste.datum}): ${zeile(erste) || "siehe Notiz"}`, ...mitte.map((b) => `Sitzung ${b.nr} am ${b.datum}: ${b.text.replace(/<[^>]*>/g, "").split("; ").filter((x) => /\d/.test(x)).slice(0, 2).join("; ")}`), ...(letzte !== erste ? [`Zuletzt (Sitzung ${letzte.nr} am ${letzte.datum}): ${zeile(letzte) || "siehe Notiz"}`] : [])];
+      const rezept = typeof e.rezept === "object" ? ` Aktuelles Rezept: ${e.rezept.diagnose}${e.rezept.rezeptdatum ? ` vom ${PL.datumDeutsch(e.rezept.rezeptdatum)}` : ""}.` : "";
+      return sag(`Ich habe alle **${e.sitzungen} Sitzungen** von **${a.kuerzel}** gelesen.${rezept}\n${liste(punkte)}\n\n${VORBEREITET}`);
     }
 
     if (a.art === "entwurf") {
@@ -895,31 +969,54 @@
   // ------------------------------------------------------------------
   // Ablage (Browser: localStorage, Tests: Arbeitsspeicher)
   // ------------------------------------------------------------------
+  const STAMM_LEER = { vorname: "", nachname: "", geburtsdatum: null, strasse: "", plz: "", ort: "", telefon: "" };
   function startDaten(jetzt = Date.now()) {
-    const nachKuerzel = Object.fromEntries(PATIENTEN.map((p) => [p.kuerzel, p]));
-    return {
-      version: 1,
-      diktat: 0,
-      frage: 0,
-      patienten: PATIENTEN.map((p) => ({ ...p, erstellt_am: datumVor(30, "08:00", jetzt) })),
-      notizen: NOTIZEN.map((n) => {
-        const p = nachKuerzel[n.kuerzel];
-        const strukturiert = normalisieren(n.strukturiert);
-        return { id: n.id, patient_id: p.id, rohtext: n.rohtext, strukturiert, suchtext: suchtext(p, n.rohtext, strukturiert), erstellt_am: datumVor(n.tageZurueck, n.uhrzeit, jetzt), geaendert_am: null };
-      }),
-    };
+    const d = { version: 2, diktat: 0, frage: 0, patienten: [], notizen: [], verordnungen: [], dokumente: [] };
+    v26Ergaenzen(d, jetzt, { mitAlten: true });
+    return d;
+  }
+  /** v2.6: Daten der Demo von Version 1 auf 2 heben – alles Bisherige bleibt, dazu Stammdaten, Rezepte und TP-04 … TP-06. */
+  function v26Ergaenzen(d, jetzt = Date.now(), { mitAlten = false } = {}) {
+    const alle = [...(mitAlten ? PATIENTEN.map((p) => ({ ...p, ...STAMM_LEER })) : []), ...PATIENTEN_V26];
+    for (const p of alle) if (!d.patienten.some((x) => x.id === p.id || x.kuerzel === p.kuerzel)) d.patienten.push({ ...STAMM_LEER, ...p, erstellt_am: datumVor(mitAlten && PATIENTEN.includes(p) ? 30 : 64, "08:00", jetzt) });
+    for (const p of d.patienten) for (const [k, v] of Object.entries(STAMM_LEER)) if (!(k in p)) p[k] = v;
+    const nachKuerzel = Object.fromEntries(d.patienten.map((p) => [p.kuerzel, p]));
+    for (const n of [...(mitAlten ? NOTIZEN : []), ...NOTIZEN_V26]) {
+      const p = nachKuerzel[n.kuerzel];
+      if (!p || d.notizen.some((x) => x.id === n.id)) continue;
+      const strukturiert = normalisieren(n.strukturiert);
+      d.notizen.push({ id: n.id, patient_id: p.id, rohtext: n.rohtext, strukturiert, suchtext: suchtext(p, n.rohtext, strukturiert), erstellt_am: datumVor(n.tageZurueck, n.uhrzeit, jetzt), geaendert_am: null });
+    }
+    d.verordnungen = d.verordnungen || [];
+    for (const v of VERORDNUNGEN_V26) {
+      const p = nachKuerzel[v.kuerzel];
+      if (!p || d.verordnungen.some((x) => x.id === v.id)) continue;
+      const { kuerzel, tageZurueck, ...rest } = v;
+      d.verordnungen.push({ ...rest, patient_id: p.id, rezeptdatum: PL.heuteIso(jetzt - tageZurueck * TAG_MS), quelle: "hand", erstellt_am: datumVor(tageZurueck, "08:00", jetzt) });
+    }
+    d.dokumente = d.dokumente || [];
+    d.version = 2;
+    return d;
   }
 
   function browserAblage(schluessel = "gabi.demo.v1") {
     let fluechtig = null; // falls localStorage gesperrt ist (privates Fenster)
     return {
       lesen() {
-        try { const d = JSON.parse(localStorage.getItem(schluessel) || "null"); if (d && d.version === 1) return d; } catch { /* gesperrt */ }
+        try { const d = JSON.parse(localStorage.getItem(schluessel) || "null"); if (d && (d.version === 1 || d.version === 2)) return d; } catch { /* gesperrt */ }
         return fluechtig;
       },
       schreiben(d) { fluechtig = d; try { localStorage.setItem(schluessel, JSON.stringify(d)); } catch { /* gesperrt */ } },
       loeschen() { fluechtig = null; try { localStorage.removeItem(schluessel); } catch { /* gesperrt */ } },
     };
+  }
+
+  /** Neuestes Rezeptdatum zuerst, ohne Datum zuletzt; bei Gleichstand das zuletzt erfasste (wie im Worker). */
+  function rezeptReihenfolge(a, b) {
+    const x = a.rezeptdatum || "";
+    const y = b.rezeptdatum || "";
+    if (x !== y) return !x ? 1 : !y ? -1 : y.localeCompare(x);
+    return String(b.erstellt_am || "").localeCompare(String(a.erstellt_am || ""));
   }
 
   function speicherAblage() {
@@ -939,8 +1036,15 @@
     const daten = () => {
       let d = ablage.lesen();
       if (!d) { d = startDaten(jetzt()); ablage.schreiben(d); }
+      else if (d.version !== 2) { d = v26Ergaenzen(d, jetzt()); ablage.schreiben(d); } // v2.6: alte Demo-Daten behalten, Neues ergänzen
       return d;
     };
+    const dateien = new Map(); // v2.6 Befunde der Demo: nur bis zum Neuladen (Dokument-ID → Blob)
+    const aktuellesRezept = (d, pid) => {
+      const v = (d.verordnungen || []).filter((x) => x.patient_id === pid).sort(rezeptReihenfolge)[0];
+      return v ? { id: v.id, rezeptdatum: v.rezeptdatum, diagnose: v.diagnose, icd10: v.icd10 } : null;
+    };
+    const patientAus = (d, x) => ({ ...x, anzahl: d.notizen.filter((n) => n.patient_id === x.id).length, verordnung: aktuellesRezept(d, x.id) });
     const merken = (d) => ablage.schreiben(d);
     const mitPatient = (d, n) => {
       const p = d.patienten.find((x) => x.id === n.patient_id) || {};
@@ -950,7 +1054,7 @@
     const ohneRohtext = (n) => { const { rohtext: _r, ...rest } = n; return rest; };
     const neuesteZuerst = (a, b) => (a.erstellt_am < b.erstellt_am ? 1 : a.erstellt_am > b.erstellt_am ? -1 : 0);
 
-    async function anfrage(pfad, { methode = "GET", body, text } = {}) {
+    async function anfrage(pfad, { methode = "GET", body, text, datei, dateiName = "" } = {}) {
       const url = new URL(pfad, "https://demo.invalid");
       const p = url.pathname.replace(/\/+$/, "");
       const d = daten();
@@ -986,21 +1090,103 @@
       }
 
       if (p === "/api/patienten" && methode === "GET") {
-        const patienten = d.patienten.map((x) => ({ ...x, anzahl: d.notizen.filter((n) => n.patient_id === x.id).length }));
+        const patienten = d.patienten.map((x) => patientAus(d, x));
         patienten.sort((a, b) => a.kuerzel.localeCompare(b.kuerzel));
         return { patienten: kopie(patienten) };
       }
 
       if (p === "/api/patienten" && methode === "POST") {
-        const k = kuerzelPruefen(body && body.kuerzel);
-        if (k.fehler) throw new DemoFehler(400, k.fehler);
-        const pseudonym = glatt(body && body.pseudonym);
+        // v2.6 wie im Worker: mit Stammdaten (Kürzel dann automatisch), pflicht = alle Pflichtfelder, verordnung gleich mit
+        const b = body || {};
+        const st = PL.stammdatenPruefen(b, { jetzt: jetzt() });
+        if (st.fehler.length) throw new DemoFehler(400, st.fehler[0].text);
+        const mitStamm = PL.hatStammdaten(st.werte);
+        const pseudonym = glatt(b.pseudonym);
         if (pseudonym.length > 60) throw new DemoFehler(400, "Beschreibung höchstens 60 Zeichen.");
-        if (d.patienten.some((x) => x.kuerzel === k.kuerzel)) throw new DemoFehler(409, `Kürzel ${k.kuerzel} gibt es schon.`);
-        const neu = { id: uuid(), kuerzel: k.kuerzel, pseudonym, erstellt_am: new Date(jetzt()).toISOString() };
+        const v = b.verordnung ? PL.verordnungPruefen(b.verordnung, { jetzt: jetzt() }) : null;
+        if (v && v.fehler.length) throw new DemoFehler(400, v.fehler.map((f) => f.text).join(" "));
+        if (b.pflicht === true) {
+          const fehlt = PL.pflichtfelderFehlen({ patient: st.werte, verordnung: v ? v.verordnung : {} });
+          if (fehlt.length) throw new DemoFehler(400, `Es fehlen noch Pflichtfelder: ${fehlt.join(", ")}.`);
+        }
+        let kuerzel;
+        if (glatt(b.kuerzel) || !mitStamm) {
+          const k = kuerzelPruefen(b.kuerzel);
+          if (k.fehler) throw new DemoFehler(400, k.fehler);
+          kuerzel = k.kuerzel;
+        } else kuerzel = PL.kuerzelVorschlag(st.werte.vorname, st.werte.nachname, d.patienten.map((x) => x.kuerzel));
+        if (d.patienten.some((x) => x.kuerzel === kuerzel)) throw new DemoFehler(409, `Kürzel ${kuerzel} gibt es schon.`);
+        const neu = { id: uuid(), kuerzel, pseudonym, ...STAMM_LEER, ...(mitStamm ? { ...st.werte, geburtsdatum: st.werte.geburtsdatum || null } : {}), erstellt_am: new Date(jetzt()).toISOString() };
         d.patienten.push(neu);
+        if (v) d.verordnungen.push({ id: uuid(), patient_id: neu.id, ...v.verordnung, rezeptdatum: v.verordnung.rezeptdatum || null, quelle: b.quelle === "foto" ? "foto" : "hand", erstellt_am: new Date(jetzt()).toISOString() });
         merken(d);
-        return { patient: { ...neu, anzahl: 0 } };
+        return { patient: kopie(patientAus(d, neu)) };
+      }
+
+      if (p === "/api/rezept/lesen" && methode === "POST") {
+        // v2.6: die Demo liest kein Foto – sie nimmt ein Beispiel-Rezept (wie die KI es ausliest) und wertet es aus wie der Worker
+        if (!body || typeof body.bild !== "string" || !body.bild) throw new DemoFehler(400, "Kein gültiges Foto.");
+        await warte(1100);
+        const roh = rezeptBeispiel(body.beispiel || "eindeutig", jetzt());
+        const frisch = daten();
+        return { ...kopie(PL.rezeptAuswerten({ roh, patienten: frisch.patienten.map((x) => patientAus(frisch, x)), jetzt: jetzt() })), demo: true };
+      }
+
+      let akte = p.match(/^\/api\/patienten\/([^/]+)(\/verordnungen|\/dokumente)?$/);
+      if (akte) {
+        const pat = d.patienten.find((x) => x.id === akte[1]);
+        if (!pat) throw new DemoFehler(404, "Patient nicht gefunden.");
+        if (!akte[2] && methode === "GET") {
+          const verordnungen = (d.verordnungen || []).filter((v) => v.patient_id === pat.id).sort(rezeptReihenfolge);
+          const dokumente = (d.dokumente || []).filter((x) => x.patient_id === pat.id && dateien.has(x.id)).sort((a, b) => String(b.datum || "").localeCompare(String(a.datum || "")) || b.erstellt_am.localeCompare(a.erstellt_am));
+          return kopie({ patient: patientAus(d, pat), verordnungen, dokumente, fehlt: PL.pflichtfelderFehlen({ patient: pat, verordnung: verordnungen[0] || null }) });
+        }
+        if (!akte[2] && methode === "PATCH") {
+          const st = PL.stammdatenPruefen({ ...pat, ...(body || {}) }, { jetzt: jetzt() });
+          if (st.fehler.length) throw new DemoFehler(400, st.fehler[0].text);
+          Object.assign(pat, st.werte, { geburtsdatum: st.werte.geburtsdatum || null, geaendert_am: new Date(jetzt()).toISOString() });
+          merken(d);
+          return { patient: kopie(patientAus(d, pat)) };
+        }
+        if (akte[2] === "/verordnungen" && methode === "POST") {
+          const v = PL.verordnungPruefen(body || {}, { jetzt: jetzt() });
+          if (v.fehler.length) throw new DemoFehler(400, v.fehler.map((f) => f.text).join(" "));
+          const neu = { id: uuid(), patient_id: pat.id, ...v.verordnung, rezeptdatum: v.verordnung.rezeptdatum || null, quelle: body && body.quelle === "foto" ? "foto" : "hand", erstellt_am: new Date(jetzt()).toISOString() };
+          d.verordnungen.push(neu);
+          merken(d);
+          return { verordnung: kopie(neu), patient: kopie(patientAus(d, pat)) };
+        }
+        if (akte[2] === "/dokumente" && methode === "POST") {
+          if (!datei || !["application/pdf", "image/jpeg", "image/png"].includes(datei.type)) throw new DemoFehler(415, "Bitte eine PDF-Datei oder ein Foto (JPEG, PNG) hochladen.");
+          if (datei.size > 10_000_000) throw new DemoFehler(413, "Die Datei ist zu groß (höchstens 10 MB).");
+          const datum = PL.datumLesen(url.searchParams.get("datum") || "");
+          if (datum === null) throw new DemoFehler(400, "Datum bitte als TT.MM.JJJJ.");
+          const art = ["befund", "mrt", "arztbrief", "rezept", "sonstiges"].includes(url.searchParams.get("art")) ? url.searchParams.get("art") : "befund";
+          const neu = { id: uuid(), patient_id: pat.id, titel: glatt(url.searchParams.get("titel")).slice(0, 120) || "Befund", art, datum: datum || null, dateiname: String(dateiName || "").slice(0, 120), typ: datei.type, groesse: datei.size, erstellt_am: new Date(jetzt()).toISOString() };
+          dateien.set(neu.id, datei);
+          d.dokumente.push(neu);
+          merken(d);
+          await warte(300);
+          return { dokument: kopie(neu) };
+        }
+        throw new DemoFehler(405, "Methode nicht erlaubt.");
+      }
+
+      akte = p.match(/^\/api\/verordnungen\/([^/]+)$/);
+      if (akte && methode === "DELETE") {
+        const vorher = d.verordnungen.length;
+        d.verordnungen = d.verordnungen.filter((v) => v.id !== akte[1]);
+        if (d.verordnungen.length === vorher) throw new DemoFehler(404, "Rezept nicht gefunden.");
+        merken(d);
+        return null;
+      }
+
+      akte = p.match(/^\/api\/dokumente\/([^/]+)$/);
+      if (akte) {
+        const dok = (d.dokumente || []).find((x) => x.id === akte[1]);
+        if (!dok || !dateien.has(dok.id)) throw new DemoFehler(404, "Dokument nicht gefunden.");
+        if (methode === "DELETE") { d.dokumente = d.dokumente.filter((x) => x.id !== dok.id); dateien.delete(dok.id); merken(d); return null; }
+        return { blob: dateien.get(dok.id) };
       }
 
       if (p === "/api/notizen" && methode === "GET") {
@@ -1095,11 +1281,10 @@
           if (r.fehler) { await textStroemen(r.meldung, sicher, pause); sicher({ t: "fertig" }); return; }
           await textStroemen(entwurfText(patient.kuerzel, r.ergebnis.unklar.length), sicher, pause);
         } else if (aktion && aktion.typ === "bericht") {
-          const art = aktion.art === "zusammenfassung" ? "zusammenfassung" : "verlauf";
           await pause(500);
-          const r = await werkzeuge.ausfuehren("bericht_erstellen", { kuerzel: patient.kuerzel, art }, { letzte, senden: sicher });
+          const r = await werkzeuge.ausfuehren("bericht_erstellen", { kuerzel: patient.kuerzel }, { letzte, senden: sicher });
           if (r.fehler) { await textStroemen(r.meldung, sicher, pause); sicher({ t: "fertig" }); return; }
-          await textStroemen(berichtText(art, patient.kuerzel, r.ergebnis.notizen), sicher, pause);
+          await textStroemen(berichtText(patient.kuerzel, r.ergebnis.sitzungen, r.ergebnis.fehlt || []), sicher, pause);
         } else if (aktion && aktion.typ === "brain_antwort") {
           // Brain-Interview: aus der Antwort wird ein Vorschlag (ohne KI nur geglättet) – gespeichert wird erst per Knopf
           const hilfen = brainModul("GabiBrainInterview", "./brain-interview.js");
@@ -1130,6 +1315,7 @@
     PATIENTEN, NOTIZEN, DIKTATE, FRAGEN, PRAXIS, DEMO_HINWEIS, WERKZEUG_NAMEN, ANTWORT, DemoFehler,
     erstelleApi, browserAblage, speicherAblage, startDaten, demoStrukturieren, normalisieren, suchtext, kuerzelPruefen,
     absichtErkennen, aenderungErkennen, wertErsetzen, VORBEREITET, kuerzelFinden, demoWerkzeuge, demoGespraech, demoBerichtInhalt, berichtBauen, entwurfText, berichtText,
+    PATIENTEN_V26, VERORDNUNGEN_V26, NOTIZEN_V26, REZEPT_BEISPIELE, rezeptBeispiel, // v2.6
     istRatFrage, RAT_IN_ANTWORT,
   };
 });

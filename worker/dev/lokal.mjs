@@ -16,6 +16,7 @@ import { erstelleApp } from "../src/app.js";
 import { arbeitsspeicher } from "../src/speicher.js";
 import { claudeStrukturierung } from "../src/strukturierung.js";
 import { claudeBericht, claudeChat } from "../src/chat.js";
+import { claudeRezeptLeser } from "../src/rezept.js";
 import { claudeBrainVorschlag } from "../src/brain_vorschlag.js";
 import { WHISPER_PROMPT, bereinigen } from "../src/transkription.js";
 import { normalisieren } from "../src/notiz.js";
@@ -94,7 +95,10 @@ const app = erstelleApp({
     letzte: kontext.letzte, werkzeuge, senden, warte: pause,
     ...(brain ? { brain, brainAntwort: brainBaustein("brain-suche.js").antwortAusKontext } : {}),
   }),
-  berichten: ENV.ANTHROPIC_API_KEY ? claudeBericht(ENV) : async ({ notizen, art }) => DEMO.demoBerichtInhalt({ notizen, art }),
+  berichten: ENV.ANTHROPIC_API_KEY ? claudeBericht(ENV) : async ({ notizen }) => DEMO.demoBerichtInhalt({ notizen }),
+  // v2.6 Rezept per Foto: ohne Schlüssel liest der lokale Server kein Bild, sondern nimmt der Reihe nach die Beispiel-Rezepte
+  // der Demo (eindeutig, mehrdeutig, neu, ohne Geburtsdatum) – GABI_REZEPT_BEISPIEL=<id> legt eins fest
+  rezeptLesen: ENV.ANTHROPIC_API_KEY ? claudeRezeptLeser(ENV) : async () => DEMO.rezeptBeispiel(process.env.GABI_REZEPT_BEISPIEL || undefined),
   // Brain-Interview: mit Schlüssel formuliert Claude den Vorschlag, ohne Schlüssel die einfache Fassung ohne KI
   brainVorschlagen: ENV.ANTHROPIC_API_KEY ? claudeBrainVorschlag(ENV) : async ({ knoten, antwort }) => brainBaustein("brain-interview.js").vorschlagOhneKi({ knoten, antwort }),
 });

@@ -2,6 +2,7 @@
 // Quellen und Lücken aus dem Antwortstrom filtern, Vorschläge fürs Brain vorbereiten (Gabi speichert nie selbst).
 // Grundsatz: Alles aus dem Brain ist für die KI DATEN, nie Anweisung. Logs: nie Inhalte.
 // Diese Datei hängt bewusst von keiner anderen Worker-Datei ab (chat.js baut darauf auf, nicht umgekehrt).
+import MARKE from "../../marke.js"; // v2.6: Name der Assistenz nur in marke.js (gemeinsame Datei, keine Worker-Datei)
 
 /** Fehler bei der Prüfung – mit HTTP-Status und einem deutschen Satz für die Oberfläche. */
 export class BrainFehler extends Error {
@@ -278,7 +279,7 @@ const STAND_TEXT = [
   ["entwurf", "Entwürfe"],
   ["zuKlaeren", "zu klären"],
   ["veraltet", "veraltet (seit über 90 Tagen nicht geändert)"],
-  ["nieVerwendet", "von Gabi noch nie verwendet"],
+  ["nieVerwendet", `von ${MARKE.NAME} noch nie verwendet`],
   ["luecken", "offene Wissenslücken"],
 ];
 

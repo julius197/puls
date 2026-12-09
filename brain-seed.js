@@ -9,7 +9,7 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
   return {
-    "version": "cc7ea1d0ec5b",
+    "version": "bb95f90dddba",
     "knoten": [
       {
         "id": "s-praxis",
@@ -922,8 +922,8 @@
       {
         "id": "bericht",
         "name": "Bericht erstellen",
-        "beschreibung": "Verlaufsbericht oder Zusammenfassung aus den gespeicherten Notizen eines Kürzels – als Karte und PDF.",
-        "darf": "Gabi stellt den Bericht aus den Notizen zusammen. Er wird nicht gespeichert; du lädst ihn als PDF oder kopierst den Text.",
+        "beschreibung": "Ein Therapiebericht für alle Krankheitsbilder aus allen Sitzungen eines Kürzels – mit Diagnose und Rezeptdatum aus dem Rezept, jeder Punkt mit seinen Quellen (Sitzungen). Als Karte und PDF.",
+        "darf": "Gabi stellt den Bericht aus den Notizen zusammen; lange Verläufe verdichtet sie. Er wird nicht gespeichert; du lädst ihn als PDF oder kopierst den Text.",
         "stufe": "vorschlagen",
         "status": "aktiv",
         "daten": [
@@ -939,6 +939,29 @@
         "aktionen": [
           "bericht"
         ],
+        "befehle": [],
+        "bestaetigung": "",
+        "phase": 2
+      },
+      {
+        "id": "patient-verlauf",
+        "name": "Patientenverlauf über viele Termine",
+        "beschreibung": "Gabi kennt die Historie aller Sitzungen eines Kürzels (auch 20 bis 100 Termine) und nennt bei Antworten Sitzung und Datum.",
+        "darf": "Gabi liest die Notizen, erste und letzte Sitzungen vollständig, die mittleren verdichtet. Geändert wird nichts.",
+        "stufe": "lesen",
+        "status": "aktiv",
+        "daten": [
+          "Behandlungsnotizen (nur Testdaten, Patienten nur als Kürzel)",
+          "Diagnose und Datum des aktuellen Rezepts (ohne Namen)"
+        ],
+        "voraussetzungen": [
+          "Zugangscode",
+          "KI-Schlüssel auf dem Server"
+        ],
+        "werkzeuge": [
+          "patient_verlauf"
+        ],
+        "aktionen": [],
         "befehle": [],
         "bestaetigung": "",
         "phase": 2

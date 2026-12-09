@@ -17,6 +17,9 @@
   const MIN_DAUER_MS = 700;
   const MAX_DAUER_S = 300;
   const WARNUNG_AB_S = MAX_DAUER_S - 30;
+  // v2.6: Antwortet das Mikrofon so lange nicht (und niemand hat losgelassen), gilt der Start als gescheitert – die
+  // Anzeige bleibt nie auf „Mikrofon startet …“ stehen. Kommt das Mikrofon später doch, wird es sofort wieder freigegeben.
+  const START_FRIST_MS = 12000;
 
   const sitzung = {
     lesen(k) { try { return sessionStorage.getItem(k); } catch { return null; } },
@@ -82,6 +85,7 @@
     if (["NotAllowedError", "SecurityError", "PermissionDeniedError"].includes(name)) return { text: "Das Mikrofon ist nicht freigegeben.", hilfe: { ...BLOCKIERT, schritte: HILFE_SCHRITTE } };
     if (["NotFoundError", "DevicesNotFoundError"].includes(name)) return { text: "Kein Mikrofon gefunden. Bitte Mikrofon oder Headset anschließen." };
     if (["NotReadableError", "TrackStartError", "AbortError"].includes(name)) return { text: "Das Mikrofon ist gerade belegt (z. B. Telefonat oder andere App). Bitte dort beenden und nochmal versuchen." };
+    if (name === "StartFrist") return { text: "Das Mikrofon reagiert nicht. Bitte nochmal drücken – hilft das nicht, die Seite neu laden." };
     return { text: `Das Mikrofon konnte nicht starten (${name || "unbekannter Fehler"}). Bitte Seite neu laden.` };
   }
 
@@ -105,8 +109,33 @@
    *  beiVerworfen({ holen })        verworfen, aber noch 20 s zurückholbar („Rückgängig“)
    */
   function erstelle({ beiZustand = () => {}, beiPegel = () => {}, beiZeit = () => {}, beiFertig = () => {}, beiFehler = () => {}, beiHinweis = () => {}, beiVerworfen = null } = {}) {
-    const a = { phase: "bereit", losgelassen: false, verwerfen: false, rec: null, stream: null, ctx: null, analyser: null, teile: [], mime: "", start: 0, dauer: undefined, maxPegel: 0, sperre: null };
+    // versuch: zählt jeden Start; stopp() während des Starts zählt weiter – so erkennt der laufende Start, dass er
+    // verworfen ist (Loslassen während der Freigabe-Abfrage, Not-Aus), und gibt das Mikrofon sofort wieder frei.
+    const a = { phase: "bereit", losgelassen: false, verwerfen: false, rec: null, stream: null, ctx: null, analyser: null, teile: [], mime: "", start: 0, dauer: undefined, maxPegel: 0, sperre: null, versuch: 0, startZeit: 0 };
     const setze = (phase) => { a.phase = phase; beiZustand(phase); };
+
+    /** getUserMedia mit Frist: hängt es, kommt nach START_FRIST_MS ein Fehler; ein spät gelieferter Strom wird gestoppt. */
+    function mikrofonMitFrist() {
+      return new Promise((ok, fehler) => {
+        let erledigt = false;
+        const uhr = setTimeout(() => {
+          if (erledigt) return;
+          erledigt = true;
+          fehler(Object.assign(new Error("Mikrofon antwortet nicht"), { name: "StartFrist" }));
+        }, START_FRIST_MS);
+        mikrofonHolen().then((stream) => {
+          clearTimeout(uhr);
+          if (erledigt) { stream.getTracks().forEach((t) => t.stop()); return; } // zu spät – gleich wieder freigeben
+          erledigt = true;
+          ok(stream);
+        }, (e) => {
+          clearTimeout(uhr);
+          if (erledigt) return;
+          erledigt = true;
+          fehler(e);
+        });
+      });
+    }
 
     async function wachHalten(an) {
       try {
@@ -164,25 +193,36 @@
       a.verwerfen = false;
       a.maxPegel = 0;
       a.dauer = undefined;
+      const versuch = ++a.versuch;
       const startZeit = performance.now();
+      a.startZeit = startZeit;
+      const verworfen = () => versuch !== a.versuch; // stopp()/abbrechen() während des Starts oder ein neuer Start
       setze("startet");
       let ctx = null;
       try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch { ctx = null; } // direkt in der Geste (Safari)
+      const freigeben = (stream) => {
+        if (stream) stream.getTracks().forEach((t) => t.stop());
+        if (ctx) ctx.close().catch(() => {});
+      };
       let stream;
       try {
-        stream = await mikrofonHolen();
+        stream = await mikrofonMitFrist();
       } catch (e) {
-        if (ctx) ctx.close().catch(() => {});
+        freigeben(null);
+        if (verworfen()) {
+          // schon losgelassen: eine Absage in der Freigabe-Abfrage trotzdem erklären, sonst still
+          if (a.phase === "bereit" && e && ["NotAllowedError", "SecurityError", "PermissionDeniedError"].includes(e.name)) beiFehler(fehlerAusMikrofon(e));
+          return;
+        }
         setze("bereit");
         beiFehler(fehlerAusMikrofon(e));
         return;
       }
-      if (a.losgelassen) {
-        // schon losgelassen (z. B. während der Freigabe-Abfrage) – nichts aufnehmen
-        stream.getTracks().forEach((t) => t.stop());
-        if (ctx) ctx.close().catch(() => {});
-        setze("bereit");
-        beiHinweis(performance.now() - startZeit > 700 ? "Das Mikrofon ist bereit. Jetzt gedrückt halten und sprechen." : "Halte das Mikrofon gedrückt, solange du sprichst.");
+      if (verworfen() || a.losgelassen) {
+        // schon losgelassen (z. B. während der Freigabe-Abfrage) – nichts aufnehmen, Mikrofon sofort wieder frei
+        freigeben(stream);
+        if (!verworfen()) setze("bereit");
+        if (a.phase === "bereit") beiHinweis(a.verwerfen ? "Aufnahme verworfen." : performance.now() - startZeit > 700 ? "Das Mikrofon ist bereit. Jetzt gedrückt halten und sprechen." : "Halte das Mikrofon gedrückt, solange du sprichst.");
         return;
       }
       const mime = formatWaehlen();
@@ -190,9 +230,9 @@
       try {
         rec = new MediaRecorder(stream, mime ? { mimeType: mime } : {});
       } catch (e) {
-        stream.getTracks().forEach((t) => t.stop());
-        if (ctx) ctx.close().catch(() => {});
+        freigeben(stream);
         formatSperren(mime);
+        if (verworfen()) return;
         setze("bereit");
         beiFehler({ text: `Die Aufnahme konnte nicht starten (${e.name || "Fehler"}). Bitte nochmal drücken.` });
         return;
@@ -200,8 +240,8 @@
       a.teile = [];
       rec.ondataavailable = (ev) => { if (ev.data && ev.data.size) a.teile.push(ev.data); };
       rec.onstop = () => fertig(rec);
-      rec.onerror = () => stopp();
-      stream.getAudioTracks().forEach((t) => { t.onended = () => stopp(); }); // Telefonat, Bluetooth-Wechsel …
+      rec.onerror = () => { if (a.rec === rec) stopp(); };
+      stream.getAudioTracks().forEach((t) => { t.onended = () => { if (a.rec === rec) stopp(); }; }); // Telefonat, Bluetooth-Wechsel …
       let analyser = null;
       try {
         if (ctx.state === "suspended") await Promise.race([ctx.resume(), new Promise((r) => setTimeout(r, 1000))]); // WebKit hängt hier manchmal
@@ -210,11 +250,11 @@
         analyser.smoothingTimeConstant = 0.6;
         ctx.createMediaStreamSource(stream).connect(analyser);
       } catch { analyser = null; }
+      if (verworfen()) { freigeben(stream); return; } // während des Wartens auf Safari losgelassen
       try {
         rec.start();
       } catch (e) {
-        stream.getTracks().forEach((t) => t.stop());
-        if (ctx) ctx.close().catch(() => {});
+        freigeben(stream);
         formatSperren(mime);
         setze("bereit");
         beiFehler({ text: `Die Aufnahme konnte nicht starten (${e.name || "Fehler"}). Bitte nochmal drücken.` });
@@ -229,14 +269,26 @@
       if (a.losgelassen) stopp();
     }
 
-    /** Loslassen: Aufnahme beenden und senden. */
+    /**
+     * Loslassen: Aufnahme beenden und senden. Wirkt in jeder Phase und hinterlässt nie einen hängenden Zustand:
+     *  - „startet“ (Mikrofon kommt noch, z. B. Freigabe-Abfrage offen): Start verwerfen, sofort wieder „bereit“; kommt
+     *    das Mikrofon später, wird es gleich wieder freigegeben (start() erkennt das am Zähler „versuch“).
+     *  - „aufnahme“: Rekorder stoppen; ist er schon von selbst aus (Fehler ohne stop-Ereignis), direkt abschließen;
+     *    kommt „stop“ nie an, schließt der Wächter nach 4 s ab.
+     */
     function stopp() {
       a.losgelassen = true;
-      if (a.phase === "aufnahme" && a.rec && a.rec.state !== "inactive") {
+      if (a.phase === "startet") {
+        a.versuch++;
+        setze("bereit");
+        return;
+      }
+      if (a.phase === "aufnahme" && a.rec) {
         const rec = a.rec;
         a.dauer = performance.now() - a.start;
         setze("stoppt");
-        try { rec.stop(); } catch { fertig(rec); }
+        if (rec.state === "inactive") { fertig(rec); return; }
+        try { rec.stop(); } catch { fertig(rec); return; }
         // Wächter: kommt „stop“ nie an, trotzdem abschließen statt hängen zu bleiben
         setTimeout(() => { if (a.rec === rec && a.phase === "stoppt") fertig(rec); }, 4000);
       }

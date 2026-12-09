@@ -711,6 +711,17 @@ mark.unklar { background: var(--warn-bg); color: var(--warn-text); border-radius
 .eingabe.nimmt-auf .mikro::after { animation: welle 1.6s var(--raus) infinite; transform: none; }
 .eingabe.erkennt .mikro { background: var(--fuell); color: var(--text-3); }
 .eingabe.erkennt .aufnahme-zeit { min-width: 0; display: grid; place-items: center; }
+/* v2.6 Not-Aus: eigener Knopf neben dem Mikrofon, nur während der Aufnahme – damit sie sich IMMER beenden lässt, auch wenn
+   das Loslassen nicht ankam (Freigabe-Abfrage, App-Wechsel). Mindestens 44 px hoch am Handy (Tippziel). */
+.notaus {
+  display: none; flex: none; align-items: center; gap: 6px; height: 40px; padding: 0 14px 0 12px; border: 0;
+  border-radius: 20px; background: var(--flaeche); color: var(--fehler);
+  box-shadow: inset 0 0 0 1.5px currentColor; font: inherit; font-size: 14px; font-weight: 600;
+  touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+.notaus .symbol { width: 14px; height: 14px; }
+.eingabe.nimmt-auf .notaus { display: inline-flex; }
+@media (pointer: coarse) { .notaus { height: 44px; margin-block: -2px; } }
 .eingabe.verwirft { box-shadow: var(--schatten-verwirft); }
 .eingabe.verwirft .mikro { background: var(--text-3); }
 .eingabe.verwirft .aufnahme-text { color: var(--fehler); font-weight: 500; }
@@ -1213,3 +1224,99 @@ dialog.einstellungen { width: min(520px, calc(100% - 24px)); overflow-y: auto; o
 @media (prefers-reduced-transparency: reduce) {
   *, *::before, *::after { transition: none !important; }
 }
+
+/* ===================================================================================================================
+   v2.6 – Not-Aus, Rezept per Foto, Akte (Stammdaten, Rezepte, Befunde), einheitlicher Bericht mit Quellen
+   =================================================================================================================== */
+.notaus .symbol { fill: currentColor; stroke: none; }
+/* Handys: „Loslassen zum Senden/Verwerfen“ neben „Stopp“ nie abschneiden. Bis 420 px weichen die Pegel-Balken (der Pegel
+   zeigt sich weiter am Mikrofon), bis 520 px darf der Hinweis zweizeilig sein, bei sehr schmalen Geräten (320 px) dreizeilig
+   und kleiner, „Stopp“ etwas schmaler. Gemessen 320–430 px in Chromium und WebKit (v2.6). */
+@media (max-width: 420px) { .eingabe.nimmt-auf .wellen { display: none; } }
+@media (max-width: 520px) {
+  .aufnahme-text { white-space: normal; overflow-wrap: normal; line-height: 16px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+}
+@media (max-width: 340px) {
+  .aufnahme-text { font-size: 12px; line-height: 13px; -webkit-line-clamp: 3; } /* 3 × 13 px: die Leiste bleibt 52 px hoch */
+  .notaus { padding: 0 10px 0 9px; gap: 5px; }
+}
+
+/* fünf Schnellaktionen: Handy 2+2+1 (die letzte breit), ab 640 px 3+2 */
+.vorschlaege .vorschlag:last-child:nth-child(odd) { grid-column: 1 / -1; min-height: 0; }
+@media (min-width: 640px) {
+  .vorschlaege { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .vorschlaege .vorschlag { grid-column: span 2; }
+  .vorschlaege .vorschlag:nth-child(n + 4) { grid-column: span 3; min-height: 0; }
+}
+
+.feld-hinweis { font-size: 12.5px; color: var(--text-3); line-height: 1.45; }
+.pflicht { color: var(--fehler); margin-left: 2px; font-weight: 700; }
+.fehlt { color: var(--fehler); font-weight: 600; }
+
+/* Rezept: Start-Karte */
+.rezept-start { display: grid; gap: 12px; }
+.rezept-datenschutz { display: flex; gap: 8px; align-items: flex-start; margin: 0; font-size: 13.5px; color: var(--text-2); line-height: 1.45; }
+.rezept-datenschutz .symbol { flex: none; margin-top: 2px; }
+.rezept-beispiele { display: grid; gap: 8px; }
+.rezept-beispiele .chip { display: grid; gap: 1px; text-align: left; justify-items: start; height: auto; padding-block: 8px; }
+.rezept-laedt { display: flex; gap: 10px; align-items: center; margin: 4px 0 0; color: var(--text-2); }
+
+/* Rezept: Karte „Rezept gelesen“ */
+.karte-rezept .abschnitt { gap: 10px; }
+.rezept-raster { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
+.rezept-feld[data-feld="diagnose"], .rezept-feld[data-feld="strasse"], .rezept-feld[data-feld="arzt"] { grid-column: 1 / -1; }
+.rezept-feld > span { font-size: 12.5px; font-weight: 600; color: var(--text-2); }
+.rezept-feld .eingabefeld { min-height: 44px; padding: 9px 12px; font-size: 16px; }
+.rezept-feld.wert-fehlt .eingabefeld { box-shadow: inset 0 0 0 1.5px var(--fehler-rand); }
+.rezept-feld.unsicher .eingabefeld { background: var(--warn-bg); box-shadow: inset 0 0 0 2px var(--warn-rand); }
+.unsicher-text { font-style: normal; font-weight: 600; font-size: 11.5px; color: var(--warn-text); }
+.rezept-haken { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+.haken-feld { display: inline-flex; gap: 8px; align-items: center; min-height: 32px; font-size: 14px; }
+.haken-feld input { width: 18px; height: 18px; accent-color: var(--akzent); }
+.rezept-dynamisch { display: grid; gap: 12px; }
+.zuordnung-hinweis { margin: 0; font-size: 14px; line-height: 1.45; }
+.zuordnung-hinweis.warn { color: var(--warn-text); font-weight: 600; }
+.kandidaten { display: grid; gap: 8px; }
+.kandidat { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: var(--r-m); background: var(--flaeche-2); box-shadow: inset 0 0 0 1px var(--linie); cursor: pointer; }
+.kandidat.gewaehlt { box-shadow: inset 0 0 0 2px var(--akzent); }
+.kandidat input { flex: none; width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--akzent); }
+.kandidat-text { display: grid; gap: 2px; min-width: 0; font-size: 14.5px; }
+.kandidat-text .stumm { font-size: 13px; }
+.kandidat-marken { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.marke-gut, .marke-warn { font-style: normal; font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px; }
+.marke-gut { background: var(--akzent-hell-2); color: var(--akzent-text); }
+.marke-warn { background: var(--warn-bg); color: var(--warn-text); }
+.pflicht-status { display: flex; gap: 6px; align-items: center; font-size: 13.5px; font-weight: 600; }
+.pflicht-status.offen { color: var(--warn-text); }
+.pflicht-status.ok { color: var(--akzent-text); }
+.karte-rezept.erledigt .karte-kopf { margin-bottom: 0; }
+
+/* Akte beim Patienten */
+.akte { display: grid; gap: 12px; margin: 14px 0 6px; }
+.akte-block { display: grid; gap: 8px; padding: 14px 16px; border-radius: var(--r-karte); background: var(--flaeche); box-shadow: var(--schatten); }
+.akte-kopf { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.akte-knoepfe { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.akte-liste { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 2px 0 0; font-size: 14.5px; }
+.akte-liste > div { display: contents; }
+.akte-liste dt { color: var(--text-3); }
+.akte-liste dd { margin: 0; font-weight: 500; overflow-wrap: anywhere; }
+.akte-warn { display: flex; gap: 6px; align-items: center; margin: 2px 0 0; color: var(--warn-text); font-size: 13.5px; font-weight: 600; }
+.akte-eintraege { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.akte-eintrag { display: flex; gap: 10px; align-items: flex-start; justify-content: space-between; padding: 10px 12px; border-radius: var(--r-m); background: var(--flaeche-2); }
+.akte-eintrag > div:first-child { display: grid; gap: 2px; min-width: 0; font-size: 14.5px; }
+.akte-eintrag .stumm { font-size: 13px; }
+.akte-notizen-kopf { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 18px 0 10px; }
+.akte-eintrag > div:first-child > .badge { justify-self: start; }
+
+/* Bericht (einheitlich): Kopf mit Rezeptdaten, Quellen je Punkt */
+.bericht-kopf { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px 16px; margin: 0; padding: 12px 14px; border-radius: var(--r-m); background: var(--flaeche-2); }
+.bericht-kopf dt { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-3); }
+.bericht-kopf dd { margin: 2px 0 0; font-weight: 600; font-size: 14.5px; overflow-wrap: anywhere; }
+.punkte.mit-quellen li { line-height: 1.55; }
+.quellen-s { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-left: 6px; vertical-align: 1px; }
+.quelle-s { font-size: 11.5px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: var(--akzent-hell-2); color: var(--akzent-text); text-decoration: none; white-space: nowrap; }
+.quelle-s:hover { background: var(--akzent-rand); }
+
+/* Dialog der Akte */
+.dialog-akte .akte-felder { display: grid; gap: 12px; max-height: min(62vh, 560px); overflow: auto; padding: 2px; }
+.dialog-akte select.eingabefeld { min-height: 44px; }

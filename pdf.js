@@ -11,6 +11,7 @@
   const ABSCHNITTE = [["befund", "Befund"], ["massnahmen", "Maßnahmen"], ["verlauf", "Verlauf"], ["hausaufgaben", "Hausaufgaben"]];
   // v2.5: erledigte Prüfpunkte im PDF kennzeichnen (dieselbe Logik wie in der App)
   const NL = typeof module === "object" && module.exports ? require("./notizlogik.js") : globalThis.GabiNotizLogik;
+  const MARKE = typeof module === "object" && module.exports ? require("./marke.js") : globalThis.GabiMarke; // v2.6: Name an einer Stelle
   const FUSS = "Testversion – Testdaten";
   const SEITE = { b: 210, h: 297, rand: 20, oben: 20, unten: 297 - 26 };
   // v2.3: PhysioWorks-Farben wie in style.css (Abschnitt 1) – Streifen Cyan → #3391F0 → #1A6FD0, Pill und Datum in
@@ -40,7 +41,7 @@
     return `PhysioWorks_${kurzKuerzel(n.kuerzel)}_${tag(new Date(n.erstellt_am))}.pdf`;
   }
   function berichtDateiname(b) {
-    return `PhysioWorks_${b.art === "zusammenfassung" ? "Zusammenfassung" : "Bericht"}_${kurzKuerzel(b.kuerzel)}_${tag(new Date(b.erstellt_am))}.pdf`;
+    return `PhysioWorks_${b.art === "zusammenfassung" ? "Zusammenfassung" : b.format === 2 ? "Therapiebericht" : "Bericht"}_${kurzKuerzel(b.kuerzel)}_${tag(new Date(b.erstellt_am))}.pdf`;
   }
 
   /** Gemeinsames Gerüst: Kopf, Infobox, Überschriften, Stichpunkte, Fuß. */
@@ -120,8 +121,9 @@
     function hinweis(zeile) {
       schrift("normal", 8.5);
       farbe(FARBE.text3);
-      doc.text(text(zeile), R, z.y + 1);
-      z.y += 5;
+      // v2.6: lange Hinweise umbrechen (der Hinweis des Therapieberichts lief rechts über den Rand)
+      for (const teil of doc.splitTextToSize(text(zeile), BREITE)) { doc.text(teil, R, z.y + 1); z.y += 4.2; }
+      z.y += 0.8;
     }
 
     // eine Textzeile mit markiertem „(unklar)“
@@ -193,10 +195,10 @@
         const fw = doc.getTextWidth(FUSS);
         schrift("normal", 8.5);
         farbe(FARBE.text3);
-        doc.text("·  KI-Entwurf, fachlich zu prüfen  ·  erstellt mit Gabi", R + fw + 1.5, SEITE.h - 12);
+        doc.text(`·  KI-Entwurf, fachlich zu prüfen  ·  erstellt mit ${MARKE.NAME}`, R + fw + 1.5, SEITE.h - 12);
         doc.text(`Seite ${i} von ${seiten}`, B - R, SEITE.h - 12, { align: "right" });
       }
-      doc.setProperties({ title: text(titel), subject: FUSS, creator: "Gabi (PhysioWorks)" });
+      doc.setProperties({ title: text(titel), subject: FUSS, creator: `${MARKE.NAME} (PhysioWorks)` });
     }
 
     return { doc, z, kopf, infobox, hinweis, punkte, ueberschrift, leer, erstePunktZeilen, fuss, platz, schrift, farbe, BREITE, R };
@@ -236,8 +238,54 @@
     return d.doc;
   }
 
+  /**
+   * v2.6 Therapiebericht – ein Format für alle Krankheitsbilder: Kopf mit Patient, Diagnose und Rezeptdatum aus dem Rezept,
+   * feste Abschnitte, jeder Punkt mit seinen Quellen (S = Sitzung); am Ende die zitierten Sitzungen mit Datum.
+   */
+  function berichtV2(b, { jsPDF }) {
+    const erstellt = new Date(b.erstellt_am);
+    const von = new Date(b.von);
+    const bis = new Date(b.bis);
+    const titel = b.titel || "Therapiebericht";
+    const v = b.verordnung || null;
+    const iso = (x) => (x && /^\d{4}-\d{2}-\d{2}$/.test(x) ? `${x.slice(8, 10)}.${x.slice(5, 7)}.${x.slice(0, 4)}` : "");
+    const d = dokument({ jsPDF, art: titel, laufkopf: `PhysioWorks · ${titel} · ${b.kuerzel} · ${datum(erstellt)}` });
+    d.kopf();
+    d.infobox([
+      ["Patient", b.patient ? b.patient.name : b.kuerzel || "–", 62],
+      ["Geburtsdatum", b.patient && b.patient.geburtsdatum ? iso(b.patient.geburtsdatum) : "–", 34],
+      ["Zeitraum", datum(von) === datum(bis) ? datum(von) : `${datum(von)} – ${datum(bis)}`, 50],
+      ["Sitzungen", String(b.anzahl || 0), 24],
+    ]);
+    d.infobox([
+      ["Diagnose laut Rezept", v && v.diagnose ? `${v.diagnose}${v.icd10 && v.icd10.length ? ` (${v.icd10.join(", ")})` : ""}` : "fehlt – bitte Rezept ergänzen", 84],
+      ["Rezeptdatum", v && v.rezeptdatum ? iso(v.rezeptdatum) : "fehlt", 32],
+      ["Verordnet", v ? [v.heilmittel, v.anzahl ? `${v.anzahl} Einh.` : ""].filter(Boolean).join(", ") || "–" : "–", 54],
+    ]);
+    d.hinweis(`Erstellt am ${datum(erstellt)}, ${uhrzeit(erstellt)} Uhr – nur aus den gespeicherten Notizen (Kürzel ${b.kuerzel}); ${MARKE.NAME} ergänzt keine eigenen Diagnosen oder Empfehlungen.`);
+    d.z.y += 5;
+    const zitiert = new Map();
+    for (const a of b.abschnitte || []) {
+      const liste = a.punkte.map((pt) => { for (const q of pt.quellen) zitiert.set(q.nr, q.datum); return pt.quellen.length ? `${pt.text} [${pt.quellen.map((q) => `S${q.nr}`).join(", ")}]` : pt.text; });
+      const warn = a.id === "offen";
+      if (warn && !liste.length) continue;
+      d.ueberschrift(a.titel, { ersteZeilen: d.erstePunktZeilen(liste), ...(warn ? { f: FARBE.warn } : {}) });
+      if (!liste.length) { d.leer(); continue; }
+      d.punkte(liste, warn ? { punktFarbe: FARBE.warn, hintergrund: FARBE.warnHell } : {});
+      d.z.y += 3;
+    }
+    if (zitiert.size) {
+      const quellen = [...zitiert.entries()].sort((x, y) => x[0] - y[0]).map(([nr, dt]) => `S${nr} = ${datum(new Date(dt))}`).join("   ");
+      d.ueberschrift("Quellen (S = Sitzung, älteste zuerst)");
+      d.punkte([quellen]);
+    }
+    d.fuss(`${titel} ${b.kuerzel} ${tag(erstellt)}`);
+    return d.doc;
+  }
+
   /** Bericht (Verlauf oder Zusammenfassung) aus den Notizen eines Test-Patienten. */
   function berichtErstellen(b, { jsPDF }) {
+    if (b.format === 2) return berichtV2(b, { jsPDF }); // v2.6
     const titel = b.art === "zusammenfassung" ? "Zusammenfassung" : "Verlaufsbericht";
     const erstellt = new Date(b.erstellt_am);
     const von = new Date(b.von);
@@ -250,7 +298,7 @@
       ["Zeitraum", datum(von) === datum(bis) ? datum(von) : `${datum(von)} – ${datum(bis)}`, 60],
       ["Notizen", String(b.anzahl || 0), 24],
     ]);
-    d.hinweis(`Erstellt am ${datum(erstellt)}, ${uhrzeit(erstellt)} Uhr – nur aus den gespeicherten Notizen; Gabi ergänzt keine eigenen Diagnosen oder Empfehlungen.`);
+    d.hinweis(`Erstellt am ${datum(erstellt)}, ${uhrzeit(erstellt)} Uhr – nur aus den gespeicherten Notizen; ${MARKE.NAME} ergänzt keine eigenen Diagnosen oder Empfehlungen.`);
     d.z.y += 5;
 
     const zusammenfassung = Array.isArray(b.zusammenfassung) ? b.zusammenfassung : [];

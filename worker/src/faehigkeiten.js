@@ -1,3 +1,4 @@
+import MARKE from "../../marke.js"; // v2.6: Name der Assistenz nur in marke.js (Texte hier: Platzhalter „Gabi“)
 // Fähigkeiten-Register: EINE Liste, was Gabi kann, was sie dabei darf und was dafür nötig ist.
 // Jedes Werkzeug (chat.js: WERKZEUGE, brain.js: BRAIN_WERKZEUGE), jede feste Aktion (/api/chat: aktion.typ) und jeder
 // lokale Befehl der Oberfläche gehört zu genau einer Fähigkeit – ein Test prüft das (test/faehigkeiten.test.js) und
@@ -7,11 +8,12 @@
 
 /** Berechtigungsstufen – von harmlos nach heikel. */
 export const STUFEN = ["lesen", "vorschlagen", "mit_bestaetigung_ausfuehren"];
-export const STUFEN_TEXT = {
+const STUFEN_ROH = {
   lesen: "Gabi liest nur.",
   vorschlagen: "Gabi schlägt vor – gespeichert wird erst, wenn du auf den Knopf tippst.",
   mit_bestaetigung_ausfuehren: "Gabi führt etwas aus – aber erst nach deinem Tipp auf den Knopf.",
 };
+export const STUFEN_TEXT = Object.fromEntries(Object.entries(STUFEN_ROH).map(([k, v]) => [k, MARKE.einsetzen(v)]));
 /** aktiv = live in Gebrauch · entwurf = gebaut, hinter einem Schalter (Brain-Prototyp) · geplant = noch nicht gebaut. */
 export const STATUS_WERTE = ["aktiv", "entwurf", "geplant"];
 
@@ -40,7 +42,7 @@ const PROTOKOLL = "Änderungsprotokoll: wer hat wann was bestätigt";
  * befehle = Befehle, die die Oberfläche selbst ausführt (ohne Server) · bestaetigung = der Knopf, mit dem die
  * Therapeutin speichert bzw. freigibt ("" = es wird nichts gespeichert).
  */
-export const FAEHIGKEITEN = [
+const FAEHIGKEITEN_ROH = [
   // ---------- Phase 1: Aufnahme-Tool ----------
   {
     id: "diktat-entwurf",
@@ -123,8 +125,8 @@ export const FAEHIGKEITEN = [
   {
     id: "bericht",
     name: "Bericht erstellen",
-    beschreibung: "Verlaufsbericht oder Zusammenfassung aus den gespeicherten Notizen eines Kürzels – als Karte und PDF.",
-    darf: "Gabi stellt den Bericht aus den Notizen zusammen. Er wird nicht gespeichert; du lädst ihn als PDF oder kopierst den Text.",
+    beschreibung: "Ein Therapiebericht für alle Krankheitsbilder aus allen Sitzungen eines Kürzels – mit Diagnose und Rezeptdatum aus dem Rezept, jeder Punkt mit seinen Quellen (Sitzungen). Als Karte und PDF.",
+    darf: "Gabi stellt den Bericht aus den Notizen zusammen; lange Verläufe verdichtet sie. Er wird nicht gespeichert; du lädst ihn als PDF oder kopierst den Text.",
     stufe: "vorschlagen",
     status: "aktiv",
     daten: [TESTDATEN],
@@ -134,6 +136,22 @@ export const FAEHIGKEITEN = [
     befehle: [],
     bestaetigung: "",
     phase: 2,
+  },
+  {
+    id: "patient-verlauf",
+    name: "Patientenverlauf über viele Termine",
+    beschreibung: "Gabi kennt die Historie aller Sitzungen eines Kürzels (auch 20 bis 100 Termine) und nennt bei Antworten Sitzung und Datum.",
+    darf: "Gabi liest die Notizen, erste und letzte Sitzungen vollständig, die mittleren verdichtet. Geändert wird nichts.",
+    stufe: "lesen",
+    status: "aktiv",
+    daten: [TESTDATEN, "Diagnose und Datum des aktuellen Rezepts (ohne Namen)"],
+    voraussetzungen: ["Zugangscode", "KI-Schlüssel auf dem Server"],
+    werkzeuge: ["patient_verlauf"],
+    aktionen: [],
+    befehle: [],
+    bestaetigung: "",
+    phase: 2,
+    // v2.6 (Philipp, 09.12.2026: „Berichte bauen sich über wiederholte Behandlungen auf, die KI soll die Historie kennen“)
   },
   // ---------- Phase 3: Gedächtnis (Brain) – gebaut, hinter dem Brain-Schalter ----------
   {
@@ -303,6 +321,8 @@ export const FAEHIGKEITEN = [
     phase: 8,
   },
 ];
+
+export const FAEHIGKEITEN = FAEHIGKEITEN_ROH.map((f) => Object.fromEntries(Object.entries(f).map(([k, v]) => [k, typeof v === "string" ? MARKE.einsetzen(v) : v])));
 
 /** Die Fähigkeit, zu der ein Werkzeug, eine feste Aktion oder ein lokaler Befehl gehört – oder null. */
 export function faehigkeitZu(name) {

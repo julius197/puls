@@ -4,6 +4,9 @@
    7 Eingabe und Aufnahme · 8 Notizen · 9 Kleinigkeiten (Vorlesen, Kopieren, Schutz vor Datenverlust) */
 (() => {
   "use strict";
+  // v2.6: Name der Assistenz nur in marke.js. Fehlt die Datei (alte Seite im Cache), sagen die Notfall-Texte unten
+  // neutral „Die Assistenz“ – der Versionsschutz lädt dann ohnehin neu.
+  const MARKE = window.GabiMarke || { NAME: "Die Assistenz", GENITIV: "Der Assistenz", einsetzen: (t) => String(t), namenEinsetzen() {} };
 
   // In einer fremden Seite eingebettet (GitHub Pages kann kein frame-ancestors setzen): nicht starten
   if (window.top !== window.self) {
@@ -13,25 +16,25 @@
     link.target = "_top";
     link.rel = "noopener";
     link.className = "knopf primaer";
-    link.textContent = "Gabi in einem eigenen Tab öffnen";
+    link.textContent = `${MARKE.NAME} in einem eigenen Tab öffnen`;
     document.body.replaceChildren(link);
     return;
   }
   // Seite und Skript aus verschiedenen Versionen (Browser-Cache: alte index.html, neue Dateien – oder v1 → v2):
   // einmal je Version frisch laden; hilft das nicht, ein Hinweis mit Knopf statt einer leeren Seite.
   // VERSION muss zum ?v= in index.html passen (ein Test prüft das).
-  const VERSION = "2.5.0";
+  const VERSION = "2.6.0";
   const MERKER = `gabi.frisch-geladen.${VERSION}`;
   let geladenAls = null;
   try { geladenAls = new URL(document.currentScript.src).searchParams.get("v"); } catch { geladenAls = null; }
-  if (geladenAls !== VERSION || !document.getElementById("schublade") || !window.GabiKern || !window.GabiGespraeche) {
+  if (geladenAls !== VERSION || !document.getElementById("schublade") || !window.GabiKern || !window.GabiGespraeche || !window.GabiMarke || !window.GabiPraxisLogik) {
     let neuLaden = false;
     try { if (!sessionStorage.getItem(MERKER)) { sessionStorage.setItem(MERKER, "1"); neuLaden = true; } } catch { /* Speicher gesperrt */ }
     if (neuLaden) { location.reload(); return; }
     const box = document.createElement("div");
     box.className = "veraltet";
     const satz = document.createElement("p");
-    satz.textContent = "Gabi wurde aktualisiert. Bitte lade die Seite einmal neu.";
+    satz.textContent = `${MARKE.NAME} wurde aktualisiert. Bitte lade die Seite einmal neu.`;
     const knopf = document.createElement("button");
     knopf.type = "button";
     knopf.className = "knopf primaer";
@@ -42,9 +45,11 @@
     return;
   }
   try { sessionStorage.removeItem(MERKER); } catch { /* egal */ } // geklappt: beim nächsten Versionswechsel wieder erlaubt
+  MARKE.namenEinsetzen(document); // feste Texte aus index.html auf den eingestellten Namen (bei „Gabi“: nichts zu tun)
 
   const K = window.GabiKern;
   const NL = window.GabiNotizLogik; // v2.5: Prüfliste („Bitte prüfen“ erledigbar) und Änderungsvorschläge
+  const PRAXIS = window.GabiPraxisLogik; // v2.6: Stammdaten, Pflichtfelder, Rezept, Zuordnung, Verlauf, Bericht
   const PDF = window.GabiPdf;
   const DEMO = window.GabiDemo;
   const AUFNAHME = window.GabiAufnahme;
@@ -77,10 +82,11 @@
     offlineTitel: $("#offline-titel"), offlineText: $("#offline-text"), offlineErneut: $("#offline-erneut"),
     willkommen: $("#willkommen"), gruss: $("#gruss"), nachrichten: $("#nachrichten"),
     chipsLeiste: $("#chips-leiste"), modusPill: $("#modus-pill"), modusText: $("#modus-text"), modusSymbol: $("#modus-symbol"), modusWeg: $("#modus-weg"),
-    eingabe: $("#eingabe"), text: $("#eingabe-text"), mikro: $("#mikro"), senden: $("#senden"), aufnahmeZeit: $("#aufnahme-zeit"), aufnahmeText: $("#aufnahme-text"), wellen: $("#wellen"),
+    eingabe: $("#eingabe"), text: $("#eingabe-text"), mikro: $("#mikro"), notaus: $("#notaus"), rezeptDatei: $("#rezept-datei"), dokumentDatei: $("#dokument-datei"), senden: $("#senden"), aufnahmeZeit: $("#aufnahme-zeit"), aufnahmeText: $("#aufnahme-text"), wellen: $("#wellen"),
     dialogFrage: $("#dialog-frage"), frageTitel: $("#frage-titel"), frageText: $("#frage-text"), frageJa: $("#frage-ja"), frageNein: $("#frage-nein"),
     frageHakenZeile: $("#frage-haken-zeile"), frageHaken: $("#frage-haken"), frageHakenText: $("#frage-haken-text"),
     frageHaken2Zeile: $("#frage-haken2-zeile"), frageHaken2: $("#frage-haken2"), frageHaken2Text: $("#frage-haken2-text"),
+    dialogAkte: $("#dialog-akte"), akteForm: $("#akte-form"), akteTitel: $("#akte-titel"), akteFelder: $("#akte-felder"), akteFehler: $("#akte-fehler"), akteAbbrechen: $("#akte-abbrechen"), akteOk: $("#akte-ok"),
     dialogPatient: $("#dialog-patient"), patientForm: $("#patient-form"), patientKuerzel: $("#patient-kuerzel"), patientPseudonym: $("#patient-pseudonym"), patientFehler: $("#patient-fehler"), patientAbbrechen: $("#patient-abbrechen"), patientAnlegen: $("#patient-anlegen"),
     dialogInfo: $("#dialog-info"), infoTitel: $("#info-titel"), infoZuruecksetzen: $("#info-zuruecksetzen"), infoVerbinden: $("#info-verbinden"), infoAbmelden: $("#info-abmelden"),
     toasts: $("#toasts"),
@@ -251,15 +257,16 @@
           : s >= 500 ? `Server-Fehler (${s}). Bitte nochmal versuchen.`
             : `Fehler ${s}.`;
 
-  async function api(pfad, { methode = "GET", body, text, code = zugang, zeit = 20000 } = {}) {
+  async function api(pfad, { methode = "GET", body, text, datei, dateiName = "", roh = false, code = zugang, zeit = 20000 } = {}) {
     if (modus.demo) {
-      try { return await demoApi.anfrage(pfad, { methode, body, text }); }
+      try { return await demoApi.anfrage(pfad, { methode, body, text, datei, dateiName }); }
       catch (e) { const f = new Error((e && e.message) || "Fehler im Demo-Modus."); f.status = e && e.status; throw f; }
     }
     if (!code) throw ohneZugang(); // z. B. eine Folgeanfrage, die erst nach dem Abmelden losgehen würde
     const headers = { "X-Gabi-Zugang": code };
     let inhalt;
     if (text !== undefined) { headers["Content-Type"] = "text/plain"; inhalt = text; }
+    else if (datei !== undefined) { headers["Content-Type"] = datei.type || "application/octet-stream"; headers["X-Datei-Name"] = encodeURIComponent(dateiName); inhalt = datei; } // v2.6 Befunde
     else if (body !== undefined) { headers["Content-Type"] = "application/json"; inhalt = JSON.stringify(body); }
     const abbruch = new AbortController();
     const uhr = setTimeout(() => abbruch.abort(), zeit);
@@ -278,6 +285,7 @@
       if (!abmeldenLaeuft) zugangZeigen("Der Zugangscode gilt nicht mehr. Bitte neu eingeben.");
       throw ohneZugang();
     }
+    if (roh && r.ok) return { blob: await r.blob() }; // v2.6: Datei (Befund) statt JSON
     const daten = r.status === 204 ? null : await r.json().catch(() => null);
     if (!r.ok) {
       const f = new Error((daten && daten.fehler) || STATUS_TEXT(r.status));
@@ -312,7 +320,7 @@
       clearTimeout(uhr);
       if (signal) signal.removeEventListener("abort", stopp);
       if (signal && signal.aborted) throw new Abbruch();
-      if (abbruch.signal.aborted) throw new Error("Gabi antwortet gerade nicht (Zeitüberschreitung). Bitte nochmal versuchen.");
+      if (abbruch.signal.aborted) throw new Error(`${MARKE.NAME} antwortet gerade nicht (Zeitüberschreitung). Bitte nochmal versuchen.`);
       if (navigator.onLine === false) throw new Error("Kein Internet. Bitte Verbindung prüfen.");
       throw netzFehler("Keine Verbindung zum Server. Bitte nochmal versuchen.");
     }
@@ -441,8 +449,8 @@
 
   const DEMO_TEXTE = {
     param: "Demo mit Beispieldaten und vorbereiteten Antworten (ohne KI) – nichts geht an einen Server.",
-    "nicht-erreichbar": "Server nicht erreichbar – Gabi läuft im Demo-Modus mit Beispieldaten und vorbereiteten Antworten.",
-    "nicht-eingerichtet": "Server noch nicht eingerichtet – Gabi läuft im Demo-Modus mit Beispieldaten und vorbereiteten Antworten.",
+    "nicht-erreichbar": `Server nicht erreichbar – ${MARKE.NAME} läuft im Demo-Modus mit Beispieldaten und vorbereiteten Antworten.`,
+    "nicht-eingerichtet": `Server noch nicht eingerichtet – ${MARKE.NAME} läuft im Demo-Modus mit Beispieldaten und vorbereiteten Antworten.`,
   };
 
   async function statusHolen() {
@@ -485,12 +493,12 @@
   function offlineZeigen(grund = "nicht-erreichbar") {
     ansichtZeigen("offline");
     const offline = navigator.onLine === false;
-    el.offlineTitel.textContent = offline ? "Kein Internet" : grund === "nicht-eingerichtet" ? "Gabi ist gerade nicht bereit" : "Server nicht erreichbar";
+    el.offlineTitel.textContent = offline ? "Kein Internet" : grund === "nicht-eingerichtet" ? `${MARKE.NAME} ist gerade nicht bereit` : "Server nicht erreichbar";
     el.offlineText.textContent = offline
       ? "Dein Gerät ist offline. Sobald das Internet wieder da ist, geht es hier weiter."
       : grund === "nicht-eingerichtet"
         ? "Auf dem Server fehlt gerade noch etwas. Versuch es bitte später noch einmal – gespeicherte Notizen bleiben erhalten."
-        : "Gabi erreicht den Server gerade nicht. Versuch es gleich noch einmal – gespeicherte Notizen bleiben erhalten.";
+        : `${MARKE.NAME} erreicht den Server gerade nicht. Versuch es gleich noch einmal – gespeicherte Notizen bleiben erhalten.`;
   }
   // „Demo ansehen“ ohne Seitenwechsel – geht auch ohne Internet, alles ist schon geladen
   const offlineDemo = el.offline.querySelector('a[href*="demo=1"]');
@@ -548,7 +556,7 @@
         if (el.infoBrain) el.infoBrain.hidden = false;
         return BRAIN;
       }).catch(() => {
-        toast("Das Brain ließ sich nicht laden – Gabi läuft ohne weiter.", { art: "warn", dauer: 6000 });
+        toast(`Das Brain ließ sich nicht laden – ${MARKE.NAME} läuft ohne weiter.`, { art: "warn", dauer: 6000 });
         return null;
       });
     }
@@ -644,10 +652,10 @@
     const notizSpeichert = notiz && ordner.beschaeftigt;
     const text = [
       "Der Zugangscode wird auf diesem Gerät gelöscht.",
-      notizSpeichert ? "Deine Änderungen an der Notiz werden gerade gespeichert – Gabi wartet noch darauf."
+      notizSpeichert ? `Deine Änderungen an der Notiz werden gerade gespeichert – ${MARKE.NAME} wartet noch darauf.`
         : notiz ? "Deine Änderungen an der Notiz sind noch nicht gespeichert und gehen verloren." : "",
       a === 1 ? "Eine Aufnahme ist noch nicht gesendet und geht verloren." : a > 1 ? `${a} Aufnahmen sind noch nicht gesendet und gehen verloren.` : "",
-      speichert === 1 ? "Ein Entwurf wird gerade gespeichert – Gabi wartet noch darauf." : speichert > 1 ? `${speichert} Entwürfe werden gerade gespeichert – Gabi wartet noch darauf.` : "",
+      speichert === 1 ? `Ein Entwurf wird gerade gespeichert – ${MARKE.NAME} wartet noch darauf.` : speichert > 1 ? `${speichert} Entwürfe werden gerade gespeichert – ${MARKE.NAME} wartet noch darauf.` : "",
       e === 1 ? "In den Gesprächen ist ein Entwurf noch nicht gespeichert." : e > 1 ? `In den Gesprächen sind ${e} Entwürfe noch nicht gespeichert.` : "",
       BRAIN && BRAIN.ungespeichert() ? "Deine Änderung im Brain ist noch nicht gespeichert und geht verloren." : "",
     ].filter(Boolean).join(" ");
@@ -667,7 +675,7 @@
     for (const r of el.einstellungen.querySelectorAll('input[name="thema"]')) r.checked = r.value === w.thema;
     el.einstellungenGlas.checked = w.glas;
     el.einstellungenGlasSystem.hidden = !SYSTEM_DECKEND.matches;
-    el.einstellungenVersion.textContent = `Gabi ${VERSION}${modus.demo ? " · Demo" : ""}${BRAIN ? " · Brain an" : ""}`;
+    el.einstellungenVersion.textContent = `${MARKE.NAME} ${VERSION}${modus.demo ? " · Demo" : ""}${BRAIN ? " · Brain an" : ""}`;
     el.einstellungenAlleLoeschen.disabled = !verlauf.eintraege.length;
     el.einstellungenAbmelden.hidden = modus.demo || !zugang;
     el.einstellungenVerbinden.hidden = !modus.demo;
@@ -716,7 +724,7 @@
   function ladenText(t) {
     el.ladenText.textContent = t;
     el.ladenText.hidden = !t;
-    el.ladenDrehen.setAttribute("aria-label", t || "Gabi startet");
+    el.ladenDrehen.setAttribute("aria-label", t || `${MARKE.NAME} startet`);
     el.laden.setAttribute("aria-busy", t ? "false" : "true"); // mit Text: Hilfstechnik soll ihn sagen, nicht zurückhalten
   }
 
@@ -745,7 +753,7 @@
     // dauert es (Speichern läuft noch), sagen, worauf gewartet wird – auch Screenreadern: Sonst ist nichts mehr zu sehen,
     // #app muss dann nicht mehr inert sein (der Text darin wäre es mit), der Text bekommt den Fokus
     const ladekreis = setTimeout(() => {
-      ladenText("Abmelden … Gabi speichert noch, was gerade läuft.");
+      ladenText(`Abmelden … ${MARKE.NAME} speichert noch, was gerade läuft.`);
       ansichtZeigen("laden");
       el.app.inert = false;
       el.ladenText.focus({ preventScroll: true });
@@ -764,7 +772,7 @@
         setTimeout(() => demoKanal.schliessen(), 500);
       }
       // Brain: Ablage schließen; mit Häkchen das Brain-Wissen dieses Geräts sofort löschen (echt und Demo)
-      if (BRAIN && !(await BRAIN.abmelden({ loeschen: brainLoeschen })) && brainLoeschen) toast("Das Brain ließ sich nicht vollständig löschen – Gabi holt es beim nächsten Start nach.", { art: "fehler", dauer: 8000 });
+      if (BRAIN && !(await BRAIN.abmelden({ loeschen: brainLoeschen })) && brainLoeschen) toast(`Das Brain ließ sich nicht vollständig löschen – ${MARKE.NAME} holt es beim nächsten Start nach.`, { art: "fehler", dauer: 8000 });
       // höchstens so lange wie eine Anfrage – ab Beginn bzw. ab dem Losschicken eines Entwurfs (speichernBis)
       const beginn = Date.now();
       const frist = () => Math.max(beginn + 20000, speichernBis);
@@ -920,7 +928,7 @@
   function gruessen() {
     const h = new Date().getHours();
     const gruss = h < 5 ? "Hallo" : h < 11 ? "Guten Morgen" : h < 18 ? "Hallo" : "Guten Abend";
-    el.gruss.innerHTML = `${gruss}, ich bin Gabi<span class="akzent">.</span>`;
+    el.gruss.innerHTML = `${gruss}, ich bin ${MARKE.NAME}<span class="akzent">.</span>`;
   }
 
   /** Links „Gespräch“ (Navigation, Marke, Umschalter im Ordner) führen zum offenen Gespräch. */
@@ -1255,8 +1263,8 @@
     const erster = verlauf.eintraege.find((e) => e.id === weg[0]);
     entfernen(weg);
     toast(weg.length === 1
-      ? `Gabi behält höchstens ${VERLAUF.MAX} Gespräche – das älteste („${erster ? erster.titel : "Gespräch"}“) wurde gelöscht.`
-      : `Gabi behält höchstens ${VERLAUF.MAX} Gespräche – die ${weg.length} ältesten wurden gelöscht.`, { dauer: 6000 });
+      ? `${MARKE.NAME} behält höchstens ${VERLAUF.MAX} Gespräche – das älteste („${erster ? erster.titel : "Gespräch"}“) wurde gelöscht.`
+      : `${MARKE.NAME} behält höchstens ${VERLAUF.MAX} Gespräche – die ${weg.length} ältesten wurden gelöscht.`, { dauer: 6000 });
   }
 
   /** Gespräche löschen (Liste, Inhalt, nicht gesendete Aufnahmen darin) – gelöscht bleibt gelöscht. */
@@ -1734,13 +1742,13 @@
     if (n.fehler) {
       // Kam schon ein Entwurf/Bericht an, fehlt nur Gabis Text dazu: kein „Nochmal versuchen“ (siehe wiederholen)
       const karte = karteDerAntwort(n);
-      const text = karte ? `Gabis Antwort ist danach abgebrochen. Der ${karte} ist vollständig angekommen – fehlt noch etwas, frag einfach nochmal.` : n.fehlerText || "Da ist etwas schiefgegangen.";
+      const text = karte ? `${MARKE.GENITIV} Antwort ist danach abgebrochen. Der ${karte} ist vollständig angekommen – fehlt noch etwas, frag einfach nochmal.` : n.fehlerText || "Da ist etwas schiefgegangen.";
       teile.push(`<div class="hinweis-box${karte ? " neutral" : ""}"><div class="hinweis-box-kopf">${symbol(karte ? "info" : "warn")}<span>${esc(text)}</span></div>${n.wiederholbar && !karte ? `<div><button class="knopf sekundaer klein" type="button" data-aktion="wiederholen">${symbol("zuruecksetzen")}Nochmal versuchen</button></div>` : ""}</div>`);
     }
     if (n.laeuft && n.wartet !== false) {
       const neuerStatus = statusGezeigt.get(n) !== n.status; // gleicher Status wie im letzten Bild: nicht neu einblenden
       statusGezeigt.set(n, n.status);
-      teile.push(`<div class="tippen" aria-label="Gabi schreibt"><span class="punkte-tippen"><i></i><i></i><i></i></span>${n.status ? `<span class="status-zeile${neuerStatus ? "" : " ruhig"}">${esc(n.status)}</span>` : ""}</div>`);
+      teile.push(`<div class="tippen" aria-label="${MARKE.NAME} schreibt"><span class="punkte-tippen"><i></i><i></i><i></i></span>${n.status ? `<span class="status-zeile${neuerStatus ? "" : " ruhig"}">${esc(n.status)}</span>` : ""}</div>`);
     }
     if (!n.laeuft && n.text && !n.fehler && !n.lokal) {
       const liest = vorleseId === n.id;
@@ -1956,6 +1964,7 @@
     if (chat.laeuft) return;
     if (jetzigerHash() !== chatHash()) location.hash = chatHash();
     if (art === "heute") { modusSetzen(null); senden({ text: "Was steht heute an?" }); return; }
+    if (art === "rezept") { modusSetzen(null); rezeptStarten(null); return; } // v2.6
     if (art === "suche") {
       modusSetzen({ typ: "suche" });
       lokaleAntwort("Wonach soll ich suchen? Zum Beispiel „Theraband“, „Knie“ oder „letzte Notiz von TP-02“.");
@@ -1996,7 +2005,7 @@
     if (m && el.modusPill.hidden) el.modusPill.style.animation = ""; // erscheint: einmal einblenden
     el.modusPill.hidden = !m;
     el.mikro.classList.toggle("lockt", Boolean(m && m.typ === "diktat"));
-    if (!m) { el.text.placeholder = "Frag Gabi oder diktiere …"; return; }
+    if (!m) { el.text.placeholder = `Frag ${MARKE.NAME} oder diktiere …`; return; }
     if (m.typ === "diktat") {
       el.modusSymbol.innerHTML = '<use href="#i-mikro"/>';
       el.modusText.textContent = `Diktat für ${m.kuerzel}${kurzName(m) ? ` · ${kurzName(m)}` : ""}`;
@@ -2027,7 +2036,7 @@
   // ==========================================================
   // 6 Karten im Gespräch: Auswahl, Entwurf, Bericht, Hilfe
   // ==========================================================
-  const kurzName = (p) => String(p.pseudonym || "").replace(/^Testfall\s+/i, "").replace(/\s*\(fiktiv\)$/, "");
+  const kurzName = (p) => (PRAXIS.hatStammdaten(p) ? PRAXIS.kennung(p).replace(" · geb. ", " · ") : String(p.pseudonym || "").replace(/^Testfall\s+/i, "").replace(/\s*\(fiktiv\)$/, ""));
 
   function karteHtml(n, k) {
     if (typeof k.typ === "string" && k.typ.startsWith("brain-")) return BRAIN ? BRAIN.gespraech.karteHtml(n, k) : "";
@@ -2035,6 +2044,8 @@
     if (k.typ === "entwurf") return entwurfHtml(k, n);
     if (k.typ === "bericht") return berichtHtml(k);
     if (k.typ === "aenderung") return aenderungHtml(k, n);
+    if (k.typ === "rezept-start") return rezeptStartHtml(k);
+    if (k.typ === "rezept") return rezeptHtml(k);
     if (k.typ === "hilfe") {
       return `<div class="hinweis-box warn" data-karte="${esc(k.id)}">
         <div class="hinweis-box-kopf">${symbol("mikro")}<span>${esc(k.titel)}</span></div>
@@ -2129,9 +2140,9 @@
         <span class="diff-marke">Nachher</span><ins>${K.mitUnklar(d.vorn)}<mark class="diff-teil">${K.mitUnklar(d.neu)}</mark>${K.mitUnklar(d.hinten)}</ins></li>`;
     };
     const abschnitte = NL.vorherNachher(k.abschnitte, k.aenderungen).map((a) => `<section class="abschnitt"><h3 class="augenbraue">${esc(titel[a.abschnitt] || a.abschnitt)}</h3><ul class="diff-liste">${a.zeilen.map(zeile).join("")}</ul></section>`).join("");
-    const gesperrt = n.laeuft ? ' disabled title="Gabi schreibt noch …"' : "";
+    const gesperrt = n.laeuft ? ` disabled title="${MARKE.NAME} schreibt noch …"` : "";
     const hinweis = k.fehlt ? '<div class="hinweis-box warn"><div class="hinweis-box-kopf">' + symbol("warn") + "<span>Diese Notiz gibt es nicht mehr – sie wurde gelöscht.</span></div></div>"
-      : k.veraltet ? '<div class="hinweis-box warn"><div class="hinweis-box-kopf">' + symbol("warn") + "<span>Die Notiz wurde inzwischen geändert – dieser Vorschlag passt nicht mehr. Frag Gabi bitte noch einmal.</span></div></div>"
+      : k.veraltet ? '<div class="hinweis-box warn"><div class="hinweis-box-kopf">' + symbol("warn") + `<span>Die Notiz wurde inzwischen geändert – dieser Vorschlag passt nicht mehr. Frag ${MARKE.NAME} bitte noch einmal.</span></div></div>`
         : '<p class="karte-hinweis">Das Original-Diktat bleibt unverändert.</p>';
     const fuss = k.fehlt || k.veraltet
       ? `<button class="knopf leise klein" type="button" data-aktion="aenderung-verwerfen">Schließen</button>`
@@ -2146,7 +2157,7 @@
 
   function entwurfHtml(k, n = {}) {
     const s = k.strukturiert || {};
-    const gesperrt = n.laeuft ? ' disabled title="Gabi schreibt noch …"' : "";
+    const gesperrt = n.laeuft ? ` disabled title="${MARKE.NAME} schreibt noch …"` : "";
     const meta = k.gespeichert ? "gespeichert" : k.verworfen ? "verworfen" : "noch nicht gespeichert";
     const offen = !k.gespeichert && !k.verworfen && !k.bearbeiten;
     const kopf = `<header class="karte-kopf"><span class="karte-kachel">${symbol("dokument")}</span>
@@ -2192,6 +2203,7 @@
 
   function berichtHtml(k) {
     const b = k.bericht || {};
+    if (b.format === 2) return berichtHtmlV2(k);
     const abschnitt = (titel, liste, leerText) => `<section class="abschnitt"><h3 class="augenbraue">${titel}</h3>${liste && liste.length ? punkteHtml(liste) : `<p class="abschnitt-leer">${leerText}</p>`}</section>`;
     const verlauf = b.art === "verlauf"
       ? `<section class="abschnitt"><h3 class="augenbraue">Verlauf</h3>${(b.verlauf || []).length ? `<ol class="zeitleiste">${b.verlauf.map((v) => `<li class="zeitpunkt"><span class="zeitpunkt-datum">${esc(K.datum(v.datum))}</span>${punkteHtml(v.punkte || [])}</li>`).join("")}</ol>` : '<p class="abschnitt-leer">Nichts notiert</p>'}</section>`
@@ -2225,6 +2237,7 @@
   }
 
   function berichtAlsText(b) {
+    if (b.format === 2) return PRAXIS.berichtAlsText(b);
     const zeilen = [`${b.titel} · ${b.kuerzel}${b.pseudonym ? ` · ${b.pseudonym}` : ""}`, `${b.anzahl === 1 ? "1 Notiz" : `${b.anzahl} Notizen`} · ${zeitraum(b)}`, "", "Zusammenfassung", ...(b.zusammenfassung || []).map((p) => `- ${p}`)];
     if (b.art === "verlauf") {
       zeilen.push("", "Verlauf");
@@ -2235,6 +2248,529 @@
     zeilen.push("", "Testversion – Testdaten · KI-Entwurf, fachlich zu prüfen");
     return zeilen.join("\n");
   }
+
+  // ==========================================================
+  // 6b v2.6 – Rezept per Foto, Akte, einheitlicher Bericht (Feedback Philipp, 09.12.2026)
+  // ==========================================================
+  /** Ein Berichtsformat für alle Krankheitsbilder: Patient gewählt → Bericht anfordern (keine Auswahl mehr). */
+  function berichtAnfordern(p) {
+    senden({ text: `Therapiebericht für ${p.kuerzel}`, senden: `Erstelle den Therapiebericht für ${p.kuerzel}.`, aktion: { typ: "bericht", patient_id: p.id, art: "bericht" } });
+  }
+
+  const quelleHtml = (q) => `<a class="quelle-s" href="#/notizen/n/${esc(q.notiz_id)}" title="Sitzung ${esc(q.nr)} am ${esc(K.datum(q.datum))}">S${esc(q.nr)} · ${esc(K.datumKurz(q.datum))}</a>`;
+  function berichtHtmlV2(k) {
+    const b = k.bericht || {};
+    const v = b.verordnung;
+    const fehlt = (wert, was) => (wert ? esc(wert) : `<span class="fehlt">${esc(was)} fehlt</span>`);
+    const kopf = `<dl class="bericht-kopf">
+      ${b.patient ? `<div><dt>Patient</dt><dd>${esc(b.patient.name)}${b.patient.geburtsdatum ? `, geb. ${esc(PRAXIS.datumDeutsch(b.patient.geburtsdatum))}` : ""}</dd></div>` : ""}
+      <div><dt>Diagnose laut Rezept</dt><dd>${fehlt(v && v.diagnose ? `${v.diagnose}${v.icd10 && v.icd10.length ? ` (${v.icd10.join(", ")})` : ""}` : "", "Diagnose")}</dd></div>
+      <div><dt>Rezeptdatum</dt><dd>${fehlt(v && v.rezeptdatum ? PRAXIS.datumDeutsch(v.rezeptdatum) : "", "Rezeptdatum")}</dd></div>
+      ${v && (v.heilmittel || v.anzahl) ? `<div><dt>Verordnet</dt><dd>${esc([v.heilmittel, v.anzahl ? `${v.anzahl} Einheiten` : "", v.frequenz].filter(Boolean).join(", "))}</dd></div>` : ""}
+    </dl>`;
+    const abschnitte = (b.abschnitte || []).map((a) => `<section class="abschnitt${a.id === "offen" ? " pruefen" : ""}"><h3 class="augenbraue">${a.id === "offen" ? symbol("warn", "klein") : ""}${esc(a.titel)}</h3>
+      ${a.punkte.length ? `<ul class="punkte mit-quellen">${a.punkte.map((pt) => `<li>${K.mitUnklar(pt.text)}${pt.quellen.length ? `<span class="quellen-s">${pt.quellen.map(quelleHtml).join("")}</span>` : ""}</li>`).join("")}</ul>` : '<p class="abschnitt-leer">Nichts notiert</p>'}</section>`).join("");
+    const vd = b.verdichtung;
+    const verdichtet = vd && (vd.kern || vd.nurDatum) ? ` · ${vd.voll} vollständig, ${vd.kern + vd.nurDatum} verdichtet gelesen` : "";
+    return `<article class="karte gespraechs-karte karte-bericht mit-streifen" data-karte="${esc(k.id)}">
+      <header class="karte-kopf"><span class="karte-kachel">${symbol("bericht")}</span>
+        <div class="karte-kopf-text"><span class="karte-titel">${esc(b.titel || "Therapiebericht")} · ${esc(b.kuerzel || "")}</span>
+        <span class="karte-meta">${b.anzahl === 1 ? "1 Sitzung" : `${esc(b.anzahl || 0)} Sitzungen`} · ${esc(zeitraum(b))}${esc(verdichtet)}</span></div></header>
+      ${kopf}
+      ${b.fehlt && b.fehlt.length ? `<div class="hinweis-box warn"><div class="hinweis-box-kopf">${symbol("warn")}<span>Im Kopf fehlt ${esc(b.fehlt.join(" und "))} – bitte das Rezept in der Akte von ${esc(b.kuerzel)} ergänzen.</span></div></div>` : ""}
+      <div class="abschnitte">${abschnitte}</div>
+      <p class="karte-hinweis">S = Sitzung, älteste zuerst. Tipp auf eine Quelle öffnet die Notiz.</p>
+      <footer class="karte-fuss"><button class="knopf primaer klein" type="button" data-aktion="bericht-pdf">${symbol("pdf")}Als PDF</button>
+        <button class="knopf sekundaer klein" type="button" data-aktion="bericht-kopieren">${symbol("kopieren")}Text kopieren</button></footer>
+    </article>`;
+  }
+
+  // ---------- Rezept per Foto ----------
+  const rezeptBilder = new Map(); // Karten-ID → { bild, typ } – nur im Speicher dieses Tabs, Fotos werden nie gespeichert
+  const rezeptInArbeit = new Set(); // Karten, die DIESER Tab gerade liest oder speichert (nach dem Neuladen leer)
+  let rezeptStartKarte = null; // { n, k } die Start-Karte, deren Knopf die Dateiauswahl geöffnet hat
+  const PLATZHALTER_BILD = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAfbLI3wAAAABJRU5ErkJggg=="; // 1×1 PNG (Demo-Beispiele)
+  const DATENSCHUTZ = "Nur erfundene Test-Rezepte fotografieren – echte Rezepte und Patientendaten erst nach der Datenschutz-Freigabe (AV-Vertrag).";
+
+  function rezeptStarten(patient) {
+    if (jetzigerHash() !== chatHash()) location.hash = chatHash();
+    lokaleAntwort(patient
+      ? `Fotografier das neue Rezept für **${patient.kuerzel}** – ich lese es aus und prüfe, ob Name und Geburtsdatum zu ${kurzName(patient) || patient.kuerzel} passen. Gespeichert wird erst, wenn du es bestätigst.`
+      : "Fotografier das Rezept – ich lese es aus und schlage vor, zu welchem Patienten es gehört. Gespeichert wird erst, wenn du es bestätigst.",
+    [{ typ: "rezept-start", id: neueId(), patient_id: patient ? patient.id : "", kuerzel: patient ? patient.kuerzel : "" }]);
+    if (!chat.patienten) patientenLaden().catch(() => {});
+  }
+
+  function rezeptStartHtml(k) {
+    const aus = k.benutzt ? "disabled" : "";
+    const beispiele = modus.demo && DEMO && DEMO.REZEPT_BEISPIELE
+      ? `<div class="rezept-beispiele"><span class="augenbraue">Demo: Beispiel-Rezept wählen</span><div class="chip-gruppe">${DEMO.REZEPT_BEISPIELE.map((x) => `<button class="chip" type="button" data-aktion="rezept-beispiel" data-wert="${esc(x.id)}" ${aus}><strong>${esc(x.titel)}</strong><span class="stumm">${esc(x.text)}</span></button>`).join("")}</div></div>`
+      : "";
+    return `<div class="auswahl-karte rezept-start" data-karte="${esc(k.id)}">
+      <p class="rezept-datenschutz">${symbol("schloss", "klein")}${esc(DATENSCHUTZ)}</p>
+      <div class="knopf-reihe links"><button class="knopf primaer" type="button" data-aktion="rezept-foto" ${aus}>${symbol("kamera")}Foto aufnehmen oder wählen</button>
+        <button class="knopf leise" type="button" data-aktion="rezept-hand" ${aus}>Von Hand eintragen</button></div>
+      ${beispiele}
+    </div>`;
+  }
+
+  /** Foto verkleinern (lange Kante ≤ 2400 px, JPEG) – reicht zum Lesen und bleibt unter der Grenze der KI (5 MB). */
+  async function fotoVorbereiten(datei) {
+    if (!datei || !/^image\//.test(datei.type || "image/")) throw new Error("Bitte ein Foto wählen (JPEG, PNG oder HEIC).");
+    if (datei.size > 40_000_000) throw new Error("Das Foto ist zu groß.");
+    const url = URL.createObjectURL(datei);
+    try {
+      const bild = new Image();
+      bild.src = url;
+      try { await bild.decode(); } catch { throw new Error("Dieses Bild kann der Browser nicht lesen. Bitte ein JPEG- oder PNG-Foto nehmen."); }
+      const f = Math.min(1, 2400 / Math.max(bild.naturalWidth, bild.naturalHeight));
+      const leinwand = document.createElement("canvas");
+      leinwand.width = Math.max(1, Math.round(bild.naturalWidth * f));
+      leinwand.height = Math.max(1, Math.round(bild.naturalHeight * f));
+      leinwand.getContext("2d").drawImage(bild, 0, 0, leinwand.width, leinwand.height);
+      let blob = null;
+      for (const q of [0.85, 0.72, 0.6]) {
+        blob = await new Promise((ok) => leinwand.toBlob(ok, "image/jpeg", q));
+        if (blob && blob.size < 4_500_000) break;
+      }
+      if (!blob) throw new Error("Das Foto ließ sich nicht umwandeln.");
+      const b64 = await new Promise((ok, fehler) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1] || ""); r.onerror = () => fehler(new Error("Das Foto ließ sich nicht lesen.")); r.readAsDataURL(blob); });
+      return { bild: b64, typ: "image/jpeg" };
+    } finally { URL.revokeObjectURL(url); }
+  }
+
+  /** Antwort von /api/rezept/lesen → Zustand der Karte (das Formular ist bearbeitbar, Telefon steht nie auf dem Rezept). */
+  function rezeptKarteAus(d) {
+    const r = d.rezept || {};
+    const formular = {
+      vorname: r.vorname || "", nachname: r.nachname || "", geburtsdatum: PRAXIS.datumDeutsch(r.geburtsdatum), strasse: r.strasse || "", plz: r.plz || "", ort: r.ort || "", telefon: "",
+      rezeptdatum: PRAXIS.datumDeutsch(r.rezeptdatum), diagnose: r.diagnose || "", icd10: (r.icd10 || []).join(", "), heilmittel: r.heilmittel || "", anzahl: r.anzahl ? String(r.anzahl) : "", frequenz: r.frequenz || "", arzt: r.arzt || "",
+      dringlich: r.dringlich === true, therapiebericht: r.therapiebericht === true, hausbesuch: r.hausbesuch === true,
+    };
+    const z = d.zuordnung || { art: "neu", kandidaten: [], hinweis: "" };
+    return { lesbar: d.lesbar !== false, demo: Boolean(d.demo), unsicher: d.unsicher || [], hinweise: d.hinweise || [], formular, zuordnung: z, wahl: z.art === "eindeutig" && z.kandidaten[0] ? z.kandidaten[0].id : "" };
+  }
+  const LEER = { lesbar: true, rezept: {}, unsicher: [], hinweise: [], zuordnung: { art: "name_fehlt", kandidaten: [], hinweis: "Bitte Name und Geburtsdatum eintragen – dann schlage ich die Zuordnung vor." } };
+
+  /** Formular → Stammdaten und Rezept (wie praxislogik sie erwartet). */
+  function rezeptAusFormular(f) {
+    const st = PRAXIS.stammdatenPruefen({ vorname: f.vorname, nachname: f.nachname, geburtsdatum: f.geburtsdatum, strasse: f.strasse, plz: f.plz, ort: f.ort, telefon: f.telefon });
+    const vo = PRAXIS.verordnungPruefen({ rezeptdatum: f.rezeptdatum, diagnose: f.diagnose, icd10: f.icd10, heilmittel: f.heilmittel, anzahl: f.anzahl, frequenz: f.frequenz, arzt: f.arzt, dringlich: f.dringlich, therapiebericht: f.therapiebericht, hausbesuch: f.hausbesuch });
+    return { stamm: st.werte, stammFehler: st.fehler, verordnung: vo.verordnung, verordnungFehler: vo.fehler };
+  }
+
+  /** Zuordnung neu berechnen, wenn Name, Geburtsdatum oder Adresse geändert wurden – nie still: eine Wahl, die nicht mehr passt, fällt weg. */
+  function rezeptZuordnungNeu(k) {
+    const { stamm } = rezeptAusFormular(k.formular);
+    const patienten = chat.patienten || [];
+    const z = PRAXIS.zuordnen(stamm, patienten);
+    const nachId = new Map(patienten.map((p) => [p.id, p]));
+    k.zuordnung = { ...z, kandidaten: z.kandidaten.map((x) => { const p = nachId.get(x.id) || {}; return { id: x.id, kuerzel: p.kuerzel, name: [p.vorname, p.nachname].filter(Boolean).join(" "), geburtsdatum: p.geburtsdatum || "", adresse: PRAXIS.adresseText(p), telefon: Boolean(p.telefon), anzahl: p.anzahl ?? 0, grund: x.grund, adresseGleich: x.adresse }; }) };
+    if (k.wahl && k.wahl !== "neu" && !k.zuordnung.kandidaten.some((x) => x.id === k.wahl)) k.wahl = "";
+  }
+
+  const FELDER_PATIENT = [["vorname", "Vorname", "given-name"], ["nachname", "Nachname", "family-name"], ["geburtsdatum", "Geburtsdatum", "bday", "TT.MM.JJJJ"], ["strasse", "Straße und Nr.", "street-address"], ["plz", "PLZ", "postal-code"], ["ort", "Ort", "address-level2"], ["telefon", "Telefon", "tel", "bitte eintragen"]];
+  const FELDER_REZEPT = [["rezeptdatum", "Rezeptdatum", "", "TT.MM.JJJJ"], ["diagnose", "Diagnose", ""], ["icd10", "ICD-10", "", "z. B. M54.5"], ["heilmittel", "Heilmittel", "", "z. B. KG, MT"], ["anzahl", "Einheiten", ""], ["frequenz", "Frequenz", ""], ["arzt", "Ärztin/Arzt", ""]];
+  const PFLICHT_FELD = new Set(["vorname", "nachname", "geburtsdatum", "strasse", "plz", "ort", "telefon", "rezeptdatum", "diagnose"]);
+
+  function rezeptFeldHtml(k, [feld, titel, auto, platzhalter], aus) {
+    const unsicher = k.unsicher.includes(feld);
+    const wert = k.formular[feld] ?? "";
+    const leer = PFLICHT_FELD.has(feld) && !String(wert).trim();
+    return `<label class="feld rezept-feld${unsicher ? " unsicher" : ""}${leer ? " wert-fehlt" : ""}" data-feld="${feld}"><span>${esc(titel)}${PFLICHT_FELD.has(feld) ? '<b class="pflicht" aria-label="Pflichtfeld">*</b>' : ""}${unsicher ? ' <em class="unsicher-text">unsicher – bitte prüfen</em>' : ""}</span>
+      <input class="eingabefeld" data-rezeptfeld="${feld}" value="${esc(wert)}" ${auto ? `autocomplete="${auto}"` : 'autocomplete="off"'} ${platzhalter ? `placeholder="${esc(platzhalter)}"` : ""} ${feld === "plz" || feld === "anzahl" ? 'inputmode="numeric"' : feld === "telefon" ? 'inputmode="tel"' : ""} ${aus}></label>`;
+  }
+
+  /** Was fehlt noch zum Speichern? Bei „neu“ alle Pflichtfelder, sonst Diagnose + Rezeptdatum (Stammdaten hat die Akte). */
+  function rezeptFehlt(k) {
+    const { stamm, verordnung } = rezeptAusFormular(k.formular);
+    const alle = PRAXIS.pflichtfelderFehlen({ patient: stamm, verordnung });
+    if (k.wahl && k.wahl !== "neu") return alle.filter((x) => x === "Diagnose" || x === "Rezeptdatum");
+    return alle;
+  }
+
+  function rezeptDynamischHtml(k) {
+    const z = k.zuordnung || { kandidaten: [] };
+    const aus = k.gespeichert || k.verworfen || k.speichert ? "disabled" : "";
+    const fehlt = rezeptFehlt(k);
+    const { stammFehler, verordnungFehler } = rezeptAusFormular(k.formular);
+    const fehler = [...stammFehler, ...verordnungFehler.filter((x) => !/fehlt/.test(x.text))].map((x) => x.text);
+    const kandidat = (c) => `<label class="kandidat${k.wahl === c.id ? " gewaehlt" : ""}"><input type="radio" name="wahl-${esc(k.id)}" value="${esc(c.id)}" data-rezeptwahl ${k.wahl === c.id ? "checked" : ""} ${aus}>
+      <span class="kandidat-text"><strong>${esc(c.kuerzel)}</strong> ${esc(c.name)}${c.geburtsdatum ? ` · geb. ${esc(PRAXIS.datumDeutsch(c.geburtsdatum))}` : ""}
+      <span class="stumm">${esc(c.adresse || "ohne Adresse")} · ${c.anzahl === 1 ? "1 Sitzung" : `${esc(c.anzahl)} Sitzungen`}</span>
+      <span class="kandidat-marken">${c.grund === "name_geburtsdatum" ? '<em class="marke-gut">Name + Geburtsdatum passen</em>' : c.grund === "aehnlich" ? '<em class="marke-warn">ähnlich – Lesefehler?</em>' : '<em class="marke-warn">nur der Name passt</em>'}${c.adresseGleich === true ? '<em class="marke-gut">Adresse passt</em>' : c.adresseGleich === false ? '<em class="marke-warn">Adresse weicht ab</em>' : ""}</span></span></label>`;
+    const liste = `${z.kandidaten.map(kandidat).join("")}<label class="kandidat neu${k.wahl === "neu" ? " gewaehlt" : ""}"><input type="radio" name="wahl-${esc(k.id)}" value="neu" data-rezeptwahl ${k.wahl === "neu" ? "checked" : ""} ${aus}><span class="kandidat-text"><strong>Neuer Patient</strong><span class="stumm">mit den Angaben oben anlegen – das Kürzel vergibt die App</span></span></label>`;
+    const gewaehlt = z.kandidaten.find((c) => c.id === k.wahl);
+    const knopfText = k.wahl === "neu" ? "Patient anlegen und Rezept speichern" : gewaehlt ? `Rezept bei ${gewaehlt.kuerzel} speichern` : "Erst auswählen";
+    const sperre = !k.wahl || fehlt.length || fehler.length || aus;
+    return `<section class="abschnitt rezept-zuordnung" data-teil="zuordnung"><h3 class="augenbraue">Zu welchem Patienten?</h3>
+        <p class="zuordnung-hinweis${["mehrdeutig", "pruefen", "geburtsdatum_fehlt", "name_fehlt"].includes(z.art) ? " warn" : ""}">${esc(z.hinweis || "")}</p>
+        <div class="kandidaten" role="radiogroup" aria-label="Zuordnung">${liste}</div></section>
+      <div class="pflicht-status${fehlt.length || fehler.length ? " offen" : " ok"}" data-teil="status" aria-live="polite">${fehler.length ? `${symbol("warn", "klein")}${esc(fehler[0])}` : fehlt.length ? `${symbol("warn", "klein")}Es fehlen noch: ${esc(fehlt.join(", "))}` : `${symbol("haken", "klein")}Alle Pflichtfelder sind da.`}</div>
+      <footer class="karte-fuss" data-teil="fuss"><button class="knopf primaer klein" type="button" data-aktion="rezept-speichern" ${sperre ? "disabled" : ""}>${k.speichert ? '<span class="drehen"></span>Speichere …' : `${symbol("haken")}${esc(knopfText)}`}</button>
+        <button class="knopf leise klein" type="button" data-aktion="rezept-verwerfen" ${aus}>Verwerfen</button></footer>`;
+  }
+
+  function rezeptHtml(k) {
+    const kopf = `<header class="karte-kopf"><span class="karte-kachel">${symbol("kamera")}</span><div class="karte-kopf-text"><span class="karte-titel">${k.hand ? "Rezept von Hand" : "Rezept gelesen"}</span>
+      <span class="karte-meta">${k.demo ? "Demo: Beispielwerte ohne KI – " : ""}${k.hand ? "bitte die Felder ausfüllen" : "bitte jedes Feld mit dem Rezept vergleichen"}</span></div></header>`;
+    // unterbrochen (Seite neu geladen, Tab geschlossen): nicht ewig „Lese …“/„Speichere …“ zeigen
+    if (k.laedt && !rezeptInArbeit.has(k.id)) Object.assign(k, { laedt: false, fehlerText: k.fehlerText || "Das Lesen wurde unterbrochen (Seite neu geladen). Bitte das Rezept noch einmal fotografieren – oder von Hand eintragen." });
+    if (k.speichert && !rezeptInArbeit.has(k.id)) { delete k.speichert; k.unterbrochen = true; }
+    if (k.laedt) return `<article class="karte gespraechs-karte karte-rezept mit-streifen" data-karte="${esc(k.id)}">${kopf}<p class="rezept-laedt"><span class="drehen"></span>Lese das Rezept …</p></article>`;
+    if (k.fehlerText) {
+      return `<div class="hinweis-box warn" data-karte="${esc(k.id)}"><div class="hinweis-box-kopf">${symbol("warn")}<span>${esc(k.fehlerText)}</span></div>
+        <div class="knopf-reihe links">${rezeptBilder.has(k.id) ? `<button class="knopf sekundaer klein" type="button" data-aktion="rezept-nochmal">${symbol("zuruecksetzen")}Nochmal lesen</button>` : ""}<button class="knopf leise klein" type="button" data-aktion="rezept-manuell">Von Hand eintragen</button></div></div>`;
+    }
+    if (k.gespeichert) {
+      const g = k.gespeichert;
+      return `<article class="karte gespraechs-karte karte-rezept erledigt" data-karte="${esc(k.id)}"><header class="karte-kopf"><span class="karte-kachel">${symbol("haken")}</span><div class="karte-kopf-text"><span class="karte-titel">Rezept gespeichert · ${esc(g.kuerzel)}</span><span class="karte-meta">${esc(g.text)}</span></div></header>
+        <footer class="karte-fuss"><a class="knopf sekundaer klein" href="#/notizen/p/${esc(g.patient_id)}">${symbol("notizen")}Akte öffnen</a><button class="knopf primaer klein" type="button" data-aktion="rezept-diktieren">${symbol("mikro")}Behandlung diktieren</button></footer></article>`;
+    }
+    if (k.verworfen) return `<div class="hinweis-box neutral" data-karte="${esc(k.id)}"><div class="hinweis-box-kopf">${symbol("info")}<span>Rezept verworfen – nichts gespeichert.</span></div></div>`;
+    const aus = k.speichert ? "disabled" : "";
+    const hinweise = [...(!k.lesbar ? ["Auf dem Foto kann ich kein Rezept lesen. Bitte noch einmal fotografieren – gerade, scharf und ohne Schatten – oder von Hand eintragen."] : []), ...(k.unterbrochen ? ["Das Speichern wurde unterbrochen. Ob es geklappt hat, siehst du in der Akte – erst nachsehen, dann noch einmal speichern."] : []), ...(k.hinweise || [])];
+    const ziel = k.ziel && (chat.patienten || []).find((x) => x.id === k.ziel);
+    return `<article class="karte gespraechs-karte karte-rezept mit-streifen" data-karte="${esc(k.id)}">${kopf}
+      ${hinweise.map((h) => `<div class="hinweis-box warn"><div class="hinweis-box-kopf">${symbol("warn")}<span>${esc(h)}</span></div></div>`).join("")}
+      ${ziel ? `<p class="karte-hinweis">Gestartet in der Akte von <strong>${esc(ziel.kuerzel)}</strong> – passt das Rezept nicht zu diesem Patienten, frage ich vor dem Speichern nach.</p>` : ""}
+      <section class="abschnitt"><h3 class="augenbraue">Patient</h3><div class="rezept-raster">${FELDER_PATIENT.map((f) => rezeptFeldHtml(k, f, aus)).join("")}</div></section>
+      <section class="abschnitt"><h3 class="augenbraue">Rezept</h3><div class="rezept-raster">${FELDER_REZEPT.map((f) => rezeptFeldHtml(k, f, aus)).join("")}</div>
+        <div class="rezept-haken">${[["dringlich", "Dringlich (14 Tage)"], ["therapiebericht", "Therapiebericht angefordert"], ["hausbesuch", "Hausbesuch"]].map(([f, t]) => `<label class="haken-feld"><input type="checkbox" data-rezeptfeld="${f}" ${k.formular[f] ? "checked" : ""} ${aus}><span>${esc(t)}</span></label>`).join("")}</div></section>
+      <div class="rezept-dynamisch">${rezeptDynamischHtml(k)}</div>
+    </article>`;
+  }
+
+  /** Nur Zuordnung, Status und Knopf neu zeichnen – die Eingabefelder bleiben (Fokus, Cursor). */
+  function rezeptTeileAktualisieren(n, k) {
+    const knoten = nachrichtKnoten.get(n.id);
+    const karte = knoten && [...knoten.querySelectorAll("[data-karte]")].find((x) => x.dataset.karte === k.id);
+    const dyn = karte && karte.querySelector(".rezept-dynamisch");
+    if (!dyn) return nachrichtNeuZeichnen(n);
+    // nur neu zeichnen, wenn sich etwas ändert: sonst ersetzt das „change“ beim Verlassen eines Feldes den Knopf, auf den
+    // gerade getippt wird – der Tipp auf „Speichern“ ginge ins Leere (im Test gefunden)
+    if (gerendert.get(dyn) === undefined) gerendert.set(dyn, dyn.innerHTML);
+    ersetzen(dyn, rezeptDynamischHtml(k));
+    for (const l of karte.querySelectorAll(".rezept-feld")) {
+      const f = l.dataset.feld;
+      l.classList.toggle("wert-fehlt", PFLICHT_FELD.has(f) && !String(k.formular[f] || "").trim());
+    }
+  }
+
+  async function rezeptLesen({ datei = null, beispiel = "", start = null, hand = false }) {
+    const g = chat.gespraech;
+    if (start && start.k) { start.k.benutzt = true; if (chat.nachrichten.includes(start.n)) nachrichtNeuZeichnen(start.n); }
+    const titel = beispiel && DEMO && DEMO.REZEPT_BEISPIELE ? (DEMO.REZEPT_BEISPIELE.find((x) => x.id === beispiel) || {}).titel : "";
+    nachrichtHinzufuegen({ id: neueId(), rolle: "nutzer", text: hand ? "Rezept von Hand eintragen" : beispiel ? `Beispiel-Rezept: ${titel || beispiel}` : "Rezept-Foto", art: "rezept", beispiel: Boolean(beispiel) }, g);
+    const k = { typ: "rezept", id: neueId(), ziel: start && start.k ? start.k.patient_id || "" : "", laedt: !hand, demo: Boolean(modus.demo), hand };
+    rezeptInArbeit.add(k.id);
+    const n = lokaleAntwort("", [k], g);
+    if (!chat.patienten) await patientenLaden().catch(() => {});
+    if (hand) {
+      Object.assign(k, rezeptKarteAus(LEER), { hand: true });
+      rezeptZuordnungNeu(k);
+      rezeptInArbeit.delete(k.id);
+      nachrichtNeuZeichnen(n);
+      gespraechMerken(g);
+      return;
+    }
+    try {
+      let body;
+      if (datei) {
+        const foto = await fotoVorbereiten(datei);
+        rezeptBilder.set(k.id, foto);
+        body = foto;
+      } else body = { bild: PLATZHALTER_BILD, typ: "image/png", beispiel };
+      if (modus.demo && datei) body = { ...body, beispiel: "eindeutig" }; // Demo liest kein Foto – ein Beispiel statt deines Fotos
+      const d = await abwarten(api("/api/rezept/lesen", { methode: "POST", body, zeit: 120000 }));
+      Object.assign(k, rezeptKarteAus(d), { laedt: false, demo: Boolean(d.demo || modus.demo) });
+      n.text = !k.lesbar ? "Das Foto konnte ich nicht lesen." : modus.demo && datei ? "Demo-Modus: Statt deines Fotos habe ich ein Beispiel-Rezept gelesen. Bitte jedes Feld prüfen und dann zuordnen." : "Ich habe das Rezept gelesen. Bitte jedes Feld prüfen – Unsicheres ist markiert – und dann zuordnen.";
+    } catch (f) {
+      if (f instanceof Abbruch && f.zugang) { Object.assign(k, { laedt: false, fehlerText: "Nicht gelesen – der Zugangscode galt nicht mehr." }); }
+      else Object.assign(k, { laedt: false, fehlerText: f.message || "Das Rezept konnte nicht gelesen werden." });
+    }
+    rezeptInArbeit.delete(k.id);
+    if (chat.nachrichten.includes(n)) nachrichtNeuZeichnen(n);
+    gespraechMerken(g);
+  }
+
+  async function rezeptSpeichern(n, k) {
+    if (k.speichert || k.gespeichert) return;
+    const g = chat.gespraech;
+    const { stamm, verordnung, stammFehler, verordnungFehler } = rezeptAusFormular(k.formular);
+    if (!k.wahl) { toast("Bitte zuerst auswählen, zu welchem Patienten das Rezept gehört."); return; }
+    if (stammFehler.length || verordnungFehler.length) { toast((stammFehler[0] || verordnungFehler[0]).text, { art: "warn" }); return; }
+    const ziel = k.ziel && (chat.patienten || []).find((x) => x.id === k.ziel);
+    const gewaehlt = k.wahl === "neu" ? null : (chat.patienten || []).find((x) => x.id === k.wahl);
+    if (k.wahl !== "neu" && !gewaehlt) { toast("Diesen Patienten gibt es nicht mehr – bitte neu auswählen.", { art: "warn" }); k.wahl = ""; rezeptTeileAktualisieren(n, k); return; }
+    if (ziel && (!gewaehlt || gewaehlt.id !== ziel.id)) {
+      const ok = await frage("Anderer Patient?", `Du hast das Rezept in der Akte von ${ziel.kuerzel} begonnen, speicherst es jetzt aber ${gewaehlt ? `bei ${gewaehlt.kuerzel}` : "für einen neuen Patienten"}. Stimmt das?`, { ja: "Ja, so speichern" });
+      if (!ok) return;
+    }
+    k.speichert = true;
+    delete k.unterbrochen;
+    rezeptInArbeit.add(k.id);
+    rezeptTeileAktualisieren(n, k);
+    try {
+      let patient;
+      if (k.wahl === "neu") {
+        ({ patient } = await abwarten(api("/api/patienten", { methode: "POST", body: { ...stamm, pflicht: true, verordnung, quelle: k.hand ? "hand" : "foto" } })));
+      } else {
+        // fehlende Stammdaten (z. B. Telefon) aus dem Formular ergänzen – vorhandene Werte nie still überschreiben
+        const luecken = Object.fromEntries(PRAXIS.STAMMFELDER.filter((f) => !String(gewaehlt[f] || "").trim() && String(stamm[f] || "").trim()).map((f) => [f, stamm[f]]));
+        if (Object.keys(luecken).length && PRAXIS.hatStammdaten(gewaehlt)) await abwarten(api(`/api/patienten/${gewaehlt.id}`, { methode: "PATCH", body: luecken }));
+        ({ patient } = await abwarten(api(`/api/patienten/${gewaehlt.id}/verordnungen`, { methode: "POST", body: { ...verordnung, quelle: k.hand ? "hand" : "foto" } })));
+      }
+      k.gespeichert = { patient_id: patient.id, kuerzel: patient.kuerzel, text: `${PRAXIS.kennung(patient)} · Rezept vom ${PRAXIS.datumDeutsch(verordnung.rezeptdatum)} · ${verordnung.diagnose}` };
+      rezeptBilder.delete(k.id);
+      delete k.speichert;
+      ordner.akte.delete(patient.id);
+      await patientenLaden().catch(() => {});
+      toast(k.wahl === "neu" ? `Patient ${patient.kuerzel} angelegt, Rezept gespeichert.` : `Rezept bei ${patient.kuerzel} gespeichert.`, { art: "erfolg" });
+    } catch (f) {
+      delete k.speichert;
+      if (!(f instanceof Abbruch && f.zugang)) toast(`Nicht gespeichert: ${f.message}`, { art: "fehler", dauer: 7000 });
+    }
+    rezeptInArbeit.delete(k.id);
+    if (chat.nachrichten.includes(n)) { nachrichtNeuZeichnen(n); if (k.gespeichert) hakenZeichnen(n, k); }
+    gespraechMerken(g);
+  }
+
+  async function rezeptKlick(aktion, n, k, b) {
+    if (aktion === "rezept-foto") { rezeptStartKarte = { n, k }; el.rezeptDatei.value = ""; el.rezeptDatei.click(); return; }
+    if (aktion === "rezept-beispiel") return rezeptLesen({ beispiel: b.dataset.wert, start: { n, k } });
+    if (aktion === "rezept-hand") return rezeptLesen({ hand: true, start: { n, k } });
+    if (aktion === "rezept-manuell") { Object.assign(k, rezeptKarteAus(LEER), { fehlerText: "", hand: true }); rezeptZuordnungNeu(k); nachrichtNeuZeichnen(n); gespraechMerken(); return; }
+    if (aktion === "rezept-nochmal") {
+      const foto = rezeptBilder.get(k.id);
+      if (!foto) return;
+      Object.assign(k, { fehlerText: "", laedt: true });
+      rezeptInArbeit.add(k.id);
+      nachrichtNeuZeichnen(n);
+      try {
+        const d = await abwarten(api("/api/rezept/lesen", { methode: "POST", body: foto, zeit: 120000 }));
+        Object.assign(k, rezeptKarteAus(d), { laedt: false });
+      } catch (f) { Object.assign(k, { laedt: false, fehlerText: f.message || "Das Rezept konnte nicht gelesen werden." }); }
+      rezeptInArbeit.delete(k.id);
+      nachrichtNeuZeichnen(n);
+      gespraechMerken();
+      return;
+    }
+    if (aktion === "rezept-speichern") return rezeptSpeichern(n, k);
+    if (aktion === "rezept-verwerfen") {
+      if (!(await frage("Rezept verwerfen?", "Die gelesenen Angaben werden nicht gespeichert.", { ja: "Verwerfen", gefahr: true }))) return;
+      k.verworfen = true;
+      rezeptBilder.delete(k.id);
+      nachrichtNeuZeichnen(n);
+      gespraechMerken();
+      return;
+    }
+    if (aktion === "rezept-diktieren") {
+      const p = (chat.patienten || []).find((x) => x.id === (k.gespeichert && k.gespeichert.patient_id));
+      if (p) diktatStarten(p);
+    }
+  }
+
+  el.rezeptDatei.addEventListener("change", () => {
+    const datei = el.rezeptDatei.files && el.rezeptDatei.files[0];
+    const start = rezeptStartKarte;
+    rezeptStartKarte = null;
+    el.rezeptDatei.value = "";
+    if (datei) rezeptLesen({ datei, start });
+  });
+
+  /** Eingaben in der Rezept-Karte: Formular merken, Zuordnung und Pflichtfelder sofort neu prüfen. */
+  function rezeptEingabe(e) {
+    const feld = e.target.closest("[data-rezeptfeld], [data-rezeptwahl]");
+    if (!feld) return;
+    if (e.type === "change" && feld.type !== "checkbox" && feld.type !== "radio") return; // Textfelder: schon per „input“ übernommen
+    const knoten = feld.closest(".nachricht");
+    const kk = feld.closest("[data-karte]");
+    const n = knoten && chat.nachrichten.find((x) => x.id === knoten.dataset.id);
+    const k = n && kk && (n.karten || []).find((x) => x.id === kk.dataset.karte);
+    if (!k || k.typ !== "rezept" || k.gespeichert || k.verworfen || k.speichert) return;
+    if (feld.matches("[data-rezeptwahl]")) { if (feld.checked) k.wahl = feld.value; }
+    else {
+      const name = feld.dataset.rezeptfeld;
+      k.formular[name] = feld.type === "checkbox" ? feld.checked : feld.value;
+      if (["vorname", "nachname", "geburtsdatum", "strasse", "plz", "ort"].includes(name)) rezeptZuordnungNeu(k);
+    }
+    rezeptTeileAktualisieren(n, k);
+    gespraechMerken(chat.gespraech, { spaeter: true });
+  }
+  el.nachrichten.addEventListener("input", rezeptEingabe);
+  el.nachrichten.addEventListener("change", rezeptEingabe);
+
+  // ---------- Akte: Stammdaten, Rezepte, Befunde (im Notizordner beim Patienten) ----------
+  const DOKUMENT_ARTEN = [["befund", "Befund"], ["mrt", "MRT-Bericht"], ["arztbrief", "Arztbrief"], ["rezept", "Rezept (Scan)"], ["sonstiges", "Sonstiges"]];
+  const groesseText = (b) => (b >= 1_000_000 ? `${(b / 1_000_000).toFixed(1).replace(".", ",")} MB` : `${Math.max(1, Math.round(b / 1000))} kB`);
+
+  function akteHtml(p, akte) {
+    if (!akte) return `<section class="akte" aria-busy="true"><div class="akte-block">${skelettHtml(1, "notiz")}</div></section>`;
+    const pa = akte.patient || p;
+    const mitStamm = PRAXIS.hatStammdaten(pa);
+    const zeile = (titel, wert) => `<div><dt>${esc(titel)}</dt><dd>${wert ? esc(wert) : '<span class="fehlt">fehlt</span>'}</dd></div>`;
+    const stamm = mitStamm
+      ? `<dl class="akte-liste">${zeile("Name", [pa.vorname, pa.nachname].filter(Boolean).join(" "))}${zeile("Geburtsdatum", PRAXIS.datumDeutsch(pa.geburtsdatum))}${zeile("Adresse", PRAXIS.adresseVollstaendig(pa) ? PRAXIS.adresseText(pa) : "")}${zeile("Telefon", pa.telefon)}</dl>`
+      : '<p class="stumm">Für diesen Test-Patienten sind keine Stammdaten hinterlegt (nur Kürzel).</p>';
+    const fehlt = (akte.fehlt || []).filter((x) => mitStamm || ["Diagnose", "Rezeptdatum"].includes(x));
+    const rezepte = (akte.verordnungen || []).map((v, i) => {
+      const alt = i === 0 ? PRAXIS.rezeptdatumPruefen(v.rezeptdatum).hinweis : "";
+      return `<li class="akte-eintrag"><div><strong>${v.rezeptdatum ? `Rezept vom ${esc(PRAXIS.datumDeutsch(v.rezeptdatum))}` : '<span class="fehlt">Rezeptdatum fehlt</span>'}</strong>${i === 0 ? ' <span class="badge">aktuell</span>' : ""}
+        <span>${esc(v.diagnose || "Diagnose fehlt")}${v.icd10 && v.icd10.length ? ` (${esc(v.icd10.join(", "))})` : ""}</span>
+        <span class="stumm">${esc([v.heilmittel, v.anzahl ? `${v.anzahl} Einheiten` : "", v.frequenz, v.arzt].filter(Boolean).join(" · "))}${v.quelle === "foto" ? " · per Foto gelesen" : ""}</span>
+        ${alt ? `<span class="akte-warn">${symbol("warn", "klein")}${esc(alt)}</span>` : ""}</div>
+        <button class="rund-knopf" type="button" data-ordner="rezept-loeschen" data-id="${esc(p.id)}" data-wert="${esc(v.id)}" aria-label="Rezept vom ${esc(PRAXIS.datumDeutsch(v.rezeptdatum) || "ohne Datum")} löschen" title="Löschen">${symbol("muell")}</button></li>`;
+    }).join("");
+    const dokumente = (akte.dokumente || []).map((d) => `<li class="akte-eintrag"><div><strong>${esc(d.titel)}</strong>
+        <span class="stumm">${esc((DOKUMENT_ARTEN.find(([a]) => a === d.art) || [, "Befund"])[1])}${d.datum ? ` · ${esc(PRAXIS.datumDeutsch(d.datum))}` : ""} · ${d.typ === "application/pdf" ? "PDF" : "Foto"} · ${esc(groesseText(d.groesse || 0))}</span></div>
+        <div class="akte-knoepfe"><button class="knopf sekundaer klein" type="button" data-ordner="dokument-oeffnen" data-id="${esc(p.id)}" data-wert="${esc(d.id)}">${symbol(d.typ === "application/pdf" ? "pdf" : "dokument")}${d.typ === "application/pdf" ? "Laden" : "Ansehen"}</button>
+        <button class="rund-knopf" type="button" data-ordner="dokument-loeschen" data-id="${esc(p.id)}" data-wert="${esc(d.id)}" aria-label="${esc(d.titel)} löschen" title="Löschen">${symbol("muell")}</button></div></li>`).join("");
+    return `<section class="akte" aria-label="Akte">
+      <div class="akte-block"><div class="akte-kopf"><h2 class="augenbraue">Stammdaten</h2><button class="knopf leise klein" type="button" data-ordner="stammdaten" data-id="${esc(p.id)}">${symbol("stift")}Bearbeiten</button></div>
+        ${stamm}${fehlt.length ? `<p class="akte-warn">${symbol("warn", "klein")}Pflichtfelder fehlen: ${esc(fehlt.join(", "))}</p>` : ""}</div>
+      <div class="akte-block"><div class="akte-kopf"><h2 class="augenbraue">Rezepte</h2><span class="akte-knoepfe"><button class="knopf sekundaer klein" type="button" data-ordner="rezept-foto" data-id="${esc(p.id)}">${symbol("kamera")}Rezept fotografieren</button><button class="knopf leise klein" type="button" data-ordner="rezept-hand" data-id="${esc(p.id)}">Von Hand</button></span></div>
+        ${rezepte ? `<ul class="akte-eintraege">${rezepte}</ul>` : '<p class="stumm">Noch kein Rezept – ohne Rezept fehlen Diagnose und Rezeptdatum im Bericht.</p>'}</div>
+      <div class="akte-block"><div class="akte-kopf"><h2 class="augenbraue">Befunde und Berichte</h2><button class="knopf sekundaer klein" type="button" data-ordner="dokument-hochladen" data-id="${esc(p.id)}">${symbol("hochladen")}Hochladen</button></div>
+        ${dokumente ? `<ul class="akte-eintraege">${dokumente}</ul>` : '<p class="stumm">MRT-Berichte, Arztbriefe und Befunde als PDF oder Foto ablegen – sie bleiben in der Akte, auch nach Jahren.</p>'}
+        <p class="feld-hinweis">PDF oder Foto bis 10 MB. ${modus.demo ? "Demo: Dateien bleiben nur, bis du die Seite neu lädst. " : ""}Nur erfundene Testdaten.</p></div>
+    </section>`;
+  }
+
+  /** Allgemeiner Dialog der Akte: felder = [{ name, titel, wert, art: "text"|"select"|"checkbox", optionen, platzhalter, auto, hinweis }]. */
+  function akteDialog({ titel, felder, ok = "Speichern", absenden }) {
+    el.akteTitel.textContent = titel;
+    el.akteOk.textContent = ok;
+    el.akteFehler.hidden = true;
+    el.akteFelder.innerHTML = felder.map((f) => (f.art === "select"
+      ? `<label class="feld"><span>${esc(f.titel)}</span><select class="eingabefeld" name="${esc(f.name)}">${f.optionen.map(([w, t]) => `<option value="${esc(w)}"${w === f.wert ? " selected" : ""}>${esc(t)}</option>`).join("")}</select></label>`
+      : f.art === "checkbox" ? `<label class="haken-feld"><input type="checkbox" name="${esc(f.name)}" ${f.wert ? "checked" : ""}><span>${esc(f.titel)}</span></label>`
+        : `<label class="feld"><span>${esc(f.titel)}${f.pflicht ? '<b class="pflicht" aria-label="Pflichtfeld">*</b>' : ""}</span><input class="eingabefeld" name="${esc(f.name)}" value="${esc(f.wert || "")}" ${f.auto ? `autocomplete="${esc(f.auto)}"` : 'autocomplete="off"'} ${f.platzhalter ? `placeholder="${esc(f.platzhalter)}"` : ""}>${f.hinweis ? `<small>${esc(f.hinweis)}</small>` : ""}</label>`)).join("");
+    return new Promise((fertig) => {
+      let ergebnis = null;
+      const werte = () => Object.fromEntries(felder.map((f) => { const x = el.akteFelder.querySelector(`[name="${f.name}"]`); return [f.name, f.art === "checkbox" ? x.checked : x.value]; }));
+      const senden = async (e) => {
+        e.preventDefault();
+        el.akteOk.disabled = true;
+        try {
+          ergebnis = await absenden(werte());
+          el.dialogAkte.close();
+        } catch (f) {
+          if (f instanceof Abbruch) { el.dialogAkte.close(); return; }
+          el.akteFehler.innerHTML = `${symbol("warn")}<span>${esc(f.message)}</span>`;
+          el.akteFehler.hidden = false;
+        } finally { el.akteOk.disabled = false; }
+      };
+      const abbrechen = () => el.dialogAkte.close();
+      el.akteForm.addEventListener("submit", senden);
+      el.akteAbbrechen.addEventListener("click", abbrechen);
+      el.dialogAkte.addEventListener("close", () => {
+        el.akteForm.removeEventListener("submit", senden);
+        el.akteAbbrechen.removeEventListener("click", abbrechen);
+        fertig(ergebnis);
+      }, { once: true });
+      el.dialogAkte.showModal();
+      setTimeout(() => { const erstes = el.akteFelder.querySelector("input, select"); if (erstes) erstes.focus(); }, 50);
+    });
+  }
+
+  let dokumentFuer = null; // Patient, für den gerade eine Datei gewählt wird
+  async function akteNeuLaden(p) {
+    ordner.akte.delete(p.id);
+    await patientenLaden().catch(() => {});
+    if (jetzigerHash() === `#/notizen/p/${p.id}`) patientZeigen(p.id);
+  }
+
+  /** Knöpfe der Akte (data-ordner). Ergebnis: true, wenn erledigt. */
+  async function akteAktion(was, p, o) {
+    if (was === "stammdaten") {
+      const pa = (ordner.akte.get(p.id) || {}).patient || p;
+      const r = await akteDialog({
+        titel: `Stammdaten · ${p.kuerzel}`,
+        felder: [
+          { name: "vorname", titel: "Vorname", wert: pa.vorname, auto: "given-name", pflicht: true }, { name: "nachname", titel: "Nachname", wert: pa.nachname, auto: "family-name", pflicht: true },
+          { name: "geburtsdatum", titel: "Geburtsdatum", wert: PRAXIS.datumDeutsch(pa.geburtsdatum), platzhalter: "TT.MM.JJJJ", pflicht: true },
+          { name: "strasse", titel: "Straße und Nr.", wert: pa.strasse, auto: "street-address", pflicht: true }, { name: "plz", titel: "PLZ", wert: pa.plz, auto: "postal-code", pflicht: true },
+          { name: "ort", titel: "Ort", wert: pa.ort, auto: "address-level2", pflicht: true }, { name: "telefon", titel: "Telefon", wert: pa.telefon, auto: "tel", pflicht: true, hinweis: "Nur erfundene Testdaten." },
+        ],
+        absenden: async (w) => (await api(`/api/patienten/${p.id}`, { methode: "PATCH", body: w })).patient,
+      });
+      if (r) { toast("Stammdaten gespeichert.", { art: "erfolg" }); await akteNeuLaden(p); }
+      return true;
+    }
+    if (was === "rezept-foto") { await route(); rezeptStarten(p); return true; }
+    if (was === "rezept-hand") {
+      const r = await akteDialog({
+        titel: `Rezept von Hand · ${p.kuerzel}`,
+        felder: [
+          { name: "rezeptdatum", titel: "Rezeptdatum", platzhalter: "TT.MM.JJJJ", pflicht: true, hinweis: "Ohne Rezeptdatum zahlt die Krankenkasse nicht." }, { name: "diagnose", titel: "Diagnose", pflicht: true },
+          { name: "icd10", titel: "ICD-10 (optional)", platzhalter: "z. B. M54.5" }, { name: "heilmittel", titel: "Heilmittel (optional)", platzhalter: "z. B. KG, MT" },
+          { name: "anzahl", titel: "Einheiten (optional)" }, { name: "frequenz", titel: "Frequenz (optional)" }, { name: "arzt", titel: "Ärztin/Arzt (optional)" },
+          { name: "dringlich", titel: "Dringlich (14 Tage)", art: "checkbox" }, { name: "therapiebericht", titel: "Therapiebericht angefordert", art: "checkbox" },
+        ],
+        absenden: async (w) => (await api(`/api/patienten/${p.id}/verordnungen`, { methode: "POST", body: { ...w, quelle: "hand" } })).verordnung,
+      });
+      if (r) { toast("Rezept gespeichert.", { art: "erfolg" }); await akteNeuLaden(p); }
+      return true;
+    }
+    if (was === "rezept-loeschen") {
+      if (!(await frage("Rezept löschen?", "Das Rezept wird aus der Akte entfernt. Das lässt sich nicht rückgängig machen.", { ja: "Löschen", gefahr: true }))) return true;
+      try { await api(`/api/verordnungen/${o.dataset.wert}`, { methode: "DELETE" }); toast("Rezept gelöscht."); } catch (f) { if (!(f instanceof Abbruch)) toast(f.message, { art: "fehler" }); }
+      await akteNeuLaden(p);
+      return true;
+    }
+    if (was === "dokument-hochladen") { dokumentFuer = p; el.dokumentDatei.value = ""; el.dokumentDatei.click(); return true; }
+    if (was === "dokument-oeffnen") {
+      const d = ((ordner.akte.get(p.id) || {}).dokumente || []).find((x) => x.id === o.dataset.wert);
+      if (!d) return true;
+      o.disabled = true;
+      try {
+        const { blob } = await api(`/api/dokumente/${d.id}`, { roh: true, zeit: 60000 });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        if (d.typ === "application/pdf") a.download = d.dateiname || `${d.titel}.pdf`; // PDF: laden (die strenge CSP zeigt PDFs nicht im Tab)
+        else { a.target = "_blank"; a.rel = "noopener"; }
+        document.body.append(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+      } catch (f) { if (!(f instanceof Abbruch)) toast(f.message, { art: "fehler" }); }
+      finally { o.disabled = false; }
+      return true;
+    }
+    if (was === "dokument-loeschen") {
+      if (!(await frage("Datei löschen?", "Die Datei wird aus der Akte entfernt. Das lässt sich nicht rückgängig machen.", { ja: "Löschen", gefahr: true }))) return true;
+      try { await api(`/api/dokumente/${o.dataset.wert}`, { methode: "DELETE" }); toast("Datei gelöscht."); } catch (f) { if (!(f instanceof Abbruch)) toast(f.message, { art: "fehler" }); }
+      await akteNeuLaden(p);
+      return true;
+    }
+    return false;
+  }
+
+  el.dokumentDatei.addEventListener("change", async () => {
+    const datei = el.dokumentDatei.files && el.dokumentDatei.files[0];
+    const p = dokumentFuer;
+    dokumentFuer = null;
+    el.dokumentDatei.value = "";
+    if (!datei || !p) return;
+    if (!["application/pdf", "image/jpeg", "image/png"].includes(datei.type)) { toast("Bitte eine PDF-Datei oder ein Foto (JPEG, PNG) wählen.", { art: "warn" }); return; }
+    if (datei.size > 10_000_000) { toast("Die Datei ist zu groß (höchstens 10 MB).", { art: "warn" }); return; }
+    const r = await akteDialog({
+      titel: `Befund ablegen · ${p.kuerzel}`,
+      ok: "Hochladen",
+      felder: [
+        { name: "titel", titel: "Titel", wert: datei.name.replace(/\.[^.]+$/, "").slice(0, 120) },
+        { name: "art", titel: "Art", art: "select", wert: /mrt/i.test(datei.name) ? "mrt" : "befund", optionen: DOKUMENT_ARTEN },
+        { name: "datum", titel: "Datum des Befunds (optional)", platzhalter: "TT.MM.JJJJ" },
+      ],
+      absenden: async (w) => {
+        const q = new URLSearchParams({ titel: w.titel || datei.name, art: w.art, ...(w.datum ? { datum: w.datum } : {}) });
+        return (await api(`/api/patienten/${p.id}/dokumente?${q}`, { methode: "POST", datei, dateiName: datei.name, zeit: 120000 })).dokument;
+      },
+    });
+    if (r) { toast(`„${r.titel}“ abgelegt.`, { art: "erfolg" }); await akteNeuLaden(p); }
+  });
 
   // ---------- Klicks in Nachrichten und Karten ----------
   // einmal eingeblendet = fertig: auch beim Wiedererscheinen (hidden → sichtbar) nicht noch einmal
@@ -2266,6 +2802,7 @@
     // Karte gearbeitet wird: sonst übergeht der andere Tab die Änderung, und sein nächstes Schreiben nimmt sie zurück
     if (n.unterwegs && aktion.startsWith("entwurf-") && aktion !== "entwurf-pdf" && !netzVorlaeufig.has(n) && !(chat.laeuft && chat.laeuft.gabi === n)) delete n.unterwegs;
 
+    if (aktion.startsWith("rezept-")) return rezeptKlick(aktion, n, k, b); // v2.6
     if (aktion === "patienten-neu-laden") {
       chat.patientenFehler = "";
       nachrichtNeuZeichnen(n);
@@ -2275,7 +2812,7 @@
     if (aktion === "aufnahme-senden") {
       const eintrag = aufnahmen.get(k.id);
       if (!eintrag) return;
-      if (chat.laeuft || erkennt) { toast("Einen Moment – Gabi ist noch beschäftigt."); return; }
+      if (chat.laeuft || erkennt) { toast(`Einen Moment – ${MARKE.NAME} ist noch beschäftigt.`); return; }
       k.sendet = true;
       nachrichtNeuZeichnen(n);
       erkennen(eintrag.holen, eintrag.modusBeiAufnahme, { n, k });
@@ -2297,14 +2834,14 @@
     }
     if (aktion === "beispiel") {
       const m = chat.modus; // fest an dieses Gespräch (g) und diesen Diktat-Modus gebunden – wie eine Aufnahme
-      if (chat.laeuft || erkennt) { toast("Einen Moment – Gabi ist noch beschäftigt."); return; }
+      if (chat.laeuft || erkennt) { toast(`Einen Moment – ${MARKE.NAME} ist noch beschäftigt.`); return; }
       if (!m || m.beispiel !== k.id) { toast("Wähle zuerst einen Test-Patienten für das Diktat."); return; }
       k.benutzt = true;
       nachrichtNeuZeichnen(n);
       try {
         const d = await demoApi.beispielDiktat(m.kuerzel);
         if (g !== chat.gespraech) { if (!verwaist(g)) toast("Du hast das Gespräch gewechselt – das Beispieldiktat wurde nicht gesendet."); return; }
-        if (chat.laeuft || erkennt) { toast("Gabi ist noch beschäftigt – das Beispieldiktat wurde nicht gesendet."); return; }
+        if (chat.laeuft || erkennt) { toast(`${MARKE.NAME} ist noch beschäftigt – das Beispieldiktat wurde nicht gesendet.`); return; }
         if (chat.modus && chat.modus !== m) { toast("Du hast etwas Neues begonnen – das Beispieldiktat wurde nicht gesendet."); return; } // z. B. Diktat für einen anderen Patienten
         diktatSenden(d.text, { beispiel: true, modusBeiAufnahme: m });
       } catch (f) { toast(f.message, { art: "fehler" }); }
@@ -2387,7 +2924,7 @@
 
   async function waehlen(n, k, wert) {
     if (k.gewaehlt) return;
-    if (chat.laeuft || erkennt) { toast("Einen Moment – Gabi ist noch beschäftigt."); return; }
+    if (chat.laeuft || erkennt) { toast(`Einen Moment – ${MARKE.NAME} ist noch beschäftigt.`); return; }
     if (k.wahl === "berichtart") {
       k.gewaehlt = wert;
       nachrichtNeuZeichnen(n);
@@ -2402,7 +2939,7 @@
     nachrichtNeuZeichnen(n);
     gespraechMerken();
     if (k.zweck === "diktat") diktatStarten(p);
-    else lokaleAntwort(`Welche Art von Bericht für **${p.kuerzel}**?`, [{ typ: "auswahl", id: neueId(), wahl: "berichtart", patient_id: p.id, kuerzel: p.kuerzel }]);
+    else berichtAnfordern(p); // v2.6: ein Format für alle Krankheitsbilder – keine Auswahl mehr
   }
 
   async function entwurfSpeichern(n, k, knopf, g = chat.gespraech) {
@@ -2516,7 +3053,7 @@
           k.veraltet = true;
           nachrichtNeuZeichnen(n);
           await gespraechMerken(g);
-          toast("Nicht übernommen – die Notiz wurde inzwischen geändert. Frag Gabi bitte noch einmal.", { art: "warn", dauer: 7000 });
+          toast(`Nicht übernommen – die Notiz wurde inzwischen geändert. Frag ${MARKE.NAME} bitte noch einmal.`, { art: "warn", dauer: 7000 });
           return;
         }
         speichernBis = Math.max(speichernBis, Date.now() + 20500);
@@ -2563,7 +3100,7 @@
     let frei = false;
     const wert = await navigator.locks.request(name, { ifAvailable: true }, (sperre) => { if (!sperre) return null; frei = true; return f(); });
     if (frei) return wert;
-    toast("Dieser Entwurf wird gerade in einem anderen Fenster gespeichert – Gabi wartet darauf.");
+    toast(`Dieser Entwurf wird gerade in einem anderen Fenster gespeichert – ${MARKE.NAME} wartet darauf.`);
     const ab = new AbortController();
     const uhr = setTimeout(() => ab.abort(), 25000);
     let bekommen = false;
@@ -2780,6 +3317,10 @@
       if (phase === "aufnahme") el.aufnahmeText.textContent = "Loslassen zum Senden";
       if (phase === "startet") el.aufnahmeText.textContent = "Mikrofon startet …";
       if (phase === "bereit" && !erkennt) { pegelVerlauf.fill(0); balken.forEach((b) => b.style.setProperty("--h", "0")); }
+      // v2.6: Ist die Aufnahme vorbei (oder gar nicht gestartet), darf kein gemerkter Finger übrig bleiben – sonst
+      // ignorierte das Mikrofon jeden weiteren Druck (Philipps Fehler: „lässt sich nicht stoppen“).
+      if (phase === "bereit" || phase === "stoppt") zeigerVergessen();
+      el.mikro.setAttribute("aria-label", phase === "aufnahme" || phase === "startet" ? "Aufnahme beenden und senden" : "Gedrückt halten und sprechen");
       eingabeAktualisieren();
     },
     beiPegel: pegelZeigen,
@@ -2883,7 +3424,7 @@
         // sollte nicht passieren (Senden ist gesperrt) – dann nichts verlieren: Text ins Eingabefeld
         el.text.value = [el.text.value.trim(), text].filter(Boolean).join("\n");
         autoHoehe(el.text);
-        toast("Gabi antwortet noch – dein Text steht im Eingabefeld.");
+        toast(`${MARKE.NAME} antwortet noch – dein Text steht im Eingabefeld.`);
         return;
       }
       textSenden(text, "stimme", modusBeiAufnahme, { beispiel: modus.demo });
@@ -2918,15 +3459,42 @@
   }
 
   // ---------- Push-to-Talk: gedrückt halten = aufnehmen, loslassen = senden, wegziehen = verwerfen ----------
-  let zeiger = null;
+  // v2.6 – Philipp (12.11. und 09.12.): „Nach dem Loslassen läuft die Aufnahme weiter und lässt sich nicht stoppen.“
+  // Ursache: Kam das Loslassen nicht als pointerup/pointercancel beim Mikrofon an – die Freigabe-Abfrage des Browsers,
+  // App-Wechsel, Kontrollzentrum oder Mitteilungen nehmen dem Browser den Finger ab –, blieb der Zeiger gemerkt. Dann
+  // lief die Aufnahme bis zu 5 Minuten weiter, und JEDER neue Druck aufs Mikrofon wurde ignoriert (zeiger !== null).
+  // Kam die Freigabe-Abfrage, startete die Aufnahme sogar erst danach, ohne Finger auf dem Knopf. Jetzt gilt:
+  //  1. Loslassen wird überall erkannt: pointerup/pointercancel im ganzen Fenster (Erfassungsphase), lostpointercapture
+  //     am Knopf, Fenster verliert den Fokus, Seite verborgen oder verlassen.
+  //  2. Läuft eine Aufnahme (oder startet sie gerade), beendet jeder neue Druck aufs Mikrofon sie – nie mehr ignorieren.
+  //  3. Not-Aus: der Knopf „Stopp“ in der Aufnahme-Zeile, solange aufgenommen wird.
+  //  4. Endet eine Aufnahme (oder startet sie nicht), ist der gemerkte Zeiger vergessen (beiZustand).
+  //  5. Losgelassen während das Mikrofon startet (Freigabe-Abfrage): keine Aufnahme, Hinweis „jetzt gedrückt halten“.
+  let zeiger = null; // pointerId des haltenden Fingers bzw. der Maus – null: niemand hält
   let startPunkt = null;
   let verwerfen = false;
+  let perTaste = false; // Aufnahme per Leertaste/Enter: endet mit keyup, Fokusverlust oder Escape
+  const aufnahmeLaeuft = () => aufnahme.phase === "aufnahme" || aufnahme.phase === "startet";
   // clientX/Y zählen ab dem Layout-Viewport. Schließt sich auf dem iPhone die Tastatur (das Textfeld verschwindet während
   // der Aufnahme), verschiebt sich der sichtbare Ausschnitt (visualViewport.offsetTop) – der Finger aber nicht.
   const fingerPunkt = (e) => {
     const vv = window.visualViewport;
     return { x: e.clientX - ((vv && vv.offsetLeft) || 0), y: e.clientY - ((vv && vv.offsetTop) || 0) };
   };
+  function zeigerVergessen() {
+    zeiger = null;
+    startPunkt = null;
+    perTaste = false;
+    if (verwerfen) { verwerfen = false; el.eingabe.classList.remove("verwirft"); }
+  }
+  /** Ende des Haltens – egal, wodurch: weggezogen → verwerfen, sonst senden. */
+  function loslassen() {
+    const weg = verwerfen;
+    zeigerVergessen();
+    el.eingabe.classList.remove("verwirft");
+    if (weg) aufnahme.abbrechen();
+    else aufnahme.stopp();
+  }
   function aufnahmeBeginnen() {
     if (chat.laeuft || erkennt || abmeldenLaeuft || aufnahme.phase !== "bereit") return false;
     if (mikroGesperrt) {
@@ -2939,10 +3507,14 @@
     return true;
   }
   el.mikro.addEventListener("pointerdown", (e) => {
-    if (e.button !== 0 || zeiger !== null) return;
+    if (e.button !== 0) return;
     e.preventDefault();
+    // Regel 2: läuft schon eine Aufnahme (das Loslassen kam nie an, Not-Aus übersehen …), beendet dieser Druck sie
+    if (aufnahmeLaeuft()) { loslassen(); return; }
+    if (zeiger !== null) zeigerVergessen(); // veralteter Zeiger ohne Aufnahme: vergessen statt den Knopf zu sperren
     if (document.activeElement === el.text) el.text.blur(); // Tastatur zu, bevor die Eingabezeile zur Aufnahme wird
     if (!aufnahmeBeginnen()) return;
+    if (!aufnahmeLaeuft()) return; // Start sofort gescheitert (z. B. Browser kann nicht aufnehmen) – nichts merken
     zeiger = e.pointerId;
     startPunkt = fingerPunkt(e);
     try { el.mikro.setPointerCapture(e.pointerId); } catch { /* egal */ }
@@ -2957,25 +3529,30 @@
       el.eingabe.classList.toggle("verwirft", weit);
     }
   });
-  const loslassen = (e) => {
-    if (e.pointerId !== zeiger) return;
-    zeiger = null;
-    startPunkt = null;
-    el.eingabe.classList.remove("verwirft");
-    if (verwerfen) aufnahme.abbrechen();
-    else aufnahme.stopp();
-  };
-  el.mikro.addEventListener("pointerup", loslassen);
-  el.mikro.addEventListener("pointercancel", loslassen);
+  // Regel 1: das Loslassen im ganzen Fenster abfangen – auch wenn es (ohne Zeigerbindung) woanders ankommt
+  const zeigerEnde = (e) => { if (zeiger !== null && e.pointerId === zeiger) loslassen(); };
+  window.addEventListener("pointerup", zeigerEnde, true);
+  window.addEventListener("pointercancel", zeigerEnde, true);
+  // Zeigerbindung ohne pointerup verloren (Knopf verdeckt, Browser bricht ab): wie Loslassen behandeln
+  el.mikro.addEventListener("lostpointercapture", zeigerEnde);
   el.mikro.addEventListener("contextmenu", (e) => e.preventDefault());
   el.mikro.addEventListener("keydown", (e) => {
-    if ((e.key === " " || e.key === "Enter") && !e.repeat) { e.preventDefault(); if (aufnahmeBeginnen()) mikroPerTastatur = true; }
-    if (e.key === "Escape") aufnahme.abbrechen();
+    if ((e.key === " " || e.key === "Enter") && !e.repeat) {
+      e.preventDefault();
+      if (aufnahmeLaeuft()) { loslassen(); return; } // Regel 2 auch per Tastatur
+      if (aufnahmeBeginnen()) { mikroPerTastatur = true; perTaste = aufnahmeLaeuft(); }
+    }
+    if (e.key === "Escape" && aufnahmeLaeuft()) { verwerfen = true; loslassen(); }
   });
-  el.mikro.addEventListener("keyup", (e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); aufnahme.stopp(); } });
-  // App im Hintergrund (Anruf, Sperrbildschirm): Aufnahme sauber beenden und schicken
-  document.addEventListener("visibilitychange", () => { if (document.hidden && aufnahme.phase === "aufnahme") aufnahme.stopp(); });
-  window.addEventListener("blur", () => { if (aufnahme.phase === "aufnahme" && zeiger === null) aufnahme.stopp(); });
+  el.mikro.addEventListener("keyup", (e) => { if ((e.key === " " || e.key === "Enter") && perTaste) { e.preventDefault(); loslassen(); } });
+  el.mikro.addEventListener("blur", () => { if (perTaste && aufnahmeLaeuft()) loslassen(); }); // Fokus woanders: kein keyup mehr
+  // Regel 3: Not-Aus – sichtbar, solange aufgenommen wird (CSS .nimmt-auf); beendet und sendet wie Loslassen
+  el.notaus.addEventListener("click", () => { if (aufnahmeLaeuft()) loslassen(); });
+  // App im Hintergrund (Anruf, Sperrbildschirm, App-Wechsel), Fenster ohne Fokus (Mitteilung, Kontrollzentrum,
+  // Freigabe-Abfrage), Seite wird verlassen: Aufnahme sauber beenden und schicken – und den Zeiger vergessen
+  document.addEventListener("visibilitychange", () => { if (document.hidden && (aufnahmeLaeuft() || zeiger !== null)) loslassen(); });
+  window.addEventListener("blur", () => { if (aufnahmeLaeuft()) loslassen(); });
+  window.addEventListener("pagehide", () => { if (aufnahmeLaeuft()) loslassen(); });
 
   // ==========================================================
   // 8 Notizen
@@ -2987,8 +3564,9 @@
     gesehen: new Set(), // Ansichten, deren Karten schon einmal eingeblendet wurden
     notizenVon: new Map(), // Patienten-ID → Notizliste
     notizen: new Map(), // Notiz-ID → vollständige Notiz
+    akte: new Map(), // v2.6: Patienten-ID → { patient, verordnungen, dokumente, fehlt }
   };
-  function ordnerZwischenspeicherLeeren() { ordner.notizenVon.clear(); ordner.notizen.clear(); ordner.bearbeiten = null; ordner.geaendert = false; }
+  function ordnerZwischenspeicherLeeren() { ordner.notizenVon.clear(); ordner.notizen.clear(); ordner.akte.clear(); ordner.bearbeiten = null; ordner.geaendert = false; }
   /** Abmelden: nichts aus dem Notizordner bleibt im Tab – Zwischenspeicher, Suchbegriff, gezeigte Notiz, Ansicht. */
   function ordnerLeeren() {
     ordnerZwischenspeicherLeeren();
@@ -3164,15 +3742,15 @@
     const anzahl = notizen ? notizen.length : Number(p.anzahl) || 0;
     const liste = !notizen ? skelettHtml(Math.max(1, Math.min(anzahl, 6)), "notiz")
       : notizen.length ? `<div class="notiz-liste">${sortiert(notizen).map((n) => notizKarteHtml(n, false)).join("")}</div>`
-        : leerHtml({ sym: "mikro", titel: `Noch keine Notizen für ${p.kuerzel}`, text: "Diktier die erste Behandlung – Gabi sortiert sie für dich.", knopf: `<button class="knopf primaer" type="button" data-ordner="diktieren" data-id="${esc(p.id)}">${symbol("mikro")}Jetzt diktieren</button>` });
+        : leerHtml({ sym: "mikro", titel: `Noch keine Notizen für ${p.kuerzel}`, text: `Diktier die erste Behandlung – ${MARKE.NAME} sortiert sie für dich.`, knopf: `<button class="knopf primaer" type="button" data-ordner="diktieren" data-id="${esc(p.id)}">${symbol("mikro")}Jetzt diktieren</button>` });
+    const unter = PRAXIS.hatStammdaten(p) ? PRAXIS.kennung(p) : p.pseudonym || "Test-Patient";
     return `${zurueckZurUebersicht()}<div id="ordner-inhalt"><div class="leser-kopf">
         <div class="leser-titel"><span class="patient-kachel">${esc(p.kuerzel.replace(/^[A-Z]+-?/, "") || p.kuerzel.slice(0, 2))}</span>
-          <div class="titel-block"><h1>${esc(p.kuerzel)}</h1><span class="stumm">${esc(p.pseudonym || "Test-Patient")} · ${anzahl === 1 ? "1 Notiz" : `${anzahl} Notizen`}</span></div></div>
+          <div class="titel-block"><h1>${esc(p.kuerzel)}</h1><span class="stumm">${esc(unter)} · ${anzahl === 1 ? "1 Notiz" : `${anzahl} Notizen`}</span></div></div>
         <div class="leser-aktionen">
           <button class="knopf primaer klein" type="button" data-ordner="diktieren" data-id="${esc(p.id)}">${symbol("mikro")}Behandlung diktieren</button>
           <button class="knopf sekundaer klein" type="button" data-ordner="bericht" data-id="${esc(p.id)}" ${anzahl ? "" : "disabled"}>${symbol("bericht")}Bericht</button>
-          ${anzahl > 1 ? `<span class="rechts">${sortierungHtml()}</span>` : ""}
-        </div></div>${liste}</div>`;
+        </div></div>${akteHtml(p, ordner.akte.get(p.id))}<div class="akte-notizen-kopf"><h2 class="augenbraue">Behandlungsnotizen</h2>${anzahl > 1 ? sortierungHtml() : ""}</div>${liste}</div>`;
   }
 
   async function patientZeigen(id) {
@@ -3192,7 +3770,11 @@
         if (jetzigerHash() === ziel) ersetzen(el.notizen, `${zurueckZurUebersicht()}<div id="ordner-inhalt">${leerHtml({ sym: "warn", titel: "Test-Patient nicht gefunden", knopf: `<a class="knopf sekundaer" href="#/notizen">Zur Übersicht</a>` })}</div>`);
         return;
       }
-      const { notizen } = await api(`/api/notizen?patient_id=${encodeURIComponent(id)}`);
+      const [{ notizen }, akte] = await Promise.all([
+        api(`/api/notizen?patient_id=${encodeURIComponent(id)}`),
+        api(`/api/patienten/${encodeURIComponent(id)}`).catch((f) => { if (f instanceof Abbruch) throw f; return { patient: null, verordnungen: [], dokumente: [], fehlt: [], fehler: f.message }; }), // v2.6: Akte
+      ]);
+      ordner.akte.set(id, akte);
       ordner.notizenVon.set(id, notizen);
       if (jetzigerHash() === ziel) zeigen();
     })().catch((f) => {
@@ -3335,8 +3917,10 @@
         modusSetzen(null);
         if (jetzigerHash() !== chatHash()) location.hash = chatHash();
         await route();
-        lokaleAntwort(`Welche Art von Bericht für **${p.kuerzel}**?`, [{ typ: "auswahl", id: neueId(), wahl: "berichtart", patient_id: p.id, kuerzel: p.kuerzel }]);
+        berichtAnfordern(p);
+        return;
       }
+      if (await akteAktion(was, p, o)) return; // v2.6: Stammdaten, Rezepte, Befunde
       return;
     }
     const l = e.target.closest("[data-leser]");

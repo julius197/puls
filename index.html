@@ -16,8 +16,8 @@
   <link rel="preload" href="assets/fonts/dm-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/fonts/red-hat-display-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
   <!-- Hell/Dunkel/System und Glas aus den Einstellungen setzen, bevor etwas gezeichnet wird (kein Aufblitzen) -->
-  <script src="darstellung.js?v=2.5.0"></script>
-  <link rel="stylesheet" href="style.css?v=2.5.0">
+  <script src="darstellung.js?v=2.6.0"></script>
+  <link rel="stylesheet" href="style.css?v=2.6.0">
 </head>
 <body>
   <svg width="0" height="0" class="unsichtbar" aria-hidden="true" focusable="false">
@@ -36,6 +36,8 @@
     <symbol id="i-kopieren" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6.5A2.5 2.5 0 0 0 13.5 4h-7A2.5 2.5 0 0 0 4 6.5v7A2.5 2.5 0 0 0 6.5 16H8"/></symbol>
     <symbol id="i-vorlesen" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></symbol>
     <symbol id="i-stopp" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2"/></symbol>
+    <symbol id="i-kamera" viewBox="0 0 24 24"><path d="M4 8h3l1.8-2.5h6.4L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.4"/></symbol>
+    <symbol id="i-hochladen" viewBox="0 0 24 24"><path d="M12 16V5M7.5 9.5 12 5l4.5 4.5M5 15v3a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3"/></symbol>
     <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
     <symbol id="i-links" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
     <symbol id="i-rechts" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
@@ -145,12 +147,16 @@
           <div class="willkommen" id="willkommen">
             <div class="willkommen-kopf">
               <h1 class="gruss" id="gruss">Hallo, ich bin Gabi<span class="akzent">.</span></h1>
-              <p class="gruss-unter">Diktier eine Behandlung, such in deinen Notizen oder lass dir einen Bericht schreiben.</p>
+              <p class="gruss-unter">Diktier eine Behandlung, fotografier ein Rezept oder lass dir einen Bericht schreiben.</p>
             </div>
             <div class="vorschlaege" id="vorschlaege">
               <button class="vorschlag" type="button" data-schnell="diktat">
                 <span class="vorschlag-symbol"><svg class="symbol"><use href="#i-mikro"/></svg></span>
                 <span class="vorschlag-text"><strong>Behandlung diktieren</strong><span>Per Sprache, sauber sortiert</span></span>
+              </button>
+              <button class="vorschlag" type="button" data-schnell="rezept">
+                <span class="vorschlag-symbol"><svg class="symbol"><use href="#i-kamera"/></svg></span>
+                <span class="vorschlag-text"><strong>Rezept fotografieren</strong><span>Patient anlegen oder zuordnen</span></span>
               </button>
               <button class="vorschlag" type="button" data-schnell="suche">
                 <span class="vorschlag-symbol"><svg class="symbol"><use href="#i-suche"/></svg></span>
@@ -158,7 +164,7 @@
               </button>
               <button class="vorschlag" type="button" data-schnell="bericht">
                 <span class="vorschlag-symbol"><svg class="symbol"><use href="#i-bericht"/></svg></span>
-                <span class="vorschlag-text"><strong>Bericht erstellen</strong><span>Verlauf oder Zusammenfassung</span></span>
+                <span class="vorschlag-text"><strong>Bericht erstellen</strong><span>Ein Format, alle Sitzungen</span></span>
               </button>
               <button class="vorschlag" type="button" data-schnell="heute">
                 <span class="vorschlag-symbol"><svg class="symbol"><use href="#i-heute"/></svg></span>
@@ -173,6 +179,7 @@
           <div class="eingabe-innen">
             <div class="chips-leiste" id="chips-leiste" hidden>
               <button class="chip" type="button" data-schnell="diktat"><svg class="symbol"><use href="#i-mikro"/></svg>Behandlung diktieren</button>
+              <button class="chip" type="button" data-schnell="rezept"><svg class="symbol"><use href="#i-kamera"/></svg>Rezept fotografieren</button>
               <button class="chip" type="button" data-schnell="suche"><svg class="symbol"><use href="#i-suche"/></svg>Notiz suchen</button>
               <button class="chip" type="button" data-schnell="bericht"><svg class="symbol"><use href="#i-bericht"/></svg>Bericht erstellen</button>
               <button class="chip" type="button" data-schnell="heute"><svg class="symbol"><use href="#i-heute"/></svg>Was steht heute an?</button>
@@ -191,6 +198,10 @@
                 <span class="wellen" id="wellen" aria-hidden="true"></span>
                 <span class="aufnahme-text" id="aufnahme-text">Loslassen zum Senden</span>
               </div>
+              <!-- v2.6 Not-Aus: nur sichtbar, solange aufgenommen wird – beendet und sendet wie das Loslassen -->
+              <button class="notaus" type="button" id="notaus" aria-label="Aufnahme beenden und senden">
+                <svg class="symbol"><use href="#i-stopp"/></svg><span>Stopp</span>
+              </button>
               <button class="mikro" type="button" id="mikro" aria-label="Gedrückt halten und sprechen" title="Gedrückt halten und sprechen">
                 <svg class="symbol"><use href="#i-mikro"/></svg>
               </button>
@@ -199,6 +210,9 @@
               </button>
             </form>
             <p class="eingabe-fuss" aria-live="polite">Gabi kann sich irren – bitte prüfen. Nur Testdaten.</p>
+            <!-- v2.6: Rezept-Foto (Kamera oder Bild) und Befunde (PDF/Foto) – ausgelöst über Knöpfe in Karten und Akte -->
+            <input class="unsichtbar" type="file" id="rezept-datei" accept="image/*" tabindex="-1" aria-hidden="true">
+            <input class="unsichtbar" type="file" id="dokument-datei" accept="application/pdf,image/jpeg,image/png" tabindex="-1" aria-hidden="true">
           </div>
         </div>
       </section>
@@ -252,10 +266,24 @@
         <span>Beschreibung (optional)</span>
         <input class="eingabefeld" id="patient-pseudonym" maxlength="60" autocomplete="off" placeholder="z. B. Testfall Hüfte (fiktiv)">
       </label>
+      <p class="feld-hinweis">Mit Name und Geburtsdatum geht es schneller über „Rezept fotografieren“ – dort prüft die App auch die Pflichtfelder.</p>
       <p class="meldung" id="patient-fehler" role="alert" hidden></p>
       <div class="dialog-knoepfe">
         <button class="knopf leise" value="nein" type="button" id="patient-abbrechen">Abbrechen</button>
         <button class="knopf primaer" type="submit" id="patient-anlegen">Anlegen</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- v2.6: Akte – Stammdaten bearbeiten, Rezept von Hand, Befund hochladen (Felder setzt app.js je nach Zweck) -->
+  <dialog class="dialog dialog-akte" id="dialog-akte" aria-labelledby="akte-titel">
+    <form class="dialog-form" id="akte-form" method="dialog" novalidate>
+      <h2 id="akte-titel">Akte</h2>
+      <div class="akte-felder" id="akte-felder"></div>
+      <p class="meldung" id="akte-fehler" role="alert" hidden></p>
+      <div class="dialog-knoepfe">
+        <button class="knopf leise" value="nein" type="button" id="akte-abbrechen">Abbrechen</button>
+        <button class="knopf primaer" type="submit" id="akte-ok">Speichern</button>
       </div>
     </form>
   </dialog>
@@ -265,7 +293,7 @@
       <h2 id="info-titel">Testversion</h2>
       <ul class="info-liste" id="info-liste">
         <li id="info-demo" hidden><svg class="symbol"><use href="#i-info"/></svg><span>Demo: vorbereitete Beispielantworten ohne KI. Die echte Gabi versteht freie Fragen und schreibt die Notiz selbst aus deinem Diktat.</span></li>
-        <li><svg class="symbol"><use href="#i-schloss"/></svg><span>Nur erfundene Testdaten verwenden – Patienten nur als Kürzel wie TP-01.</span></li>
+        <li><svg class="symbol"><use href="#i-schloss"/></svg><span>Nur erfundene Testdaten verwenden – auch bei Namen, Adressen, Rezepten und Befunden. Echte Patientendaten erst nach der Datenschutz-Freigabe (AV-Vertrag).</span></li>
         <li><svg class="symbol"><use href="#i-chat"/></svg><span>Gespräche werden nur auf diesem Gerät gespeichert.</span></li>
         <li id="info-brain" hidden><svg class="symbol"><use href="#i-graph"/></svg><span>Das Brain (Praxiswissen) liegt nur auf diesem Gerät. Praxisfragen beantwortet Gabi nur daraus.</span></li>
         <li><svg class="symbol"><use href="#i-funke"/></svg><span>Gabi schlägt Notizen und Berichte vor. Prüf sie immer selbst – Gabi stellt keine Diagnosen und gibt keine Empfehlungen.</span></li>
@@ -337,14 +365,16 @@
   <div class="toasts" id="toasts" aria-live="polite" aria-atomic="false"></div>
 
   <!-- ?v=… bei jeder Version erhöhen: GitHub Pages lässt Dateien 10 Minuten im Browser-Cache -->
-  <script src="config.js?v=2.5.0"></script>
+  <script src="config.js?v=2.6.0"></script>
+  <script src="marke.js?v=2.6.0"></script>
   <script src="vendor/jspdf.umd.min.js?v=4.2.1"></script>
-  <script src="kern.js?v=2.5.0"></script>
-  <script src="notizlogik.js?v=2.5.0"></script>
-  <script src="pdf.js?v=2.5.0"></script>
-  <script src="demo.js?v=2.5.0"></script>
-  <script src="aufnahme.js?v=2.5.0"></script>
-  <script src="gespraeche.js?v=2.5.0"></script>
-  <script src="app.js?v=2.5.0"></script>
+  <script src="kern.js?v=2.6.0"></script>
+  <script src="notizlogik.js?v=2.6.0"></script>
+  <script src="praxislogik.js?v=2.6.0"></script>
+  <script src="pdf.js?v=2.6.0"></script>
+  <script src="demo.js?v=2.6.0"></script>
+  <script src="aufnahme.js?v=2.6.0"></script>
+  <script src="gespraeche.js?v=2.6.0"></script>
+  <script src="app.js?v=2.6.0"></script>
 </body>
 </html>

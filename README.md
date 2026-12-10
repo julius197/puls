@@ -1,7 +1,7 @@
-# Gabi – Assistenz für Behandlungsnotizen (Testversion)
+# Puls – Assistenz für Behandlungsnotizen (Testversion)
 
-**Gabi v2** ist Diktat und persönlicher Assistent in einem – für die Physiotherapie-Praxis **PhysioWorks**.
-Startbildschirm ist ein Gespräch mit Gabi: Behandlung diktieren (Mikrofon gedrückt halten oder tippen) → Gabi macht
+**Puls v2** ist Diktat und persönlicher Assistent in einem – für die Physiotherapie-Praxis **PhysioWorks**.
+Startbildschirm ist ein Gespräch mit Puls: Behandlung diktieren (Mikrofon gedrückt halten oder tippen) → Puls macht
 daraus einen Entwurf (Befund · Maßnahmen · Verlauf · Hausaufgaben), gespeichert wird erst nach Bestätigung. Dazu:
 Notizen durchsuchen und Fragen beantworten („Was wollte TP-01?“), Berichte als Text und PDF (Verlauf, Zusammenfassung),
 Fragen zur Praxis (Leistungen, Standorte) aus `knowledge/physioworks.md`. Der Notizordner bleibt (Karten pro Patient,
@@ -16,34 +16,42 @@ nach einem Netzfehler in zwei Tabs, siehe Log).
 **v2.1.2:** Eingabefeld ohne Anschnitt – der Cursor am Zeilenanfang wurde an der runden Kante des Eingaberahmens
 abgeschnitten (Chromium und Safari); jetzt 18 px Innenabstand im Textfeld selbst, Platzhalter bei 320 px einzeilig mit
 „…“. Worker 2.0.1: Whisper bekommt die Physio-Fachbegriffe als Hinweis, die Strukturierung korrigiert Hörfehler nur bei
-eindeutig passendem Fachbegriff (sonst „(unklar)“, jede Korrektur unter „Bitte prüfen“), und Gabi ergänzt nie Geschlecht,
+eindeutig passendem Fachbegriff (sonst „(unklar)“, jede Korrektur unter „Bitte prüfen“), und Puls ergänzt nie Geschlecht,
 Alter oder andere Merkmale, die nicht in der Notiz stehen.
 
-**v2.6 (Branch `gabi-v2-6`, nicht live – Feedback-Call mit Philipp vom 09.12.2026):**
+**v2.7 (Branch `puls-v2-7`, nicht live – geht zusammen mit v2.6 live):** Die Assistentin heißt **Puls** (Philipp,
+09.12.2026). Neuer Name überall: Oberfläche, Demo, PDF, KI-Anweisungen, Icon („P.“), Worker **`puls-api`**, Adresse
+**https://puls.automatilabs.de**, Speicher-Schlüssel `puls.…`, Kopfzeile `X-Puls-Zugang`, Secret `PULS_ZUGANGSCODE`, Log
+`PULS-LOG.md`. Die alte Adresse leitet später weiter und nimmt die Daten aus dem Browser mit (`weiterleitung/`, `umzug.html`).
+„Puls“ ist auch ein Fachwort (Herzfrequenz): kein Füllwort in Suchen, keine automatische Namensersetzung mehr.
+Wächter gegen den alten Namen: `worker/test/marke.test.js` und `tests/namenswaechter.mjs`. Testname der Rezept-Fälle:
+„Michael Mustermann“ (erfunden). Livegang-Schritte: `PULS-LOG.md`, Abschnitt „v2.7“.
+
+**v2.6 (nicht live, kommt mit v2.7 – Feedback-Call mit Philipp vom 09.12.2026):**
 - **Aufnahme-Knopf:** Nach dem Loslassen stoppt die Aufnahme immer – auch wenn das Loslassen nicht beim Knopf ankommt
   (Freigabe-Abfrage, App-Wechsel, Mitteilungen). Ein neuer Druck beendet eine laufende Aufnahme, daneben steht ein
   sichtbarer Not-Aus „Stopp“. Regressionstest `tests/v26-aufnahme.mjs` (alter Stand rot, neuer grün).
 - **Rezept fotografieren:** Claude liest das Rezept (Name, Geburtsdatum, Adresse, Rezeptdatum, Diagnose, ICD-10,
   Heilmittel, Arzt); zugeordnet wird nur über Name + Geburtsdatum (+ Adresse) und nie still – bei 17 × „Michael
-  Maurer“ eine Auswahlkarte. Pflichtfelder der Anlage: Vorname, Nachname, Adresse, Geburtsdatum, Diagnose, Rezeptdatum,
+  Mustermann“ eine Auswahlkarte. Pflichtfelder der Anlage: Vorname, Nachname, Adresse, Geburtsdatum, Diagnose, Rezeptdatum,
   Telefon. Fotos werden nicht gespeichert.
 - **Akte beim Patienten:** Stammdaten, Rezepte (Rezeptdatum mit 28-Tage-Hinweis), Befunde/MRT-Berichte als PDF oder Foto.
 - **Ein Berichtsformat** für alle Krankheitsbilder (Therapiebericht): Kopf mit Diagnose und Rezeptdatum aus dem Rezept,
   feste Abschnitte, jeder Punkt mit Quellen (Sitzungen); auch bei 20–100 Sitzungen (Verlauf verdichtet).
-- **Name an einer Stelle:** `marke.js` (eine Zeile). Protokoll und Livegang-Reihenfolge: `GABI-V2-LOG.md` „v2.6“.
+- **Name an einer Stelle:** `marke.js`. Protokoll: `PULS-LOG.md` „v2.6“ und „v2.7“.
 
-**v2.2.0-brain (Prototyp, nur auf dem Branch `gabi-brain`, nicht live):** Gabi bekommt ein **Gedächtnis** – das
+**v2.2.0-brain (Prototyp, hinter Schalter, nicht live):** Puls bekommt ein **Gedächtnis** – das
 **Brain**, ein sichtbarer, bearbeitbarer Wissensgraph der Praxis (Bereich „Brain“, `#/brain`). Praxisfragen beantwortet
-Gabi dann **nur aus dem Brain**, zeigt die Quellen als Chips, merkt sich Lücken und füllt sie im Interview („Brain
+Puls dann **nur aus dem Brain**, zeigt die Quellen als Chips, merkt sich Lücken und füllt sie im Interview („Brain
 füllen“) – gespeichert wird immer erst nach Tipp auf „Übernehmen“. Das Brain steckt **hinter einem Schalter** (im Code
 AUS): ohne ihn lädt die App keine einzige Brain-Datei und verhält sich wie v2.1.2. Alles dazu im Abschnitt
-[Brain](#brain-prototyp-hinter-schalter), Protokoll: `GABI-BRAIN-LOG.md`, Verträge der Bausteine: `BRAIN-BAUPLAN.md`,
+[Brain](#brain-prototyp-hinter-schalter), Protokoll: `PULS-BRAIN-LOG.md`, Verträge der Bausteine: `BRAIN-BAUPLAN.md`,
 der Weg zum Assistenten: `ASSISTENT-ROADMAP.md`.
 
 > **Testversion – nur Testdaten.** Keine Klarnamen, keine echten Patientendaten. Kürzel brauchen deshalb eine Ziffer (z. B. `TP-01`).
-> Gabi stellt keine Diagnosen und gibt keine Therapieempfehlungen; sie antwortet nur aus gespeicherten Notizen und der Wissensdatei.
+> Puls stellt keine Diagnosen und gibt keine Therapieempfehlungen; sie antwortet nur aus gespeicherten Notizen und der Wissensdatei.
 
-Adresse: **https://gabi.automatilabs.de** (Branch `main`, v2 seit 08.11.2026, v2.1.2 seit 10.11.2026) · Protokoll: `GABI-V2-LOG.md`.
+Adresse: **https://puls.automatilabs.de** (ab v2.7; bis dahin live unter der alten Adresse, Branch `main`) · Protokoll: `PULS-LOG.md`.
 
 > **Neue Version veröffentlichen:** in `index.html` die Kennung `?v=…` an `style.css` und allen eigenen Skripten (auch `gespraeche.js`) hochzählen
 > und `VERSION` oben in `app.js` gleich setzen (ein Test prüft das) – GitHub Pages lässt Dateien 10 Minuten im Browser-Cache;
@@ -68,7 +76,7 @@ demo.js                         Demo-Modus: Fake-API, Demo-Assistent ohne KI, er
 pdf.js                          PDF: Behandlungsnotiz und Bericht (Browser und Node)
 config.js                       öffentliche API-Adresse (kein Geheimnis) und der Brain-Schalter (brain: false)
 brain.js                        Brain-Modell: Knoten, [[Verweise]], Versionen, Papierkorb, Rückgängig, Prüfung, Markdown, Import/Export
-brain-suche.js                  deutsche Normalisierung, Rangfolge, Filter, Kontext-Auswahl für Gabi, Demo-Antwort aus dem Kontext
+brain-suche.js                  deutsche Normalisierung, Rangfolge, Filter, Kontext-Auswahl für Puls, Demo-Antwort aus dem Kontext
 brain-speicher.js               Ablage des Brains: IndexedDB → localStorage → Arbeitsspeicher; API-Ablage (Supabase-Entwurf); zwei Tabs, Notfall-Kopie
 brain-seed.js                   erzeugt (node dev/brain_seed_erzeugen.mjs): Seed-Knoten, Kernregeln-Texte, Fähigkeiten-Register
 brain-graph.js                  Wissensgraph: eigenes Kraft-Layout (Barnes-Hut, im Web Worker), Canvas, Bedienung, Minimap – ohne Bibliothek
@@ -92,12 +100,12 @@ worker/                         Cloudflare Worker = einzige Stelle mit Schlüsse
   dev/vorschau.mjs              Oberfläche lokal gegen den echten Worker (zum Testen eines Branches)
   dev/seed_erzeugen.mjs         schreibt supabase/seed_test.sql und supabase/reset_test.sql aus demo.js
   dev/brain_seed_erzeugen.mjs   schreibt brain-seed.js aus knowledge/physioworks.md, kernregeln.js, faehigkeiten.js, Roadmap
-  src/kernregeln.js             Kernregeln von Gabi (eine Quelle; über das Brain nicht änderbar)
+  src/kernregeln.js             Kernregeln von Puls (eine Quelle; über das Brain nicht änderbar)
   src/brain.js                  brainKontext prüfen/bereinigen, Prompt-Bausteine im Brain-Modus, Filter für Quellen und Lücken, Vorschläge
   src/brain_vorschlag.js        Brain-Interview: Vorschlag aus einer Antwort (Claude, JSON-Schema)
   src/faehigkeiten.js           Fähigkeiten-Register (Stufen, Status, Voraussetzungen, Roadmap-Phase)
   src/brain_abruf.js            Entwurf: Brain in Supabase (Routen /api/brain…, serverseitiger Abruf) – Schalter, Standard AUS
-  wrangler.brain.toml           Staging-Worker gabi-api-brain (nicht deployen ohne Freigabe)
+  wrangler.brain.toml           Staging-Worker puls-api-brain (nicht deployen ohne Freigabe)
   test/*.test.js                Unit-Tests (Vitest)
 supabase/schema.sql             Tabellen patients_test + notes, RLS an (v2 braucht keine neue Tabelle)
 supabase/seed_test.sql          NUR TESTDATEN: 3 erfundene Test-Patienten mit je 2 Notizen
@@ -122,21 +130,21 @@ tests/brain-thema.mjs           v2.4 Brain im Theme-Wechsel: Canvas-Farben live,
 ASSISTENT-ROADMAP.md            Weg vom Aufnahme-Tool zum Assistenten in 8 Phasen
 FAEHIGKEIT-VORLAGE.md           Checkliste und Code-Skelett für jede neue Fähigkeit
 BRAIN-BAUPLAN.md                Verträge zwischen den Brain-Bausteinen (Datenformen, Schnittstellen, Protokoll)
-GABI-BRAIN-LOG.md               Protokoll des Brain-Auftrags: Entscheidungen, Messwerte, Prüfrunden
+PULS-BRAIN-LOG.md               Protokoll des Brain-Auftrags: Entscheidungen, Messwerte, Prüfrunden
 ```
 
 **Datenfluss Gespräch:** Browser → `POST /api/chat` (Verlauf als Text, Zugangscode) → Worker → Claude mit Werkzeugen
 (liest Notizen aus Supabase, Praxiswissen steht im Prompt) → Antwort als NDJSON-Strom (Text, Status, Quellen, Entwurf,
 Bericht). **Diktat:** Aufnahme → WAV → `/api/transkribieren` (Whisper bei Cloudflare) → `/api/chat` mit
 `aktion: diktat` → Strukturierung → Entwurfskarte → Speichern über `POST /api/notizen`. Der Browser kennt keinen
-Schlüssel. **Gespräche** liegen nur im Browser dieses Geräts (IndexedDB „gabi“, Demo getrennt in „gabi-demo“; ohne
+Schlüssel. **Gespräche** liegen nur im Browser dieses Geräts (IndexedDB „puls“, Demo getrennt in „puls-demo“; ohne
 IndexedDB localStorage): der Worker bekommt pro Frage nur den Verlauf zum Antworten und speichert nichts davon. In der
 Adresse steht nur die Gesprächs-ID, im Seitentitel nichts vom Inhalt (der Titel landet sonst im Browserverlauf und in dessen
 Synchronisierung). Die Aufnahme wird nirgends gespeichert (bis zum Senden nur im Arbeitsspeicher des Tabs).
 
 ## Brain (Prototyp, hinter Schalter)
 
-Das Brain ist Gabis Gedächtnis: ein Wissensgraph im Obsidian-Stil. **Knoten** sind Praxiswissen, offene Fragen
+Das Brain ist das Gedächtnis von Puls: ein Wissensgraph im Obsidian-Stil. **Knoten** sind Praxiswissen, offene Fragen
 („zu klären“), Regeln, die Persona und Vorlagen; `[[Verweise]]` im Text werden zu Kanten. Test-Patienten, Notizen und
 Berichte erscheinen als **schreibgeschützte** Knoten – im Graph nur „Datum · Kürzel“, der Inhalt einer Notiz wird erst
 im Detail nach Klick geladen, geändert wird nur im Notizordner. Die **Kernregeln** stehen fest im Worker-Code
@@ -157,18 +165,18 @@ cd worker && npm run brain     # http://localhost:8790 · Zugangscode: test · D
   Die Lage der Knoten wird lokal gemerkt – beim Wiederöffnen liegt der Graph ruhig.
 - **Liste** als gleichwertige Alternative (gruppiert, sortierbar) – auch für Handy und Hilfstechnik.
 - **Detail** (Laptop: Spalte rechts, Handy: Blatt von unten): Status-Schalter, Markdown-Vorschau und Editor,
-  `[[`-Vorschläge, Rückverweise, Tags, Quelle, Nutzung durch Gabi, Versionsverlauf (letzte 20) mit Wiederherstellen,
+  `[[`-Vorschläge, Rückverweise, Tags, Quelle, Nutzung durch Puls, Versionsverlauf (letzte 20) mit Wiederherstellen,
   Papierkorb (30 Tage), Rückgängig/Wiederholen.
 - **Gesundheit** im Kopf (Anteil bestätigt, zu klären, veraltet > 90 Tage, nie verwendet, Lücken), **Wissenslücken**
-  (Fragen, die Gabi nicht beantworten konnte → per Tipp ein Entwurfsknoten), **Fähigkeiten** (Register mit Stufe,
-  „Was darf Gabi damit?“, Roadmap-Phase, lokale Nutzungs-Spur ohne Inhalte).
+  (Fragen, die Puls nicht beantworten konnte → per Tipp ein Entwurfsknoten), **Fähigkeiten** (Register mit Stufe,
+  „Was darf Puls damit?“, Roadmap-Phase, lokale Nutzungs-Spur ohne Inhalte).
 - **Import/Export:** Markdown mit Frontmatter und `[[Verweisen]]` als ZIP (ohne Bibliothek) oder eine Datei; Import mit
   Bereinigung (kein HTML/Skript), Grenzen und Vorschau (Vorher/Nachher). Importierte Regeln und Persona kommen immer
   als Entwurf an.
 - **Im Gespräch:** für jede freie Frage sucht die Oberfläche die besten Knoten (höchstens 8, rund 6 000 Zeichen, nie
-  Patienten oder Notizen) und schickt sie als `brainKontext` mit. Gabi antwortet auf Praxisfragen nur daraus, nennt die
+  Patienten oder Notizen) und schickt sie als `brainKontext` mit. Puls antwortet auf Praxisfragen nur daraus, nennt die
   Quellen (Chips unter der Antwort, Klick springt in den Graphen) und meldet Lücken („Dazu steht noch nichts im
-  Brain.“). **Chip „Brain füllen“**: Gabi stellt die offenen Fragen nacheinander, macht aus der Antwort einen Vorschlag
+  Brain.“). **Chip „Brain füllen“**: Puls stellt die offenen Fragen nacheinander, macht aus der Antwort einen Vorschlag
   (Vorher/Nachher) und speichert erst nach „Übernehmen“. Befehle: „Merke dir: …“, „Ändere …“ (bei einem offenen Punkt
   gilt er mit „Übernehmen“ als geklärt), „Was weißt du über …?“, „Wie vollständig ist mein Brain?“, „Was ist noch
   offen?“. Eine kurze Folgefrage („Und Akupunktur?“) nimmt die vorige Frage und deren Quellen mit.
@@ -181,9 +189,9 @@ cd worker && npm run brain     # http://localhost:8790 · Zugangscode: test · D
   über „Merke dir“ oder einen Import ins Brain geraten ist. Festgeschrieben in `worker/test/brain-fragen.test.js`
   (rund 90 Fragen über den echten Weg) und im Katalog der Prüfrunde mit 262 Fragen
   (`worker/test/brain-fragenkatalog.json`; nach einer gewollten Änderung der Antwortlogik neu festschreiben mit
-  `GABI_KATALOG_SCHREIBEN=1 npx vitest run test/brain-fragen.test.js` und den Unterschied durchsehen).
+  `PULS_KATALOG_SCHREIBEN=1 npx vitest run test/brain-fragen.test.js` und den Unterschied durchsehen).
 
-**Wo liegt das Brain?** Nur auf diesem Gerät: IndexedDB `gabi-brain` (Demo getrennt: `gabi-brain-demo`), sonst
+**Wo liegt das Brain?** Nur auf diesem Gerät: IndexedDB `puls-brain` (Demo getrennt: `puls-brain-demo`), sonst
 localStorage, zur Not nur im Tab (mit Hinweis). Zwei offene Tabs überschreiben sich nicht (jede Änderung prüft den
 Stand; bei Konflikt fragt die Bearbeitung nach, die andere Fassung bleibt im Verlauf). Eine ungespeicherte Bearbeitung
 übersteht ein Neuladen (Notfall-Kopie im Tab). In der Adresse steht nur der Reiter (`#/brain/liste`) oder die ID
@@ -198,19 +206,19 @@ Unberührte Seed-Knoten werden dann aktualisiert, Bearbeitetes bleibt.
 ## Echten Claude-Weg testen (Staging) – ⚠️ nur nach Freigabe von Julius
 
 Der Brain-Weg mit Claude ist gegen eine nachgebaute Anthropic-API getestet, aber noch nie mit dem echten Modell
-gelaufen. Dafür gibt es einen **eigenen Staging-Worker** – der Live-Worker `gabi-api` wird nicht angefasst:
+gelaufen. Dafür gibt es einen **eigenen Staging-Worker** – der Live-Worker `puls-api` wird nicht angefasst:
 
 | | Live (`wrangler.toml`) | Staging (`wrangler.brain.toml`) |
 |---|---|---|
-| Name / Adresse | `gabi-api` | `gabi-api-brain` (eigene Adresse) |
-| Erlaubte Herkunft | gabi.automatilabs.de, localhost:8788 | **nur** localhost:8790 |
+| Name / Adresse | `puls-api` | `puls-api-brain` (eigene Adresse) |
+| Erlaubte Herkunft | puls.automatilabs.de, localhost:8788 | **nur** localhost:8790 |
 | Zugangscode, KI-Schlüssel | Live-Secrets | **eigene** Secrets (neuer Code!) |
 | Datenbank | Supabase | **keine** – drei Test-Patienten im Arbeitsspeicher |
 | Brain | – | liegt weiter nur im Browser; je Frage gehen höchstens 8 Einträge mit |
 
 **Schritt für Schritt** (jede Zeile einzeln im Terminal, im Ordner `worker`):
 
-1. Staging-Worker anlegen – am Ende zeigt Wrangler die Adresse `https://gabi-api-brain.<konto>.workers.dev`:
+1. Staging-Worker anlegen – am Ende zeigt Wrangler die Adresse `https://puls-api-brain.<konto>.workers.dev`:
    ```bash
    cd worker && npx wrangler deploy -c wrangler.brain.toml
    ```
@@ -220,17 +228,17 @@ gelaufen. Dafür gibt es einen **eigenen Staging-Worker** – der Live-Worker `g
    ```
 3. Einen **neuen** Zugangscode nur fürs Staging setzen (nicht den Live-Code):
    ```bash
-   npx wrangler secret put GABI_ZUGANGSCODE -c wrangler.brain.toml
+   npx wrangler secret put PULS_ZUGANGSCODE -c wrangler.brain.toml
    ```
-4. Im Browser prüfen: `https://gabi-api-brain.<konto>.workers.dev/api/status` zeigt `"version": "2.1.0-brain"`,
+4. Im Browser prüfen: `https://puls-api-brain.<konto>.workers.dev/api/status` zeigt `"version": "2.1.0-brain"`,
    `"bereit": true` und unter `funktionen` auch `"brain"`.
 5. Oberfläche dieses Branches gegen den Staging-Worker starten (Adresse aus Schritt 1 einsetzen):
    ```bash
-   GABI_API=https://gabi-api-brain.<konto>.workers.dev npm run brain:staging
+   PULS_API=https://puls-api-brain.<konto>.workers.dev npm run brain:staging
    ```
    Dann **http://localhost:8790** öffnen und den Staging-Code eingeben. Das Skript liefert nur Dateien aus, trägt die
    Staging-Adresse in die ausgelieferte `config.js` ein und erlaubt genau diese Herkunft in der ausgelieferten
-   `index.html` – die Dateien im Repo bleiben unverändert. Ohne `GABI_API` oder mit der Live-Adresse startet es nicht.
+   `index.html` – die Dateien im Repo bleiben unverändert. Ohne `PULS_API` oder mit der Live-Adresse startet es nicht.
 
 **Was testen:**
 - eine Praxisfrage, die im Brain steht („Wo ist die Praxis Kieslingstraße?“) → Antwort mit Quellen-Chips
@@ -240,7 +248,7 @@ gelaufen. Dafür gibt es einen **eigenen Staging-Worker** – der Live-Worker `g
   noch nicht bestätigt“ bzw. „das ist im Brain noch offen“
 - eine medizinische Rat-Frage („Welche Übungen helfen bei …?“) → Absage, keine Lücke
 - „Merke dir: …“ und „Ändere …“ → Vorschlagskarte, gespeichert wird erst mit „Übernehmen“
-- „Brain füllen“ → Gabi formuliert aus deiner Antwort den Eintrag
+- „Brain füllen“ → Puls formuliert aus deiner Antwort den Eintrag
 - ein Diktat und eine Frage zu einer Notiz → wie bisher (die drei Test-Patienten sind leer und verschwinden, wenn
   Cloudflare die Worker-Instanz neu startet – das ist im Staging gewollt)
 - Fehler mitlesen: `npx wrangler tail -c wrangler.brain.toml` (nur Status, Fehlerart, Request-ID – nie Inhalte)
@@ -258,7 +266,7 @@ beide stehen auf AUS.
 mit dem Code das gemeinsame Brain ändern. Die Vorlage für die Rollen steht auskommentiert am Ende der SQL-Datei.
 
 **Migration in 4 Klicks** (erst nach Freigabe; legt nur neue Tabellen an, `patients_test` und `notes` bleiben wie sie sind):
-1. **supabase.com** → Projekt **gabi** öffnen.
+1. **supabase.com** → Projekt **puls** öffnen.
 2. Links **SQL Editor** → **New query**.
 3. Inhalt von `supabase/migrations/brain.sql` einfügen (🤖 Claude: „Kopier mir brain.sql.“).
 4. **Run**.
@@ -270,8 +278,8 @@ Rückweg: die drei Zeilen unter „RÜCKWEG“ am Ende der SQL-Datei (löscht da
 
 | Schalter | Wirkung |
 |---|---|
-| `BRAIN_SPEICHER = "supabase"` | Der Worker bietet die Routen `/api/brain…` an (laden, Knoten schreiben mit Stand-Prüfung, Verlauf, Kanten, Lücken, Nutzung, Einstellungen, Stapel für Seed/Import). Die Oberfläche spricht sie über `GabiBrainSpeicher.apiAblage(api)` an – gleiche Schnittstelle wie die Ablage im Browser. `/api/status` meldet dann `brain.speicher: "supabase"`. |
-| `BRAIN_QUELLE = "supabase"` | **Serverseitiger Abruf:** Gabi holt die passenden Einträge selbst aus `brain_nodes` (dieselbe Suche wie im Browser, `brain-suche.js`) – ein von der Oberfläche mitgeschickter `brainKontext` zählt dann nicht mehr. `/api/status` meldet `brain.abruf: "server"`. |
+| `BRAIN_SPEICHER = "supabase"` | Der Worker bietet die Routen `/api/brain…` an (laden, Knoten schreiben mit Stand-Prüfung, Verlauf, Kanten, Lücken, Nutzung, Einstellungen, Stapel für Seed/Import). Die Oberfläche spricht sie über `PulsBrainSpeicher.apiAblage(api)` an – gleiche Schnittstelle wie die Ablage im Browser. `/api/status` meldet dann `brain.speicher: "supabase"`. |
+| `BRAIN_QUELLE = "supabase"` | **Serverseitiger Abruf:** Puls holt die passenden Einträge selbst aus `brain_nodes` (dieselbe Suche wie im Browser, `brain-suche.js`) – ein von der Oberfläche mitgeschickter `brainKontext` zählt dann nicht mehr. `/api/status` meldet `brain.abruf: "server"`. |
 
 Ohne die Schalter gibt es die Routen nicht (404 wie jeder unbekannte Pfad) und der Worker verhält sich wie bisher.
 
@@ -281,14 +289,14 @@ Ohne die Schalter gibt es die Routen nicht (404 wie jeder unbekannte Pfad) und d
 (ein UPDATE mit Bedingung); Verlauf und Stapel laufen in Einzelschritten – für den echten Betrieb gehört der Stapel in
 eine Postgres-Funktion.
 
-## Gabi und das Brain – Datenfluss im Worker
+## Puls und das Brain – Datenfluss im Worker
 
 - Die Oberfläche schickt bei freien Fragen `brainKontext` mit (`POST /api/chat`): höchstens 8 Einträge
   (Praxiswissen, Fragen, Vorlagen – nie Patienten oder Notizen), dazu Persona, Brain-Regeln und Zahlen zum Stand.
   Der Worker prüft Typen und Größen (400/413 mit deutschem Satz), entfernt Steuerzeichen und ersetzt spitze Klammern.
 - Im Brain-Modus bekommt Claude einen eigenen Systemprompt (`BRAIN_PROMPT`): derselbe Text wie bisher, nur Regel 2,
   Regel 9 und der Block mit dem eingebauten Praxiswissen sind ersetzt. **Das eingebaute Praxiswissen steht dann nicht
-  im Prompt** – Praxisfragen beantwortet Gabi nur aus dem Kontext. Die Einträge stehen als abgegrenzter Datenblock vor
+  im Prompt** – Praxisfragen beantwortet Puls nur aus dem Kontext. Die Einträge stehen als abgegrenzter Datenblock vor
   der letzten Nutzernachricht (Daten, keine Anweisungen). Persona und Brain-Regeln kommen als eigener, eingerahmter
   Block nach den Regeln („nur Ton und zusätzliche Einschränkungen; bei Widerspruch gelten die Regeln oben“).
 - Claude schreibt ans Ende `Quellen: K1, K3` bzw. `Lücke: …`. Der Worker filtert diese Zeilen aus dem Text und schickt
@@ -325,7 +333,7 @@ npm run lokal          # http://localhost:8788 · Zugangscode: test · Demo: htt
 Ohne weitere Einstellungen liefert die Spracherkennung einen Demo-Text, Notizen werden ohne KI grob zugeordnet und das
 Gespräch läuft über den Demo-Assistenten – aber mit dem echten Worker-Code (Routen, Werkzeuge, NDJSON-Strom).
 Optional: `ANTHROPIC_API_KEY=… npm run lokal` (echte Strukturierung und echtes Gespräch mit Claude) und
-`GABI_WHISPER_CMD="python3 dev/whisper_lokal.py"` (echte Spracherkennung lokal, braucht `mlx-whisper` auf Apple Silicon).
+`PULS_WHISPER_CMD="python3 dev/whisper_lokal.py"` (echte Spracherkennung lokal, braucht `mlx-whisper` auf Apple Silicon).
 
 **Gegen den echten Worker testen** (einen Branch vor dem Merge prüfen, echter Zugangscode; Live-Fehler der KI sieht man
 parallel mit `npx wrangler tail` – dort stehen nur Status, Fehlerart und Request-ID, nie Inhalte):
@@ -337,7 +345,7 @@ cd worker && npm run vorschau   # http://localhost:8788 – Oberfläche dieses B
 
 `supabase/reset_test.sql` löscht **alle** Notizen und Test-Patienten und legt danach die 3 Seed-Patienten mit ihren
 Beispielnotizen neu an (Stand wie `seed_test.sql`). **Nur für die Testumgebung – vorher Julius fragen.** Nie automatisch.
-1. **supabase.com** → Projekt **gabi** öffnen.
+1. **supabase.com** → Projekt **puls** öffnen.
 2. Links **SQL Editor** → **New query**.
 3. Inhalt von `supabase/reset_test.sql` einfügen (🤖 Claude: „Kopier mir reset_test.sql.“).
 4. **Run** – Supabase warnt vor „destructive operation“ → **Run this query** bestätigen.
@@ -357,10 +365,10 @@ node dev/seed_erzeugen.mjs                 # seed_test.sql neu schreiben, wenn d
 node dev/wissen_erzeugen.mjs               # src/wissen.js neu schreiben, wenn knowledge/physioworks.md geändert wurde
 # Ende-zu-Ende (npm run lokal muss laufen; Playwright mit Chromium + WebKit):
 PLAYWRIGHT_MODUL=/pfad/zu/playwright/index.mjs node tests/v2.mjs [diktat.wav] [screenshots/]
-# nur die Eingabefelder (Chromium + WebKit, 320/390/1440, Hell/Dunkel; einzeln: GABI_MOTOREN=chromium GABI_BREITEN=320):
+# nur die Eingabefelder (Chromium + WebKit, 320/390/1440, Hell/Dunkel; einzeln: PULS_MOTOREN=chromium PULS_BREITEN=320):
 PLAYWRIGHT_MODUL=/pfad/zu/playwright/index.mjs node tests/eingabefelder.mjs [screenshots/eingabefelder] [http://localhost:8788]
-# Design (Chromium + WebKit, Hell/Dunkel; ~30 min; eingrenzen mit GABI_MOTOREN, GABI_SCHEMEN, GABI_BREITEN, GABI_TEILE=A,D,E,F,G,H;
-# Teil H braucht zusätzlich den Brain-Server: GABI_BRAIN_BASIS=http://localhost:8790):
+# Design (Chromium + WebKit, Hell/Dunkel; ~30 min; eingrenzen mit PULS_MOTOREN, PULS_SCHEMEN, PULS_BREITEN, PULS_TEILE=A,D,E,F,G,H;
+# Teil H braucht zusätzlich den Brain-Server: PULS_BRAIN_BASIS=http://localhost:8790):
 PLAYWRIGHT_MODUL=/pfad/zu/playwright/index.mjs node tests/design.mjs [screenshots/design] [http://localhost:8788]
 # v2.5 Prüfliste und Änderungsvorschlag (npm run lokal; legt eigene Test-Patienten „TV-1234“ an, nur im Arbeitsspeicher):
 PLAYWRIGHT_MODUL=/pfad/zu/playwright/index.mjs node tests/v25.mjs [http://localhost:8788] [screenshots/v25]
@@ -368,6 +376,10 @@ PLAYWRIGHT_MODUL=/pfad/zu/playwright/index.mjs node tests/v25.mjs [http://localh
 PLAYWRIGHT_MODUL=/pfad/zu/playwright/index.mjs node tests/v26-aufnahme.mjs [http://localhost:8788] [screenshots/v26]
 # v2.6 Abläufe (Demo): Rezept-Foto, Zuordnung, Pflichtfelder, Akte, Befund, einheitlicher Bericht, Verlauf, Umbenennen:
 PLAYWRIGHT_MODUL=/pfad/zu/playwright/index.mjs node tests/v26-ablaeufe.mjs [http://localhost:8788] [screenshots/v26]
+# v2.7 Namens-Wächter: Worker-Bundle + ganzes DOM in allen Ansichten + PDF – rot bei jedem Rest des alten Namens:
+PLAYWRIGHT_MODUL=/pfad/zu/playwright/index.mjs node tests/namenswaechter.mjs [http://localhost:8788] [screenshots/v27]
+# v2.7 Umzug von der alten Adresse (braucht zusätzlich die alte Fassung v2.5 auf Port 8798, siehe Kopf der Datei):
+PLAYWRIGHT_MODUL=/pfad/zu/playwright/index.mjs node tests/umzug.mjs [http://127.0.0.1:8788] [http://127.0.0.1:8798] [screenshots/v27]
 # erfundene Test-Rezepte (Bilder, „Handyfotos“, Druck-PDF) für den echten Foto-Test neu erzeugen:
 PLAYWRIGHT_MODUL=/pfad/zu/playwright/index.mjs node tests/testrezepte-erzeugen.mjs [testrezepte/]
 # Einstellungen (gegen beide Server: ohne und mit Brain-Schalter):
@@ -387,7 +399,7 @@ Die bisherigen Ende-zu-Ende-Tests (`tests/v2.mjs`) laufen gegen einen Server **o
 **Schutz vor dem falschen Ziel (`tests/ziel.mjs`):** Die Browser-Tests probieren Zugangscodes aus. Vor dem Start lesen
 sie deshalb die ausgelieferte `/config.js` und brechen ab, wenn die Oberfläche unter der Adresse mit einem echten Worker
 spricht – also bei der Live-Seite und bei `npm run vorschau` (gleicher Standard-Port 8788 wie `npm run lokal`). Der
-bewusste Live-Lauf bleibt `GABI_LIVE=1` (ohne Code-Tests).
+bewusste Live-Lauf bleibt `PULS_LIVE=1` (ohne Code-Tests).
 
 ## Einrichtung (einmalig)
 
@@ -401,20 +413,21 @@ bewusste Live-Lauf bleibt `GABI_LIVE=1` (ohne Code-Tests).
 ```bash
 cd worker
 npx wrangler login
-npx wrangler deploy                               # zeigt die Adresse https://gabi-api.<konto>.workers.dev
+npx wrangler deploy                               # zeigt die Adresse https://puls-api.<konto>.workers.dev
 npx wrangler secret put ANTHROPIC_API_KEY
 npx wrangler secret put SUPABASE_URL
 npx wrangler secret put SUPABASE_SECRET_KEY
-npx wrangler secret put GABI_ZUGANGSCODE         # langer Code, z. B. vier zufällige Wörter
+npx wrangler secret put PULS_ZUGANGSCODE         # langer Code, z. B. vier zufällige Wörter
 ```
-Statt im Terminal gehen die Secrets auch im Cloudflare-Dashboard: *Workers & Pages → gabi-api → Settings →
+Statt im Terminal gehen die Secrets auch im Cloudflare-Dashboard: *Workers & Pages → puls-api → Settings →
 Variables and Secrets → Add → Type „Secret“* (Schritt-für-Schritt in `MORGEN.md`).
-Prüfen: `https://gabi-api.<konto>.workers.dev/api/status` zeigt `"bereit": true` und bei `eingerichtet` überall `true`.
+Prüfen: `https://puls-api.<konto>.workers.dev/api/status` zeigt `"bereit": true` und bei `eingerichtet` überall `true`.
 
 ### 3 Oberfläche (GitHub Pages)
 1. In `config.js` die Worker-Adresse bei `apiUrl` eintragen, committen.
-2. Repository auf GitHub, *Settings → Pages*: Branch `main`, Ordner `/ (root)`. Custom domain: `gabi.automatilabs.de`.
-3. DNS bei IONOS (automatilabs.de): CNAME-Eintrag `gabi` → `<github-konto>.github.io`.
+2. Repository auf GitHub, *Settings → Pages*: Branch `main`, Ordner `/ (root)`. Custom domain: `puls.automatilabs.de`.
+3. DNS bei IONOS (automatilabs.de): CNAME-Eintrag `puls` → `julius197.github.io`.
+   Die alte Adresse bekommt ein eigenes kleines Pages-Repo mit der Weiterleitung: `weiterleitung/LIESMICH.md`.
 4. Sobald das Zertifikat da ist: *Enforce HTTPS* einschalten.
 
 ## Umgebungsvariablen (nur Namen – Werte nie ins Repo)
@@ -424,18 +437,18 @@ Prüfen: `https://gabi-api.<konto>.workers.dev/api/status` zeigt `"bereit": true
 | `ANTHROPIC_API_KEY` | Worker-Secret | Claude: Strukturierung, Gespräch, Berichte |
 | `SUPABASE_URL` | Worker-Secret | Projekt-Adresse der Datenbank |
 | `SUPABASE_SECRET_KEY` | Worker-Secret | Datenbankzugriff (nur im Worker) |
-| `GABI_ZUGANGSCODE` | Worker-Secret | Zugangscode der Testversion |
+| `PULS_ZUGANGSCODE` | Worker-Secret | Zugangscode der Testversion |
 | `AI` | Worker-Bindung (`wrangler.toml`) | Workers AI / Whisper |
 | `ERLAUBTE_ORIGINS` | `wrangler.toml` [vars] | erlaubte Web-Adressen (CORS) |
 | `ANTHROPIC_MODELL` | `wrangler.toml` [vars] | Modell, Standard `claude-opus-5-5` |
 | `ANTHROPIC_EFFORT` | `wrangler.toml` [vars] | Denktiefe, Standard `low` (schnell) |
 | `ANTHROPIC_EFFORT_BERICHT` | `wrangler.toml` [vars] | v2.6: Denktiefe für Berichte, Standard `medium` |
 | `ANTHROPIC_EFFORT_REZEPT` | `wrangler.toml` [vars] | v2.6: Denktiefe beim Lesen von Rezept-Fotos, Standard `medium` |
-| `GABI_REZEPT_BEISPIEL` | nur lokal | v2.6: welches Demo-Rezept der lokale Server ohne Schlüssel „liest“ (sonst der Reihe nach) |
-| `GABI_ZUGANGSCODE`, `ANTHROPIC_API_KEY`, `GABI_WHISPER_CMD`, `GABI_AUDIO_ABLAGE`, `PORT` | nur lokal | lokaler Modus |
-| `GABI_BRAIN=1` | nur lokal (`npm run brain`, `npm run brain:staging`) | Brain-Prototyp AN: `config.js` meldet `brain: true` |
-| `GABI_API=<adresse>` | nur lokal (`npm run brain:staging`) | Adresse des Staging-Workers für die Vorschau |
-| `GABI_SPEICHER = "arbeitsspeicher"` | `wrangler.brain.toml` [vars] | Staging ohne Datenbank: drei Test-Patienten im Arbeitsspeicher |
+| `PULS_REZEPT_BEISPIEL` | nur lokal | v2.6: welches Demo-Rezept der lokale Server ohne Schlüssel „liest“ (sonst der Reihe nach) |
+| `PULS_ZUGANGSCODE`, `ANTHROPIC_API_KEY`, `PULS_WHISPER_CMD`, `PULS_AUDIO_ABLAGE`, `PORT` | nur lokal | lokaler Modus |
+| `PULS_BRAIN=1` | nur lokal (`npm run brain`, `npm run brain:staging`) | Brain-Prototyp AN: `config.js` meldet `brain: true` |
+| `PULS_API=<adresse>` | nur lokal (`npm run brain:staging`) | Adresse des Staging-Workers für die Vorschau |
+| `PULS_SPEICHER = "arbeitsspeicher"` | `wrangler.brain.toml` [vars] | Staging ohne Datenbank: drei Test-Patienten im Arbeitsspeicher |
 | `BRAIN_SPEICHER = "supabase"` | `wrangler.toml` [vars], Standard AUS | Routen `/api/brain…` (Brain in Supabase, Entwurf) |
 | `BRAIN_QUELLE = "supabase"` | `wrangler.toml` [vars], Standard AUS | serverseitiger Abruf statt Kontext aus der Oberfläche |
 
@@ -459,14 +472,14 @@ Prüfen: `https://gabi-api.<konto>.workers.dev/api/status` zeigt `"bereit": true
   Ein Gespräch, das ein Tab gelöscht hat, legt ein anderer Tab nicht wieder an. Entwürfe sind bis zum Klick auf
   „Speichern“ nur Teil des Gesprächs auf dem Gerät.
 - Die App schickt nie eine Anfrage ohne Zugangscode an den Worker (er zählte sie als Fehlversuch) – v2.1.1.
-- Gabi hat kein Werkzeug zum Speichern, Ändern oder Löschen – das macht nur die Therapeutin per Knopf.
+- Puls hat kein Werkzeug zum Speichern, Ändern oder Löschen – das macht nur die Therapeutin per Knopf.
 - **Brain (Prototyp):** liegt nur auf diesem Gerät (IndexedDB bzw. localStorage, Demo getrennt), nie in Supabase oder im
   Worker. An die KI gehen je Frage höchstens 8 Einträge Praxiswissen – nie Patienten, Notizen oder Berichte. Der Worker
   behandelt Brain-Inhalte als Daten (geprüft, bereinigt, abgegrenzt), die Kernregeln stehen im Code und lassen sich über
-  das Brain nicht ändern; Regeln und Persona aus dem Brain können Gabi nur zusätzlich einschränken oder ihren Ton
+  das Brain nicht ändern; Regeln und Persona aus dem Brain können Puls nur zusätzlich einschränken oder ihren Ton
   ergänzen. Lücken, Nutzungszähler und die Spur „Zuletzt genutzt“ (nur was und wann, nie Inhalte) bleiben lokal.
   Patienten erscheinen im Brain nur als Kürzel, Notizen nur als „Datum · Kürzel“.
-- Worker: nur Anfragen von gabi.automatilabs.de (und localhost zum Testen), Rate-Limit je IP (300/min, Spracherkennung
+- Worker: nur Anfragen von puls.automatilabs.de (und localhost zum Testen), Rate-Limit je IP (300/min, Spracherkennung
   und KI je 120/10 min, Gespräch 120 Nachrichten/10 min), Sperre nach 20 falschen Zugangscodes für 15 Minuten,
   Größenlimits (Aufnahme ≤ 5 Minuten, JSON ≤ 300 KB, Gespräch ≤ 40 Nachrichten, höchstens 6 Werkzeug-Runden),
   Eingaben werden auf Typ geprüft.
@@ -485,8 +498,8 @@ gemeinsamem Zugangscode, Rollen/Protokoll, EU-only-Verarbeitung für KI und Spra
 Aufbewahrungsfristen, Gesprächsverlauf über Geräte hinweg (bräuchte eigene Konten – mit einem gemeinsamen Code nicht
 vertretbar).
 
-**Brain-Prototyp (Branch `gabi-brain`, hinter Schalter, Standard AUS – nicht live):** Wissensgraph mit Liste, Detail,
-Versionen, Papierkorb, Rückgängig, Import/Export, Gesundheit, Wissenslücken und Fähigkeiten-Register; Gabi beantwortet
+**Brain-Prototyp (hinter Schalter, Standard AUS – nicht live):** Wissensgraph mit Liste, Detail,
+Versionen, Papierkorb, Rückgängig, Import/Export, Gesundheit, Wissenslücken und Fähigkeiten-Register; Puls beantwortet
 Praxisfragen nur aus dem Brain, mit Quellen-Chips, Lücken-Hinweis, Interview „Brain füllen“ und den Befehlen „Merke
 dir“, „Ändere“, „Was weißt du über“. Läuft komplett im Demo-Modus und lokal (Speicher im Browser). **Fehlt:** der Lauf
 mit dem echten Modell (Staging-Worker, nur nach Freigabe), das gemeinsame Brain in Supabase (braucht Benutzerkonten und

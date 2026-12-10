@@ -1,4 +1,9 @@
-# Gabi v2 – Log (Redesign + Assistent)
+# Puls – Log (v2 Redesign + Assistent, bis heute)
+
+> **Seit v2.7 (10.12.2026) heißt die Assistentin Puls** (Philipp Engelhardt, 09.12.2026). Diese Datei hieß bis dahin
+> `GABI-V2-LOG.md`. Die Einträge bis v2.6 stehen unverändert da – mit dem damaligen Platzhalternamen und den damaligen
+> Branch-, Datei-, Worker- und Adressnamen (Befehle darin sind Geschichte, nicht mehr ausführen). Aktueller Stand:
+> Abschnitt „v2.7“ ganz unten vor „Offen“.
 
 Auftrag vom 08.11.2026: Gabi vom „Notara-Klon“ (Aufnahme-Knopf + Notizordner) zu einer Mischung aus Diktat und
 persönlichem Assistenten umbauen, kompletter Redesign im Stil von automati-real-estate. Branch `gabi-v2`, nicht `main`.
@@ -1453,6 +1458,169 @@ eigener Rückweg steht als Kommentar am Ende der Migration (in einer Wegwerf-Dat
 Der Rückweg der Oberfläche ist in einem Wegwerf-Klon durchgespielt (main per Fast-Forward auf `gabi-v2-6`, dann die
 Befehle oben ohne Push): danach genau der Stand `9e6cf49` außer dem Log, 468 Dateien, Version 2.5.0.
 
+## v2.7 – Alles heißt Puls (10.12.2026, Branch `puls-v2-7`, nicht live – geht zusammen mit v2.6 live)
+
+Auftrag „ULTRA v2.7 – Alles auf „Puls“ umbenennen (auf v2.6)“ (Prompt 2026-12-10 10:23, Opus 5.5, Aufwand hoch).
+Philipp hat am 09.12.2026 den Namen gewählt, Julius will den alten Platzhalternamen nirgends mehr sehen. Branch
+`puls-v2-7` von `gabi-v2-6` (`2d5347e`), Commits `f7ab739` (Code), `b0af356` (Nachträge aus den Tests), `c9c2371` (Tests), Screenshots und dieses Log – **nicht gepusht, nichts deployt, keine Migration, keine
+DNS-Änderung, kein Repo umbenannt.** Live unverändert: Oberfläche v2.5 (main `9e6cf49`), Worker `gabi-api` `45d73cfe`.
+
+### Was sich ändert
+- **Alles, was Menschen sehen:** Titel „Puls – PhysioWorks (Testversion)“, Beschreibung, Wortmarke „Puls.“, Gruß
+  „… ich bin Puls.“, „Willkommen bei Puls“, „Frag Puls oder diktiere …“, Fußzeile, Hilfe- und Demo-Antworten, Info-Dialog,
+  Einstellungen („Puls 2.7.0“), Offline-, Lade- und Hinweistexte, Toasts, PDF („erstellt mit Puls“, Ersteller
+  „Puls (PhysioWorks)“), Brain-Ansichten, README. Rundes Zeichen an Antworten und auf der Anmeldeseite „P“ statt „G“.
+  Icon (`assets/favicon.svg`, `apple-touch-icon.png`) neu: „P.“ im selben Stil wie die Wortmarke.
+- **KI:** „Du bist Puls, die digitale Assistenz …“, Kernregeln, Fähigkeiten-Register, Persona im Brain-Seed („Name: Puls –
+  die digitale Assistenz von PhysioWorks.“). Geprüft: Im Gesprächs-Prompt hat sich **nur der Name** geändert – tauscht
+  man ihn zurück, ergibt sich genau der v2.6-Fingerabdruck `860cdf9d…` (Länge gleich, 7 245 Zeichen). Werkzeug-
+  Beschreibungen nennen keinen Namen. „Gabi Diem“ (echte Praxismanagerin, Praxiswissen) bleibt überall.
+- **Technik im Repo:** Version 2.7.0 (Oberfläche + Worker), Paket `puls-api`, Worker `puls-api` (`wrangler.toml`),
+  Staging `puls-api-brain`, Kopfzeile `X-Puls-Zugang`, Secret `PULS_ZUGANGSCODE`, Variable `PULS_SPEICHER`,
+  Speicher-Schlüssel `puls.…`, IndexedDB `puls`, `puls-demo`, `puls-brain`, `puls-brain-demo`, BroadcastChannels,
+  Rolle der Antworten `puls` (CSS `.von-puls`), globale Module `window.Puls…`, Test-Umgebungsvariablen `PULS_…`,
+  Brain-Export-Trenner `%%% puls-brain %%%`, Logs `PULS-LOG.md` / `PULS-BRAIN-LOG.md` (Inhalte bis v2.6 unverändert).
+  1 781 Stellen in 99 Dateien per Skript (Groß/klein wie vorher, „Gabi Diem“ geschützt), danach jede sichtbare Stelle
+  von Hand gelesen (Grammatik: „Mit KI versteht Puls …“ statt „Die echte …“; „sie“ bleibt – die Assistentin).
+- **Neue Adresse vorbereitet:** `CNAME` = `puls.automatilabs.de`, `config.js` + CSP → `https://puls-api.julius-422.workers.dev`,
+  `ERLAUBTE_ORIGINS` = neue UND alte Adresse (+ localhost). Die alte Adresse bekommt eine **Weiterleitung mit Umzug**
+  (`weiterleitung/`, eigenes kleines Pages-Repo, siehe unten).
+- **Testname:** „Michael Maurer“ → **„Michael Mustermann“** (klar erfunden, Kürzel bleibt „MM“) in Demo, Seed, Test-Rezepten
+  (neu erzeugt), Tests und Doku; Mehrdeutigkeit (zwei mit gleichem Geburtsdatum, 17 + 1 im Unit-Test) und Tippfehler-Fall
+  („Musterman“) bleiben.
+
+### Entscheidungen
+1. **`marke.js` ohne Platzhalter-Ersetzung.** v2.6 ersetzte den Platzhalter beim Start (`einsetzen`, `namenEinsetzen`).
+   Der Name steht jetzt fest, und „Puls“ ist auch ein **Fachwort (Herzfrequenz)** – eine automatische Ersetzung würde bei
+   einem späteren Umbenennen echte Befunde treffen. Darum: feste Texte (index.html, Praxiswissen, Kernregeln, Register)
+   schreiben „Puls“ direkt (kein Aufblitzen eines anderen Namens beim Laden), alles Zusammengesetzte nimmt `MARKE.NAME`,
+   das runde Zeichen `MARKE.ZEICHEN`. Ein Test hält fest, dass JS-Texte den Namen nicht fest hinschreiben.
+2. **„Puls“ ist kein Füllwort mehr** in der Brain-Suche und der Demo-Notizsuche (vorher stand der Platzhalter dort als
+   Füllwort): „Such Puls“ findet Notizen mit „Puls“; nur die Anrede am Anfang („Puls, …“, „Hey Puls, …“) fällt weg. Test.
+3. **Neuer Worker `puls-api` statt Umbenennen.** `gabi-api` läuft unverändert weiter (v2.5) und ist der Rückweg. Der neue
+   Worker braucht seine Secrets neu (Liste unten) – Werte setzt nur Julius.
+4. **Browser-Daten ziehen mit um.** Gespräche, Entwürfe, Zugangscode und Einstellungen liegen nur im Browser und gehören
+   zur Adresse – auf `puls.automatilabs.de` wären sie weg. Die Weiterleitung der alten Adresse nimmt sie beim ersten
+   Besuch mit: unsichtbares Fenster `puls…/umzug.html` (nimmt nur von der alten Adresse an, nur bekannte Schlüssel
+   `puls.…` und die vier Puls-Datenbanken) → Paket im localStorage der neuen Adresse → Sprung auf
+   `puls…/umzug.html?ziel=<Pfad>` (nur Pfade dieser Adresse) → dort ausgepackt, **nur ergänzen, nie überschreiben** → weiter
+   auf denselben Pfad. Puls sagt danach einmal „Puls hat eine neue Adresse …“. In den mitgenommenen Daten wird der alte
+   Name zu „Puls“ (Rolle der Antworten – sonst ließe v2.7 die alten Antworten weg –, Texte, Titel; „Gabi Diem“ und der
+   Zugangscode bleiben Zeichen für Zeichen). Die alten Daten bleiben als Sicherheitskopie, eine Marke verhindert einen
+   zweiten Umzug (sonst kämen inzwischen gelöschte Gespräche zurück).
+   **Zwei Wege verworfen, beide im Test gesehen:** direkt aus dem eingebetteten Fenster in IndexedDB schreiben (WebKit
+   trennt IndexedDB eingebetteter Fenster nach der obersten Adresse – die Gespräche wären auf dem iPhone nie angekommen)
+   und Daten im Fensternamen (`window.name` löscht WebKit beim Adresswechsel).
+5. **Datenbank und Speicher bleiben wie sie sind.** Keine Tabelle, Spalte, Funktion oder kein Bucket trägt den alten Namen
+   (`patients_test`, `notes_test`, `verordnungen_test`, `dokumente_test`, Bucket `dokumente-test`, Brain-Tabellen) –
+   nur SQL-Kommentare sind angepasst. Keine Migration nötig, keine ausgeführt. Die v2.6-Migration bleibt die einzige.
+6. **Alte Branches bleiben** (`gabi-v2`, …, `gabi-v2-6`, `gabi-brain`): Sie sind Geschichte, Log und Brain verweisen
+   darauf. Weiter geht es auf `puls-v2-7` und danach `main`.
+7. **Historisches bleibt:** `MORGEN.md`, `NACHTLOG.md` (Notizen vom 03./04.11.), Log-Einträge bis v2.6 und die alten
+   Screenshot-Ordner (`screenshots/` bis v2.6, nicht ausgeliefert) zeigen noch den alten Namen. `screenshots/design/` ist
+   neu gemessen. Wer sie ganz los sein will: löschen (git behält sie) – Entscheidung Julius (Offen 46).
+
+8. **Persona im Brain hat eine namensneutrale ID** (`s-persona`, Kante `sk-persona`, Seed `persona`). Mit `s-persona-puls`
+   lag der Demo-Graph anders (die Startlage entsteht aus gehashten IDs): bei 390 px überlappten 5 Labels (Kontrast bis
+   1,35:1, `brain-thema` 4 rot), am 320er Handy glitt die Kamera beim Schließen 12 Bilder lang nach (`brain-r1-graph` 2 rot).
+   Mit der alten ID grün, mit `s-persona` grün – und kein künftiger Name verschiebt den Graphen mehr. Die Empfindlichkeit
+   des Graphen selbst bleibt (Offen 49). Die Weiterleitung bildet die alte Persona-ID auf die neue ab.
+
+### Beim Testen gefunden und behoben
+- **Patienten-Chips (Diktat, Bericht) brachen nicht um:** „TP-04 Michael Mustermann · 03.04.1961“ ist länger als der alte
+  Testname und schob die Seite bei 320 px 13 px über den Rand (Chromium + WebKit; im Design-Test rutschte dadurch
+  „Speichern“ unter das Eingabe-Band). Jetzt brechen Chips in der Patientenauswahl um – wichtig auch für echte, lange
+  Namen. Gemessen: 13 px → 0 px.
+- **WebKit nahm den ersten Umzugs-Weg nicht an** (IndexedDB im eingebetteten Fenster getrennt, `window.name` gelöscht) –
+  Umbau auf das Paket im localStorage, siehe Entscheidung 4.
+- Tests, die das runde Zeichen fest als alten Anfangsbuchstaben abschnitten oder git voraussetzten, sind angepasst.
+
+### Getestet (am Endstand, Momentaufnahme des Branches, lokale Server ohne KI-Schlüssel bzw. Demo)
+Momentaufnahme des Branches (rsync), lokale Server ohne KI-Schlüssel bzw. Demo, dazu die echte alte Fassung v2.5
+(`9e6cf49`) für den Umzug. **Chromium (installiertes Chrome) und WebKit**, Handy und Laptop (320–1440 px), hell und dunkel.
+Zwei Läufe: Der erste fand die Funde unten (und brach zweimal wegen hoher Rechnerlast ab – Last bis 13, andere Sitzungen;
+einzeln nachgestellt liefen dieselben Schritte flüssig); der zweite lief am Endstand komplett:
+- **Unit-Tests 994 von 994** (23 Dateien; `marke.test.js` neu: 13 Prüfungen – Name, Prompts/Werkzeuge/Register/Schemas ohne
+  alten Namen, jede von Pages ausgelieferte Datei und jede Worker-Quelle frei davon, wrangler/CNAME/config/CSP, „Puls“ als
+  Fachwort in Brain- und Demo-Suche).
+- **Namens-Wächter `tests/namenswaechter.mjs`: 261 von 261** – Worker-Bundle (`wrangler deploy --dry-run`, 1 149 KiB: kein alter
+  Name, nur „Gabi Diem“; im Repo gebaut gegengeprüft) und das ganze DOM (Text, versteckte Teile, Attribute, Titel) in
+  Anmeldung, Start, Antworten, Rezept-Karte, Therapiebericht + PDF (entpackt: „erstellt mit Puls“, Ersteller „Puls
+  (PhysioWorks)“), Akte, Notizen, Einstellungen („Puls 2.7.0“), Info, Brain (Graph, Liste, Fähigkeiten, Lücken), Offline,
+  `umzug.html`; Speicher-Schlüssel nur `puls.…`, Datenbanken nur `puls…`. Screenshots: `screenshots/v27/`.
+- **Umzug `tests/umzug.mjs`: 88 von 88** – v2.5 legt auf der alten Adresse Code, zwei Fragen und ein Demo-Gespräch an →
+  alte Adresse öffnen → landet auf der neuen mit gleichem Anker, angemeldet, Gespräch da, Antworten sagen „Ich bin Puls“,
+  Zeichen „P“, Rollen `nutzer,puls`, Hinweis einmal, kein alter Name im DOM, alte Daten bleiben + Marke; zweiter Besuch
+  sofort weiter (≈ 70 ms); leerer Browser sofort weiter mit Pfad/Suche/Anker; Vorhandenes wird nie überschrieben;
+  Sicherheit: fremde Seite legt nichts ab, fremde Schlüssel/Datenbanken werden ignoriert, Ziel nie eine fremde Adresse.
+- **Aufnahme-Knopf 392 von 392 · neue Abläufe 316 von 316** (Teil 9 jetzt „Name Puls überall“, Teil 10 320/360 px ohne
+  Überstand) · **Design 669** (555 + Teil H Brain 114; kleinster Kontrast 4,53:1 wie v2.6, kein Fremd-Request, kein
+  CSP-Verstoß, kein seitliches Scrollen bis 320 px) · **v2 564 · v2.5 134 · Einstellungen 2 × 86 · Eingabefelder 133 ·
+  Design-Leistung 13 von 13**.
+- **Brain (Schalter AN, live aus):** `brain.mjs` 650 · `brain-r1-graph` 274 · `brain-r1-handy` 319 · `brain-r1-daten` 174 ·
+  `brain-r1-antwort` 66 · `brain-r1-sicherheit` 94 · `brain-labels-zoom` 24 · `brain-physik` 64 · `brain-thema` 20 ·
+  Leistung 60 Bilder/s bis 500 Knoten (Layout 1,75–1,8 s) – alle grün.
+- **Worker-Bau** `wrangler deploy --dry-run` im Repo: baut, Bundle enthält den alten Namen nur in „Gabi Diem“.
+- Testumgebung (nicht im Repo): Playwright-Hülle (playwright-core 1.65.1, WebKit 2388) leitet Chromium auf das
+  installierte Chrome; Server aus der Momentaufnahme (`node_modules` verlinkt).
+
+### Testgrenzen
+- **Echter Umzug auf echten Geräten:** im Test mit echten Engines (Chromium, WebKit) und beiden echten Fassungen (v2.5 →
+  Weiterleitung → v2.7), die Adressen aber per Playwright umgeleitet. Echtes Safari/iPhone (Tracking-Schutz, „Privat
+  surfen“, Home-Bildschirm-App) ist nicht geprüft – dort beim ersten Öffnen der alten Adresse einmal nachsehen. Klappt der
+  Umzug nicht, bleiben die Daten auf der alten Adresse liegen (nichts geht verloren), Puls startet dann leer.
+- **Home-Bildschirm:** Hat Philipp die App als Symbol auf dem Home-Bildschirm, öffnet es weiter die alte Adresse → Weiter-
+  leitung → Puls. Neues Symbol („P.“) gibt es erst, wenn er es von der neuen Adresse neu hinzufügt.
+- **Echter Claude-Weg:** wie v2.6 (Offen 28) – nur gegen die nachgebaute API geprüft.
+
+### Livegang v2.6 + v2.7 (nur nach Julius' Ja, Schritt für Schritt)
+Vorher: Philipp kurz Bescheid geben (neue Adresse, alte leitet weiter). Den **alten Zugangscode** bereithalten – im neuen
+Worker denselben Wert setzen, dann bleibt Philipp angemeldet.
+1. **DNS (IONOS):** https://login.ionos.de → *Domains & SSL* → `automatilabs.de` → *DNS* → *Eintrag hinzufügen* → Typ
+   **CNAME**, Hostname **`puls`**, zeigt auf **`julius197.github.io`** → Speichern. Ändert nichts Sichtbares.
+   Prüfen: `dig +short puls.automatilabs.de` zeigt `julius197.github.io.`
+2. **Supabase:** https://supabase.com/dashboard → Projekt → *SQL Editor* → `supabase/migrations/20261209_v26_stammdaten_rezepte_befunde.sql`
+   einfügen → *Run*. Optional danach `supabase/seed_v26_test.sql` (jetzt mit „Michael Mustermann“). Stört v2.5 nicht.
+3. **Worker `puls-api`:** `cd worker && npx wrangler deploy` → neuer Worker `https://puls-api.julius-422.workers.dev`
+   (gabi-api bleibt unberührt). Dann die Secrets – **nur Namen, Werte tippst du selbst**:
+   `npx wrangler secret put ANTHROPIC_API_KEY`, `npx wrangler secret put SUPABASE_URL`,
+   `npx wrangler secret put SUPABASE_SECRET_KEY`, `npx wrangler secret put PULS_ZUGANGSCODE` (Wert = der bisherige
+   Zugangscode). Oder im Dashboard: https://dash.cloudflare.com → *Workers & Pages* → `puls-api` → *Settings* →
+   *Variables and Secrets* → *Add* (Typ „Secret“). Prüfen: https://puls-api.julius-422.workers.dev/api/status zeigt
+   `"bereit": true`, `"version": "2.7.0"` und überall `eingerichtet: true`.
+4. **Repo umbenennen:** https://github.com/julius197/gabi/settings → *Repository name* `puls` → *Rename*. GitHub leitet
+   alte Repo-Links weiter, Pages läuft weiter. Lokal: `git remote set-url origin https://github.com/julius197/puls.git`.
+5. **Oberfläche:** `git checkout main && git merge --ff-only puls-v2-7 && git push origin main`. Mit der `CNAME`-Datei zieht
+   die Seite auf `puls.automatilabs.de`. https://github.com/julius197/puls/settings/pages: *Custom domain* =
+   `puls.automatilabs.de`, DNS-Haken grün, dann *Enforce HTTPS*. **Ab jetzt zeigt die alte Adresse eine GitHub-404** –
+   gleich Schritt 6.
+6. **Weiterleitung der alten Adresse:** `weiterleitung/LIESMICH.md` (neues Repo `puls-weiterleitung`, fünf Dateien, Pages mit
+   Custom domain `gabi.automatilabs.de`, Enforce HTTPS). Test: https://gabi.automatilabs.de/?demo=1 → landet auf
+   https://puls.automatilabs.de/?demo=1.
+7. **Prüfen:** https://puls.automatilabs.de mit Code: Gruß „ich bin Puls“, eine Frage, ein Bericht (PDF „erstellt mit
+   Puls“); parallel `cd worker && npx wrangler tail` (nur Fehlerart). Dann die alte Adresse mit Philipps Gerät öffnen.
+8. **Projektordner umbenennen** (wenn keine Sitzung darin arbeitet): `mv ~/Desktop/AL/gabi ~/Desktop/AL/puls`, danach
+   `cd ~/Desktop/AL/puls && git worktree prune` (der verwaiste Worktree `~/Desktop/gabi-brain` ist schon „prunable“).
+9. **Empfohlen (Schutz vor Übernahme der Adresse):** https://github.com/settings/pages → *Add a domain* →
+   `automatilabs.de` verifizieren (ein TXT-Eintrag bei IONOS). Dann kann keine fremde GitHub-Seite eine Adresse unter
+   automatilabs.de beanspruchen.
+10. **Später (nach einigen Wochen, je mit Ja):** alten Worker löschen (`npx wrangler delete --name gabi-api`), Weiterleitung
+    abschalten (erst DNS-Eintrag `gabi` löschen, dann Repo `puls-weiterleitung`), alte Adresse aus `ERLAUBTE_ORIGINS`.
+    Staging-Worker: falls `gabi-api-brain` existiert, löschen; der neue heißt `puls-api-brain` (nur bei Bedarf).
+
+### Rückweg
+- **Vor Schritt 5** ist für Philipp nichts anders: `puls-api` kann einfach liegen bleiben (oder `npx wrangler delete
+  --name puls-api`), die Migration darf bleiben.
+- **Nach Schritt 5/6:** (1) https://github.com/julius197/puls-weiterleitung/settings/pages → *Custom domain* leeren (oder
+  Pages ausschalten), (2) Oberfläche zurück auf v2.5: `git checkout main && git rm -rq . && git checkout 9e6cf49 -- . &&
+  git commit -m "Zurück zu v2.5" && git push origin main` – damit kommt auch die alte `CNAME` zurück und Pages übernimmt die
+  alte Adresse wieder (das Log bleibt auf `puls-v2-7`; `PULS-LOG.md` NICHT mitnehmen: die v2.5-`_config.yml` kennt den
+  Namen nicht und würde es öffentlich ausliefern). Im Wegwerf-Klon durchgespielt: danach genau `9e6cf49` (468 Dateien, Version 2.5.0, alte `CNAME`). (3) https://github.com/julius197/puls/settings/pages: Custom
+  domain zeigt die alte Adresse, *Enforce HTTPS*. Die v2.5-Oberfläche spricht mit `gabi-api` – der Worker ist nie
+  angefasst worden, also genau v2.5. Was Philipp in der Zwischenzeit auf der neuen Adresse im Browser hatte (Gespräche),
+  bleibt dort liegen; Notizen liegen in Supabase und sind in beiden Fassungen da.
+- Repo-Name und Ordnername sind für den Rückweg egal (GitHub leitet weiter).
+
 ## Offen
 
 1. **Echte Claude-Antworten noch nicht live erprobt** (Gespräch mit Werkzeugen, Bericht, Diktat): lokal fehlt der
@@ -1600,9 +1768,9 @@ Befehle oben ohne Push): danach genau der Stand `9e6cf49` außer dem Log, 468 Da
 36. **Befunde, nächste Schritte:** Gabi liest Befunde noch nicht (Konzept im Abschnitt v2.6), Aufbewahrungsfrist und
     Löschkonzept, Zugriffsprotokoll, Versionen. Demo: Dateien nur bis zum Neuladen.
 37. **Patienten löschen/berichtigen** gibt es weiterhin nicht – mit echten Stammdaten braucht es das (DSGVO) samt Protokoll.
-38. **Neuer Name:** sobald Philipp einen wählt – `marke.js` Zeile `NAME`, Version hochzählen, Worker deployen, Brain-Seed
+38. ~~**Neuer Name:**~~ – erledigt in v2.7 (Puls, alles umbenannt). Damals: sobald Philipp einen wählt – `marke.js` Zeile `NAME`, Version hochzählen, Worker deployen, Brain-Seed
     neu erzeugen. Domain `gabi.automatilabs.de` und Worker `gabi-api` bleiben (eigene Entscheidung, Umzug = DNS + CORS).
-39. **Brain-Texte** (live aus) nennen „Gabi“ noch fest in den Brain-Dateien; nur Register und Kernregeln lesen den Namen
+39. ~~**Brain-Texte**~~ – erledigt in v2.7 (Brain-Dateien sagen „Puls“). Damals: (live aus) nennen „Gabi“ noch fest in den Brain-Dateien; nur Register und Kernregeln lesen den Namen
     aus `marke.js`.
 40. **Aufwand „medium“ für Bericht und Rezept:** Dauer und Kosten mit echtem Schlüssel messen; bei sehr langen Verläufen
     ggf. „high“ (`ANTHROPIC_EFFORT_BERICHT`).
@@ -1615,7 +1783,27 @@ Befehle oben ohne Push): danach genau der Stand `9e6cf49` außer dem Log, 468 Da
     wie v2.5 → 274 von 274 grün); der Test arbeitet darum mit festem Datenbestand (TP-01 … TP-03). Mit echten Daten
     (Hunderte Notizen) wird das ohnehin eine Designfrage: Notizen je Patient bündeln oder nur die letzten zeigen.
     Entscheidung, wenn das Brain weitergeht.
-43. **Testname „Michael Maurer“** (aus dem Call: 17 echte Patienten heißen so) steht in Demo, Seed, Test-Rezepten und
+43. ~~**Testname**~~ – erledigt in v2.7: überall „Michael Mustermann“ (erfunden). Damals: **„Michael Maurer“** (aus dem Call: 17 echte Patienten heißen so) steht in Demo, Seed, Test-Rezepten und
     Tests – alle anderen Angaben sind erfunden (Geburtsdaten, „Musterweg 12“, „0911 000 0104“). Das Repo ist öffentlich:
     vor dem Push entscheiden, ob der Name bleibt oder gegen einen erfundenen getauscht wird (z. B. „Michael Mustermann“;
     Demo, Seed, Test-Rezepte und Tests neu erzeugen, etwa eine Stunde mit Tests).
+44. **v2.7: Umzug auf dem echten iPhone ansehen.** Getestet mit echten Engines (Chromium, WebKit) und beiden echten
+    Fassungen, die Adressen aber umgeleitet. Nach dem Livegang auf Philipps iPhone einmal die alte Adresse öffnen: landet auf
+    puls.automatilabs.de, angemeldet, Gespräche da, Hinweis „Puls hat eine neue Adresse …“. Klappt es nicht, liegen die
+    Daten unverändert auf der alten Adresse (Sicherheitskopie) – dann melden, ein Weg von Hand ist machbar.
+45. **v2.7: Home-Bildschirm-Symbol:** Ein altes Symbol öffnet die alte Adresse → Weiterleitung → Puls (geht). Das neue Icon
+    „P.“ und die neue Adresse gibt es erst, wenn Philipp das Symbol auf puls.automatilabs.de neu anlegt (Teilen → Zum
+    Home-Bildschirm).
+46. **v2.7: Alter Name in Historischem:** Log-Einträge bis v2.6, `MORGEN.md`, `NACHTLOG.md`, Screenshots bis v2.6 und die
+    alten Branches tragen ihn noch (nichts davon wird ausgeliefert). Löschen/umbenennen nur mit Julius' Ja – git behält
+    die alten Stände ohnehin.
+47. **v2.7: Aufräumen nach dem Livegang (je mit Ja, nach einigen Wochen):** Worker `gabi-api` löschen, Weiterleitung abschalten
+    (erst DNS-Eintrag `gabi` löschen, dann Repo `puls-weiterleitung`), alte Adresse aus `ERLAUBTE_ORIGINS`, ggf. Staging
+    `gabi-api-brain` löschen, Brain-Notizen auf die neuen Kennungen ziehen.
+48. **v2.7: Domain in GitHub verifizieren** (https://github.com/settings/pages → `automatilabs.de`): verhindert, dass eine
+    fremde GitHub-Seite eine Adresse unter automatilabs.de übernimmt, solange ein DNS-Eintrag auf GitHub zeigt.
+49. **v2.7: Brain-Graph ist lageempfindlich** (Brain live aus, Code unverändert seit v2.4): Je nach Startlage (aus gehashten
+    IDs) überlappen bei 390 px Labels mit Kontrast bis 1,35:1, und am 320er Handy gleitet die Kamera beim Schließen eines
+    Details 12 Bilder lang zurück, wenn sie beim Öffnen mitschieben musste. Mit der Persona-ID `s-persona-puls` sichtbar
+    (`brain-thema` 4, `brain-r1-graph` 2 rot), mit `s-persona` nicht. Mit echten Daten trifft das andere Lagen – wenn das
+    Brain weitergeht: Labels unter Labels ausblenden und den Kamera-Rückweg beim Schließen ohne Gleiten (wie der Rollstand).

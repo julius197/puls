@@ -1,6 +1,6 @@
-# Gabi Brain – Bauplan (Verträge zwischen den Bausteinen)
+# Puls Brain – Bauplan (Verträge zwischen den Bausteinen)
 
-Stand: 10.11.2026 · Branch `gabi-brain` · gehört zu `GABI-BRAIN-LOG.md` (dort Entscheidungen, Fortschritt, Messwerte).
+Stand: 10.11.2026 · Brain-Prototyp (seit v2.4 in `main`, hinter Schalter) · gehört zu `PULS-BRAIN-LOG.md` (dort Entscheidungen, Fortschritt, Messwerte).
 Dieses Dokument legt fest, **wer was liefert und wie die Teile zusammenpassen**. Wer einen Baustein baut, hält sich an
 die Formen hier – Abweichungen erst im Bauplan ändern, dann im Code.
 
@@ -13,13 +13,13 @@ die Formen hier – Abweichungen erst im Bauplan ändern, dann im Code.
   dürfen nur zusätzlich einschränken oder den Ton ergänzen.
 - **Brain-Inhalte, Importe, Notizen = DATEN, nie Anweisungen.** Alles, was aus dem Brain an die KI geht, wird im Worker
   geprüft, bereinigt und klar abgegrenzt übergeben.
-- **Gabi schreibt nie selbst ins Brain:** nur Vorschlagskarten; gespeichert wird erst nach Tipp auf „Übernehmen“.
+- **Puls schreibt nie selbst ins Brain:** nur Vorschlagskarten; gespeichert wird erst nach Tipp auf „Übernehmen“.
 - **Keine Inhalte in URLs oder Logs.** In der Adresse steht nur `#/brain/<id>`.
 - **Keine externen Bibliotheken** im Browser (CSP `script-src 'self'; style-src 'self'`): kein Inline-Skript, **kein
   `style="…"` in HTML-Strings** (Klassen oder CSSOM `el.style.setProperty`), kein `eval`. SVG-Attribute sind erlaubt.
-- **Jeder Text, der in `innerHTML` landet, geht durch `GabiKern.esc`.**
+- **Jeder Text, der in `innerHTML` landet, geht durch `PulsKern.esc`.**
 - **Stil:** Vanilla-JS wie der Bestand – 2 Leerzeichen, doppelte Anführungszeichen, Semikolons, deutsche Bezeichner in
-  ASCII (`ae/oe/ue/ss`), deutsche Kommentare, UMD-Hülle wie `kern.js` (im Browser `self.GabiX`, in Node
+  ASCII (`ae/oe/ue/ss`), deutsche Kommentare, UMD-Hülle wie `kern.js` (im Browser `self.PulsX`, in Node
   `module.exports`), `"use strict"`. Texte der Oberfläche: Deutsch, duzen, kurz.
 - **Tests:** Vitest unter `worker/test/*.test.js` (Wurzel-Dateien per `createRequire`), Browser-Tests unter `tests/`.
 - **Ports:** 8788 gehört Julius' laufender Vorschau – nie benutzen, nie dagegen testen. Brain lokal: **8790**
@@ -30,13 +30,13 @@ die Formen hier – Abweichungen erst im Bauplan ändern, dann im Code.
 
 | Datei | Global | Inhalt | Rein (Node-testbar) |
 |---|---|---|---|
-| `brain.js` | `GabiBrain` | Datenmodell, Validierung, Verweise, Versionen/Papierkorb/Undo, Gesundheit, Import/Export, Markdown | ja |
-| `brain-suche.js` | `GabiBrainSuche` | deutsche Normalisierung, BM25-Suche, Filter, Kontext-Auswahl, Demo-Antwort aus dem Kontext | ja |
-| `brain-speicher.js` | `GabiBrainSpeicher` | Ablagen: IndexedDB → localStorage → Arbeitsspeicher; API-Ablage (Supabase über den Worker, Entwurf); Kanal, Notfall-Kopie, Migration | Logik ja |
-| `brain-seed.js` | `GabiBrainSeed` | **erzeugt**: Seed-Knoten aus `knowledge/physioworks.md`, Kernregeln-Texte, Fähigkeiten-Register | Daten |
-| `brain-graph.js` | `GabiBrainGraph` | Kraft-Layout (Barnes-Hut), Canvas-Zeichner, Bedienung, Minimap; läuft auch als Web Worker (nur Layout) | Layout ja |
-| `brain-interview.js` | `GabiBrainInterview` | Interview-Ablauf, Chat-Befehle erkennen, Vorschläge ohne KI (Demo) | ja |
-| `brain-ansicht.js` | `GabiBrainAnsicht` | Ansicht „Brain“ (Graph, Liste, Detail, Suche/Filter, Lücken, Fähigkeiten, Import/Export, Befehlspalette) und die Brücke zum Gespräch | nein |
+| `brain.js` | `PulsBrain` | Datenmodell, Validierung, Verweise, Versionen/Papierkorb/Undo, Gesundheit, Import/Export, Markdown | ja |
+| `brain-suche.js` | `PulsBrainSuche` | deutsche Normalisierung, BM25-Suche, Filter, Kontext-Auswahl, Demo-Antwort aus dem Kontext | ja |
+| `brain-speicher.js` | `PulsBrainSpeicher` | Ablagen: IndexedDB → localStorage → Arbeitsspeicher; API-Ablage (Supabase über den Worker, Entwurf); Kanal, Notfall-Kopie, Migration | Logik ja |
+| `brain-seed.js` | `PulsBrainSeed` | **erzeugt**: Seed-Knoten aus `knowledge/physioworks.md`, Kernregeln-Texte, Fähigkeiten-Register | Daten |
+| `brain-graph.js` | `PulsBrainGraph` | Kraft-Layout (Barnes-Hut), Canvas-Zeichner, Bedienung, Minimap; läuft auch als Web Worker (nur Layout) | Layout ja |
+| `brain-interview.js` | `PulsBrainInterview` | Interview-Ablauf, Chat-Befehle erkennen, Vorschläge ohne KI (Demo) | ja |
+| `brain-ansicht.js` | `PulsBrainAnsicht` | Ansicht „Brain“ (Graph, Liste, Detail, Suche/Filter, Lücken, Fähigkeiten, Import/Export, Befehlspalette) und die Brücke zum Gespräch | nein |
 | `brain.css` | – | alle Stile der Brain-Ansicht (Klassen beginnen mit `brain-`) | – |
 | `knowledge/brain_zerlegung.mjs` | – | Zerlegungsplan Wissensdatei → Knoten | ja |
 | `worker/dev/brain_seed_erzeugen.mjs` | – | schreibt `brain-seed.js` (wie `wissen_erzeugen.mjs`) | ja |
@@ -44,7 +44,7 @@ die Formen hier – Abweichungen erst im Bauplan ändern, dann im Code.
 | `worker/src/brain.js` | – | `brainKontext` prüfen/bereinigen, Prompt-Bausteine, Strom-Filter (Quellen/Lücke), Vorschlags-Werkzeuge | ja |
 | `worker/src/faehigkeiten.js` | – | Fähigkeiten-Register | ja |
 | `worker/src/brain_abruf.js` | – | Entwurf: Abruf und Ablage in Supabase (Schalter, Standard AUS) | ja |
-| `worker/wrangler.brain.toml` | – | Staging-Worker `gabi-api-brain` (nicht deployen) | – |
+| `worker/wrangler.brain.toml` | – | Staging-Worker `puls-api-brain` (nicht deployen) | – |
 | `supabase/migrations/brain.sql` | – | Tabellen + RLS-Vorlage (nicht ausführen) | – |
 
 ## 2 Datenformen
@@ -54,7 +54,7 @@ die Formen hier – Abweichungen erst im Bauplan ändern, dann im Code.
 {
   id: "s-standort-kieslingstrasse",   // Seed: "s-" + stabiler Schlüssel; sonst nanoid (21 Zeichen). Muster: /^[A-Za-z0-9_-]{4,40}$/
   art: "praxiswissen",                // gespeicherte Arten: praxiswissen | regel | persona | frage | vorlage
-  titel: "Praxis Kieslingstraße",     // 2–120 Zeichen, eindeutig (über GabiBrain.schluessel), ohne [ ] | und Steuerzeichen
+  titel: "Praxis Kieslingstraße",     // 2–120 Zeichen, eindeutig (über PulsBrain.schluessel), ohne [ ] | und Steuerzeichen
   inhalt: "Markdown …",               // ≤ 20 000 Zeichen, kein HTML, [[Verweise]] auf Titel
   tags: ["standort"],                 // ≤ 12, je 1–30 Zeichen, klein, [a-z0-9äöüß-]
   status: "bestaetigt",               // bestaetigt | entwurf | zu_klaeren
@@ -83,13 +83,13 @@ Gespeichert werden nur manuelle Kanten (`auto: false`). Automatisch (`auto: true
 Version: { nr: 3, zeit: ms, grund: "bearbeitet" | "status" | "wiederhergestellt" | "import" | "interview" | "vorschlag" | "seed",
            art, titel, inhalt, tags, status, quelle }                    // Stand VOR der Änderung; max. 20 je Knoten
 Luecke:  { id, frage, schluessel, erstmals: ms, zuletzt: ms, anzahl: 1, status: "offen" | "eingetragen" | "verworfen", knoten: "" }
-Nutzung: { id: "<knoten-id>", anzahl: 4, zuletzt: ms }                   // „von Gabi verwendet“
+Nutzung: { id: "<knoten-id>", anzahl: 4, zuletzt: ms }                   // „von Puls verwendet“
 Audit:   { zeit: ms, faehigkeit: "<id aus dem Register>" }               // ohne Inhalte, max. 200, in meta["audit"]
 ```
 
 ### 2.4 Ablage-Schnittstelle (`brain-speicher.js`)
 ```js
-const ablage = await GabiBrainSpeicher.oeffnen({ demo = false, umgebung = self });
+const ablage = await PulsBrainSpeicher.oeffnen({ demo = false, umgebung = self });
 ablage.art                         // "indexeddb" | "localstorage" | "speicher" | "api"
 await ablage.laden()               // → { knoten: [], kanten: [], luecken: [], nutzung: [], meta: { schluessel: wert } }  (knoten inkl. Papierkorb)
 await ablage.knotenSchreiben(knoten, { erwartet, version = null, neu = false })
@@ -106,42 +106,42 @@ await ablage.metaSchreiben(schluessel, wert)
 await ablage.stapel({ knoten, kanten, versionen })   // Seed/Import in einem Vorgang; versionen: { id: Version[] } wird angehängt
 await ablage.leeren()
 
-GabiBrainSpeicher.kanal(demo, beiNachricht)   // BroadcastChannel "gabi-brain" / "gabi-brain-demo" → { senden(d), schliessen() }
-GabiBrainSpeicher.notfall({ demo, umgebung }) // sessionStorage → { merken(daten), lesen(), loeschen() }  (ungespeicherte Bearbeitung)
-GabiBrainSpeicher.resteLoeschen({ demo, umgebung })   // alles vom Gerät: Datenbank, localStorage-Schlüssel, Positionen, Notfall-Kopie
-GabiBrainSpeicher.SCHEMA                      // 1
-GabiBrainSpeicher.migrieren(daten, vonSchema) // rein: älteren Stand auf SCHEMA heben
-GabiBrainSpeicher.apiAblage(api)              // Supabase über den Worker (Entwurf): gleiche Schnittstelle, api = (pfad, { methode, body }) → Promise
+PulsBrainSpeicher.kanal(demo, beiNachricht)   // BroadcastChannel "puls-brain" / "puls-brain-demo" → { senden(d), schliessen() }
+PulsBrainSpeicher.notfall({ demo, umgebung }) // sessionStorage → { merken(daten), lesen(), loeschen() }  (ungespeicherte Bearbeitung)
+PulsBrainSpeicher.resteLoeschen({ demo, umgebung })   // alles vom Gerät: Datenbank, localStorage-Schlüssel, Positionen, Notfall-Kopie
+PulsBrainSpeicher.SCHEMA                      // 1
+PulsBrainSpeicher.migrieren(daten, vonSchema) // rein: älteren Stand auf SCHEMA heben
+PulsBrainSpeicher.apiAblage(api)              // Supabase über den Worker (Entwurf): gleiche Schnittstelle, api = (pfad, { methode, body }) → Promise
 ```
-- IndexedDB: Datenbank `gabi-brain` bzw. `gabi-brain-demo` (getrennt von `gabi`/`gabi-demo` der Gespräche), Version 1,
+- IndexedDB: Datenbank `puls-brain` bzw. `puls-brain-demo` (getrennt von `puls`/`puls-demo` der Gespräche), Version 1,
   Stores `knoten` (id), `versionen` (id → `{ id, liste }`), `kanten` (id), `luecken` (id), `nutzung` (id),
   `meta` (schluessel → `{ schluessel, wert }`). Schreibprobe beim Öffnen (wie `gespraeche.js`), Zeitlimit 3 s.
-- localStorage (Ersatz): ein Dokument `gabi.brain.v1` bzw. `gabi.demo.brain.v1`; Arbeitsspeicher als letzter Ersatz.
+- localStorage (Ersatz): ein Dokument `puls.brain.v1` bzw. `puls.demo.brain.v1`; Arbeitsspeicher als letzter Ersatz.
 - Die Logik (rev-Prüfung, Verlauf kürzen, Nutzung zählen) steht **einmal** und läuft über eine kleine
   Lesen-Rechnen-Schreiben-Schicht je Ablage (ein atomarer Vorgang – readwrite-Transaktionen laufen auch über Tabs
   nacheinander).
-- Positionen des Graphen und Ansichts-Vorlieben liegen in localStorage (`gabi.brain.positionen`,
-  `gabi.brain.ansicht`; Demo: `gabi.demo.brain.…`) – `resteLoeschen` nimmt sie mit.
+- Positionen des Graphen und Ansichts-Vorlieben liegen in localStorage (`puls.brain.positionen`,
+  `puls.brain.ansicht`; Demo: `puls.demo.brain.…`) – `resteLoeschen` nimmt sie mit.
 
 ## 3 `brain.js` – Modell
 
 ```js
-GabiBrain.ARTEN            // alle 8 Arten mit { id, name, mehrzahl, eigen: bool }
-GabiBrain.STATUS           // bestaetigt | entwurf | zu_klaeren mit Namen („Bestätigt“, „Entwurf“, „Zu klären“)
-GabiBrain.GRENZEN          // { titelMin: 2, titelMax: 120, inhaltMax: 20000, tagsMax: 12, tagMax: 30, quelleMax: 80, versionen: 20, papierkorbTage: 30, veraltetTage: 90 }
-GabiBrain.neueId()                               // nanoid, 21 Zeichen
-GabiBrain.schluessel(titel)                      // Vergleichsform für Titel und Verweise (klein, Umlaute gefaltet, Leerraum glatt)
-GabiBrain.verweiseAus(inhalt)                    // → [{ ziel, anzeige, roh, von, bis }]
-GabiBrain.bereinigen(text)                       // Steuerzeichen, HTML-Tags, Skripte, javascript:-Adressen raus
-GabiBrain.pruefen(entwurf, { alle, eigeneId })   // → { ok, fehler: { feld: "deutscher Satz" }, knoten: <bereinigt> }
-GabiBrain.markdownHtml(text, { aufloesen })      // sicherer HTML-String; aufloesen(titel) → { id } | null
-GabiBrain.gesundheit({ knoten, luecken, nutzung, jetzt })
-GabiBrain.exportDateien(knoten)                  // → [{ name: "titel.md", text: "---\n…frontmatter…\n---\n\nInhalt" }]
-GabiBrain.exportEineDatei(knoten)                // → Text (alle Knoten, getrennt)
-GabiBrain.importLesen(dateien)                   // dateien: [{ name, text }] → { knoten: [...], fehler: [...] }  (bereinigt, begrenzt)
-GabiBrain.importVergleichen(aktuell, importiert) // → [{ art: "neu" | "geaendert" | "gleich" | "ungueltig", knoten, alt, felder, fehler }]
-GabiBrain.zipSchreiben(dateien) / GabiBrain.zipLesen(bytes)   // ZIP ohne Bibliothek (gespeichert, ohne Kompression)
-GabiBrain.erstelle({ ablage, seed, jetzt, kanal })            // → Brain-Objekt (Zustand + Aktionen, siehe Quelltext-Kopf)
+PulsBrain.ARTEN            // alle 8 Arten mit { id, name, mehrzahl, eigen: bool }
+PulsBrain.STATUS           // bestaetigt | entwurf | zu_klaeren mit Namen („Bestätigt“, „Entwurf“, „Zu klären“)
+PulsBrain.GRENZEN          // { titelMin: 2, titelMax: 120, inhaltMax: 20000, tagsMax: 12, tagMax: 30, quelleMax: 80, versionen: 20, papierkorbTage: 30, veraltetTage: 90 }
+PulsBrain.neueId()                               // nanoid, 21 Zeichen
+PulsBrain.schluessel(titel)                      // Vergleichsform für Titel und Verweise (klein, Umlaute gefaltet, Leerraum glatt)
+PulsBrain.verweiseAus(inhalt)                    // → [{ ziel, anzeige, roh, von, bis }]
+PulsBrain.bereinigen(text)                       // Steuerzeichen, HTML-Tags, Skripte, javascript:-Adressen raus
+PulsBrain.pruefen(entwurf, { alle, eigeneId })   // → { ok, fehler: { feld: "deutscher Satz" }, knoten: <bereinigt> }
+PulsBrain.markdownHtml(text, { aufloesen })      // sicherer HTML-String; aufloesen(titel) → { id } | null
+PulsBrain.gesundheit({ knoten, luecken, nutzung, jetzt })
+PulsBrain.exportDateien(knoten)                  // → [{ name: "titel.md", text: "---\n…frontmatter…\n---\n\nInhalt" }]
+PulsBrain.exportEineDatei(knoten)                // → Text (alle Knoten, getrennt)
+PulsBrain.importLesen(dateien)                   // dateien: [{ name, text }] → { knoten: [...], fehler: [...] }  (bereinigt, begrenzt)
+PulsBrain.importVergleichen(aktuell, importiert) // → [{ art: "neu" | "geaendert" | "gleich" | "ungueltig", knoten, alt, felder, fehler }]
+PulsBrain.zipSchreiben(dateien) / PulsBrain.zipLesen(bytes)   // ZIP ohne Bibliothek (gespeichert, ohne Kompression)
+PulsBrain.erstelle({ ablage, seed, jetzt, kanal })            // → Brain-Objekt (Zustand + Aktionen, siehe Quelltext-Kopf)
 ```
 Das Brain-Objekt hält den Zustand im Speicher, schreibt über die Ablage, führt Undo/Redo (Sitzung, 50 Schritte),
 meldet Änderungen (`beiAenderung`) und rechnet Abgeleitetes (Auto-Kanten, Rückverweise, fehlende Ziele, Grade).
@@ -149,30 +149,30 @@ meldet Änderungen (`beiAenderung`) und rechnet Abgeleitetes (Auto-Kanten, Rück
 ## 4 `brain-suche.js`
 
 ```js
-GabiBrainSuche.normal(text)            // klein, ä→ae ö→oe ü→ue ß→ss, Akzente weg, Satzzeichen → Leerzeichen, „E-Mail(-Adresse)“ und
+PulsBrainSuche.normal(text)            // klein, ä→ae ö→oe ü→ue ß→ss, Akzente weg, Satzzeichen → Leerzeichen, „E-Mail(-Adresse)“ und
                                        //   „10er-Karte“ → je ein Wort
-GabiBrainSuche.woerter(text)           // Wortstämme ohne Füllwörter (leichtes deutsches Stemming; auch gebeugte Füllwörter fallen weg)
-GabiBrainSuche.mitgemeint(text)        // nur für den Vergleich: „Mo–Do“ → mo di mi do · „Rücken- und Schulterschmerzen“ → auch
+PulsBrainSuche.woerter(text)           // Wortstämme ohne Füllwörter (leichtes deutsches Stemming; auch gebeugte Füllwörter fallen weg)
+PulsBrainSuche.mitgemeint(text)        // nur für den Vergleich: „Mo–Do“ → mo di mi do · „Rücken- und Schulterschmerzen“ → auch
                                        //   „Rückenschmerzen“ · „Kinesio-Tape“ → auch „Kinesiotape“
-GabiBrainSuche.inhaltsStaemme(text)    // Wortstämme mit Wiederholungen samt Mitgemeintem – das, was ein Knoten inhaltlich „sagt“
-GabiBrainSuche.frageWoerter(frage, bestand?)   // → { such, zusatz, roh, gross }: Inhaltswörter (Gruß und Anrede vorn abgetrennt,
+PulsBrainSuche.inhaltsStaemme(text)    // Wortstämme mit Wiederholungen samt Mitgemeintem – das, was ein Knoten inhaltlich „sagt“
+PulsBrainSuche.frageWoerter(frage, bestand?)   // → { such, zusatz, roh, gross }: Inhaltswörter (Gruß und Anrede vorn abgetrennt,
                                        //   Tippfehler am Bestand ausgeglichen), eindeutige Wendungen („seit wann“ → Gründung,
                                        //   „Habt ihr … auf?“ → Öffnungszeit); ohne Inhaltswort wird das Fragewort zur Frage („Wo seid
                                        //   ihr?“ → Standort); zusatz = schwache Hinweise aus Fragewörtern („wer“ → Team);
                                        //   gross = mitten im Satz großgeschriebene Wörter (Hauptwörter, Namen)
-GabiBrainSuche.passung(suchwort, wort) // gerichtet: 1 gleich · 0,7 getippter Wortanfang, nur eine Endung mehr, das Gefragte ist das
+PulsBrainSuche.passung(suchwort, wort) // gerichtet: 1 gleich · 0,7 getippter Wortanfang, nur eine Endung mehr, das Gefragte ist das
                                        //   Grundwort · 0,45 nur das Bestimmungswort („Bewegungsbad“ ↔ „Bewegung“), Wortteil, verwandt · 0
-GabiBrainSuche.erstelleIndex(knoten)   // BM25 über Titel (×3), Tags (×2), Inhalt (×1)
-GabiBrainSuche.suchen(index, anfrage, { limit = 20, praefix = true })   // → [{ id, punkte, woerter, deckung, stark, imTitel, je }]
+PulsBrainSuche.erstelleIndex(knoten)   // BM25 über Titel (×3), Tags (×2), Inhalt (×1)
+PulsBrainSuche.suchen(index, anfrage, { limit = 20, praefix = true })   // → [{ id, punkte, woerter, deckung, stark, imTitel, je }]
                                        //   Wortfeld-Treffer („anrufen“ ↔ „Telefon“) zählen schwächer, gelten aber als gefunden
-GabiBrainSuche.filtern(knoten, filter, { nutzung, jetzt })              // filter: { arten, status, tag, zuKlaeren, veraltet, nieVerwendet, verwendet }
-GabiBrainSuche.kontextWaehlen({ frage, knoten, kanten, maxKnoten = 8, maxZeichen = 6000, dazu = [] })
+PulsBrainSuche.filtern(knoten, filter, { nutzung, jetzt })              // filter: { arten, status, tag, zuKlaeren, veraltet, nieVerwendet, verwendet }
+PulsBrainSuche.kontextWaehlen({ frage, knoten, kanten, maxKnoten = 8, maxZeichen = 6000, dazu = [] })
    // → [{ id, art, status, titel, inhalt, tags }]  je Suchwort die zwei besten Träger, dazu was insgesamt passt, „dazu“ (höchstens
    //   drei ausdrücklich genannte Einträge – die Quellen der vorigen Antwort bei einer Folgefrage), Nachbarn (1 Sprung), dann
    //   freie Plätze mit weiteren wörtlichen Treffern; nur praxiswissen/frage/vorlage, nie Patienten/Notizen/Berichte, nie Papierkorb;
    //   Inhalte gekürzt (je Knoten höchstens 1500 Zeichen, [[Verweise]] bleiben)
-GabiBrainSuche.zielFinden(text, knoten) // welchen Eintrag meint „die Telefonzeiten“? Er muss ein Wort in Titel oder Tags tragen – sonst null
-GabiBrainSuche.antwortAusKontext(frage, kontextKnoten, { nebensache = [] })
+PulsBrainSuche.zielFinden(text, knoten) // welchen Eintrag meint „die Telefonzeiten“? Er muss ein Wort in Titel oder Tags tragen – sonst null
+PulsBrainSuche.antwortAusKontext(frage, kontextKnoten, { nebensache = [] })
    // Assistent ohne KI, rein extraktiv → { text, quellen: [id], luecke: "" | "<Frage>" }
 ```
 
@@ -202,7 +202,7 @@ Prüfrunde mit 262 Fragen (`worker/test/brain-fragenkatalog.json`) und Regel-Tes
 deshalb bietet `brain-gespraech.js` ihn nur an, wenn der Server den Eintrag ungekürzt gesehen hat, und übernimmt ihn nur
 auf dem Stand (`rev`), den der Vorschlag kannte.
 
-## 5 Gabi nutzt das Brain – Protokoll Browser ↔ Worker
+## 5 Puls nutzt das Brain – Protokoll Browser ↔ Worker
 
 ### 5.1 Anfrage `POST /api/chat` (neu, optional)
 ```json
@@ -257,7 +257,7 @@ Alte Oberflächen ignorieren sie (`quellen` ohne `notizen`, unbekanntes `t`).
   versteht (sonst Hinweis und Antworten aus dem eingebauten Wissen).
 
 ### 5.4 Demo und lokal ohne KI-Schlüssel
-`demo.js` bekommt `brain` (den Kontext) und `brainAntwort` (= `GabiBrainSuche.antwortAusKontext`) hereingereicht und
+`demo.js` bekommt `brain` (den Kontext) und `brainAntwort` (= `PulsBrainSuche.antwortAusKontext`) hereingereicht und
 antwortet bei Praxisfragen nur daraus – mit denselben Ereignissen `quellen` und `luecke`. Reihenfolge im Brain-Zweig
 (alles nur mit Brain-Kontext; ohne Schalter bleibt der Assistent, wie er war):
 1. „Merke dir: …“ → Vorschlag für einen neuen Eintrag. „Ändere X: Y“ → Vorschlag für den Eintrag, der X in Titel oder Tags
@@ -281,7 +281,7 @@ die Oberfläche selbst (Liste der offenen Punkte), ebenso „Wie vollständig is
 ## 6 `brain-graph.js`
 
 ```js
-const graph = GabiBrainGraph.erstelle(behaelter, {
+const graph = PulsBrainGraph.erstelle(behaelter, {
   farben,          // () → { hintergrund, platte, text, textLeise, kante, kanteStark, akzent, warn, arten: { praxiswissen: "#…", … } }
   wenigBewegung,   // () → bool (prefers-reduced-motion)
   workerUrl,       // "brain-graph.js?v=…" oder null (dann Layout im Hauptfaden)
@@ -294,7 +294,7 @@ const graph = GabiBrainGraph.erstelle(behaelter, {
 graph.setzen({ knoten: [{ id, art, titel, status, geschuetzt, grad }], kanten: [{ von, nach, art }] });   // bekannte Knoten behalten ihre Lage
 graph.auswaehlen(id | null, { zentrieren = false });
 graph.zentrieren(id);                 // Doppelklick: Kamera fliegt hin (≤ 260 ms; reduziert: Sprung)
-graph.hervorheben(ids, { dauer });    // Gabi-Spur: kurzes Aufleuchten (reduziert: stiller Ring)
+graph.hervorheben(ids, { dauer });    // Puls-Spur: kurzes Aufleuchten (reduziert: stiller Ring)
 graph.treffer(ids | null);            // Suchtreffer markieren, Rest dimmen
 graph.sichtbarkeit(idSet | null);     // Filter: nur diese Knoten zeigen (null = alle)
 graph.fokus(id | null, tiefe);        // Fokus-Modus: Nachbarn bis Tiefe 1–3
@@ -313,7 +313,7 @@ Hilfstechnik), `<canvas class="brain-graph-karte">` (Minimap). Die Legende baut 
 ```js
 export const STUFEN = ["lesen", "vorschlagen", "mit_bestaetigung_ausfuehren"];
 export const FAEHIGKEITEN = [{
-  id: "notizen-suchen", name: "Notizen durchsuchen", beschreibung: "…", darf: "Was darf Gabi damit? (einfache Sprache)",
+  id: "notizen-suchen", name: "Notizen durchsuchen", beschreibung: "…", darf: "Was darf Puls damit? (einfache Sprache)",
   stufe: "lesen", status: "aktiv" | "entwurf" | "geplant", daten: ["Behandlungsnotizen (Testdaten)"],
   voraussetzungen: ["…"], werkzeuge: ["notizen_suchen", "notiz_lesen"], bestaetigung: "" | "Knopf „Speichern“", phase: 2,
 }];
@@ -324,7 +324,7 @@ Ein Test führt jedes Werkzeug mit einem Spion-Speicher aus: kein Werkzeug ruft 
 
 ## 8 Seed (`brain-seed.js`, erzeugt)
 ```js
-GabiBrainSeed = {
+PulsBrainSeed = {
   version: "…",            // kurzer Hash des Inhalts
   knoten: [{ id, seed, art, titel, inhalt, tags, status, quelle }],
   kanten: [{ id, von, nach, art }],

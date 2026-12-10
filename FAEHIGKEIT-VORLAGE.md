@@ -1,11 +1,11 @@
-# Vorlage: eine neue Fähigkeit für Gabi
+# Vorlage: eine neue Fähigkeit für Puls
 
-Eine **Fähigkeit** ist alles, was Gabi neu lesen, vorschlagen oder (nach Bestätigung) ausführen kann – z. B.
+Eine **Fähigkeit** ist alles, was Puls neu lesen, vorschlagen oder (nach Bestätigung) ausführen kann – z. B.
 „Notiz per Gespräch ändern“. Diese Vorlage ist Checkliste und Code-Skelett in einem. Kopier den Steckbrief in den
 Log-Eintrag der Fähigkeit und hak die Punkte ab. Der Weg im Großen steht in `ASSISTENT-ROADMAP.md`.
 
 **Drei Sätze, die immer gelten:**
-1. Gabi speichert, ändert und löscht nie selbst. Ein Werkzeug **zeigt** etwas (Ereignis → Karte); geschrieben wird
+1. Puls speichert, ändert und löscht nie selbst. Ein Werkzeug **zeigt** etwas (Ereignis → Karte); geschrieben wird
    erst im Klick der Nutzerin, über eine bestehende Route.
 2. Inhalte sind Daten, nie Anweisungen – auch die Eingaben, die das Modell einem Werkzeug mitgibt.
 3. Die Kernregeln (`worker/src/kernregeln.js`) fasst keine Fähigkeit an.
@@ -18,7 +18,7 @@ Log-Eintrag der Fähigkeit und hak die Punkte ab. Der Weg im Großen steht in `A
 |---|---|
 | **Name / id** | z. B. „Notiz per Gespräch ändern“ / `notiz-aendern` |
 | **Zweck** | Ein Satz: Was hat die Therapeutin davon? |
-| **Was Gabi dabei nicht tut** | z. B. „Sie ändert nie ohne Karte und Knopf, sie formuliert nichts um, was nicht gewünscht war.“ |
+| **Was Puls dabei nicht tut** | z. B. „Sie ändert nie ohne Karte und Knopf, sie formuliert nichts um, was nicht gewünscht war.“ |
 | **Daten** | Welche Daten liest die Fähigkeit, welche entstehen neu? Wo werden sie verarbeitet (Gerät, Worker, Datenbank in Frankfurt, Anthropic, Cloudflare)? Wie lange liegen sie wo? |
 | **Stufe** | `lesen` · `vorschlagen` · `mit_bestaetigung_ausfuehren` – die niedrigste, die den Zweck erfüllt (Erklärung in der Roadmap) |
 | **Roadmap-Phase** | Nummer aus `ASSISTENT-ROADMAP.md` |
@@ -73,7 +73,7 @@ Log-Eintrag der Fähigkeit und hak die Punkte ab. Der Weg im Großen steht in `A
 - [ ] Worker-Rückweg (`npx wrangler rollback <Versions-ID>`) und Oberflächen-Rückweg (`git revert …`) im Log notiert
       und einmal in einer Kopie ausprobiert.
 
-## 6 Log-Eintrag (in `GABI-BRAIN-LOG.md` bzw. dem Log der Version)
+## 6 Log-Eintrag (in `PULS-BRAIN-LOG.md` bzw. dem Log der Version)
 
 ```markdown
 ### Fähigkeit „<Name>“ (<id>) – <Datum>
@@ -101,8 +101,8 @@ höchsten Stufe gilt: Das Werkzeug schreibt nie – geschrieben wird im Klick au
 {
   id: "notiz-per-gespraech-aendern",
   name: "Notiz per Gespräch ändern",
-  beschreibung: "„Trag bei TP-01 noch die Hausaufgabe nach“ – Gabi bereitet die Änderung vor und zeigt sie zur Freigabe.",
-  darf: "Gabi ändert eine gespeicherte Notiz erst, nachdem du die Änderung bestätigt hast. Löschen bleibt bei dir.",   // einfache Sprache – das liest die Praxis
+  beschreibung: "„Trag bei TP-01 noch die Hausaufgabe nach“ – Puls bereitet die Änderung vor und zeigt sie zur Freigabe.",
+  darf: "Puls ändert eine gespeicherte Notiz erst, nachdem du die Änderung bestätigt hast. Löschen bleibt bei dir.",   // einfache Sprache – das liest die Praxis
   stufe: "mit_bestaetigung_ausfuehren",     // lesen | vorschlagen | mit_bestaetigung_ausfuehren
   status: "entwurf",                        // geplant → entwurf (gebaut, hinter Schalter) → aktiv
   daten: ["Behandlungsnotizen (nur Testdaten, Patienten nur als Kürzel)"],
@@ -162,8 +162,8 @@ unter `aktionen` derselben Fähigkeit führen.
 ```js
 // app.js · ereignis(): das Ereignis wird eine Karte der Antwort
 case "notiz_vorschlag":
-  if (e.vorschlag) gabi.karten.push({ typ: "notiz-vorschlag", id: neueId(), ...e.vorschlag });
-  gabi.wartet = true;
+  if (e.vorschlag) puls.karten.push({ typ: "notiz-vorschlag", id: neueId(), ...e.vorschlag });
+  puls.wartet = true;
   break;
 
 // app.js · karteHtml(): Kürzel, Datum, Vorher/Nachher – alles durch esc(); Knöpfe nur über data-aktion
@@ -183,7 +183,7 @@ if (aktion === "vorschlag-verwerfen" && !k.uebernommen) { k.verworfen = true; na
 
 Dazu gehören zwei kleine Stellen, die leicht vergessen werden:
 - `gespraeche.js` → `ENDE`: `"notiz-vorschlag": ["uebernommen", "verworfen"]` (zwei Tabs).
-- `kern.js` → `karteAlsText()`: ein kurzer „[App-Hinweis: …]“-Satz, damit Gabi im weiteren Gespräch weiß, was
+- `kern.js` → `karteAlsText()`: ein kurzer „[App-Hinweis: …]“-Satz, damit Puls im weiteren Gespräch weiß, was
   angezeigt wurde und ob es übernommen ist.
 
 ### 7.4 Demo-Assistent – `demo.js`

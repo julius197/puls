@@ -1,4 +1,7 @@
-# Gabi Brain – Log (Mega-Auftrag Version 1)
+# Puls Brain – Log (Mega-Auftrag Version 1)
+
+> Seit v2.7 (10.12.2026) heißt die Assistentin Puls; die Datei hieß `GABI-BRAIN-LOG.md`. Die Einträge darunter stehen
+> unverändert da (damaliger Platzhaltername, damalige Branch- und Dateinamen).
 
 Auftrag vom 10.11.2026: Gabi bekommt ein **Gedächtnis** – das Brain, ein sichtbarer, bearbeitbarer Wissensgraph.
 Gabi beantwortet Praxisfragen nur daraus, zeigt die Quellen und lernt, Lücken zu schließen. Dazu die Vorlage für den

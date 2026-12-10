@@ -1187,6 +1187,272 @@ Prototyp gebaut.
   mit Zugangscode.
 - Soll das live gesperrt sein, braucht es eine kleine Änderung (Schalter nur lokal) → Offen 27.
 
+## v2.6 – Feedback-Call mit Philipp (09.12.2026, Branch `gabi-v2-6`, nicht live)
+
+Auftrag von Julius (09.12.2026, 16:50, „ULTRA v2.6 Feedback Philipp“): Aufnahme-Knopf robust machen, ein einheitliches
+Berichtsformat mit Rezeptdiagnose und Rezeptdatum, Rezept per Foto mit sicherer Patientenzuordnung, Patientenhistorie
+über 20–100 Sitzungen, Befunde ablegen, Theorg nur recherchieren, Name „Gabi“ an einer Stelle. Kein Push, kein Deploy,
+keine Live-Änderung, nur Testdaten. Branch `gabi-v2-6` von main (`9e6cf49`), Commits `cf8727e` (Code), `3c55286`
+(Tests), `901da92` (Nachträge aus den Tests), `83a7dff` (Tests), `b658bc2` (Screenshots) und dieses Log – **nicht
+gepusht**.
+
+**Ausgangs- und Rückweg-Stand (unverändert live):** Oberfläche v2.5 = main `5645bd2` (+ Log `9e6cf49`), Worker
+`45d73cfe-b5a2-4921-aa11-9befe6796ba8` (meldet „2.1.0-brain“), Brain aus. Rückweg-Ziele laut Log: Worker 2.0.1
+`4c13be8c-05a9-4dcf-96bf-9377c18b4abd`, Oberfläche `b2a21d8`. Für v2.6 ist der erste Rückweg der jetzige Live-Stand
+(Worker `45d73cfe`, main `9e6cf49`) – siehe „Livegang und Rückweg“ unten.
+
+### 1 Aufnahme-Knopf: Nach dem Loslassen stoppt die Aufnahme immer
+**Ursache (reproduziert):** Push-to-Talk hing an einem gemerkten Zeiger (`zeiger`). Kam das Loslassen nicht als
+`pointerup`/`pointercancel` beim Mikrofon an, blieb er gesetzt. Das passiert, wenn das System dem Browser den Finger
+abnimmt: Freigabe-Abfrage fürs Mikrofon (iOS fragt oft erneut), App-Wechsel, Mitteilungen/Kontrollzentrum, verlorene
+Zeigerbindung. Folgen im alten Stand:
+- Die Aufnahme lief bis zu 5 Minuten weiter („Loslassen zum Senden“ ohne Finger).
+- **Jeder neue Druck aufs Mikrofon wurde ignoriert** (`if (zeiger !== null) return`) – „lässt sich nicht stoppen“.
+- Kam die Freigabe-Abfrage beim ersten Druck, startete die Aufnahme sogar erst danach, ohne Finger auf dem Knopf.
+- Nach einem App-Wechsel war der Knopf bis zum Neuladen tot (Zeiger blieb gemerkt).
+- Ging der Rekorder still aus (Fehler ohne `stop`-Ereignis), hing die Anzeige.
+- Per Tastatur: wanderte der Fokus weg, kam nie ein `keyup` – die Aufnahme lief weiter.
+- Gespräch und Diktat („Berichte“) verhalten sich gleich – der Fehler hängt am Gerät/Browser (Abfrage, Gesten), nicht am
+  Modus. Das erklärt „beim anderen Gerät funktioniert es“ (dort vermutlich dauerhafte Mikrofon-Freigabe).
+
+**Fix (`app.js` Abschnitt Push-to-Talk, `aufnahme.js`):**
+1. Loslassen wird überall erkannt: `pointerup`/`pointercancel` im ganzen Fenster (Erfassungsphase), `lostpointercapture`
+   am Knopf, Fenster verliert den Fokus (`blur`), Seite verborgen (`visibilitychange`) oder verlassen (`pagehide`).
+2. Läuft eine Aufnahme (oder startet sie gerade), **beendet jeder neue Druck aufs Mikrofon sie** – nie mehr ignorieren.
+3. **Not-Aus „Stopp“** neben dem Mikrofon, sichtbar solange aufgenommen wird; beendet und sendet wie das Loslassen
+   (Tippziel 87 × 44 px am Handy).
+4. Endet eine Aufnahme (oder startet sie nicht), ist der gemerkte Zeiger vergessen.
+5. Losgelassen, während das Mikrofon startet (Freigabe-Abfrage): Start verworfen (Zähler `versuch`), Mikrofon sofort
+   wieder freigegeben, Hinweis „Das Mikrofon ist bereit. Jetzt gedrückt halten und sprechen.“
+6. `getUserMedia` mit Frist (12 s) – die Anzeige bleibt nie auf „Mikrofon startet …“ stehen.
+7. Rekorder schon aus (Fehler ohne `stop`): Loslassen schließt direkt ab. Tastatur: Fokusverlust beendet die Aufnahme.
+8. Der Hinweis „Loslassen zum Senden/Verwerfen“ neben „Stopp“ wird nie abgeschnitten: bis 520 px darf er zweizeilig
+   sein (bei 320 px dreizeilig, „Stopp“ etwas schmaler), bis 420 px weichen die Pegelbalken (der Pegel zeigt sich weiter
+   am Mikrofon). Gemessen 320–1440 px in Chromium und WebKit: ganz lesbar, die Leiste bleibt 52 px hoch. Beim Gegenlesen
+   der Screenshots gefunden – vorher stand bei 320–390 px und 430 px nur „Loslassen zum Sen…“. Test M prüft das jetzt.
+
+**Regressionstest `tests/v26-aufnahme.mjs`** (Mikrofon, Rekorder und Audio als stumme Attrappen; echte Maus, echte
+Berührung per CDP in Chromium, nachgestellte Zeiger-Ereignisse wie vom Handy): 17 Fälle (A–Q) × Chromium/WebKit ×
+Handy (iPhone- bzw. Android-Kennung)/Laptop × Gespräch/Diktat.
+- **Neuer Stand: 392 von 392 Prüfungen grün** am Endstand (alle 17 Fälle in Chromium und WebKit, Handy und Laptop,
+  Gespräch und Diktat; Fall M prüft seit dem Hinweis-Fix auch „Hinweis ganz lesbar“ und „Leiste springt nicht“ – davor
+  376 von 376).
+- **Gegenprobe alter Stand (main, eigener Server): rot genau in F–O** (Loslassen verloren → erneutes Tippen ignoriert;
+  pointerup woanders; Zeigerbindung verloren; Freigabe-Abfrage: „starts 1, offen 1“ = Aufnahme ohne Finger;
+  App-Wechsel → Knopf tot; Fensterfokus; kein Not-Aus; Tastatur-Fokus; Rekorder still aus). A–E, P, Q in beiden grün.
+  Chromium Handy/Gespräch: alt 29/50, neu 47/47.
+- Grenze: Kein echtes iPhone/Android-Gerät und kein iOS-Simulator auf diesem Mac – die Ereignisfolgen der Geräte sind
+  nachgestellt (→ Testliste für Julius/Philipp).
+
+### 2 Ein Berichtsformat für alle Krankheitsbilder
+- Statt „Verlaufsbericht“ oder „Zusammenfassung“ (und statt eigener Formate je Krankheitsbild, im Call „TB-01, 02, 03“)
+  gibt es **einen Therapiebericht** mit festen Abschnitten: Ausgangsbefund · Behandlungsverlauf · Durchgeführte
+  Maßnahmen · Aktueller Stand · Eigenübungen und Hausaufgaben · Offene Punkte.
+- **Kopf aus dem gespeicherten Rezept** (nicht aus dem Gesagten): Patient (Name, Geburtsdatum), Diagnose laut Rezept mit
+  ICD-10, Rezeptdatum, verordnete Heilmittel/Einheiten/Frequenz. Fehlt das Rezept: „Diagnose fehlt“/„Rezeptdatum fehlt“
+  im Kopf und im Antworttext („bitte das Rezept in der Akte ergänzen“).
+- Ohne feste Gesprächsstruktur: diktiert wird weiter frei, die Strukturierung sortiert (unverändert); der Bericht
+  arbeitet mit dem, was in den Sitzungen steht.
+- **Jeder Punkt nennt seine Quellen** („S3 · 17.10.“ = Sitzung 3); Tipp auf eine Quelle öffnet die Notiz. Ungültige
+  Nummern der KI fallen weg (der Code setzt Daten und IDs, nie die KI).
+- Auswahl „Verlauf oder Zusammenfassung“ entfällt: Patient wählen → Bericht. PDF mit Kopf, Abschnitten und Quellenliste
+  (`PhysioWorks_Therapiebericht_<Kürzel>_<Datum>.pdf`), Text zum Kopieren im selben Format.
+- Ältere Oberflächen (v2.5) bekommen vom neuen Worker denselben Bericht, plus die alten Felder (zusammenfassung,
+  hausaufgaben, offen) – die alte Karte zeigt ihn, bis die Seite neu geladen ist. Gespeicherte alte Berichtskarten im
+  Gesprächsverlauf bleiben lesbar.
+- Bericht-KI mit eigenem Aufwand `ANTHROPIC_EFFORT_BERICHT` = „medium“ (Gespräch bleibt „low“; Brain-Notiz 20:00:
+  „low für Berichte evtl. zu niedrig“).
+
+### 3 Rezept per Foto, Patientenanlage, sichere Zuordnung
+- Schnellaktion **„Rezept fotografieren“** (Start, Chips, Akte). Vor dem Foto steht immer: „Nur erfundene Test-Rezepte
+  fotografieren – echte Rezepte und Patientendaten erst nach der Datenschutz-Freigabe (AV-Vertrag).“
+- Foto aufnehmen oder wählen (iPhone/Android: Kamera oder Fotos), im Browser verkleinert (lange Kante ≤ 2400 px, JPEG)
+  → `POST /api/rezept/lesen` → **Claude (Vision)** liest per JSON-Schema: Vor-/Nachname, Geburtsdatum, Adresse,
+  Rezeptdatum, Diagnose, ICD-10, Diagnosegruppe, Leitsymptomatik, Heilmittel, Einheiten, Frequenz, Arzt, dringlich,
+  Hausbesuch, Therapiebericht, „unsicher“ je Feld. Regel: nur ablesen, nie raten, Unleserliches = leer + „unsicher“.
+- **Datensparsamkeit:** Versicherten-, Kassen-, Arzt- und Betriebsstättennummer werden nicht ausgelesen. Das Foto wird
+  nirgends gespeichert (nur im Speicher des Tabs für „Nochmal lesen“).
+- **Karte „Rezept gelesen“:** alle Felder bearbeitbar, unsichere gelb markiert, Pflichtfelder mit *, Status „Es fehlen
+  noch: …“ live. Hinweise: Rezeptdatum in der Zukunft (Fehler), älter als 28 Tage bzw. 14 Tage bei „dringlich“ (Hinweis –
+  Heilmittel-Richtlinie, von Philipp fachlich bestätigen lassen).
+- **Zuordnung (praxislogik.js, nie still):**
+  - nur über **Name + Geburtsdatum**, Adresse (Straße + PLZ) entscheidet nur bei gleichem Namen UND Geburtsdatum;
+  - „eindeutig“ → Vorschlag vorausgewählt, gespeichert wird erst nach Tipp; „mehrdeutig“ → Auswahlkarte ohne Vorauswahl;
+    „Adresse weicht ab“ → Hinweis „umgezogen oder andere Person?“; ohne Geburtsdatum oder Namen → keine Zuordnung, alle
+    Namensgleichen zur Auswahl; „neu“ → zeigt Namensgleiche und **ähnliche** Einträge (Lesefehler: Tag/Monat vertauscht,
+    eine Ziffer anders, Tippfehler im Namen);
+  - Vergleich ohne Groß-/Kleinschreibung, Umlaute, Akzente, Titel („Dr.“), „Straße/Str.“;
+  - jede Änderung an Name/Geburtsdatum/Adresse rechnet sofort neu; eine Wahl, die nicht mehr passt, fällt weg.
+- **Pflichtfelder der Patientenanlage:** Vorname, Nachname, Adresse (Straße, PLZ, Ort), Geburtsdatum, Diagnose,
+  Rezeptdatum, Telefon (steht nie auf dem Rezept). „Patient anlegen“ bleibt gesperrt, bis alles da ist; der Worker
+  prüft dasselbe (`pflicht: true` → 400 „Es fehlen noch Pflichtfelder: …“). Kürzel automatisch aus den Initialen
+  (MM-01, MM-02 …). Bei bestehenden Patienten werden nur leere Stammdaten ergänzt, vorhandene nie überschrieben.
+- Startet das Foto in einer Akte und passt das Rezept nicht zu diesem Patienten, fragt die App vor dem Speichern nach.
+- Ohne KI: Demo und lokaler Server lesen ein **Beispiel-Rezept** (4 Fälle: eindeutig, mehrdeutig, neu, ohne
+  Geburtsdatum); die Demo sagt bei einem echten Foto ehrlich „Statt deines Fotos habe ich ein Beispiel-Rezept gelesen“.
+- Erfundene Test-Rezepte zum Fotografieren: `testrezepte/` (4 Bilder, 4 „Handyfotos“, Druck-PDF, `LIESMICH.md`).
+- **Schmale Handys:** Die Beispiel-Chips der Startkarte brechen um. Vorher (Chips sind sonst einzeilig) stand die Seite
+  bei 320 px 49 px und bei 360 px 11–12 px seitlich über, in Chromium ließ sich danach der Chip „Rezept fotografieren“
+  nicht mehr antippen. Beim Testen gefunden: die alte Messung (scrollWidth gegen innerWidth) war in Chromium blind,
+  weil Chrome im Handy-Modus die Seite einfach breiter macht – jetzt gegen clientWidth; Gegenprobe alter Stand rot
+  (12 Ansichten), neuer Stand 320–390 px grün. Dafür neu Teil 10 in `tests/v26-ablaeufe.mjs`.
+- Im Fähigkeiten-Register (`worker/src/faehigkeiten.js`) als „Rezept fotografieren“ eingetragen (Stufe „vorschlagen“,
+  Phase 2, Voraussetzung AV-Verträge) – beim Gegenlesen der Brain-Tests aufgefallen, dass der Eintrag fehlte;
+  `brain-seed.js` neu erzeugt. Die Brain-Ansicht „Fähigkeiten“ zeigt jetzt 19 Karten.
+
+### 4 Patientenhistorie (20–100 Sitzungen) ohne Token-Explosion
+- `praxislogik.verlaufVerdichten`: erste 2 und letzte 8 Sitzungen vollständig, die mittleren als **Kernzeile**
+  (Zeilen mit Messwerten/Schlüsselwörtern + erste Maßnahme + erste Hausaufgabe). Passt es nicht ins Budget (24 000
+  Zeichen ≈ 6 000 Token), werden Kernzeilen kürzer, dann stehen die ältesten mittleren Sitzungen nur mit Datum da – erste
+  und letzte bleiben immer. Gemessen: 100 Sitzungen → ≤ 24 000 Zeichen, alle 100 nummeriert.
+- Jede Sitzung trägt Nummer und Datum → der Bericht nennt Quellen; Hüllen-Tags im Text sind entschärft.
+- Bericht nimmt jetzt **alle** Sitzungen (vorher nur die letzten 30 – bei 20–100 Terminen fiel der Anfang weg).
+- Neues Lese-Werkzeug **`patient_verlauf`** fürs Gespräch („Wie hat sich die Flexion bei TP-04 entwickelt?“): verdichtete
+  Historie (Budget 14 000 Zeichen), ids für `notiz_lesen`, Diagnose + Rezeptdatum; Prompt-Regel: Sitzung + Datum nennen.
+- An Claude gehen nie Name, Geburtsdatum, Adresse oder Telefon – nur Kürzel, Diagnose, Rezeptdatum, Notizen (Tests).
+
+### 5 Befunde und MRT-Berichte ablegen (erster schlanker Prototyp)
+- **Gebaut:** Upload pro Patient in der Akte („Hochladen“: PDF/JPEG/PNG bis 10 MB; Titel aus dem Dateinamen, Art
+  Befund/MRT-Bericht/Arztbrief/Rezept/Sonstiges, Datum optional), Liste in der Akte, PDF laden bzw. Foto ansehen, löschen.
+  Worker prüft Typ, Dateikopf, Größe; abrufbar nur mit Zugangscode; eigenes Rate-Limit (60/10 min).
+- Speicher: lokal im Arbeitsspeicher; **Supabase-Weg gebaut, aber nicht live getestet**: Datei in den privaten Bucket
+  `dokumente-test` (`<patient>/<id>`), dann der Eintrag in `dokumente_test`; scheitert der Eintrag, wird die Datei
+  wieder entfernt (Unit-Test mit nachgebautem Supabase). Demo: Dateien nur bis zum Neuladen.
+- **Konzept für danach (nicht gebaut):** Befunde für Gabi lesbar machen (Claude liest PDF/Bild auf Nachfrage, mit Quelle
+  „MRT vom …“); Aufbewahrung 10 Jahre (Berufsordnung/§ 630f BGB – mit Philipp klären) mit Löschkonzept; Versionen statt
+  Überschreiben; Zugriffsprotokoll; Virenprüfung bei Uploads aus fremden Quellen; Übergabe in die THEORG-E-Akte (THEDEX
+  ClientReport, siehe Theorg-Papier). Alles erst mit AV-Verträgen und echten Benutzerkonten.
+
+### 6 Theorg – nur Recherche
+- Papier im Brain: `02 Automati Labs/Plan Physio Engelhardt - Gabi/THEORG-Anbindung – Recherche (09.12.2026).md`
+  (62 Quellen, nichts beim Hersteller angefragt).
+- Kern: Hersteller SOVDWAER GmbH (Ludwigsburg); keine öffentliche Web-API, aber die offizielle Datei-Schnittstelle
+  **THEDEX** (Stammdaten hinein/heraus, Berichte als PDF in die E-Akte; Spezifikation von 2015, heutiger Stand
+  unbestätigt); Cloud = Remote-Desktop bei IDT, Fremdsoftware nur nach Absprache; „ca. 90 % Marktanteil“ nicht belegt
+  (rechnerisch höchstens 33–39 %); **THEORG hat schon einen Rezept-Scan (Modul MRE) und Barcode-Erfassung** – ein
+  eigenes Foto-Feature doppelt das teilweise; eVO für Heilmittel laut Entwurf GeDIG erst ab 01.06.2029, TI-Pflicht
+  01.10.2027.
+- Empfehlung des Papiers: Stufe 1 ohne Hersteller (Text kopieren, PDF in die E-Akte), Stufe 2 THEDEX nach
+  Herstellergespräch, Stufe 3 Partnerintegration; kein Screen-Scraping ohne schriftliche Freigabe.
+
+### 7 Name an einer Stelle
+- `marke.js`: `const NAME = "Gabi";` – **die eine Zeile zum Umbenennen**. Oberfläche, Demo, PDF und alle KI-Anweisungen
+  (Worker) lesen den Namen von dort; feste Texte in `index.html` werden beim Start ersetzt (Titel, Gruß, Platzhalter,
+  aria-label). „Gabis“ wird zum Genitiv des neuen Namens. **„Gabi Diem“** (echte Praxismanagerin im Praxiswissen) bleibt.
+- Bewusst nicht umbenannt (technisch, sonst gingen Gespräche/Zugang verloren): Speicher-Schlüssel „gabi.…“, IndexedDB,
+  Kopfzeile `X-Gabi-Zugang`, Domain, Worker-Name. Das Brain (live aus) hat erzeugte Texte mit dem Namen → nach dem
+  Umbenennen `node dev/brain_seed_erzeugen.mjs`.
+- Tests: `worker/test/marke.test.js` (kein sichtbarer Text schreibt den Namen fest hin – Rückfall-Schutz) und
+  `tests/v26-ablaeufe.mjs` Teil 9 (marke.js mit „Nora“ ausgeliefert → nirgends mehr „Gabi“ sichtbar).
+
+### Datenmodell, Migration, Worker 2.6.0
+- Migration `supabase/migrations/20261209_v26_stammdaten_rezepte_befunde.sql` (live nicht ausgeführt, idempotent; in
+  einer Wegwerf-Datenbank geprüft, siehe „Getestet“):
+  Spalten an `patients_test` (vorname, nachname, geburtsdatum, strasse, plz, ort, telefon, geaendert_am; Vorgaben „“),
+  Tabellen `verordnungen_test` und `dokumente_test` (RLS an, nur service_role), privater Bucket `dokumente-test`.
+  Rückweg als Kommentar in der Datei. Testdaten dazu: `supabase/seed_v26_test.sql` (TP-04 … TP-06, erfunden).
+- Neue Routen: `GET/PATCH /api/patienten/:id` (Akte), `POST /api/patienten/:id/verordnungen`, `DELETE
+  /api/verordnungen/:id`, `POST /api/patienten/:id/dokumente`, `GET/DELETE /api/dokumente/:id`, `POST /api/rezept/lesen`;
+  `POST /api/patienten` mit Stammdaten (Kürzel dann automatisch). CORS erlaubt zusätzlich `X-Datei-Name`.
+- Worker `VERSION` = „2.6.0“ (vorher „2.1.0-brain“); `/api/status` meldet die neuen Funktionen. Bundle 1,13 MB (gzip
+  226 kB), `wrangler deploy --dry-run` baut.
+- Gemeinsame Logik in **`praxislogik.js`** (Oberfläche, Demo und Worker – eine Quelle für Pflichtfelder, Fristen,
+  Zuordnung, Verdichtung und Bericht). Oberfläche 2.6.0 (`marke.js` und `praxislogik.js` mit `?v=`).
+
+### Entscheidungen
+1. **Fix statt Tippen-Modus:** Push-to-Talk bleibt (Auftrag: „nach Loslassen stoppt IMMER“). Ein zweiter Druck stoppt,
+   startet aber nie still eine neue Aufnahme; der Not-Aus sendet (wie Loslassen) – verwerfen geht weiter per Wegziehen.
+2. **Fokusverlust beendet die Aufnahme** (auch beim Halten): Mitteilungen/Kontrollzentrum/Abfragen nehmen dem Browser
+   den Finger ab; lieber senden als hängen.
+3. **Zuordnung ist immer ein Vorschlag**, auch „eindeutig“ – erst der Tipp speichert. Nach Änderungen an Name/Datum wird
+   nichts automatisch neu ausgewählt.
+4. **Kürzel bleibt** (auch mit Stammdaten): Claude sieht weiterhin nur Kürzel; Namen bleiben in Akte und Oberfläche.
+5. **Test-Patienten ohne Stammdaten bleiben möglich** (TP-01 … TP-03, alter Dialog) – Akte zeigt dann „Pflichtfelder
+   fehlen“. Die Pflicht greift bei der Anlage über das Rezept.
+6. **Diagnose im Bericht kommt aus dem Rezept**, nicht aus dem Gesagten; das neueste Rezeptdatum ist „aktuell“.
+7. **Datensparsamkeit beim Rezept:** keine Versicherten-/Kassen-/Arztnummern; Fotos nicht speichern.
+8. **Befunde: schlanker Prototyp** (Ablage + Anzeige), kein Lesen durch Gabi in diesem Durchlauf (Konzept oben).
+9. **Brain unverändert aus**; nur das erzeugte `brain-seed.js` (Fähigkeiten-Register) ist neu.
+10. **Prompt-Fingerabdrücke bewusst neu gesetzt** (Werkzeug `patient_verlauf`, Bericht, Bedienung) – mit Kommentar im Test.
+
+### Getestet
+Alles **am Endstand** (Momentaufnahme des Branches, lokaler Server ohne KI-Schlüssel bzw. Demo), in **Chromium und
+WebKit** (Safari-Engine), **Handy und Laptop** (320–1440 px), hell und dunkel. Browser-Tests nacheinander (Last 3–9).
+Die Brain-r1-Suiten und die Leistungsmessungen liefen eine Stunde früher; danach änderten sich nur CSS der
+Rezept-Startkarte und das Fähigkeiten-Register, die sie nicht berühren.
+- **Unit-Tests 986 von 986** (23 Dateien; neu `v26.test.js`, `marke.test.js`): Pflichtfelder, Fristen, Zuordnung (17 ×
+  „Michael Maurer“, Tag/Monat vertauscht, Titel, Umlaute, Adresse), Verdichtung (100 Sitzungen ≤ 24 000 Zeichen),
+  Quellen im Bericht, Rezept-Lesen gegen eine nachgebaute Anthropic-API (Bild-Anfrage, Schema, Fehlerarten), neue
+  Routen inkl. Pflicht-400, Upload-Prüfung (Typ, Dateikopf, Größe, Rate-Limit), Supabase-Weg nachgebaut (Bucket +
+  Eintrag, Aufräumen bei Fehler), CORS `X-Datei-Name`, nie Name/Geburtsdatum/Adresse/Telefon an Claude, Name nur in
+  `marke.js`, Fähigkeiten-Register vollständig.
+- **Aufnahme-Knopf `tests/v26-aufnahme.mjs`: 392 von 392** (17 Fälle A–Q × 2 Browser × Handy/Laptop ×
+  Gespräch/Diktat). Gegenprobe alter Stand: rot in F–O (Abschnitt 1).
+- **Neue Abläufe `tests/v26-ablaeufe.mjs`: 312 von 312** – Start, Rezept „mehrdeutig“/„neu“/„ohne Geburtsdatum“,
+  Pflichtfelder, echtes Foto in der Demo, Neuladen während Lesen/Speichern (4b), Therapiebericht TP-04 mit Quellen und
+  PDF, Akte mit Befund hochladen/ansehen/löschen, Verlauf-Frage, Umbenennen („Nora“, Teil 9), kein seitliches
+  Scrollen, keine Skriptfehler. Screenshots: `screenshots/v26/` (56 Bilder, dazu 4 Not-Aus-Bilder, 4 Bericht-PDFs und
+  unter `design/` 24 Design-Ansichten).
+- **Design `tests/design.mjs`: 667 von 667** – 244 Ansichten, 9 714 Textstellen ≥ 4,5:1, kleinster 4,53:1 (Untertitel
+  „PhysioWorks“ im Dunkeln über dem Glas; v2.4: 4,68:1). Neu gemessen: Rezept-Karte, Not-Aus und Akte (kleinster
+  4,74:1 bzw. 4,97:1), Glas über dem Verlauf auch bei 768 px, kein Fremd-Request, kein CSP-Verstoß, kein seitliches
+  Scrollen bis 320 px.
+- **Bisherige Suiten (Rückfallschutz):** v2 564 von 564 · v2.5 134 von 134 · Einstellungen 2 × 86 von 86 (ohne und mit
+  Brain-Schalter) · Eingabefelder 133 von 133 · Design-Leistung 13 von 13 (60 Bilder/s beim Scrollen mit Glas, kein
+  Bild über 34 ms).
+- **Brain (Schalter AN, live aus):** `brain.mjs` 650 von 650 (Fähigkeiten-Ansicht mit 19 Karten) · `brain-r1-graph`
+  274 von 274 (fester Datenbestand wie v2.5, Offen 42) · `brain-r1-handy` 319 von 319 · `brain-r1-daten` 174/174 ·
+  `brain-r1-antwort` 66/66 · `brain-r1-sicherheit` 94/94 · `brain-labels-zoom` 24/24 · `brain-physik` 64/64 ·
+  `brain-thema` 20/20 · Leistung 60 Bilder/s bis 500 Knoten (Layout 1,76 s) – wie in v2.4.
+- **Migration echt ausgeführt** in einer Wegwerf-Datenbank (Supabase-Postgres 17.11, nur 127.0.0.1, danach gelöscht):
+  `schema.sql` + alter Seed → Migration zweimal → `seed_v26_test.sql` zweimal, fehlerfrei; Daten geprüft (TP-04 …
+  TP-06 mit Stammdaten, 24/2/0 Notizen, Rezepte, Bucket privat, 10 MB). Der Rückweg aus dem Kommentar der Migration
+  stellt danach genau das v2.5-Schema her (Spalten, Indizes, Regeln; zweimal ausführbar), TP-04 … TP-06 bleiben als
+  Kürzel.
+- **Rückweg der Oberfläche** in einem Wegwerf-Klon durchgespielt (siehe „Livegang und Rückweg“).
+- **Worker-Bau** `wrangler deploy --dry-run` (nichts hochgeladen): 1 134,95 KiB, gzip 226,28 KiB.
+- **Test-Rezepte** erzeugt mit `tests/testrezepte-erzeugen.mjs` (vier Fälle passend zum Seed, frei erfunden).
+
+### Tests angepasst (bestehende Suiten, wegen gewollter Änderungen)
+- `v2.mjs`: Begrüßung mit **5** Schnellaktionen; Test-Kürzel **TP-08** statt TP-04 (TP-04 … TP-06 gibt es jetzt in der
+  Demo); Schein hinter „Noch keine Notizen“: erst ins Bild scrollen – am Handy steht die Akte darüber, der leere
+  Zustand lag unter dem Bildschirm (Messung las leere Pixel, „NaN“). Der Grund ist fixiert, die Kante im
+  Ganzseiten-Bild ist nur ein Effekt der Aufnahme.
+- `design.mjs`: direkter Therapiebericht statt Auswahl; Glasprobe schiebt unter 1024 px nach, bis unter Kopfzeile und
+  Band Text liegt (bei 768 px lag nach dem längeren Bericht kein Text unter der Kopfzeile – ohne Glas max 15,8 statt
+  ≥ 25, mit Glas trotzdem unscharf); **neue Ansichten** 07c Rezept-Karte („mehrdeutig“), 07d Not-Aus (Darstellung),
+  14b Akte TP-04 – mit Kontrast und seitlichem Scrollen. `design-leistung.mjs`: direkter Therapiebericht.
+- `brain.mjs`, `brain-r1-graph.mjs`, `brain-r1-handy.mjs`: Demo-Brain mit **82** Knoten (6 Test-Patienten, 32
+  Notizen; vorher 53), **5** Schnellaktionen ohne bzw. **6** Chips mit Brain, Fähigkeiten-Ansicht mit **19** Karten.
+- `v26-aufnahme.mjs` Fall M: zusätzlich „Hinweis ganz lesbar“ und „Leiste springt nicht“.
+- Testumgebung (nicht im Repo): Playwright-Hülle leitet auch den Kanal „chromium“ auf das installierte Chrome
+  (design.mjs/design-leistung.mjs verlangen ihn; die Playwright-eigene Fassung fehlt auf diesem Mac).
+- `design.mjs`, `v26-ablaeufe.mjs`, `v25.mjs`: seitliches Scrollen gegen `clientWidth` statt `innerWidth` (Chromium im
+  Handy-Modus verbreitert innerWidth bei Überstand – so blieb der Überstand der Rezept-Startkarte unsichtbar);
+  `v26-ablaeufe.mjs` Teil 10: 320 und 360 px für Startkarte, alle Beispiel-Rezepte, Bericht, Patientenliste und Akte.
+- `brain-r1-graph.mjs`: fester Datenbestand wie v2.5 (TP-01 … TP-03), weil seine Schwellen auf den kleinen Graphen
+  abgestimmt sind (Offen 42; mit allen Demo-Daten 36 rot, mit Daten wie v2.5 274/274).
+
+### Testgrenzen – nur mit echtem Schlüssel/Gerät prüfbar
+- **Echter Claude-Weg** (Rezept lesen mit echten Fotos, Bericht mit echter KI, `patient_verlauf` im Gespräch): lokal kein
+  Schlüssel; getestet gegen eine nachgebaute Anthropic-API (Anfrageform, Schema, Fehlerarten). Der neue Schlüssel liegt
+  nur als Worker-Secret (Julius, 09.12. 20:00) – also erst nach dem Deploy von Worker 2.6.0 mit Code prüfbar.
+- **Supabase-Weg** der neuen Tabellen und des Buckets: Migration und Seed in einer Wegwerf-Datenbank (Supabase-Postgres)
+  echt ausgeführt; PostgREST und Storage-API der neuen Tabellen/des Buckets nur mit nachgebautem Supabase getestet.
+- **Echte Geräte** (iPhone Safari, Android Chrome, Freigabe-Abfrage, Kamera-Auswahl): nachgestellt in WebKit/Chromium.
+
+### Livegang und Rückweg (nur nach Julius' Freigabe)
+Reihenfolge: 1. Migration im Supabase-Dashboard → 2. optional `seed_v26_test.sql` → 3. Worker 2.6.0 deployen →
+4. Oberfläche (main per Fast-Forward auf `gabi-v2-6`, Push). Der neue Worker braucht die Migration (Patientenliste
+liest die neuen Spalten); die alte Oberfläche läuft mit Migration + neuem Worker weiter (Unit-Tests).
+Rückweg: Oberfläche zurück auf `9e6cf49` (`git checkout main && git rm -rq . && git checkout 9e6cf49 -- . && git checkout HEAD
+-- GABI-V2-LOG.md && git commit -m "Zurück zu v2.5" && git push origin main`), dann Worker `npx wrangler rollback
+45d73cfe-b5a2-4921-aa11-9befe6796ba8`. Die Migration kann bleiben (neue Spalten mit Vorgaben stören v2.5 nicht); ihr
+eigener Rückweg steht als Kommentar am Ende der Migration (in einer Wegwerf-Datenbank geprüft, siehe „Getestet“).
+Älterer Stand, falls nötig: Worker 2.0.1 `4c13be8c-05a9-4dcf-96bf-9377c18b4abd`, Oberfläche `b2a21d8` (Live-Gang v2.5).
+Der Rückweg der Oberfläche ist in einem Wegwerf-Klon durchgespielt (main per Fast-Forward auf `gabi-v2-6`, dann die
+Befehle oben ohne Push): danach genau der Stand `9e6cf49` außer dem Log, 468 Dateien, Version 2.5.0.
+
 ## Offen
 
 1. **Echte Claude-Antworten noch nicht live erprobt** (Gespräch mit Werkzeugen, Bericht, Diktat): lokal fehlt der
@@ -1304,4 +1570,52 @@ Prototyp gebaut.
 27. **`?brain=1` wirkt auch live** (Livegang v2.5): Die Brain-Prototyp-Ansicht lässt sich auf gabi.automatilabs.de mit
     `?brain=1` einschalten (Daten nur im Browser). Ohne Parameter bleibt sie unsichtbar. Falls live gesperrt sein soll:
     Schalter nur auf localhost/Staging auswerten – Entscheidung bei Julius.
-
+28. **v2.6: echter Claude-Weg ungetestet** (lokal kein Schlüssel; der neue Schlüssel steckt nur im Worker): Rezept lesen mit
+    echten Fotos (Handschrift, Stempel, schräg, Schatten), Therapiebericht über 24+ Sitzungen, `patient_verlauf` im
+    Gespräch. Geprüft nur gegen eine nachgebaute Anthropic-API. → Julius nach dem Deploy: die vier Test-Rezepte aus
+    `testrezepte/` fotografieren (Erwartung in `testrezepte/LIESMICH.md`), Bericht für TP-04, Frage „Wie hat sich TP-04
+    seit Beginn entwickelt?“; parallel `cd worker && npx wrangler tail` (nur Fehlerart, keine Inhalte).
+29. **v2.6: echte Geräte** (kein iPhone/Android, kein Simulator auf dem Mac): Push-to-Talk auf iPhone Safari und Android
+    Chrome – gedrückt halten, außerhalb loslassen, beim Halten Mitteilungen herunterziehen, App wechseln, erste
+    Mikrofon-Freigabe; Not-Aus; Kamera/Fotos-Auswahl beim Rezept. Die Ereignisfolgen sind im Test nur nachgestellt.
+30. **v2.6: Migration und Bucket live nicht angelegt.** Die Migration lief in einer Wegwerf-Datenbank (Supabase-Postgres
+    17.11 mit `schema.sql` + altem Seed) zweimal fehlerfrei, der Seed ebenso; PostgREST und Storage-API der neuen
+    Tabellen und des Buckets `dokumente-test` sind nur gegen ein nachgebautes Supabase getestet. Beim ersten Live-Test
+    prüfen, ob die Storage-API den neuen `sb_secret_…`-Schlüssel annimmt (Upload/Abruf/Löschen eines Test-PDFs).
+31. **v2.6 Datenschutz:** Mit Stammdaten, Rezept-Fotos (gehen zum Lesen an Anthropic, USA) und Befunden steigt das
+    Risiko, dass jemand echte Daten eingibt. Die App sagt es vor jedem Foto und in „Testversion“. Entscheidung Julius: erst
+    AV-Verträge, oder v2.6 vorher live – dann Philipp ausdrücklich nur die Test-Rezepte geben.
+32. **THEORG hat schon einen Rezept-Scan** (Modul MRE, Scanner) und Barcode-Erfassung in 2GO (Theorg-Papier). Bis zur
+    Anbindung ist „Rezept fotografieren“ in Gabi die Quelle für Stammdaten; danach sollten Stammdaten aus THEORG kommen
+    (THEDEX), und das Foto wäre höchstens noch Prüfhilfe für Formfehler (laut IFK ist jede vierte Verordnung fehlerhaft).
+    Entscheidung Julius/Philipp.
+33. **Fachlich bestätigen lassen:** 28-Tage-Frist (dringlich 14) bis zum ersten Termin und „Rezeptdatum entscheidet über
+    die Abrechnung“ – in der App nur Hinweise, keine Sperre. Ebenso die Berichts-Abschnitte (passen sie zu dem, was Ärzte
+    als Therapiebericht erwarten?).
+34. **Viele Patienten:** Auswahl per Chips (Diktat, Bericht) und die Notizsuche kennen keine Namen. Bei 1 200 Terminen pro
+    Woche braucht es eine Patientensuche nach Name + Geburtsdatum (17 × „Michael Maurer“ als Chips ist unübersichtlich).
+35. **Dieselbe Rezept-Karte in zwei Tabs:** zweimal „Speichern“ legt das Rezept doppelt an (Entwürfe haben dafür eine
+    Sperre, Rezepte noch nicht). In der Akte löschbar. Liest Tab A gerade ein Foto, zeigt Tab B die Karte als
+    „unterbrochen“ (B kann nicht wissen, dass A noch liest). Sperre wie bei Entwürfen wäre eine kleine Folgeänderung.
+36. **Befunde, nächste Schritte:** Gabi liest Befunde noch nicht (Konzept im Abschnitt v2.6), Aufbewahrungsfrist und
+    Löschkonzept, Zugriffsprotokoll, Versionen. Demo: Dateien nur bis zum Neuladen.
+37. **Patienten löschen/berichtigen** gibt es weiterhin nicht – mit echten Stammdaten braucht es das (DSGVO) samt Protokoll.
+38. **Neuer Name:** sobald Philipp einen wählt – `marke.js` Zeile `NAME`, Version hochzählen, Worker deployen, Brain-Seed
+    neu erzeugen. Domain `gabi.automatilabs.de` und Worker `gabi-api` bleiben (eigene Entscheidung, Umzug = DNS + CORS).
+39. **Brain-Texte** (live aus) nennen „Gabi“ noch fest in den Brain-Dateien; nur Register und Kernregeln lesen den Namen
+    aus `marke.js`.
+40. **Aufwand „medium“ für Bericht und Rezept:** Dauer und Kosten mit echtem Schlüssel messen; bei sehr langen Verläufen
+    ggf. „high“ (`ANTHROPIC_EFFORT_BERICHT`).
+41. **Unit-Test unter Last wackelig** (alt, Brain): „Nutzung: in der Datenbank gezählt (zwei Geräte gleichzeitig …)“ fiel
+    einmal, während parallel die Browser-Tests liefen; dreimal einzeln grün.
+42. **Demo-Brain wächst mit den v2.6-Demo-Daten** (Brain live aus, kein Brain-Code geändert): Der Graph zeigt alle
+    Demo-Patienten und -Notizen – jetzt 82 statt 53 Knoten (TP-04 mit 24 Sitzungen). Er passt sich kleiner ein (Zoom
+    0,79 statt über 0,95 bei 1440 × 900), Schlösser und Abstände werden kleiner, Wischen trifft öfter einen Knoten.
+    36 Schwellen aus `brain-r1-graph.mjs` gelten nur für den kleinen Graphen (Gegenprobe: dieselbe Suite mit Demo-Daten
+    wie v2.5 → 274 von 274 grün); der Test arbeitet darum mit festem Datenbestand (TP-01 … TP-03). Mit echten Daten
+    (Hunderte Notizen) wird das ohnehin eine Designfrage: Notizen je Patient bündeln oder nur die letzten zeigen.
+    Entscheidung, wenn das Brain weitergeht.
+43. **Testname „Michael Maurer“** (aus dem Call: 17 echte Patienten heißen so) steht in Demo, Seed, Test-Rezepten und
+    Tests – alle anderen Angaben sind erfunden (Geburtsdaten, „Musterweg 12“, „0911 000 0104“). Das Repo ist öffentlich:
+    vor dem Push entscheiden, ob der Name bleibt oder gegen einen erfundenen getauscht wird (z. B. „Michael Mustermann“;
+    Demo, Seed, Test-Rezepte und Tests neu erzeugen, etwa eine Stunde mit Tests).

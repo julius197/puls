@@ -2,7 +2,8 @@
 //  A  Hauptansichten in Chromium und WebKit, Hell und Dunkel, 390 und 1440 px: Zugang, Gespräch (Start, Entwurf,
 //     Gespeichert + Toast, Antwort + Quellen, Bericht, Glas über dem Verlauf), Schublade bzw. Seitenleiste,
 //     Info-Dialog, Notizordner (Patienten, Neuer Test-Patient, Suche, Nichts gefunden, Patient, Notiz, Rückfrage),
-//     Offline, Mikrofon-Hilfe, v2.4: Einstellungen, v2.5: Änderungsvorschlag, Prüfliste abgehakt. Je Ansicht:
+//     Offline, Mikrofon-Hilfe, v2.4: Einstellungen, v2.5: Änderungsvorschlag, Prüfliste abgehakt, v2.6: Rezept-Karte
+//     („mehrdeutig“), Not-Aus während der Aufnahme, Akte mit Stammdaten/Rezepten/Befunden (TP-04). Je Ansicht:
 //     · Screenshot nach <ordner>/<motor>-<hell|dunkel>-<breite>-<nr>-<ansicht>.jpg
 //     · Kontrast jeder sichtbaren Textstelle gegen ihren echten Hintergrund ≥ 4,5:1: Bild mit unsichtbarem Text,
 //       Pixel im Textrahmen gegen die Textfarbe (2-%-Perzentil, Deckkraft der Vorfahren eingerechnet). Zwei Durchgänge:
@@ -100,7 +101,8 @@ async function fragen(page, text, muster) {
   await page.click("#senden");
   await antwortAbwarten(page, muster);
 }
-const breiteSeite = (page) => page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - innerWidth);
+// v2.6: gegen clientWidth – Chromium im Handy-Modus verbreitert innerWidth bei Überstand einfach mit (blieb so unsichtbar)
+const breiteSeite = (page) => page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - document.documentElement.clientWidth);
 
 // ---------------------------------------------------------------------------
 // Kontrast: Textstellen sammeln, Text der Ebene unsichtbar machen, Hintergrund-Pixel auswerten
@@ -457,6 +459,20 @@ async function ansichten(motor, schema, breite, { bilder = true, kontrast = true
     const ziele = [...document.querySelectorAll(".von-gabi .nachricht-text p, .von-gabi .nachricht-text li")];
     const mitte = ziele[Math.floor(ziele.length / 2)] || t;
     window.scrollBy(0, mitte.getBoundingClientRect().top - (band.top + 28));
+    // v2.6: Der Therapiebericht ist länger – bei 768 px lag danach unter der Kopfzeile kein Text mehr, die Glasprobe hatte
+    // dort keine Grundlage (ohne Glas max 15,8 statt ≥ 25). Unter 1024 px (Kopfzeile wird mitgemessen) darum in 20-px-
+    // Schritten nachschieben, bis unter Kopfzeile UND Band Text liegt. Kopfzeile und Band sind fixiert.
+    if (innerWidth < 1024) {
+      const kopf = document.querySelector(".kopf").getBoundingClientRect();
+      const zeilen = [...document.querySelectorAll(".von-gabi p, .von-gabi li, .blase")];
+      const liegtUnter = (o) => zeilen.some((z) => { const r = z.getBoundingClientRect(); return r.height > 14 && r.top < o.bottom - 10 && r.bottom > o.top + 10; });
+      const basis = scrollY;
+      for (const d of [0, ...Array.from({ length: 40 }, (_, i) => (i % 2 ? -1 : 1) * 20 * Math.ceil((i + 1) / 2))]) {
+        window.scrollTo(0, basis + d);
+        if (liegtUnter(kopf) && liegtUnter(band)) break;
+        if (d === -400) window.scrollTo(0, basis); // nichts gefunden: wie bisher messen (die Prüfung meldet es dann)
+      }
+    }
   });
   await warte(300);
   if (TEILE.includes("E")) await glasProbe(page, name, dsf, motor);
@@ -474,6 +490,21 @@ async function ansichten(motor, schema, breite, { bilder = true, kontrast = true
   await fragen(page, "Ändere bei TP-01 in der letzten Notiz die Beinpresse auf 40 kg", "Übernehmen");
   await page.evaluate(() => { const k = [...document.querySelectorAll(".karte-aenderung")].pop(); window.scrollBy(0, k.getBoundingClientRect().top - (innerWidth < 1024 ? 76 : 24)); });
   await ansicht(page, "07b", "aenderung");
+
+  // v2.6 Rezept per Foto: Karte „mehrdeutig“ (2 × Michael Maurer mit gleichem Geburtsdatum, Auswahl ohne Vorauswahl,
+  // unsichere Felder gelb) – wie 07b erst nach der Glasprobe, damit deren Aufbau bleibt
+  await page.locator('#chips-leiste:not([hidden]) [data-schnell="rezept"]').click();
+  await page.waitForSelector(".rezept-start:last-of-type");
+  const rezeptVorher = await page.locator(".karte-rezept").count();
+  await page.locator('[data-aktion="rezept-beispiel"][data-wert="mehrdeutig"]').last().click();
+  await page.waitForFunction((v) => { const k = [...document.querySelectorAll(".karte-rezept")].pop(); return document.querySelectorAll(".karte-rezept").length > v && k && k.querySelector(".rezept-dynamisch"); }, rezeptVorher, { timeout: 15000 });
+  await page.evaluate(() => { const k = [...document.querySelectorAll(".karte-rezept")].pop(); window.scrollBy(0, k.getBoundingClientRect().top - (innerWidth < 1024 ? 76 : 24)); if (document.activeElement) document.activeElement.blur(); });
+  await ansicht(page, "07c", "rezept-karte");
+  // v2.6 Not-Aus: nur die Darstellung während der Aufnahme (Zustand per Klasse – die echte Aufnahme mit allen Randfällen
+  // prüft tests/v26-aufnahme.mjs); gemessen werden Zeit, Hinweis und „Stopp“
+  await page.evaluate(() => document.getElementById("eingabe").classList.add("nimmt-auf"));
+  await ansicht(page, "07d", "not-aus");
+  await page.evaluate(() => document.getElementById("eingabe").classList.remove("nimmt-auf"));
 
   // Schublade (Handy) bzw. Seitenleiste mit Zeigen (Laptop)
   if (breite < 1024) {
@@ -539,6 +570,12 @@ async function ansichten(motor, schema, breite, { bilder = true, kontrast = true
   await page.waitForSelector("#dialog-frage[open]");
   await ansicht(page, "16", "dialog-rueckfrage");
   await page.click("#frage-nein");
+  // v2.6 Akte mit Stammdaten, Rezepten und Befunden (TP-04 aus den Demo-Daten)
+  await page.evaluate(() => { location.hash = "#/notizen"; });
+  await page.waitForSelector('.patient-karte:has-text("TP-04")');
+  await page.click('.patient-karte:has-text("TP-04")');
+  await page.waitForSelector(".akte");
+  await ansicht(page, "14b", "akte");
   if (!bilder && !kontrast) { // (siehe Zugang)
     const csp = await cspLesen(page);
     const auswahl = await page.evaluate(() => (window.__cspAuswahl || []).length);

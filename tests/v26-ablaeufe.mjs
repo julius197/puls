@@ -9,6 +9,8 @@
 //   6  Akte TP-04: Stammdaten, Rezepte, Befund (PDF) hochladen, ansehen/laden, löschen
 //   7  Verlauf-Frage „Wie hat sich TP-04 seit Beginn entwickelt?“ → Antwort mit Sitzung + Datum
 //   8  Kein seitliches Scrollen, keine Skriptfehler; Screenshots nach <ordner>
+//  10  Schmale Handys (320 und 360 px): Rezept-Start, alle Beispiel-Rezepte, Bericht, Patientenliste und Akte ohne seitlichen
+//      Überstand (gemessen gegen clientWidth) – v2.6: lange Beispiel-Chips drückten die Startkarte 49 bzw. 11 px über den Rand
 // Aufruf: PLAYWRIGHT_MODUL=…/playwright-core/index.mjs node tests/v26-ablaeufe.mjs [basis-url] [screenshot-ordner]
 //   Eingrenzen: GABI_MOTOREN=chromium,webkit  GABI_GERAETE=handy,laptop  GABI_SCHEMAS=light,dark
 import { mkdir, writeFile } from "node:fs/promises";
@@ -43,7 +45,8 @@ async function oeffnen(browser, geraet, schema) {
   await page.waitForSelector("#ansicht-chat:not([hidden]) .vorschlag", { timeout: 20000 });
   return { ctx, page, fehlerSeite };
 }
-const zuBreit = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+// v2.6: gegen clientWidth – Chromium im Handy-Modus verbreitert innerWidth bei Überstand einfach mit (blieb so unsichtbar)
+const zuBreit = (page) => page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - document.documentElement.clientWidth);
 let bildNr = 0;
 async function bild(page, name, { ganz = false } = {}) { bildNr++; await warte(350); await page.screenshot({ path: join(aus, `${String(bildNr).padStart(2, "0")}-${name}.png`), fullPage: ganz }); }
 async function karteBild(page, sel, name) { bildNr++; await warte(350); const k = page.locator(sel).last(); await k.scrollIntoViewIfNeeded(); await k.screenshot({ path: join(aus, `${String(bildNr).padStart(2, "0")}-${name}.png`) }); }
@@ -289,6 +292,43 @@ async function umbenennen(motor, browser) {
   } finally { await ctx.close(); }
 }
 
+/** 10 Schmale Handys: kein seitlicher Überstand in den neuen Ansichten (Chromium verbreitert innerWidth – darum clientWidth). */
+async function schmal(motor, browser) {
+  for (const breite of [320, 360]) {
+    const tag = `${motor} ${breite}px`;
+    const ctx = await browser.newContext({ viewport: { width: breite, height: 844 }, deviceScaleFactor: 2, isMobile: motor === "chromium", hasTouch: true });
+    await ctx.addInitScript(() => { try { Object.defineProperty(window, "speechSynthesis", { value: { speak() {}, cancel() {}, getVoices: () => [], addEventListener() {}, removeEventListener() {} }, configurable: true }); } catch { /* egal */ } });
+    try {
+      const page = await ctx.newPage();
+      await page.goto(`${basis}/?demo=1#/`);
+      await page.waitForSelector("#ansicht-chat:not([hidden]) .vorschlag", { timeout: 20000 });
+      pruefe(await zuBreit(page) <= 0, `${tag} 10: Start ohne Überstand`);
+      for (const id of ["mehrdeutig", "neu", "ohne-geburtsdatum"]) {
+        await sicher(`${tag} 10 Rezept ${id}`, async () => {
+          await beispielLesen(page, id);
+          const w = await zuBreit(page);
+          pruefe(w <= 0, `${tag} 10: Rezept „${id}“ mit Startkarte ohne Überstand${w > 0 ? ` (${w} px zu breit)` : ""}`);
+        });
+      }
+      await sicher(`${tag} 10 Bericht`, async () => {
+        await page.locator('#chips-leiste [data-schnell="bericht"]').click({ timeout: 5000 });
+        await page.locator('[data-aktion="waehle"]:has-text("TP-04")').last().click({ timeout: 5000 });
+        await antwortAbwarten(page, "Therapiebericht für TP-04");
+        pruefe(await zuBreit(page) <= 0, `${tag} 10: Therapiebericht ohne Überstand`);
+      });
+      await sicher(`${tag} 10 Akte`, async () => {
+        await page.evaluate(() => { location.hash = "#/notizen"; });
+        await page.waitForSelector('.patient-karte:has-text("TP-04")');
+        pruefe(await zuBreit(page) <= 0, `${tag} 10: Patientenliste ohne Überstand`);
+        await page.click('.patient-karte:has-text("TP-04")');
+        await page.waitForSelector(".akte");
+        pruefe(await zuBreit(page) <= 0, `${tag} 10: Akte ohne Überstand`);
+      });
+      if (breite === 320) await bild(page, `${motor}-320-akte`);
+    } finally { await ctx.close(); }
+  }
+}
+
 for (const motor of MOTOREN) {
   const browser = motor === "chromium"
     ? await pw.chromium.launch({ channel: process.env.GABI_CHROMIUM_KANAL || "chrome", args: ["--mute-audio"] })
@@ -296,6 +336,7 @@ for (const motor of MOTOREN) {
   try {
     for (const geraet of GERAETE) for (const schema of SCHEMAS) await lauf(motor, browser, geraet, schema);
     await sicher(`${motor} 9 Umbenennen`, () => umbenennen(motor, browser));
+    await sicher(`${motor} 10 Schmal`, () => schmal(motor, browser));
   } finally { await browser.close(); }
 }
 await writeFile(join(aus, "ablaeufe-ergebnis.txt"), `${n - fehler.length} von ${n} grün\n${fehler.map((f) => `✗ ${f}`).join("\n")}\n`);

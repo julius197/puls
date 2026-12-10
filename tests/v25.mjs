@@ -42,7 +42,8 @@ function beobachten(page) {
   page.on("pageerror", (e) => f.push(e.message));
   return f;
 }
-const zuBreit = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+// v2.6: gegen clientWidth – Chromium im Handy-Modus verbreitert innerWidth bei Überstand einfach mit (blieb so unsichtbar)
+const zuBreit = (page) => page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - document.documentElement.clientWidth);
 const zaehler = (page) => page.textContent(".pruefen-zaehler").then((t) => (t || "").trim());
 async function antwortAbwarten(page, muster, timeout = 25000) {
   await page.waitForFunction((m) => {

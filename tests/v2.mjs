@@ -898,6 +898,9 @@ for (const [w, h] of [[390, 844], [768, 1024], [1440, 900]]) for (const schema o
   await page.fill("#patient-kuerzel", "TP-08"); // v2.6: TP-04 … TP-06 gibt es in der Demo schon (mit Notizen)
   await page.click("#patient-anlegen");
   await page.waitForSelector(".leer h2");
+  // v2.6: Über den Notizen steht jetzt die Akte – am Handy liegt „Noch keine Notizen“ darunter, außerhalb des Bildschirms.
+  // Gemessen wird der Schein dort, wo er steht: erst ins Bild holen (der Grund ist fixiert und wandert nicht mit).
+  await page.locator(".leer").scrollIntoViewIfNeeded();
   await warte(600);
   const m = await scheinMessen(page, ".leer");
   pruefe(m.zeile <= 2 && m.spalte <= 2 && m.staerke >= 2 && m.ueberlauf === "visible" && /radial-gradient/.test(m.verlauf) && (await breite(page)) <= w,

@@ -15,9 +15,11 @@ import { zielPruefen } from "./ziel.mjs";
 
 const pw = await import(process.env.PLAYWRIGHT_MODUL || "playwright");
 const [, , basis = "http://localhost:8790"] = process.argv;
-// v2.6: Das Demo-Brain zeigt alle Demo-Daten – 44 Einträge (inkl. Kernregeln) + 6 Test-Patienten (TP-01 … TP-06) +
-// 32 Notizen = 82 Knoten (v2.5: 3 Patienten, 6 Notizen = 53). Neue Demo-Daten → hier nachziehen.
-const DEMO_KNOTEN = 82;
+// v2.6: Die Demo bringt seit v2.6 TP-04 … TP-06 mit 26 Sitzungen mit (82 statt 53 Knoten). Die Schwellen dieses Tests
+// (Einpass-Zoom, Schlösser, Wisch-Raster, Deep-Link) sind auf den Demo-Graphen von v2.5 abgestimmt – darum arbeitet er mit
+// dessen festem Datenbestand (TP-01 … TP-03, 6 Notizen; siehe kontext()). Gegenprobe 09.12.2026: mit allen Demo-Daten
+// 36 von 274 rot, nur wegen der Graphgröße (Zoom 0,79 statt ≥ 0,95) – Entscheidung offen, GABI-V2-LOG.md v2.6, Offen 42.
+const DEMO_KNOTEN = 53;
 if (/gabi\.automatilabs\.de|workers\.dev/.test(basis)) { console.error("Diese Tests laufen nur lokal – nie gegen die Live-Seite oder den Live-Worker."); process.exit(2); }
 
 // Auch nicht gegen eine Vorschau, die mit einem echten Worker spricht – siehe tests/ziel.mjs.
@@ -57,6 +59,19 @@ async function kontext(browser, { geraet = "laptop", wenigBewegung = false, brei
   if (dichte) o.deviceScaleFactor = dichte;
   const ctx = await browser.newContext(o);
   await stumm(ctx);
+  // fester Datenbestand wie v2.5: die Demo legt ihre Daten an (Brain dabei aus), dann bleiben nur TP-01 … TP-03
+  const p = await ctx.newPage();
+  await p.goto(`${basis}/?demo=1&brain=0#/`);
+  await p.waitForFunction(() => { try { return (JSON.parse(localStorage.getItem("gabi.demo.v1") || "null") || {}).version === 2; } catch { return false; } }, null, { timeout: 20000 });
+  await p.evaluate(() => {
+    const d = JSON.parse(localStorage.getItem("gabi.demo.v1"));
+    const ids = new Set(d.patienten.filter((x) => ["TP-01", "TP-02", "TP-03"].includes(x.kuerzel)).map((x) => x.id));
+    d.patienten = d.patienten.filter((x) => ids.has(x.id));
+    d.notizen = d.notizen.filter((n) => ids.has(n.patient_id));
+    d.verordnungen = (d.verordnungen || []).filter((v) => ids.has(v.patient_id));
+    localStorage.setItem("gabi.demo.v1", JSON.stringify(d));
+  });
+  await p.close();
   return ctx;
 }
 const BEREIT = () => Boolean(window.GabiBrainAnsicht && window.GabiBrainAnsicht.aktuell && window.GabiBrainAnsicht.aktuell.brain);

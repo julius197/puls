@@ -1,6 +1,6 @@
 // v2.6 – neue Abläufe im Browser (Chromium + WebKit, Handy 390 px und Laptop 1440 px, Hell/Dunkel), nur Demo- und Testdaten:
 //   1  Start: fünf Schnellaktionen inkl. „Rezept fotografieren“, Bericht-Kachel „Ein Format, alle Sitzungen“
-//   2  Rezept (Demo-Beispiele): Datenschutz-Hinweis vor dem Foto; „mehrdeutig“ (2 × Michael Maurer mit gleichem Geburtsdatum)
+//   2  Rezept (Demo-Beispiele): Datenschutz-Hinweis vor dem Foto; „mehrdeutig“ (2 × Michael Mustermann mit gleichem Geburtsdatum)
 //      → keine Vorauswahl, Knopf gesperrt, bis ein Mensch wählt → Rezept bei TP-04 gespeichert, Akte zeigt es
 //   3  Rezept „neu“: Pflichtfelder (Rezeptdatum unleserlich, Telefon steht nie auf dem Rezept) sperren das Anlegen, bis sie
 //      eingetragen sind → neuer Patient EM-01 mit Rezept; „ohne Geburtsdatum“: keine Zuordnung, nach Eintragen eindeutig
@@ -12,7 +12,7 @@
 //  10  Schmale Handys (320 und 360 px): Rezept-Start, alle Beispiel-Rezepte, Bericht, Patientenliste und Akte ohne seitlichen
 //      Überstand (gemessen gegen clientWidth) – v2.6: lange Beispiel-Chips drückten die Startkarte 49 bzw. 11 px über den Rand
 // Aufruf: PLAYWRIGHT_MODUL=…/playwright-core/index.mjs node tests/v26-ablaeufe.mjs [basis-url] [screenshot-ordner]
-//   Eingrenzen: GABI_MOTOREN=chromium,webkit  GABI_GERAETE=handy,laptop  GABI_SCHEMAS=light,dark
+//   Eingrenzen: PULS_MOTOREN=chromium,webkit  PULS_GERAETE=handy,laptop  PULS_SCHEMAS=light,dark
 import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -21,13 +21,13 @@ import { zielPruefen } from "./ziel.mjs";
 const pw = await import(process.env.PLAYWRIGHT_MODUL || "playwright");
 const WURZEL = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const [, , basis = "http://localhost:8788", aus = join(WURZEL, "screenshots", "v26")] = process.argv;
-if (/gabi\.automatilabs\.de|workers\.dev/.test(basis)) { console.error("Nur lokal."); process.exit(2); }
+if (/puls\.automatilabs\.de|workers\.dev/.test(basis)) { console.error("Nur lokal."); process.exit(2); }
 await zielPruefen(basis, { live: false });
 await mkdir(aus, { recursive: true });
 const liste = (name, standard) => (process.env[name] || standard).split(",").map((s) => s.trim()).filter(Boolean);
-const MOTOREN = liste("GABI_MOTOREN", "chromium,webkit");
-const GERAETE = liste("GABI_GERAETE", "handy,laptop");
-const SCHEMAS = liste("GABI_SCHEMAS", "light,dark");
+const MOTOREN = liste("PULS_MOTOREN", "chromium,webkit");
+const GERAETE = liste("PULS_GERAETE", "handy,laptop");
+const SCHEMAS = liste("PULS_SCHEMAS", "light,dark");
 const fehler = []; let n = 0;
 const pruefe = (ok, t) => { n++; if (!ok) { fehler.push(t); console.log(`✗ ${t}`); } else console.log(`✓ ${t}`); };
 const warte = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -52,8 +52,8 @@ async function bild(page, name, { ganz = false } = {}) { bildNr++; await warte(3
 async function karteBild(page, sel, name) { bildNr++; await warte(350); const k = page.locator(sel).last(); await k.scrollIntoViewIfNeeded(); await k.screenshot({ path: join(aus, `${String(bildNr).padStart(2, "0")}-${name}.png`) }); }
 async function antwortAbwarten(page, muster, timeout = 25000) {
   await page.waitForFunction((m) => {
-    const t = [...document.querySelectorAll(".von-gabi .nachricht-text")].pop();
-    return !document.querySelector("#senden.stoppt") && !document.querySelector(".von-gabi .tippen") && t && new RegExp(m).test(t.textContent);
+    const t = [...document.querySelectorAll(".von-puls .nachricht-text")].pop();
+    return !document.querySelector("#senden.stoppt") && !document.querySelector(".von-puls .tippen") && t && new RegExp(m).test(t.textContent);
   }, muster, { timeout });
 }
 async function rezeptStarten(page) {
@@ -64,7 +64,7 @@ async function rezeptStarten(page) {
 /** Wartet, bis eine NEUE Rezept-Karte fertig gelesen dasteht (nicht die vorige). */
 async function neueKarteAbwarten(page, vorher) {
   await page.waitForFunction((v) => {
-    const alle = document.querySelectorAll(".karte-rezept, .von-gabi [data-karte] .hinweis-box-kopf");
+    const alle = document.querySelectorAll(".karte-rezept, .von-puls [data-karte] .hinweis-box-kopf");
     const k = [...document.querySelectorAll(".karte-rezept")].pop();
     return document.querySelectorAll(".karte-rezept").length > v && k && k.querySelector(".rezept-dynamisch") && alle.length;
   }, vorher, { timeout: 15000 });
@@ -172,7 +172,7 @@ async function lauf(motor, browser, geraet, schema) {
       const [wahl] = await Promise.all([page.waitForEvent("filechooser"), page.locator('[data-aktion="rezept-foto"]').last().click()]);
       await wahl.setFiles({ name: "testrezept.png", mimeType: "image/png", buffer: png });
       await neueKarteAbwarten(page, vorher);
-      const t = await page.locator(".von-gabi .nachricht-text").last().textContent();
+      const t = await page.locator(".von-puls .nachricht-text").last().textContent();
       pruefe(/Statt deines Fotos habe ich ein Beispiel-Rezept gelesen/.test(t), `${tag} 4: Foto gewählt → Demo sagt ehrlich „Beispiel statt deines Fotos“`);
     });
 
@@ -195,7 +195,7 @@ async function lauf(motor, browser, geraet, schema) {
       await antwortAbwarten(page, "Therapiebericht für TP-04");
       const k = page.locator(".karte-bericht").last();
       const text = await k.textContent();
-      pruefe(/Therapiebericht · TP-04/.test(text) && /Michael Maurer, geb\. 03\.04\.1961/.test(text), `${tag} 5: Bericht-Kopf mit Patient`);
+      pruefe(/Therapiebericht · TP-04/.test(text) && /Michael Mustermann, geb\. 03\.04\.1961/.test(text), `${tag} 5: Bericht-Kopf mit Patient`);
       pruefe(/Diagnose laut Rezept/.test(text) && /Bandscheibenvorfall L4\/L5/.test(text) && /Rezeptdatum/.test(text), `${tag} 5: Diagnose und Rezeptdatum aus dem Rezept im Kopf`);
       pruefe(/24 Sitzungen/.test(text) && /verdichtet gelesen/.test(text), `${tag} 5: 24 Sitzungen, verdichtet gelesen`);
       const abschnitte = await k.locator(".abschnitt h3").allTextContents();
@@ -248,7 +248,7 @@ async function lauf(motor, browser, geraet, schema) {
       await page.fill("#eingabe-text", "Wie hat sich TP-04 seit Beginn entwickelt?");
       await page.click("#senden");
       await antwortAbwarten(page, "Sitzungen");
-      const t = await page.locator(".von-gabi .nachricht-text").last().textContent();
+      const t = await page.locator(".von-puls .nachricht-text").last().textContent();
       pruefe(/alle 24 Sitzungen/.test(t) && /Erstbefund \(Sitzung 1 am \d\d\.\d\d\.\)/.test(t) && /Zuletzt \(Sitzung 24 am/.test(t), `${tag} 7: Antwort aus der Historie mit Sitzung + Datum`);
       if (zeigen) await bild(page, `${motor}-${geraet}-${schema}-verlauf-antwort`);
     });
@@ -258,37 +258,35 @@ async function lauf(motor, browser, geraet, schema) {
 }
 
 /**
- * 9 Name an einer Stelle: marke.js wird mit einem anderen Namen ausgeliefert (genau die eine Zeile geändert) – dann darf
- * nirgends mehr „Gabi“ sichtbar sein (außer „Gabi Diem“, der echten Praxismanagerin im Praxiswissen).
+ * 9 Neuer Name (v2.7): Puls überall – Titel, Gruß, Zeichen „P“, Eingabe, Antwort der Demo, Einstellungen –, der alte
+ * Name nirgends sichtbar (außer „Gabi Diem“, der echten Praxismanagerin im Praxiswissen). Tiefer: tests/namenswaechter.mjs.
  */
 async function umbenennen(motor, browser) {
-  const tag = `${motor}/umbenannt`;
+  const tag = `${motor}/name`;
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   await ctx.addInitScript(() => { try { Object.defineProperty(window, "speechSynthesis", { value: { speak() {}, cancel() {}, getVoices: () => [], addEventListener() {}, removeEventListener() {} }, configurable: true }); } catch { /* egal */ } });
-  await ctx.route("**/marke.js*", async (route) => {
-    const r = await route.fetch();
-    const text = (await r.text()).replace('const NAME = "Gabi";', 'const NAME = "Nora";');
-    await route.fulfill({ response: r, body: text });
-  });
   const page = await ctx.newPage();
   const fehlerSeite = [];
   page.on("pageerror", (e) => fehlerSeite.push(e.message));
   try {
     await page.goto(`${basis}/?demo=1#/`);
     await page.waitForSelector("#ansicht-chat:not([hidden]) .vorschlag", { timeout: 20000 });
-    const sichtbar = () => page.evaluate(() => {
+    const alterName = () => page.evaluate(() => {
       const texte = [document.title, document.body.innerText];
-      for (const el of document.querySelectorAll("[placeholder],[aria-label],[title]")) texte.push(el.getAttribute("placeholder") || "", el.getAttribute("aria-label") || "", el.getAttribute("title") || "");
-      return texte.join("\n").replace(/Gabi Diem/g, "").match(/\bGabis?\b/g) || [];
+      for (const el of document.querySelectorAll("[placeholder],[aria-label],[title],[alt],meta[name=description]")) for (const a of ["placeholder", "aria-label", "title", "alt", "content"]) texte.push(el.getAttribute(a) || "");
+      return texte.join("\n").replace(/Gabi Diem/g, "").match(/gabi/gi) || [];
     });
-    pruefe((await sichtbar()).length === 0 && /ich bin Nora/.test(await page.textContent("#gruss")), `${tag} 9: Start ohne „Gabi“, Gruß mit dem neuen Namen`);
-    pruefe(/^Nora – /.test(await page.title()), `${tag} 9: Seitentitel „${await page.title()}“`);
+    pruefe((await alterName()).length === 0 && /ich bin Puls/.test(await page.textContent("#gruss")), `${tag} 9: Start mit „Puls“, alter Name nirgends`);
+    pruefe(/^Puls – /.test(await page.title()), `${tag} 9: Seitentitel „${await page.title()}“`);
+    pruefe(await page.getAttribute("#eingabe-text", "placeholder") === "Frag Puls oder diktiere …", `${tag} 9: Eingabe „Frag Puls …“`);
     await page.fill("#eingabe-text", "Wer bist du?");
     await page.click("#senden");
-    await antwortAbwarten(page, "Ich bin Nora");
-    pruefe((await sichtbar()).length === 0, `${tag} 9: Antwort der Demo nennt den neuen Namen, nirgends „Gabi“ (${(await sichtbar()).length})`);
+    await antwortAbwarten(page, "Ich bin Puls");
+    const zeichen = await page.$$eval(".nachricht .avatar", (l) => l.map((a) => a.textContent.trim()));
+    pruefe(zeichen.length > 0 && zeichen.every((z) => z === "P"), `${tag} 9: rundes Zeichen der Antworten „P“ (${[...new Set(zeichen)].join(",")})`);
+    pruefe((await alterName()).length === 0, `${tag} 9: Antwort der Demo nennt „Puls“, alter Name nirgends (${(await alterName()).length})`);
     pruefe(!fehlerSeite.length, `${tag} 9: keine Skriptfehler${fehlerSeite.length ? ` (${fehlerSeite.join(" | ")})` : ""}`);
-    await bild(page, `${motor}-umbenannt-nora`);
+    await bild(page, `${motor}-name-puls`);
   } finally { await ctx.close(); }
 }
 
@@ -331,7 +329,7 @@ async function schmal(motor, browser) {
 
 for (const motor of MOTOREN) {
   const browser = motor === "chromium"
-    ? await pw.chromium.launch({ channel: process.env.GABI_CHROMIUM_KANAL || "chrome", args: ["--mute-audio"] })
+    ? await pw.chromium.launch({ channel: process.env.PULS_CHROMIUM_KANAL || "chrome", args: ["--mute-audio"] })
     : await pw.webkit.launch();
   try {
     for (const geraet of GERAETE) for (const schema of SCHEMAS) await lauf(motor, browser, geraet, schema);

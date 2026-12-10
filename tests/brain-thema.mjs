@@ -9,9 +9,9 @@ import { zielPruefen } from "./ziel.mjs";
 
 const pw = await import(process.env.PLAYWRIGHT_MODUL || "playwright");
 const [, , basis = "http://localhost:8790"] = process.argv;
-if (/gabi\.automatilabs\.de|workers\.dev/.test(basis)) { console.error("Nur lokal."); process.exit(2); }
+if (/puls\.automatilabs\.de|workers\.dev/.test(basis)) { console.error("Nur lokal."); process.exit(2); }
 await zielPruefen(basis, { live: false });
-const MOTOREN = (process.env.GABI_MOTOREN || "chromium,webkit").split(",").map((s) => s.trim()).filter(Boolean);
+const MOTOREN = (process.env.PULS_MOTOREN || "chromium,webkit").split(",").map((s) => s.trim()).filter(Boolean);
 const fehler = []; let n = 0;
 const pruefe = (ok, t) => { n++; if (!ok) { fehler.push(t); console.log(`✗ ${t}`); } else console.log(`✓ ${t}`); };
 const warte = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -23,7 +23,7 @@ async function labelMessen(page) {
   const canvas = page.locator("canvas.brain-graph-flaeche");
   const box = await canvas.boundingBox();
   const daten = await page.evaluate(() => {
-    const m = window.GabiBrainAnsicht.aktuell.messen();
+    const m = window.PulsBrainAnsicht.aktuell.messen();
     const cs = getComputedStyle(document.documentElement);
     const textHex = cs.getPropertyValue("--brain-g-text").trim();
     return { labels: m.labelInfo.filter((l) => l.ziel === 1 && l.a >= 0.95 && l.x >= 2 && l.y >= 2 && l.x + l.w <= m.breite - 2 && l.y + l.h <= m.hoehe - 2), textHex, dpr: devicePixelRatio, platte: cs.getPropertyValue("--brain-g-platte").trim(), buehne: cs.getPropertyValue("--brain-g-hintergrund").trim() };
@@ -54,7 +54,7 @@ async function labelMessen(page) {
   }, { b64: png.toString("base64"), labels: daten.labels, textHex: daten.textHex, dpr: daten.dpr });
   return { ...erg, n: daten.labels.length, text: daten.textHex, buehne: daten.buehne };
 }
-const lage = (page) => page.evaluate(() => { const m = window.GabiBrainAnsicht.aktuell.messen(); return m.labelInfo.filter((l) => l.ziel === 1).map((l) => `${l.id}@${Math.round(l.x)},${Math.round(l.y)}`).sort().join("|"); });
+const lage = (page) => page.evaluate(() => { const m = window.PulsBrainAnsicht.aktuell.messen(); return m.labelInfo.filter((l) => l.ziel === 1).map((l) => `${l.id}@${Math.round(l.x)},${Math.round(l.y)}`).sort().join("|"); });
 async function themaWaehlen(page, breite, wert) {
   if (breite >= 1024) await page.click("#seite-einstellungen");
   else { await page.click("#kopf-menue"); await page.waitForSelector("#schublade[open]"); await warte(350); await page.click("#schublade-einstellungen"); }
@@ -76,7 +76,7 @@ for (const motor of MOTOREN) {
     const konsole = [];
     page.on("pageerror", (e) => konsole.push(e.message));
     await page.goto(`${basis}/?demo=1#/brain`);
-    await page.waitForFunction(() => { const m = window.GabiBrainAnsicht && window.GabiBrainAnsicht.aktuell && window.GabiBrainAnsicht.aktuell.messen(); return m && m.ruht && m.labelInfo && m.labelInfo.filter((l) => l.ziel === 1 && l.a >= 0.95).length >= 2; }, null, { timeout: 30000 });
+    await page.waitForFunction(() => { const m = window.PulsBrainAnsicht && window.PulsBrainAnsicht.aktuell && window.PulsBrainAnsicht.aktuell.messen(); return m && m.ruht && m.labelInfo && m.labelInfo.filter((l) => l.ziel === 1 && l.a >= 0.95).length >= 2; }, null, { timeout: 30000 });
     await warte(400);
     await page.evaluate(() => { window.__ohneNeuladen = true; });
     const wo = `${motor} ${breite} px`;

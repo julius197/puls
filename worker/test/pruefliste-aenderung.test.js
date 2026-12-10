@@ -395,7 +395,7 @@ describe("Demo-Modus: vorbereitete Antworten ohne KI", () => {
 
 // ---------------------------------------------------------------------------------------------------------------
 describe("Gesprächsverlauf und zwei Tabs: Änderungskarte", () => {
-  it("Gabi kennt die Karte im weiteren Gespräch (App-Hinweis mit Zustand)", () => {
+  it("Puls kennt die Karte im weiteren Gespräch (App-Hinweis mit Zustand)", () => {
     const karte = { typ: "aenderung", kuerzel: "TP-01", aenderungen: [{ abschnitt: "befund", vorher: "Flexion 110°", nachher: "Flexion 115°" }] };
     expect(K.karteAlsText(karte)).toBe("[App-Hinweis: Änderungsvorschlag für TP-01 angezeigt (noch nicht übernommen) – befund: „Flexion 110°“ → „Flexion 115°“]");
     expect(K.karteAlsText({ ...karte, uebernommen: "id" })).toContain("(übernommen)");

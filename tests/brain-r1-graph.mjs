@@ -8,9 +8,9 @@
 //  4  Neuzeichnen (Suche, Filter, Änderung) bewegt die Kamera nicht; Fokus-Modus behält den eigenen Zoom; Auswahlring
 //  5  „Alles zeigen“: kein Knoten unter Minimap, Legende, Knöpfen; Legende auf kleiner Fläche geschlossen
 //  7  Schloss an geschützten Knoten in der Standardansicht (hängt nicht am Zoom)
-// Voraussetzung: lokaler Brain-Server (cd worker && PORT=… GABI_BRAIN=1 node dev/lokal.mjs). Nie gegen die Live-Seite.
+// Voraussetzung: lokaler Brain-Server (cd worker && PORT=… PULS_BRAIN=1 node dev/lokal.mjs). Nie gegen die Live-Seite.
 // Aufruf: PLAYWRIGHT_MODUL=/pfad/zu/playwright/index.mjs node tests/brain-r1-graph.mjs [basis-url]
-// Auswahl: GABI_MOTOREN=chromium,webkit · GABI_FUNDE=1,2,3,4,5,7
+// Auswahl: PULS_MOTOREN=chromium,webkit · PULS_FUNDE=1,2,3,4,5,7
 import { zielPruefen } from "./ziel.mjs";
 
 const pw = await import(process.env.PLAYWRIGHT_MODUL || "playwright");
@@ -18,14 +18,14 @@ const [, , basis = "http://localhost:8790"] = process.argv;
 // v2.6: Die Demo bringt seit v2.6 TP-04 … TP-06 mit 26 Sitzungen mit (82 statt 53 Knoten). Die Schwellen dieses Tests
 // (Einpass-Zoom, Schlösser, Wisch-Raster, Deep-Link) sind auf den Demo-Graphen von v2.5 abgestimmt – darum arbeitet er mit
 // dessen festem Datenbestand (TP-01 … TP-03, 6 Notizen; siehe kontext()). Gegenprobe 09.12.2026: mit allen Demo-Daten
-// 36 von 274 rot, nur wegen der Graphgröße (Zoom 0,79 statt ≥ 0,95) – Entscheidung offen, GABI-V2-LOG.md v2.6, Offen 42.
+// 36 von 274 rot, nur wegen der Graphgröße (Zoom 0,79 statt ≥ 0,95) – Entscheidung offen, PULS-LOG.md v2.6, Offen 42.
 const DEMO_KNOTEN = 53;
-if (/gabi\.automatilabs\.de|workers\.dev/.test(basis)) { console.error("Diese Tests laufen nur lokal – nie gegen die Live-Seite oder den Live-Worker."); process.exit(2); }
+if (/puls\.automatilabs\.de|workers\.dev/.test(basis)) { console.error("Diese Tests laufen nur lokal – nie gegen die Live-Seite oder den Live-Worker."); process.exit(2); }
 
 // Auch nicht gegen eine Vorschau, die mit einem echten Worker spricht – siehe tests/ziel.mjs.
 await zielPruefen(basis, { live: false });
-const MOTOREN = (process.env.GABI_MOTOREN || "chromium,webkit").split(",").map((m) => m.trim()).filter(Boolean);
-const FUNDE = new Set((process.env.GABI_FUNDE || "1,2,3,4,5,7").split(",").map((t) => t.trim()));
+const MOTOREN = (process.env.PULS_MOTOREN || "chromium,webkit").split(",").map((m) => m.trim()).filter(Boolean);
+const FUNDE = new Set((process.env.PULS_FUNDE || "1,2,3,4,5,7").split(",").map((t) => t.trim()));
 
 const fehler = [];
 let gezaehlt = 0;
@@ -62,19 +62,19 @@ async function kontext(browser, { geraet = "laptop", wenigBewegung = false, brei
   // fester Datenbestand wie v2.5: die Demo legt ihre Daten an (Brain dabei aus), dann bleiben nur TP-01 … TP-03
   const p = await ctx.newPage();
   await p.goto(`${basis}/?demo=1&brain=0#/`);
-  await p.waitForFunction(() => { try { return (JSON.parse(localStorage.getItem("gabi.demo.v1") || "null") || {}).version === 2; } catch { return false; } }, null, { timeout: 20000 });
+  await p.waitForFunction(() => { try { return (JSON.parse(localStorage.getItem("puls.demo.v1") || "null") || {}).version === 2; } catch { return false; } }, null, { timeout: 20000 });
   await p.evaluate(() => {
-    const d = JSON.parse(localStorage.getItem("gabi.demo.v1"));
+    const d = JSON.parse(localStorage.getItem("puls.demo.v1"));
     const ids = new Set(d.patienten.filter((x) => ["TP-01", "TP-02", "TP-03"].includes(x.kuerzel)).map((x) => x.id));
     d.patienten = d.patienten.filter((x) => ids.has(x.id));
     d.notizen = d.notizen.filter((n) => ids.has(n.patient_id));
     d.verordnungen = (d.verordnungen || []).filter((v) => ids.has(v.patient_id));
-    localStorage.setItem("gabi.demo.v1", JSON.stringify(d));
+    localStorage.setItem("puls.demo.v1", JSON.stringify(d));
   });
   await p.close();
   return ctx;
 }
-const BEREIT = () => Boolean(window.GabiBrainAnsicht && window.GabiBrainAnsicht.aktuell && window.GabiBrainAnsicht.aktuell.brain);
+const BEREIT = () => Boolean(window.PulsBrainAnsicht && window.PulsBrainAnsicht.aktuell && window.PulsBrainAnsicht.aktuell.brain);
 async function demoSeite(ctx, hash = "#/brain") {
   const page = await ctx.newPage();
   const konsole = konsoleBeobachten(page);
@@ -82,19 +82,19 @@ async function demoSeite(ctx, hash = "#/brain") {
   await page.waitForFunction(BEREIT, null, { timeout: 20000 });
   return { page, konsole };
 }
-const messen = (page) => page.evaluate(() => window.GabiBrainAnsicht.aktuell.messen());
-const ort = (page, id) => page.evaluate((i) => window.GabiBrainAnsicht.aktuell.ort(i), id);
-const idVon = (page, titel) => page.evaluate((t) => { const k = window.GabiBrainAnsicht.aktuell.brain.findeTitel(t); return k ? k.id : null; }, titel);
-const graphRuht = (page) => page.waitForFunction(() => { const m = window.GabiBrainAnsicht.aktuell.messen(); return Boolean(m && m.ruht); }, null, { timeout: 30000 });
+const messen = (page) => page.evaluate(() => window.PulsBrainAnsicht.aktuell.messen());
+const ort = (page, id) => page.evaluate((i) => window.PulsBrainAnsicht.aktuell.ort(i), id);
+const idVon = (page, titel) => page.evaluate((t) => { const k = window.PulsBrainAnsicht.aktuell.brain.findeTitel(t); return k ? k.id : null; }, titel);
+const graphRuht = (page) => page.waitForFunction(() => { const m = window.PulsBrainAnsicht.aktuell.messen(); return Boolean(m && m.ruht); }, null, { timeout: 30000 });
 /** Graph vollständig da (DEMO_KNOTEN im Demo), Layout in Ruhe, Einpass-Flug vorbei. */
 async function graphFertig(page) {
   await page.waitForSelector("canvas.brain-graph-flaeche");
-  await page.waitForFunction((n) => { const a = window.GabiBrainAnsicht.aktuell; const m = a.messen(); return a.brain.knoten().length === n && m && m.knoten === n; }, DEMO_KNOTEN, { timeout: 20000 });
+  await page.waitForFunction((n) => { const a = window.PulsBrainAnsicht.aktuell; const m = a.messen(); return a.brain.knoten().length === n && m && m.knoten === n; }, DEMO_KNOTEN, { timeout: 20000 });
   await graphRuht(page);
   await warte(700);
 }
 const alleOrte = (page) => page.evaluate(() => {
-  const a = window.GabiBrainAnsicht.aktuell;
+  const a = window.PulsBrainAnsicht.aktuell;
   return a.brain.knoten().map((k) => ({ id: k.id, titel: k.titel, art: k.art, status: k.status, geschuetzt: Boolean(k.geschuetzt), ...(a.ort(k.id) || { x: null, y: null, r: null }) }));
 });
 const rechteck = (page, sel) => page.evaluate((s) => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, b: r.width, h: r.height, rechts: r.right, unten: r.bottom, versteckt: e.hidden }; }, sel);
@@ -131,7 +131,7 @@ const imBereich = (o, f, rand = 0) => Boolean(o) && o.x >= f.links + rand && o.x
  */
 async function spurStart(page, id) {
   await page.evaluate((i) => {
-    const a = window.GabiBrainAnsicht.aktuell;
+    const a = window.PulsBrainAnsicht.aktuell;
     const s = { daten: [], an: true };
     const hilfe = document.createElement("div");
     hilfe.style.position = "fixed";
@@ -187,7 +187,7 @@ const einpassen = async (page) => { await page.evaluate(() => document.querySele
 /** Liegt an der Stelle wirklich die Graphfläche (kein Bedienelement darüber)? */
 const aufFlaeche = (page, p) => page.evaluate(({ x, y }) => document.elementFromPoint(x, y) === document.querySelector("canvas.brain-graph-flaeche"), p);
 const zustand = (page) => page.evaluate(() => {
-  const a = window.GabiBrainAnsicht.aktuell;
+  const a = window.PulsBrainAnsicht.aktuell;
   return {
     hash: location.hash, status: Object.fromEntries(a.brain.knoten().map((k) => [k.id, k.status])), dialog: Boolean(document.querySelector("dialog[open]")),
     fokus: !document.querySelector("#brain-fokus").hidden, filter: Boolean(document.querySelector("#brain-filter [aria-pressed='true']")), zuKlaeren: a.brain.gesundheit().zuKlaeren,
@@ -197,7 +197,7 @@ const zustand = (page) => page.evaluate(() => {
 /** Auswahlring um einen Knoten: acht Punkte auf dem Ring prüfen (Akzentfarbe des Graphen, deckend). v2.4: Farbe aus dem
  *  Token --brain-g-akzent statt fest „grün“ – der Akzent ist seit dem PhysioWorks-Look blau. */
 const ringPunkte = (page, id) => page.evaluate((i) => {
-  const a = window.GabiBrainAnsicht.aktuell;
+  const a = window.PulsBrainAnsicht.aktuell;
   const c = document.querySelector("canvas.brain-graph-flaeche");
   const f = c.getBoundingClientRect();
   const p = a.ort(i);
@@ -275,7 +275,7 @@ async function fund1Handy(browser, motor, { breite = 390, hoehe = 844, wenigBewe
     const o0 = await ort(page, ziel.id);
     // so verschieben, dass der Knoten im unteren Drittel der Fläche steht
     const leer = await page.evaluate(({ f }) => {
-      const a = window.GabiBrainAnsicht.aktuell;
+      const a = window.PulsBrainAnsicht.aktuell;
       const orte = a.brain.knoten().map((k) => a.ort(k.id)).filter(Boolean);
       for (let y = f.y + 70; y < Math.min(innerHeight, f.unten) - 110; y += 12) for (let x = f.x + 80; x < f.rechts - 60; x += 12) {
         if (document.elementFromPoint(x, y) !== document.querySelector("canvas.brain-graph-flaeche")) continue;
@@ -307,7 +307,7 @@ async function fund1Handy(browser, motor, { breite = 390, hoehe = 844, wenigBewe
       const frei3 = await freierBereich(page);
       const vorWisch = await ort(page, ziel.id);
       const stelle = await page.evaluate(({ f }) => {
-        const a = window.GabiBrainAnsicht.aktuell;
+        const a = window.PulsBrainAnsicht.aktuell;
         const orte = a.brain.knoten().map((k) => a.ort(k.id)).filter(Boolean);
         for (let y = f.oben + 30; y < f.unten - 50; y += 10) for (let x = f.links + 80; x < f.rechts - 70; x += 10) {
           if (document.elementFromPoint(x, y) !== document.querySelector("canvas.brain-graph-flaeche")) continue;
@@ -381,7 +381,7 @@ async function fund1Wege(browser, motor) {
     await page.goto(`${basis}/?demo=1#/brain/s-standorte`);
     await page.waitForFunction(BEREIT, null, { timeout: 20000 });
     await detailOffen(page);
-    await page.waitForFunction((n) => { const m = window.GabiBrainAnsicht.aktuell.messen(); return m && m.knoten === n && m.ruht; }, DEMO_KNOTEN, { timeout: 30000 });
+    await page.waitForFunction((n) => { const m = window.PulsBrainAnsicht.aktuell.messen(); return m && m.knoten === n && m.ruht; }, DEMO_KNOTEN, { timeout: 30000 });
     await warte(1000);
     const m = await messen(page);
     const frei = await freierBereich(page);
@@ -401,7 +401,7 @@ async function fund1Wege(browser, motor) {
   {
     const ctx = await kontext(browser, { geraet: "handy" });
     const { page } = await demoSeite(ctx);
-    await page.waitForFunction((n) => { const m = window.GabiBrainAnsicht.aktuell.messen(); return m && m.knoten === n; }, DEMO_KNOTEN, { timeout: 20000 });
+    await page.waitForFunction((n) => { const m = window.PulsBrainAnsicht.aktuell.messen(); return m && m.knoten === n; }, DEMO_KNOTEN, { timeout: 20000 });
     await warte(350);
     const id = await idVon(page, "Leistungen");
     const o = await ort(page, id);
@@ -429,11 +429,11 @@ async function fund1Wege(browser, motor) {
     await page.waitForSelector("#ansicht-chat:not([hidden])");
     await page.fill("#eingabe-text", "Wie erreiche ich euch telefonisch?");
     await page.click("#senden");
-    await page.waitForFunction(() => { const n = [...document.querySelectorAll("#nachrichten .von-gabi")].pop(); return !document.querySelector("#senden.stoppt") && n && n.querySelector(".brain-quelle"); }, null, { timeout: 20000 });
+    await page.waitForFunction(() => { const n = [...document.querySelectorAll("#nachrichten .von-puls")].pop(); return !document.querySelector("#senden.stoppt") && n && n.querySelector(".brain-quelle"); }, null, { timeout: 20000 });
     await warte(300);
     await spurStart(page, "");
     await warte(100);
-    const chip = await page.evaluate(() => { const n = [...document.querySelectorAll("#nachrichten .von-gabi")].pop(); const c = [...n.querySelectorAll(".brain-quelle")].find((x) => /Telefonzeiten/.test(x.textContent)) || n.querySelector(".brain-quelle"); c.scrollIntoView({ block: "center" }); const r = c.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+    const chip = await page.evaluate(() => { const n = [...document.querySelectorAll("#nachrichten .von-puls")].pop(); const c = [...n.querySelectorAll(".brain-quelle")].find((x) => /Telefonzeiten/.test(x.textContent)) || n.querySelector(".brain-quelle"); c.scrollIntoView({ block: "center" }); const r = c.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
     await warte(150);
     await page.touchscreen.tap(chip.x, chip.y);
     await detailOffen(page);
@@ -492,7 +492,7 @@ async function fund1Laptop(browser, motor) {
   await page2.goto(`${basis}/?demo=1#/brain/s-standorte`);
   await page2.waitForFunction(BEREIT, null, { timeout: 20000 });
   await detailOffen(page2);
-  await page2.waitForFunction((n) => { const m = window.GabiBrainAnsicht.aktuell.messen(); return m && m.knoten === n && m.ruht; }, DEMO_KNOTEN, { timeout: 30000 });
+  await page2.waitForFunction((n) => { const m = window.PulsBrainAnsicht.aktuell.messen(); return m && m.knoten === n && m.ruht; }, DEMO_KNOTEN, { timeout: 30000 });
   await warte(1000);
   const frei2 = await freierBereich(page2);
   const orte = (await alleOrte(page2)).filter((k) => k.x != null);
@@ -523,7 +523,7 @@ async function fund2(browser, motor, geraet) {
   const aufraeumen = async (alt) => {
     for (let i = 0; i < 2; i++) if (await page.evaluate(() => Boolean(document.querySelector("dialog[open]")))) { await page.keyboard.press("Escape"); await warte(150); }
     await page.evaluate(async (status) => {
-      const a = window.GabiBrainAnsicht.aktuell;
+      const a = window.PulsBrainAnsicht.aktuell;
       for (const k of a.brain.knoten()) if (status[k.id] && status[k.id] !== k.status && !k.geschuetzt) await a.brain.statusSetzen(k.id, status[k.id]);
       const klick = (sel) => { const e = document.querySelector(sel); if (e) e.click(); };
       if (!document.querySelector("#brain-fokus").hidden) klick('[data-brain="fokus-aus"]');
@@ -739,7 +739,7 @@ async function fund4(browser, motor) {
   const { page, konsole } = await demoSeite(ctx);
   await graphFertig(page);
   const leereStelle = () => page.evaluate(() => {
-    const a = window.GabiBrainAnsicht.aktuell;
+    const a = window.PulsBrainAnsicht.aktuell;
     const c = document.querySelector("canvas.brain-graph-flaeche");
     const f = c.getBoundingClientRect();
     const orte = a.brain.knoten().map((k) => a.ort(k.id)).filter(Boolean);
@@ -804,11 +804,11 @@ async function fund4(browser, motor) {
   await page.fill("#brain-suche", "");
   await warte(500);
   v = await lage(standorte);
-  await page.evaluate(async () => { const b = window.GabiBrainAnsicht.aktuell.brain; const k = b.findeTitel("Sensopro"); await b.statusSetzen(k.id, k.status === "entwurf" ? "bestaetigt" : "entwurf"); });
+  await page.evaluate(async () => { const b = window.PulsBrainAnsicht.aktuell.brain; const k = b.findeTitel("Sensopro"); await b.statusSetzen(k.id, k.status === "entwurf" ? "bestaetigt" : "entwurf"); });
   await warte(700);
   n = await lage(standorte);
   pruefe(abstand(v, n) < 2, `${name}: Änderung an einem anderen Eintrag (neu gezeichnet) – die Kamera bleibt (${rund(abstand(v, n), 1)} px)`);
-  await page.evaluate(async () => { const b = window.GabiBrainAnsicht.aktuell.brain; await b.rueckgaengig(); });
+  await page.evaluate(async () => { const b = window.PulsBrainAnsicht.aktuell.brain; await b.rueckgaengig(); });
   await warte(400);
 
   // --- b) ein anderer Eintrag wird gewählt (Verweis im Detail): Der holt seinen Knoten weiter in den Blick ---
@@ -879,7 +879,7 @@ async function fund4(browser, motor) {
 // ---------------------------------------------------------------------------
 /** Knoten, deren Scheibe ein Bedienelement über der Fläche berührt; dazu Knoten außerhalb der Fläche. */
 const ueberdeckt = (page) => page.evaluate(() => {
-  const a = window.GabiBrainAnsicht.aktuell;
+  const a = window.PulsBrainAnsicht.aktuell;
   const f = document.querySelector("#brain-graph-rahmen").getBoundingClientRect();
   const dinge = [[".brain-graph-karte", "Minimap"], ["#brain-legende", "Legende"], [".brain-graph-knoepfe", "Knöpfe"], ["#brain-fokus", "Fokus-Leiste"]]
     .map(([sel, name]) => ({ e: document.querySelector(sel), name })).filter((d) => d.e && !d.e.hidden).map((d) => ({ name: d.name, r: d.e.getBoundingClientRect() }));
@@ -899,7 +899,7 @@ const ueberdeckt = (page) => page.evaluate(() => {
 });
 /** Schlösser: Zahl laut Graph und Pixelprobe am Schloss-Körper jedes geschützten Knotens (grau auf heller Platte). */
 const schloesser = (page) => page.evaluate(() => {
-  const a = window.GabiBrainAnsicht.aktuell;
+  const a = window.PulsBrainAnsicht.aktuell;
   const c = document.querySelector("canvas.brain-graph-flaeche");
   const f = c.getBoundingClientRect();
   const s = c.width / f.width;

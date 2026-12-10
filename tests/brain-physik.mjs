@@ -8,9 +8,9 @@ import { zielPruefen } from "./ziel.mjs";
 
 const pw = await import(process.env.PLAYWRIGHT_MODUL || "playwright");
 const [, , basis = "http://localhost:8790"] = process.argv;
-if (/gabi\.automatilabs\.de|workers\.dev/.test(basis)) { console.error("Nur lokal."); process.exit(2); }
+if (/puls\.automatilabs\.de|workers\.dev/.test(basis)) { console.error("Nur lokal."); process.exit(2); }
 await zielPruefen(basis, { live: false });
-const MOTOREN = (process.env.GABI_MOTOREN || "chromium,webkit").split(",").map((m) => m.trim()).filter(Boolean);
+const MOTOREN = (process.env.PULS_MOTOREN || "chromium,webkit").split(",").map((m) => m.trim()).filter(Boolean);
 const RUHE_MS = 4000; // so lange darf das Nachschwingen nach dem Loslassen höchstens dauern
 const NABE = "s-leistungen";
 const ZUG = { x: 150, y: -80 };
@@ -23,13 +23,13 @@ const rund = (x) => Math.round(x * 10) / 10;
 
 /** Alle Knoten im Bild: { id → { x, y, r } } in Seitenkoordinaten, dazu das Rechteck der Fläche. */
 const lagen = (page) => page.evaluate(() => {
-  const a = window.GabiBrainAnsicht.aktuell;
+  const a = window.PulsBrainAnsicht.aktuell;
   const f = document.querySelector("canvas.brain-graph-flaeche").getBoundingClientRect();
   const aus = {};
   for (const k of a.brain.knoten()) { const o = a.ort(k.id); if (o) aus[k.id] = { x: o.x, y: o.y, r: o.r }; }
   return { lagen: aus, flaeche: { l: f.left, o: f.top, r: f.right, u: f.bottom } };
 });
-const messen = (page) => page.evaluate(() => window.GabiBrainAnsicht.aktuell.messen());
+const messen = (page) => page.evaluate(() => window.PulsBrainAnsicht.aktuell.messen());
 const innen = (p, f, rand = 2) => p.x - p.r >= f.l - rand && p.x + p.r <= f.r + rand && p.y - p.r >= f.o - rand && p.y + p.r <= f.u + rand;
 /** Paare im Bild, deren Scheiben sich deutlich überdecken (mehr als 20 % der Radien). */
 // ohne: diese Kennung zählt nicht (bei „Bewegung reduzieren“ darf nichts ausweichen – wo man den Knoten ablegt, liegt er)
@@ -51,14 +51,14 @@ async function lauf(browser, motor, schema, reduziert) {
   const konsole = [];
   page.on("pageerror", (e) => konsole.push(e.message));
   await page.goto(`${basis}/?demo=1#/brain`);
-  await page.waitForFunction(() => { const m = window.GabiBrainAnsicht && window.GabiBrainAnsicht.aktuell && window.GabiBrainAnsicht.aktuell.messen(); return m && m.ruht; }, null, { timeout: 30000 });
+  await page.waitForFunction(() => { const m = window.PulsBrainAnsicht && window.PulsBrainAnsicht.aktuell && window.PulsBrainAnsicht.aktuell.messen(); return m && m.ruht; }, null, { timeout: 30000 });
   // erst ziehen, wenn alles still ist: Nach dem ersten Ordnen pulsieren die „Zu klären“-Knoten 6 s lang
   await warte(6500);
   const r1 = (await messen(page)).bilder;
   await warte(500);
   pruefe((await messen(page)).bilder === r1, `${name}: vor dem Ziehen ist der Graph still (0 Bilder)`);
   const nachbarn = await page.evaluate((id) => {
-    const b = window.GabiBrainAnsicht.aktuell.brain;
+    const b = window.PulsBrainAnsicht.aktuell.brain;
     const m = new Set();
     for (const k of b.kanten()) { if (k.von === id) m.add(k.nach); if (k.nach === id) m.add(k.von); }
     return [...m].filter((x) => { const k = b.hol(x); return k && !k.geschuetzt; });

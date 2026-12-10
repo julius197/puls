@@ -1,4 +1,4 @@
-// Gabi als Assistent: Werkzeug-Auswahl und -Ausführung, Lesen der KI-Antworten (Strom, Ersatzmodell, Ablehnung),
+// Puls als Assistent: Werkzeug-Auswahl und -Ausführung, Lesen der KI-Antworten (Strom, Ersatzmodell, Ablehnung),
 // Prüfung der Anfragen, NDJSON-Strom der Route /api/chat, Bericht, Praxiswissen.
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -257,7 +257,7 @@ describe("Werkzeuge", () => {
 // ---------- Anfrage prüfen ----------
 describe("Gesprächsanfrage prüfen", () => {
   it("fasst gleiche Rollen zusammen, lässt die Begrüßung weg, verlangt die Nutzerin am Ende", () => {
-    const a = chatAnfrage({ nachrichten: [{ rolle: "gabi", text: "Hallo!" }, { rolle: "nutzer", text: "a" }, { rolle: "nutzer", text: "b" }, { rolle: "gabi", text: "  " }, { rolle: "gabi", text: "c" }, { rolle: "nutzer", text: "d\r\ne" }] });
+    const a = chatAnfrage({ nachrichten: [{ rolle: "puls", text: "Hallo!" }, { rolle: "nutzer", text: "a" }, { rolle: "nutzer", text: "b" }, { rolle: "puls", text: "  " }, { rolle: "puls", text: "c" }, { rolle: "nutzer", text: "d\r\ne" }] });
     expect(a.verlauf).toEqual([{ role: "user", content: "a\n\nb" }, { role: "assistant", content: "c" }, { role: "user", content: "d\ne" }]);
     expect(a.letzte).toBe("d\ne");
     expect(a.aktion).toBeNull();
@@ -274,13 +274,13 @@ describe("Gesprächsanfrage prüfen", () => {
     expect(status({ nachrichten: [{ rolle: "nutzer", text: "x" }], aktion: { typ: "diktat", patient_id: id, text: "a".repeat(50_001) } })).toBe(413);
   });
 
-  it("lehnt Unsinn ab: leer, falsche Rolle, falscher Typ, Gabi zuletzt, zu lang, falsche Aktion", () => {
+  it("lehnt Unsinn ab: leer, falsche Rolle, falscher Typ, Puls zuletzt, zu lang, falsche Aktion", () => {
     const status = (daten) => { try { chatAnfrage(daten); return 200; } catch (e) { return e.status; } };
     expect(status({})).toBe(400);
     expect(status({ nachrichten: [] })).toBe(400);
     expect(status({ nachrichten: [{ rolle: "system", text: "x" }] })).toBe(400);
     expect(status({ nachrichten: [{ rolle: "nutzer", text: 5 }] })).toBe(400);
-    expect(status({ nachrichten: [{ rolle: "nutzer", text: "a" }, { rolle: "gabi", text: "b" }] })).toBe(400);
+    expect(status({ nachrichten: [{ rolle: "nutzer", text: "a" }, { rolle: "puls", text: "b" }] })).toBe(400);
     expect(status({ nachrichten: Array.from({ length: MAX_NACHRICHTEN + 1 }, () => ({ rolle: "nutzer", text: "a" })) })).toBe(413);
     expect(status({ nachrichten: [{ rolle: "nutzer", text: "a".repeat(20_001) }] })).toBe(413);
     expect(status({ nachrichten: [{ rolle: "nutzer", text: "a" }], aktion: { typ: "loeschen", patient_id: "x" } })).toBe(400);
@@ -302,16 +302,16 @@ describe("Route /api/chat", () => {
 
   it("Gespräch: NDJSON-Strom mit Text und „fertig“, Sicherheits- und CORS-Header", async () => {
     const chatten = vi.fn(async ({ senden, verlauf, werkzeuge }) => {
-      expect(verlauf).toEqual([{ role: "user", content: "Hallo Gabi" }]);
+      expect(verlauf).toEqual([{ role: "user", content: "Hallo Puls" }]);
       expect(werkzeuge.definitionen).toBe(WERKZEUGE);
       senden({ t: "text", d: "Hallo! " });
       senden({ t: "text", d: "Wie kann ich helfen?" });
     });
     const { rufe } = neueApp({ chatten });
-    const r = await rufe("/api/chat", { methode: "POST", origin: "https://gabi.automatilabs.de", body: { nachrichten: [{ rolle: "nutzer", text: "Hallo Gabi" }] } });
+    const r = await rufe("/api/chat", { methode: "POST", origin: "https://puls.automatilabs.de", body: { nachrichten: [{ rolle: "nutzer", text: "Hallo Puls" }] } });
     expect(r.status).toBe(200);
     expect(r.headers.get("Content-Type")).toBe("application/x-ndjson; charset=utf-8");
-    expect(r.headers.get("Access-Control-Allow-Origin")).toBe("https://gabi.automatilabs.de");
+    expect(r.headers.get("Access-Control-Allow-Origin")).toBe("https://puls.automatilabs.de");
     expect(r.headers.get("X-Content-Type-Options")).toBe("nosniff");
     expect(await zeilen(r)).toEqual([{ t: "text", d: "Hallo! " }, { t: "text", d: "Wie kann ich helfen?" }, { t: "fertig" }]);
   });
@@ -399,7 +399,7 @@ describe("Route /api/chat", () => {
   it("Status meldet Version 2 und die neuen Funktionen", async () => {
     const { rufe } = neueApp();
     const d = await (await rufe("/api/status", { code: null })).json();
-    expect(d.version).toBe("2.6.0"); // v2.6 (vorher 2.1.0-brain = Worker 2.0.1 + Brain-Kontext)
+    expect(d.version).toBe("2.7.0"); // v2.7 Puls (v2.6 = 2.6.0, davor 2.1.0-brain = Worker 2.0.1 + Brain-Kontext)
     expect(d.funktionen).toEqual(["notizen", "chat", "bericht", "brain", "stammdaten", "rezept", "dokumente", "verlauf"]);
   });
 });

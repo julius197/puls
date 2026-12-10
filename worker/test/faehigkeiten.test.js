@@ -35,7 +35,7 @@ async function spionSpeicher() {
 }
 
 describe("Register: Form und Vollständigkeit", () => {
-  it("jede Fähigkeit: eindeutige Kennung, Name, Beschreibung, „Was darf Gabi damit?“, Stufe, Status, Daten, Voraussetzungen, Phase", () => {
+  it("jede Fähigkeit: eindeutige Kennung, Name, Beschreibung, „Was darf Puls damit?“, Stufe, Status, Daten, Voraussetzungen, Phase", () => {
     expect(STUFEN).toEqual(["lesen", "vorschlagen", "mit_bestaetigung_ausfuehren"]);
     expect(STATUS_WERTE).toEqual(["aktiv", "entwurf", "geplant"]);
     expect(Object.keys(STUFEN_TEXT)).toEqual(STUFEN);
@@ -179,7 +179,7 @@ describe("Kein Werkzeug speichert, ändert oder löscht", () => {
       brainVorschlagen: async () => ({ inhalt: "Drei Parkplätze im Hof." }),
     });
     const rufe = async (aktion) => {
-      const r = await app(new Request("https://api.test/api/chat", { method: "POST", headers: { "X-Gabi-Zugang": CODE, "Content-Type": "application/json" }, body: JSON.stringify({ nachrichten: [{ rolle: "nutzer", text: "Knie rechts" }], aktion }) }), ENV);
+      const r = await app(new Request("https://api.test/api/chat", { method: "POST", headers: { "X-Puls-Zugang": CODE, "Content-Type": "application/json" }, body: JSON.stringify({ nachrichten: [{ rolle: "nutzer", text: "Knie rechts" }], aktion }) }), ENV);
       return (await r.text()).trim().split("\n").map((z) => JSON.parse(z).t);
     };
     expect(await rufe({ typ: "diktat", patient_id: patient.id, text: "Knie rechts" })).toEqual(["status", "entwurf", "text", "fertig"]);

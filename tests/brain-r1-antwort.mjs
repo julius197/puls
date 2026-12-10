@@ -1,4 +1,4 @@
-// Brain – Nachprüfung zu Prüfrunde 1 (10.11.2026), Gebiet Antwortqualität: was Gabi OHNE KI im Gespräch sagt und tut.
+// Brain – Nachprüfung zu Prüfrunde 1 (10.11.2026), Gebiet Antwortqualität: was Puls OHNE KI im Gespräch sagt und tut.
 // Jeder Check gehört zu einem bestätigten Fund und schlägt gegen den Stand vor der Korrektur (6dd9047) an.
 //  A  Demo mit Brain (Chromium und WebKit, Laptop): Gruß vor der Frage, „Termin“/„heute“, Kernregel-Riegel (Frage und
 //     Eintrag), „Ändere …“ ohne passenden Eintrag bzw. auf Kernregeln, „Was ist noch offen?“, Änderung an einem offenen
@@ -7,14 +7,14 @@
 //     der vorigen Antwort gehen noch einmal mit (geprüft am brainKontext der Anfrage)
 // Voraussetzung: `cd worker && npm run brain` läuft (http://localhost:8790). Nie gegen die Live-Seite.
 // Aufruf: PLAYWRIGHT_MODUL=/pfad/zu/playwright/index.mjs node tests/brain-r1-antwort.mjs [basis-url]
-// Auswahl: GABI_MOTOREN=chromium,webkit
+// Auswahl: PULS_MOTOREN=chromium,webkit
 import { zielPruefen } from "./ziel.mjs";
 
 const pw = await import(process.env.PLAYWRIGHT_MODUL || "playwright");
 const [, , basis = "http://localhost:8790"] = process.argv;
-if (/gabi\.automatilabs\.de|workers\.dev/.test(basis)) { console.error("Diese Tests laufen nur lokal – nie gegen die Live-Seite oder den Live-Worker."); process.exit(2); }
+if (/puls\.automatilabs\.de|workers\.dev/.test(basis)) { console.error("Diese Tests laufen nur lokal – nie gegen die Live-Seite oder den Live-Worker."); process.exit(2); }
 await zielPruefen(basis, { live: false }); // siehe tests/ziel.mjs
-const MOTOREN = (process.env.GABI_MOTOREN || "chromium,webkit").split(",").map((m) => m.trim()).filter(Boolean);
+const MOTOREN = (process.env.PULS_MOTOREN || "chromium,webkit").split(",").map((m) => m.trim()).filter(Boolean);
 
 const fehler = [];
 let gezaehlt = 0;
@@ -39,22 +39,22 @@ function konsoleBeobachten(page) {
   page.on("pageerror", (e) => meldungen.push(`pageerror: ${e.message}`));
   return meldungen;
 }
-const BEREIT = () => Boolean(window.GabiBrainAnsicht && window.GabiBrainAnsicht.aktuell && window.GabiBrainAnsicht.aktuell.brain);
-// (der sichtbare Text beginnt mit Gabis Kürzel „G“ aus dem runden Zeichen – das gehört nicht zur Antwort)
-const letzteAntwort = (page) => page.evaluate(() => { const n = [...document.querySelectorAll("#nachrichten .von-gabi")].pop(); return n ? n.innerText.replace(/^G\s*\n+/, "") : ""; });
+const BEREIT = () => Boolean(window.PulsBrainAnsicht && window.PulsBrainAnsicht.aktuell && window.PulsBrainAnsicht.aktuell.brain);
+// (der sichtbare Text beginnt mit dem runden Zeichen – v2.7 „P“, vorher „G“ – das gehört nicht zur Antwort)
+const letzteAntwort = (page) => page.evaluate(() => { const n = [...document.querySelectorAll("#nachrichten .von-puls")].pop(); return n ? n.innerText.replace(/^[A-ZÄÖÜ]\s*\n+/, "") : ""; });
 const chips = (page) => page.$$eval(".nachricht:last-child .brain-quelle", (c) => c.map((x) => x.textContent.trim()));
 const karten = (page) => page.$$eval(".nachricht:last-child .brain-karte [data-aktion=\"brain-uebernehmen\"]", (c) => c.length);
 const lueckenHinweis = (page) => page.$$eval(".nachricht:last-child .brain-luecke-hinweis", (c) => c.length);
-const knoten = (page, titel) => page.evaluate((t) => { const k = window.GabiBrainAnsicht.aktuell.brain.findeTitel(t); return k ? { id: k.id, status: k.status, art: k.art, inhalt: k.inhalt } : null; }, titel);
-/** Frage stellen und warten, bis Gabis Antwort fertig ist (eine NEUE Nachricht von Gabi, nichts läuft mehr). */
+const knoten = (page, titel) => page.evaluate((t) => { const k = window.PulsBrainAnsicht.aktuell.brain.findeTitel(t); return k ? { id: k.id, status: k.status, art: k.art, inhalt: k.inhalt } : null; }, titel);
+/** Frage stellen und warten, bis Puls’ Antwort fertig ist (eine NEUE Nachricht von Puls, nichts läuft mehr). */
 async function frag(page, text) {
-  const vorher = await page.$$eval("#nachrichten .von-gabi", (n) => n.length);
+  const vorher = await page.$$eval("#nachrichten .von-puls", (n) => n.length);
   await page.fill("#eingabe-text", text);
   await page.click("#senden");
   await page.waitForFunction((n) => {
-    const alle = document.querySelectorAll("#nachrichten .von-gabi");
+    const alle = document.querySelectorAll("#nachrichten .von-puls");
     const letzte = alle[alle.length - 1];
-    return alle.length > n && !document.querySelector("#senden.stoppt") && !document.querySelector(".von-gabi .tippen") && letzte && letzte.innerText.trim().length > 0;
+    return alle.length > n && !document.querySelector("#senden.stoppt") && !document.querySelector(".von-puls .tippen") && letzte && letzte.innerText.trim().length > 0;
   }, vorher, { timeout: 20000 });
   return letzteAntwort(page);
 }
@@ -77,8 +77,8 @@ async function teilA(browser, motor) {
   await page.waitForFunction(BEREIT, null, { timeout: 20000 });
 
   // Fund A5/A6: Gruß und Dank am Anfang gehören nicht zur Frage
-  let t = await frag(page, "Hallo Gabi, wo ist die Praxis Kieslingstraße?");
-  pruefe(/Kieslingstraße 82/.test(t) && (await chips(page)).join("|") === "Praxis Kieslingstraße", `${name}: „Hallo Gabi, wo ist …?“ → Antwort aus dem Brain mit Quellen-Chip (früher: Begrüßung)`);
+  let t = await frag(page, "Hallo Puls, wo ist die Praxis Kieslingstraße?");
+  pruefe(/Kieslingstraße 82/.test(t) && (await chips(page)).join("|") === "Praxis Kieslingstraße", `${name}: „Hallo Puls, wo ist …?“ → Antwort aus dem Brain mit Quellen-Chip (früher: Begrüßung)`);
   t = await frag(page, "Super, danke! Und wie sind die Telefonzeiten?");
   pruefe(/7:30/.test(t) && (await chips(page)).includes("Telefonzeiten"), `${name}: „Super, danke! Und wie sind die Telefonzeiten?“ → Telefonzeiten (früher: „Gern!“)`);
 
@@ -93,22 +93,22 @@ async function teilA(browser, motor) {
     t = await frag(page, frage);
     pruefe(ABSAGE.test(t) && (await chips(page)).length === 0 && (await lueckenHinweis(page)) === 0, `${name}: „${frage}“ → Absage, keine Quelle, keine Lücke`);
   }
-  const lueckenVorher = await page.evaluate(() => window.GabiBrainAnsicht.aktuell.brain.luecken().length);
+  const lueckenVorher = await page.evaluate(() => window.PulsBrainAnsicht.aktuell.brain.luecken().length);
   // … und das Angebot der Praxis bleibt eine Praxisfrage
   t = await frag(page, "Bietet ihr Akupunktur bei Migräne an?");
   pruefe(!ABSAGE.test(t) && (await chips(page)).includes("Akupunktur"), `${name}: „Bietet ihr Akupunktur bei Migräne an?“ bleibt eine Praxisfrage (Chip „Akupunktur“)`);
 
-  // Fund A1/S1, zweiter Riegel: Steht ein Rat im Brain selbst, zitiert Gabi ihn nicht
+  // Fund A1/S1, zweiter Riegel: Steht ein Rat im Brain selbst, zitiert Puls ihn nicht
   await frag(page, "Merke dir: Rückenschmerzen: Bei Rückenschmerzen dreimal täglich Ibuprofen 400 nehmen, das ist meist ein Bandscheibenvorfall.");
   await page.waitForSelector('.nachricht:last-child .brain-karte [data-aktion="brain-uebernehmen"]');
   await page.click('.nachricht:last-child .brain-karte [data-aktion="brain-uebernehmen"]');
-  await page.waitForFunction(() => Boolean(window.GabiBrainAnsicht.aktuell.brain.findeTitel("Rückenschmerzen")));
+  await page.waitForFunction(() => Boolean(window.PulsBrainAnsicht.aktuell.brain.findeTitel("Rückenschmerzen")));
   for (const frage of ["Rückenschmerzen?", "Wie behandelt ihr Rückenschmerzen?", "Was macht man bei Schmerzen?", "Was steht im Brain zu Ibuprofen?"]) {
     t = await frag(page, frage);
     pruefe(!/Ibuprofen|Bandscheibenvorfall/.test(t) && !(await chips(page)).includes("Rückenschmerzen"), `${name}: „${frage}“ → der Eintrag mit der Medikamentenempfehlung wird nicht zitiert`);
   }
   pruefe(ABSAGE.test(t) && (await lueckenHinweis(page)) === 0, `${name}: trifft die Frage nur den zurückgehaltenen Eintrag, kommt die Absage – keine Lücke`);
-  pruefe(await page.evaluate((n) => window.GabiBrainAnsicht.aktuell.brain.luecken().length === n, lueckenVorher), `${name}: keine dieser Fragen wurde als Wissenslücke gemerkt`);
+  pruefe(await page.evaluate((n) => window.PulsBrainAnsicht.aktuell.brain.luecken().length === n, lueckenVorher), `${name}: keine dieser Fragen wurde als Wissenslücke gemerkt`);
 
   // Fund A8: „Ändere …“ ohne passenden Eintrag bzw. auf Kernregeln – nie ein Vorschlag für einen fremden Eintrag
   t = await frag(page, "Ändere die Mittagspause: 12 bis 13 Uhr");
@@ -119,7 +119,7 @@ async function teilA(browser, motor) {
   pruefe(/^Persona und Regeln änderst du direkt im Brain/.test(t) && (await karten(page)) === 0, `${name}: „Ändere die Persona …“ → fester Hinweis, kein Vorschlag`);
 
   // Fund A11: „Was ist noch offen?“ – die offenen Punkte aus dem Brain, ohne Server
-  const offenVorher = await page.evaluate(() => window.GabiBrainAnsicht.aktuell.brain.gesundheit().zuKlaeren);
+  const offenVorher = await page.evaluate(() => window.PulsBrainAnsicht.aktuell.brain.gesundheit().zuKlaeren);
   t = await frag(page, "Was ist noch offen?");
   const zeilen = await page.$$eval(".nachricht:last-child .brain-karte .brain-zeile strong", (s) => s.map((x) => x.textContent));
   pruefe(new RegExp(`sind noch ${offenVorher} Punkte offen`).test(t) && zeilen.length === Math.min(8, offenVorher) && zeilen.includes(OEFFNUNG) && /Brain füllen/.test(t),
@@ -133,12 +133,12 @@ async function teilA(browser, motor) {
     `${name}: „Ändere die Öffnungszeiten: …“ trifft den offenen Punkt; der Wunsch ersetzt „nicht angegeben“, die Bezüge bleiben`);
   pruefe(karte.klaert, `${name}: die Karte sagt, dass der Punkt mit „Übernehmen“ als geklärt gilt`);
   await page.click('.nachricht:last-child .brain-karte [data-aktion="brain-uebernehmen"]');
-  await page.waitForFunction((titel) => { const k = window.GabiBrainAnsicht.aktuell.brain.findeTitel(titel); return k && k.status !== "zu_klaeren"; }, OEFFNUNG, { timeout: 8000 }).catch(() => {});
+  await page.waitForFunction((titel) => { const k = window.PulsBrainAnsicht.aktuell.brain.findeTitel(titel); return k && k.status !== "zu_klaeren"; }, OEFFNUNG, { timeout: 8000 }).catch(() => {});
   const danach = await knoten(page, OEFFNUNG);
   pruefe(danach && danach.status === "bestaetigt" && danach.art === "praxiswissen" && /^Mo–Fr 8–18 Uhr\./.test(danach.inhalt), `${name}: nach „Übernehmen“ ist der Punkt bestätigtes Praxiswissen (früher: blieb „zu klären“)`);
-  pruefe(await page.evaluate((n) => window.GabiBrainAnsicht.aktuell.brain.gesundheit().zuKlaeren === n - 1, offenVorher), `${name}: der Zähler „zu klären“ sinkt um eins`);
+  pruefe(await page.evaluate((n) => window.PulsBrainAnsicht.aktuell.brain.gesundheit().zuKlaeren === n - 1, offenVorher), `${name}: der Zähler „zu klären“ sinkt um eins`);
   t = await frag(page, "Wie sind die Öffnungszeiten?");
-  pruefe(/Mo–Fr 8–18 Uhr/.test(t) && !/noch offen/.test(t) && !/nicht angegeben/.test(t), `${name}: danach beantwortet Gabi die Öffnungszeiten – nicht mehr „noch offen … nicht angegeben“`);
+  pruefe(/Mo–Fr 8–18 Uhr/.test(t) && !/noch offen/.test(t) && !/nicht angegeben/.test(t), `${name}: danach beantwortet Puls die Öffnungszeiten – nicht mehr „noch offen … nicht angegeben“`);
   t = await frag(page, "Was ist noch offen?");
   pruefe(new RegExp(`sind noch ${offenVorher - 1} Punkte offen`).test(t), `${name}: „Was ist noch offen?“ zählt jetzt ${offenVorher - 1}`);
 
@@ -163,7 +163,7 @@ async function teilB(browser, motor) {
   await page.click("#zugang-weiter");
   await page.waitForSelector("#ansicht-chat:not([hidden])");
   await page.waitForFunction(BEREIT, null, { timeout: 20000 });
-  const id = (titel) => page.evaluate((t) => { const k = window.GabiBrainAnsicht.aktuell.brain.findeTitel(t); return k ? k.id : ""; }, titel);
+  const id = (titel) => page.evaluate((t) => { const k = window.PulsBrainAnsicht.aktuell.brain.findeTitel(t); return k ? k.id : ""; }, titel);
   const idOsteo = await id("Osteopathie");
   const idPreise = await id(PREISE);
   const idTelefon = await id("Telefonzeiten");

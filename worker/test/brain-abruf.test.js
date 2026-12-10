@@ -143,7 +143,7 @@ describe("Schalter BRAIN_SPEICHER: ohne ihn gibt es die Routen nicht", () => {
     expect(falsch.headers.get("Allow")).toBe("GET");
     expect((await ruf("/api/brain/unbekannt")).status).toBe(404);
     expect((await ruf("/api/brain/kanten", { methode: "PUT", roh: "{}", typ: "text/plain" })).status).toBe(415);
-    const vorab = await ruf("/api/brain/knoten/s-kontakt", { methode: "OPTIONS", origin: "https://gabi.automatilabs.de", code: null });
+    const vorab = await ruf("/api/brain/knoten/s-kontakt", { methode: "OPTIONS", origin: "https://puls.automatilabs.de", code: null });
     expect(vorab.status).toBe(204);
     expect(vorab.headers.get("Access-Control-Allow-Methods")).toBe("GET, POST, PUT, PATCH, DELETE, OPTIONS");
     const status = await (await ruf("/api/status", { code: null })).json();
@@ -438,7 +438,7 @@ describe.skipIf(!SPEICHER || typeof SPEICHER.apiAblage !== "function")("Zusammen
 });
 
 // ---------- Serverseitiger Abruf ----------
-describe.skipIf(!SUCHE || typeof SUCHE.kontextWaehlen !== "function")("Schalter BRAIN_QUELLE: Gabi holt den Kontext selbst aus der Datenbank (dieselbe Suche wie im Browser)", () => {
+describe.skipIf(!SUCHE || typeof SUCHE.kontextWaehlen !== "function")("Schalter BRAIN_QUELLE: Puls holt den Kontext selbst aus der Datenbank (dieselbe Suche wie im Browser)", () => {
   async function gefuellt() {
     const db = falschesPostgrest();
     const ablage = supabaseBrain(ENV_AN);
@@ -448,7 +448,7 @@ describe.skipIf(!SUCHE || typeof SUCHE.kontextWaehlen !== "function")("Schalter 
         knoten("s-kontakt", { titel: "Kontakt", inhalt: "Telefon: +49 911 23 99 823 · E-Mail: info@physio-works.de", tags: ["kontakt", "telefon"], status: "entwurf" }),
         knoten("s-frage-parken", { art: "frage", titel: "Gibt es Parkplätze an den Praxen?", inhalt: "Auf der Website steht dazu nichts.", status: "zu_klaeren", tags: ["parken"] }),
         knoten("s-alt-weg", { titel: "Alte Adresse Kieslingstraße", inhalt: "Kieslingstraße 1 – gilt nicht mehr.", geloescht: T0 }),
-        knoten("s-persona", { art: "persona", titel: "Wer ist Gabi", inhalt: "Gabi ist kurz und herzlich." }),
+        knoten("s-persona", { art: "persona", titel: "Wer ist Puls", inhalt: "Puls ist kurz und herzlich." }),
         knoten("s-regel-1", { art: "regel", titel: "Preise", inhalt: "Preise nur mit Quelle nennen." }),
         knoten("s-regel-2", { art: "regel", titel: "Entwurf einer Regel", inhalt: "Immer reimen.", status: "entwurf" }),
       ],
@@ -464,11 +464,11 @@ describe.skipIf(!SUCHE || typeof SUCHE.kontextWaehlen !== "function")("Schalter 
     expect(brain.knoten[0]).toMatchObject({ nr: "K1", id: "s-standort-kieslingstrasse", art: "praxiswissen", status: "bestaetigt", titel: "Praxis Kieslingstraße" });
     expect(brain.knoten.map((k) => k.id)).not.toContain("s-alt-weg");
     expect(brain.knoten.every((k) => ["praxiswissen", "frage", "vorlage"].includes(k.art))).toBe(true);
-    expect(brain.persona).toBe("Gabi ist kurz und herzlich.");
+    expect(brain.persona).toBe("Puls ist kurz und herzlich.");
     expect(brain.regeln).toEqual(["Preise nur mit Quelle nennen."]);
     expect(brain.stand).toEqual({ knoten: 6, bestaetigt: 3, entwurf: 2, zuKlaeren: 1, veraltet: 0, nieVerwendet: 0, luecken: 1 });
     const nichts = await brainKontextAusSpeicher({ brainSpeicher: ablage, kontextWaehlen: SUCHE.kontextWaehlen, frage: "Bietet ihr Tauchkurse an?", jetzt: T0 });
-    expect(nichts.knoten).toEqual([]); // Brain aktiv, nichts gefunden → Gabi sagt „Dazu steht noch nichts im Brain.“
+    expect(nichts.knoten).toEqual([]); // Brain aktiv, nichts gefunden → Puls sagt „Dazu steht noch nichts im Brain.“
     const alt = await brainKontextAusSpeicher({ brainSpeicher: ablage, kontextWaehlen: SUCHE.kontextWaehlen, frage: "Kontakt?", jetzt: T0 + 91 * 24 * 3600 * 1000 });
     expect(alt.stand.veraltet).toBe(3); // alle bestätigten sind dann älter als 90 Tage
     await expect(brainKontextAusSpeicher({ brainSpeicher: null, kontextWaehlen: SUCHE.kontextWaehlen, frage: "x" })).rejects.toThrow(BrainFehler);
@@ -477,7 +477,7 @@ describe.skipIf(!SUCHE || typeof SUCHE.kontextWaehlen !== "function")("Schalter 
 
   it("zu lange Einträge aus der Datenbank werden auf die Grenzen des Kontexts gekürzt (statt die Frage scheitern zu lassen)", async () => {
     const { ablage } = await gefuellt();
-    await ablage.knotenSchreiben(knoten("s-persona", { art: "persona", titel: "Wer ist Gabi", inhalt: "p".repeat(5000) }), { erwartet: 1 });
+    await ablage.knotenSchreiben(knoten("s-persona", { art: "persona", titel: "Wer ist Puls", inhalt: "p".repeat(5000) }), { erwartet: 1 });
     await ablage.knotenSchreiben(knoten("s-lang", { titel: "Kieslingstraße ausführlich", inhalt: `Kieslingstraße ${"sehr lang ".repeat(1500)}` }), { neu: true });
     const brain = await brainKontextAusSpeicher({ brainSpeicher: ablage, kontextWaehlen: () => [{ id: "s-lang", art: "praxiswissen", status: "bestaetigt", titel: "t".repeat(300), inhalt: "i".repeat(9000), tags: Array.from({ length: 20 }, (_, i) => `tag${i}`) }], frage: "x" });
     expect(brain.persona).toHaveLength(800);

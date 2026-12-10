@@ -1,4 +1,4 @@
-// Ende-zu-Ende-Tests für Gabi v2.1 (Gespräch + Gesprächsverlauf + Notizordner), ohne Secrets.
+// Ende-zu-Ende-Tests für Puls v2.1 (Gespräch + Gesprächsverlauf + Notizordner), ohne Secrets.
 //  1  Demo-Modus komplett: Handy (390 px) und Laptop (1440 px), jeweils Hell und Dunkel – mit Screenshots
 //     (auch Seitenleiste bzw. Schublade mit dem Gesprächsverlauf)
 //  2  Robustheit: 320 px, automatisch Demo, Offline, Mikrofon verweigert, Stopp, Fehler + „Nochmal versuchen“, Vorlesen
@@ -27,7 +27,7 @@
 // Voraussetzung: `cd worker && npm run lokal` läuft (http://localhost:8788, Zugangscode „test“), Playwright mit Chromium + WebKit.
 // Aufruf: PLAYWRIGHT_MODUL=/pfad/zu/playwright/index.mjs node tests/v2.mjs [diktat.wav] [screenshot-ordner] [basis-url]
 // Ohne diktat.wav wird auf dem Mac eine erfundene Test-Aufnahme mit `say` erzeugt (spielt nichts ab).
-// GABI_LIVE=1 (basis-url = https://gabi.automatilabs.de): nur Demo- und Mock-Teile – keine Anfragen mit falschem Zugangscode
+// PULS_LIVE=1 (basis-url = https://puls.automatilabs.de): nur Demo- und Mock-Teile – keine Anfragen mit falschem Zugangscode
 // an den Live-Worker (sonst zählt die Sperre für die eigene IP hoch) und ohne den Teil mit dem lokalen Server.
 import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, readFile } from "node:fs/promises";
@@ -40,19 +40,19 @@ const { chromium, webkit } = await import(process.env.PLAYWRIGHT_MODUL || "playw
 const WURZEL = resolve(fileURLToPath(new URL("..", import.meta.url)));
 let [, , audio, aus = join(WURZEL, "screenshots"), basis = "http://localhost:8788"] = process.argv;
 
-// Nie gegen einen echten Worker (außer bewusst mit GABI_LIVE=1) – siehe tests/ziel.mjs.
+// Nie gegen einen echten Worker (außer bewusst mit PULS_LIVE=1) – siehe tests/ziel.mjs.
 await zielPruefen(basis);
 await mkdir(aus, { recursive: true });
-const downloads = await mkdtemp(join(tmpdir(), "gabi-pdf-"));
+const downloads = await mkdtemp(join(tmpdir(), "puls-pdf-"));
 if (!audio) {
-  const ordner = await mkdtemp(join(tmpdir(), "gabi-audio-"));
+  const ordner = await mkdtemp(join(tmpdir(), "puls-audio-"));
   const aiff = join(ordner, "diktat.aiff");
   audio = join(ordner, "diktat.wav");
   execFileSync("say", ["-v", "Anna", "-o", aiff, "Knie rechts. Patientin berichtet weniger Schmerzen beim Treppensteigen, Schmerz bei drei. Flexion bis hundertfünfzehn Grad. Zwanzig Minuten Krankengymnastik am Gerät. Zu Hause weiter Bridging, dreimal fünfzehn, täglich."]);
   execFileSync("afconvert", ["-f", "WAVE", "-d", "LEI16@16000", "-c", "1", aiff, audio]);
 }
 
-const LIVE = process.env.GABI_LIVE === "1";
+const LIVE = process.env.PULS_LIVE === "1";
 const fehler = [];
 const pruefe = (ok, text) => { if (!ok) { fehler.push(text); console.log(`✗ ${text}`); } else console.log(`✓ ${text}`); };
 const warte = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -85,11 +85,11 @@ async function stumm(ctx) {
   });
 }
 
-const letzteAntwort = (page) => page.evaluate(() => ([...document.querySelectorAll(".von-gabi .nachricht-text")].pop() || {}).textContent || "");
+const letzteAntwort = (page) => page.evaluate(() => ([...document.querySelectorAll(".von-puls .nachricht-text")].pop() || {}).textContent || "");
 async function antwortAbwarten(page, muster, timeout = 20000) {
   await page.waitForFunction((m) => {
-    const t = [...document.querySelectorAll(".von-gabi .nachricht-text")].pop();
-    return !document.querySelector("#senden.stoppt") && !document.querySelector(".von-gabi .tippen") && t && new RegExp(m).test(t.textContent);
+    const t = [...document.querySelectorAll(".von-puls .nachricht-text")].pop();
+    return !document.querySelector("#senden.stoppt") && !document.querySelector(".von-puls .tippen") && t && new RegExp(m).test(t.textContent);
   }, muster, { timeout });
 }
 async function fragen(page, text) {
@@ -117,7 +117,7 @@ const breite = (page) => page.evaluate(() => document.documentElement.scrollWidt
 /** Titel in der Gesprächsliste (Laptop: Seitenleiste, Handy: Schublade). */
 const listenTitel = (page, ort = "#seiten-gespraeche") => page.$$eval(`${ort} .gespraech-link`, (a) => a.map((x) => x.textContent.trim()));
 const GESPRAECH_URL = /#\/gespraech\/[0-9a-f-]{36}$/;
-/** Was in IndexedDB liegt (nur Titel): Datenbank „gabi“ bzw. „gabi-demo“. */
+/** Was in IndexedDB liegt (nur Titel): Datenbank „puls“ bzw. „puls-demo“. */
 const ablageTitel = (page, db) => page.evaluate((name) => new Promise((ok) => {
   const r = indexedDB.open(name, 1);
   r.onupgradeneeded = () => { r.transaction.abort(); };
@@ -159,7 +159,7 @@ const angekommen = (page) => page.waitForFunction(() => {
   const aktiv = document.querySelector("#seiten-gespraeche .gespraech-eintrag.aktiv");
   return id ? Boolean(aktiv && aktiv.dataset.gespraech === id && !document.querySelector("#ansicht-chat").hidden) : !aktiv;
 }, null, { timeout: 8000 });
-const ruhigWarten = (page) => page.waitForFunction(() => !document.querySelector("#senden.stoppt") && !document.querySelector(".von-gabi .tippen") && !document.querySelector(".eingabe.erkennt"), null, { timeout: 20000 });
+const ruhigWarten = (page) => page.waitForFunction(() => !document.querySelector("#senden.stoppt") && !document.querySelector(".von-puls .tippen") && !document.querySelector(".eingabe.erkennt"), null, { timeout: 20000 });
 
 const MIC = ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", `--use-file-for-fake-audio-capture=${audio}`, "--autoplay-policy=no-user-gesture-required", "--mute-audio"];
 const chrome = await chromium.launch({ args: MIC });
@@ -223,7 +223,7 @@ async function demoAblauf(geraet, schema) {
   // Frage tippen
   await fragen(page, "Was wollte TP-01?");
   await antwortAbwarten(page, "TP-01.*gesagt");
-  pruefe((await page.locator(".von-gabi").last().locator(".quelle").count()) >= 1, `${name}: Antwort aus den Notizen, mit Quellen`);
+  pruefe((await page.locator(".von-puls").last().locator(".quelle").count()) >= 1, `${name}: Antwort aus den Notizen, mit Quellen`);
   await bild("04", "antwort");
 
   // Bericht über die Schnellaktion
@@ -249,7 +249,7 @@ async function demoAblauf(geraet, schema) {
 
   // Gesprächsverlauf: eigene Adresse, zweites Gespräch, Liste, Umbenennen – Screenshot der Seitenleiste bzw. Schublade
   const ersteAdresse = page.url();
-  pruefe(GESPRAECH_URL.test(ersteAdresse) && (await page.title()) === "Gabi – PhysioWorks (Testversion)", `${name}: Gespräch hat eine eigene Adresse (nur die ID, kein Inhalt in Adresse oder Titel)`);
+  pruefe(GESPRAECH_URL.test(ersteAdresse) && (await page.title()) === "Puls – PhysioWorks (Testversion)", `${name}: Gespräch hat eine eigene Adresse (nur die ID, kein Inhalt in Adresse oder Titel)`);
   const liste = mobil ? "#schublade-liste" : "#seiten-gespraeche";
   if (mobil) { await schubladeAuf(page); await page.click("#schublade [data-gespraech-neu]"); await schubladeZu(page); }
   else await page.click("#seite-neu");
@@ -397,7 +397,7 @@ for (const [fall, antwort, text] of [
 { // Gerät mit gespeichertem Code + Server nicht eingerichtet → Hinweisseite; „Demo ansehen“ ohne Internet → Demo im selben Tab
   const ctx = await chrome.newContext({ viewport: { width: 390, height: 844 } });
   await stumm(ctx);
-  await ctx.addInitScript(() => { try { localStorage.setItem("gabi.zugang", "test"); } catch { /* egal */ } });
+  await ctx.addInitScript(() => { try { localStorage.setItem("puls.zugang", "test"); } catch { /* egal */ } });
   const page = await ctx.newPage();
   await page.route("**/api/status", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, bereit: false }) }));
   await page.goto(`${basis}/#/`);
@@ -414,7 +414,7 @@ for (const [fall, antwort, text] of [
 
 { // Gerät mit gespeichertem Code + Server weg → Offline-Seite statt still Demo
   const ctx = await chrome.newContext({ viewport: { width: 390, height: 844 } });
-  await ctx.addInitScript(() => { try { localStorage.setItem("gabi.zugang", "test"); } catch { /* egal */ } });
+  await ctx.addInitScript(() => { try { localStorage.setItem("puls.zugang", "test"); } catch { /* egal */ } });
   const page = await ctx.newPage();
   await page.route("**/api/status", (route) => route.abort("connectionrefused"));
   await page.goto(`${basis}/#/`);
@@ -447,17 +447,17 @@ for (const [fall, antwort, text] of [
   await ctx.close();
 }
 
-{ // Stopp während Gabi antwortet + Vorlesen (stumm)
+{ // Stopp während Puls antwortet + Vorlesen (stumm)
   const ctx = await chrome.newContext({ viewport: { width: 1440, height: 900 } });
   await stumm(ctx);
   const page = await ctx.newPage();
   await page.goto(`${basis}/?demo=1#/`);
   await page.waitForSelector(".vorschlag");
-  await fragen(page, "Was kann Gabi?");
+  await fragen(page, "Was kann Puls?");
   await page.waitForSelector("#senden.stoppt");
   await page.click("#senden");
   await page.waitForFunction(() => !document.querySelector("#senden.stoppt"));
-  pruefe(/Abgebrochen|Gabi/.test(await letzteAntwort(page)) && !(await page.isDisabled("#mikro")), "Stopp: Antwort lässt sich abbrechen, Eingabe wieder frei");
+  pruefe(/Abgebrochen|Puls/.test(await letzteAntwort(page)) && !(await page.isDisabled("#mikro")), "Stopp: Antwort lässt sich abbrechen, Eingabe wieder frei");
   // „Neues Gespräch“ mitten in einer Antwort: alte Antwort taucht nicht wieder auf
   await fragen(page, "Was steht heute an?");
   await page.waitForSelector("#senden.stoppt");
@@ -465,15 +465,15 @@ for (const [fall, antwort, text] of [
   await page.waitForFunction(() => !document.querySelector("#senden.stoppt"));
   await warte(1500);
   pruefe((await page.locator("#nachrichten .nachricht").count()) === 0 && (await page.isVisible("#willkommen")), "Neues Gespräch während einer Antwort: leeres Gespräch, keine Reste");
-  await page.click('#seiten-gespraeche .gespraech-link:has-text("Was kann Gabi?")'); // Titel = erste Frage des Gesprächs
+  await page.click('#seiten-gespraeche .gespraech-link:has-text("Was kann Puls?")'); // Titel = erste Frage des Gesprächs
   await page.waitForFunction(() => /Was steht heute an\?/.test(document.querySelector("#nachrichten").textContent));
-  const alt = await page.evaluate(() => ({ text: [...document.querySelectorAll(".von-gabi .nachricht-text")].pop()?.textContent || "", tippt: Boolean(document.querySelector(".von-gabi .tippen")) }));
-  pruefe(!alt.tippt && alt.text.length > 0, `Abgebrochene Antwort bleibt im alten Gespräch („${alt.text.slice(0, 40)}“), ohne „Gabi schreibt“`);
+  const alt = await page.evaluate(() => ({ text: [...document.querySelectorAll(".von-puls .nachricht-text")].pop()?.textContent || "", tippt: Boolean(document.querySelector(".von-puls .tippen")) }));
+  pruefe(!alt.tippt && alt.text.length > 0, `Abgebrochene Antwort bleibt im alten Gespräch („${alt.text.slice(0, 40)}“), ohne „Puls schreibt“`);
   await page.click("#seite-neu");
   await page.waitForFunction(() => location.hash === "#/");
   await fragen(page, "Was kostet Osteopathie?");
   await antwortAbwarten(page, "85 €");
-  await page.locator(".von-gabi").last().locator('[data-aktion="vorlesen"]').click();
+  await page.locator(".von-puls").last().locator('[data-aktion="vorlesen"]').click();
   await page.waitForFunction(() => window.__gesprochen === 1);
   pruefe((await page.evaluate(() => window.__stimme)) === "Test-Stimme", "Vorlesen: nur mit lokaler deutscher Stimme (keine Online-Stimme), im Test stumm");
   await ctx.close();
@@ -497,7 +497,7 @@ for (const [fall, antwort, text] of [
   const my = m.y + m.height / 2;
   const zustand = () => page.evaluate(() => ({ text: document.querySelector("#aufnahme-text").textContent, verwirft: document.querySelector(".eingabe").classList.contains("verwirft") }));
   const nutzerZahl = () => page.locator(".von-nutzer").count();
-  const ruhig = () => page.waitForFunction(() => !document.querySelector("#senden.stoppt") && !document.querySelector(".von-gabi .tippen") && !document.querySelector(".eingabe.erkennt"), null, { timeout: 20000 });
+  const ruhig = () => page.waitForFunction(() => !document.querySelector("#senden.stoppt") && !document.querySelector(".von-puls .tippen") && !document.querySelector(".eingabe.erkennt"), null, { timeout: 20000 });
 
   // a) Tastatur war offen (Ausschnitt um 300 px verschoben) und schließt beim Halten: Finger bleibt, clientY wird 300 kleiner
   await page.evaluate(() => { window.__vv.offsetTop = 300; });
@@ -527,15 +527,15 @@ for (const [fall, antwort, text] of [
   pruefe(z2.text === "Loslassen zum Verwerfen" && z2.verwirft, `Push-to-Talk: Wegziehen nach oben zeigt „Loslassen zum Verwerfen“ (${z2.text})`);
   await page.waitForSelector('#toasts .toast button:has-text("Rückgängig")');
 
-  // c) „Rückgängig“, während Gabi antwortet → nicht parallel schicken, sondern als Karte parken
+  // c) „Rückgängig“, während Puls antwortet → nicht parallel schicken, sondern als Karte parken
   await fragen(page, "Was kostet Osteopathie?");
   await page.click('#toasts .toast button:has-text("Rückgängig")');
   await page.waitForSelector('[data-aktion="aufnahme-senden"]:has-text("Jetzt senden")', { timeout: 8000 });
   pruefe(true, "Rückgängig während einer Antwort: Aufnahme wartet als Karte mit „Jetzt senden“");
 
   // d) nach der Antwort: „Neues Gespräch“ fragt nicht mehr (nichts geht verloren) – die Aufnahme wartet im alten Gespräch
-  await page.waitForFunction(() => !document.querySelector("#senden.stoppt") && !document.querySelector(".von-gabi .tippen")
-    && [...document.querySelectorAll(".von-gabi .nachricht-text")].some((t) => /85 €/.test(t.textContent)), null, { timeout: 20000 });
+  await page.waitForFunction(() => !document.querySelector("#senden.stoppt") && !document.querySelector(".von-puls .tippen")
+    && [...document.querySelectorAll(".von-puls .nachricht-text")].some((t) => /85 €/.test(t.textContent)), null, { timeout: 20000 });
   const mitAufnahme = page.url();
   await page.click("#kopf-neu");
   const fragtDoch = await page.waitForSelector("#dialog-frage[open]", { timeout: 800 }).then(() => true).catch(() => false);
@@ -608,7 +608,7 @@ for (const [fall, antwort, text] of [
   pruefe((await page.locator(".auswahl-karte").last().locator('[data-aktion="neuer-patient"]').count()) === 0, "Handy: Bericht-Auswahl ohne „Neuer Test-Patient“ (keine Sackgasse)");
   // c) Notiz aus dem Gespräch öffnet oben (Datum und Patient sichtbar)
   for (const f of ["Was steht heute an?", "Hausaufgaben von TP-03", "Was wollte TP-02?"]) { await fragen(page, f); await page.waitForFunction(() => !document.querySelector("#senden.stoppt"), null, { timeout: 20000 }); }
-  await page.locator(".von-gabi .quelle").last().click();
+  await page.locator(".von-puls .quelle").last().click();
   await page.waitForSelector(".leser-kopf h1");
   await warte(300);
   const kopf = await page.evaluate(() => ({ titel: document.querySelector(".leser-kopf h1").getBoundingClientRect().top, kopf: document.querySelector("#kopf").getBoundingClientRect().bottom }));
@@ -676,7 +676,7 @@ for (const [fall, antwort, text] of [
   pruefe(wartet === "Was wollte TP-02?" && (await page.isHidden("#modus-pill")), `Laptop: Enter beim Diktat bricht nicht ab, die Frage wartet im Feld („${wartet}“)`);
   const kopfEntwurf = await page.evaluate(() => document.querySelector(".karte-entwurf:not(.erledigt) .karte-kopf").getBoundingClientRect().top);
   pruefe(kopfEntwurf >= 0 && kopfEntwurf < 560, `Laptop 1280 × 600: neuer Entwurf ist von oben zu sehen (Kopf bei ${Math.round(kopfEntwurf)} px)`);
-  await page.locator(".von-gabi:has(.karte-entwurf) [data-aktion='kopieren']").last().click();
+  await page.locator(".von-puls:has(.karte-entwurf) [data-aktion='kopieren']").last().click();
   const kopiert = await page.evaluate(() => window.__kopiert.at(-1) || "");
   pruefe(/Notiz-Entwurf · TP-03/.test(kopiert) && /Befund|Hausaufgaben/.test(kopiert), "Laptop: Kopieren unter einem Entwurf kopiert den Entwurf mit");
   await page.press("#eingabe-text", "Enter");
@@ -732,14 +732,14 @@ for (const [fall, antwort, text] of [
   await ctx.addInitScript(() => {
     if (sessionStorage.getItem("test.v1-gesetzt")) return;
     sessionStorage.setItem("test.v1-gesetzt", "1");
-    sessionStorage.setItem("gabi.entwurf.demo", JSON.stringify({ patientId: "7e3c1a52-0001-4000-8000-000000000001", rohtext: "Knie rechts, Flexion 100 Grad.",
+    sessionStorage.setItem("puls.entwurf.demo", JSON.stringify({ patientId: "7e3c1a52-0001-4000-8000-000000000001", rohtext: "Knie rechts, Flexion 100 Grad.",
       strukturiert: { befund: ["Flexion Knie rechts bis 100°"], massnahmen: [], verlauf: [], hausaufgaben: [], unklar: [] }, manuell: false }));
   });
   const page = await ctx.newPage();
   await page.goto(`${basis}/?demo=1#/aufnahme`);
   await page.waitForSelector(".karte-entwurf", { timeout: 15000 });
   const text = await page.textContent("#nachrichten");
-  const rest = await page.evaluate(() => sessionStorage.getItem("gabi.entwurf.demo"));
+  const rest = await page.evaluate(() => sessionStorage.getItem("puls.entwurf.demo"));
   pruefe(/Aus der Vorversion/.test(text) && /Flexion Knie rechts bis 100°/.test(text) && rest === null && GESPRAECH_URL.test(page.url()),
     "Übergang: offener v1-Entwurf wird als Entwurfskarte übernommen (einmal), v1-Adresse #/aufnahme → eigenes Gespräch");
   await page.reload();
@@ -753,18 +753,18 @@ for (const [fall, antwort, text] of [
   await ctx20.addInitScript(() => {
     if (sessionStorage.getItem("test.v20-gesetzt")) return;
     sessionStorage.setItem("test.v20-gesetzt", "1");
-    sessionStorage.setItem("gabi.demo.gespraech.v2", JSON.stringify({ nachrichten: [
+    sessionStorage.setItem("puls.demo.gespraech.v2", JSON.stringify({ nachrichten: [
       { id: "a1", rolle: "nutzer", text: "Alte Frage aus Version 2.0" },
-      { id: "a2", rolle: "gabi", text: "Alte Antwort aus Version 2.0.", karten: [], quellen: [] },
+      { id: "a2", rolle: "puls", text: "Alte Antwort aus Version 2.0.", karten: [], quellen: [] },
       { id: "a3", rolle: "nutzer", text: "Noch eine Frage" },
-      { id: "a4", rolle: "gabi", text: "", karten: [], unterwegs: true, body: { nachrichten: [{ rolle: "nutzer", text: "Noch eine Frage" }] } },
+      { id: "a4", rolle: "puls", text: "", karten: [], unterwegs: true, body: { nachrichten: [{ rolle: "nutzer", text: "Noch eine Frage" }] } },
     ] }));
   });
   const p20 = await ctx20.newPage();
   const k20 = konsoleBeobachten(p20);
   await p20.goto(`${basis}/?demo=1#/`);
   await p20.waitForFunction(() => /Alte Antwort aus Version 2\.0/.test(document.querySelector("#nachrichten").textContent), null, { timeout: 15000 });
-  const u20 = await p20.evaluate(() => ({ rest: sessionStorage.getItem("gabi.demo.gespraech.v2"), url: location.hash, unterbrochen: /unterbrochen/.test(document.querySelector("#nachrichten").textContent), nochmal: Boolean(document.querySelector('[data-aktion="wiederholen"]')) }));
+  const u20 = await p20.evaluate(() => ({ rest: sessionStorage.getItem("puls.demo.gespraech.v2"), url: location.hash, unterbrochen: /unterbrochen/.test(document.querySelector("#nachrichten").textContent), nochmal: Boolean(document.querySelector('[data-aktion="wiederholen"]')) }));
   pruefe(u20.rest === null && /^#\/gespraech\//.test(u20.url) && (await listenTitel(p20))[0] === "Alte Frage aus Version 2.0",
     `Übergang v2.0: bisheriges Gespräch ist erster Eintrag der Liste und bleibt offen (${u20.url})`);
   pruefe(u20.unterbrochen && u20.nochmal, "Übergang v2.0: unterbrochene Antwort zeigt „Nochmal versuchen“");
@@ -780,9 +780,9 @@ for (const [fall, antwort, text] of [
     await c.addInitScript(() => {
       if (sessionStorage.getItem("test.v20-gesetzt")) return;
       sessionStorage.setItem("test.v20-gesetzt", "1");
-      sessionStorage.setItem("gabi.demo.gespraech.v2", JSON.stringify({ nachrichten: [
+      sessionStorage.setItem("puls.demo.gespraech.v2", JSON.stringify({ nachrichten: [
         { id: "b1", rolle: "nutzer", text: "Frage aus Version 2.0 im Notizordner" },
-        { id: "b2", rolle: "gabi", text: "Antwort aus Version 2.0.", karten: [], quellen: [] },
+        { id: "b2", rolle: "puls", text: "Antwort aus Version 2.0.", karten: [], quellen: [] },
       ] }));
     });
     const p = await c.newPage();
@@ -813,9 +813,9 @@ for (const [fall, antwort, text] of [
   await A8.addInitScript(() => {
     if (sessionStorage.getItem("test.v20-gesetzt")) return;
     sessionStorage.setItem("test.v20-gesetzt", "1");
-    sessionStorage.setItem("gabi.demo.gespraech.v2", JSON.stringify({ nachrichten: [
+    sessionStorage.setItem("puls.demo.gespraech.v2", JSON.stringify({ nachrichten: [
       { id: "c1", rolle: "nutzer", text: "Knie rechts, Flexion 100 Grad", art: "diktat", kuerzel: "TP-01" },
-      { id: "c2", rolle: "gabi", text: "Hier ist dein Entwurf für **TP-01**.", quellen: [], karten: [{ typ: "entwurf", id: "c3", patient_id: "7e3c1a52-0001-4000-8000-000000000001", kuerzel: "TP-01", pseudonym: "", rohtext: "Knie rechts, Flexion 100 Grad",
+      { id: "c2", rolle: "puls", text: "Hier ist dein Entwurf für **TP-01**.", quellen: [], karten: [{ typ: "entwurf", id: "c3", patient_id: "7e3c1a52-0001-4000-8000-000000000001", kuerzel: "TP-01", pseudonym: "", rohtext: "Knie rechts, Flexion 100 Grad",
         strukturiert: { befund: ["Flexion 100°"], massnahmen: [], verlauf: [], hausaufgaben: [], unklar: [] } }] },
     ] }));
   });
@@ -997,7 +997,7 @@ async function ruheRunden(geraet, schema, ziel = basis, { wenigBewegung = false 
     document.addEventListener("animationstart", (e) => { if (e.target.classList && e.target.classList.contains("nachricht")) window.__strom++; }, true);
   });
   await fragen(page, "Was kannst du?");
-  await antwortAbwarten(page, "Ich bin Gabi");
+  await antwortAbwarten(page, "Ich bin Puls");
   m.strom = await page.evaluate(() => window.__strom);
   await ctx.close();
   return { name, m, konsole };
@@ -1099,10 +1099,10 @@ for (const [geraet, wenigBewegung] of [["handy", false], ["laptop", false], ["la
   await page.waitForSelector(".vorschlag");
   pruefe(/Noch keine Gespräche/.test(await page.textContent("#seiten-gespraeche")), "Verlauf: am Anfang leer („Noch keine Gespräche“)");
 
-  // a) nur Rückfragen von Gabi → kein Eintrag; b) erste Nachricht → eigene Adresse, „Heute“, aktiv, Titel aus der Nachricht
+  // a) nur Rückfragen von Puls → kein Eintrag; b) erste Nachricht → eigene Adresse, „Heute“, aktiv, Titel aus der Nachricht
   await page.click('.vorschlag[data-schnell="suche"]');
-  await page.waitForSelector(".von-gabi");
-  pruefe((await listenTitel(page)).length === 0 && page.url().endsWith("#/"), "Verlauf: ohne eigene Nachricht wird nichts gespeichert (nur Gabis Rückfrage)");
+  await page.waitForSelector(".von-puls");
+  pruefe((await listenTitel(page)).length === 0 && page.url().endsWith("#/"), "Verlauf: ohne eigene Nachricht wird nichts gespeichert (nur Puls’ Rückfrage)");
   await fragen(page, "Theraband");
   await ruhigWarten(page);
   const a = page.url();
@@ -1156,7 +1156,7 @@ for (const [geraet, wenigBewegung] of [["handy", false], ["laptop", false], ["la
   await page.waitForSelector("#seiten-gespraeche .gespraech-link");
   await angekommen(page);
   const nachLaden = await listenTitel(page);
-  const inAblageUmbenannt = ((await ablageTitel(page, "gabi-demo")) || []).includes("Theraband-Übungen TP-01");
+  const inAblageUmbenannt = ((await ablageTitel(page, "puls-demo")) || []).includes("Theraband-Übungen TP-01");
   pruefe(nachEsc.includes("Suche: Theraband") && !nachEsc.includes("Wird verworfen") && nachLaden.includes("Theraband-Übungen TP-01") && nachLaden[0] !== "Theraband-Übungen TP-01" && inAblageUmbenannt,
     `Verlauf: Umbenennen per Stift – Esc bricht ab, Enter speichert, übersteht sofortiges Neuladen (${nachLaden.join(" | ")})`);
 
@@ -1169,13 +1169,13 @@ for (const [geraet, wenigBewegung] of [["handy", false], ["laptop", false], ["la
   const vorher = await page.locator("#nachrichten .nachricht").count();
   await warte(2500);
   const nachher = await page.locator("#nachrichten .nachricht").count();
-  pruefe(vorher === nachher && !(await page.isVisible("#senden.stoppt")) && !/Ich bin Gabi/.test(await page.textContent("#nachrichten")),
+  pruefe(vorher === nachher && !(await page.isVisible("#senden.stoppt")) && !/Ich bin Puls/.test(await page.textContent("#nachrichten")),
     `Verlauf: Wechsel während einer Antwort – abgebrochen, keine Geisternachricht im neuen Gespräch (${vorher} → ${nachher} Nachrichten)`);
   await page.click('#seiten-gespraeche .gespraech-link:has-text("Theraband-Übungen")');
   await page.waitForFunction((x) => location.href === x, a);
   await angekommen(page);
   const abgebrochen = await letzteAntwort(page);
-  pruefe(!(await page.locator(".von-gabi .tippen").count()) && abgebrochen.length > 0 && !/Standorte/.test(abgebrochen),
+  pruefe(!(await page.locator(".von-puls .tippen").count()) && abgebrochen.length > 0 && !/Standorte/.test(abgebrochen),
     `Verlauf: die abgebrochene Antwort bleibt im eigenen Gespräch („${abgebrochen.slice(0, 40)}“)`);
 
   // g) Diktat-Modus endet beim Wechsel – die nächste Frage ist kein Diktat
@@ -1214,7 +1214,7 @@ for (const [geraet, wenigBewegung] of [["handy", false], ["laptop", false], ["la
   await page.waitForSelector('[data-aktion="wiederholen"]', { timeout: 8000 });
   const unterbrochen = /unterbrochen/.test(await page.textContent("#nachrichten")) && page.url() === b;
   await page.click('[data-aktion="wiederholen"]');
-  await antwortAbwarten(page, "Ich bin Gabi");
+  await antwortAbwarten(page, "Ich bin Puls");
   pruefe(unterbrochen, "Verlauf: Neuladen mitten in der Antwort → „unterbrochen“, „Nochmal versuchen“ klappt im selben Gespräch");
 
   // j) Löschen mit Bestätigung; offenes Gespräch löschen → neues leeres
@@ -1233,7 +1233,7 @@ for (const [geraet, wenigBewegung] of [["handy", false], ["laptop", false], ["la
   await page.reload(); // sofort – gelöscht muss gelöscht bleiben
   await page.waitForSelector("#seiten-gespraeche .gespraech-link");
   await angekommen(page);
-  pruefe(/„Theraband-Übungen TP-01“ wird von diesem Gerät gelöscht/.test(frageText) && nochDa && direktWeg && !(await listenTitel(page)).includes("Theraband-Übungen TP-01") && !((await ablageTitel(page, "gabi-demo")) || []).includes("Theraband-Übungen TP-01"),
+  pruefe(/„Theraband-Übungen TP-01“ wird von diesem Gerät gelöscht/.test(frageText) && nochDa && direktWeg && !(await listenTitel(page)).includes("Theraband-Übungen TP-01") && !((await ablageTitel(page, "puls-demo")) || []).includes("Theraband-Übungen TP-01"),
     "Verlauf: Löschen fragt nach – Abbrechen behält, Löschen entfernt (auch nach sofortigem Neuladen)");
   const aktiv = page.locator("#seiten-gespraeche .gespraech-eintrag.aktiv");
   await aktiv.hover();
@@ -1257,7 +1257,7 @@ for (const [geraet, wenigBewegung] of [["handy", false], ["laptop", false], ["la
   await page.click("#frage-ja");
   await page.waitForFunction(() => /Noch keine Gespräche/.test(document.querySelector("#seiten-gespraeche").textContent));
   await warte(200);
-  pruefe(/Alle 2 Gespräche werden von diesem Gerät gelöscht/.test(alleText) && page.url().endsWith("#/") && ((await ablageTitel(page, "gabi-demo")) || []).length === 0,
+  pruefe(/Alle 2 Gespräche werden von diesem Gerät gelöscht/.test(alleText) && page.url().endsWith("#/") && ((await ablageTitel(page, "puls-demo")) || []).length === 0,
     "Verlauf: „Alle Gespräche löschen“ fragt nach und leert auch die Ablage (IndexedDB)");
 
   // k2) Zurück auf einen alten „#/“-Eintrag während einer Antwort: zeigt das offene Gespräch, bricht nichts ab
@@ -1272,7 +1272,7 @@ for (const [geraet, wenigBewegung] of [["handy", false], ["laptop", false], ["la
   await page.waitForSelector("#ansicht-notizen:not([hidden])");
   await page.goBack(); // → der alte „#/“-Eintrag
   await page.waitForSelector("#ansicht-chat:not([hidden])");
-  await antwortAbwarten(page, "Ich bin Gabi");
+  await antwortAbwarten(page, "Ich bin Puls");
   pruefe(GESPRAECH_URL.test(mitZurueck) && page.url() === mitZurueck && /Standorte/.test(await letzteAntwort(page)),
     "Verlauf: Zurück auf einen alten „#/“-Eintrag zeigt das offene Gespräch – kein neues, die laufende Antwort läuft zu Ende");
 
@@ -1285,7 +1285,7 @@ for (const [geraet, wenigBewegung] of [["handy", false], ["laptop", false], ["la
   const schonDa = (await listenTitel(page)).length;
   const alte = 50 - schonDa;
   await page.evaluate((anzahl) => new Promise((ok, nein) => {
-    const r = indexedDB.open("gabi-demo", 1);
+    const r = indexedDB.open("puls-demo", 1);
     r.onsuccess = () => {
       const d = r.result;
       const t = d.transaction(["meta", "inhalt"], "readwrite");
@@ -1294,7 +1294,7 @@ for (const [geraet, wenigBewegung] of [["handy", false], ["laptop", false], ["la
         const id = `test-gespraech-${String(i).padStart(2, "0")}`;
         const zeit = jetzt - (i + 1) * 5 * 3600000;
         t.objectStore("meta").put({ id, titel: `Altes Gespräch ${i}`, titelEigen: false, erstellt: zeit, geaendert: zeit, entwuerfe: 0 });
-        t.objectStore("inhalt").put({ id, nachrichten: [{ id: `n${i}`, rolle: "nutzer", text: `Altes Gespräch ${i}` }, { id: `g${i}`, rolle: "gabi", text: "Ok.", karten: [] }] });
+        t.objectStore("inhalt").put({ id, nachrichten: [{ id: `n${i}`, rolle: "nutzer", text: `Altes Gespräch ${i}` }, { id: `g${i}`, rolle: "puls", text: "Ok.", karten: [] }] });
       }
       t.oncomplete = () => { d.close(); ok(); };
       t.onerror = () => nein(t.error);
@@ -1310,7 +1310,7 @@ for (const [geraet, wenigBewegung] of [["handy", false], ["laptop", false], ["la
   await page.waitForFunction(() => /höchstens 50/.test(document.querySelector("#toasts").textContent), null, { timeout: 8000 });
   await ruhigWarten(page);
   const nachLimit = await listenTitel(page);
-  const inAblage = (await ablageTitel(page, "gabi-demo")) || [];
+  const inAblage = (await ablageTitel(page, "puls-demo")) || [];
   pruefe(vorLimit.length === 50 && vorLimit.includes(aeltestes) && nachLimit.length === 50 && !nachLimit.includes(aeltestes) && nachLimit[0] === "Was steht heute an?" && inAblage.length === 50 && !inAblage.includes(aeltestes),
     `Verlauf: höchstens 50 – das älteste fliegt mit Hinweis raus, auch aus der Ablage (${vorLimit.length} → ${nachLimit.length})`);
   pruefe(gruppen.join(",") === "Heute,Gestern,Letzte 7 Tage,Älter" || gruppen.join(",") === "Gestern,Letzte 7 Tage,Älter", `Verlauf: Gruppen nach letzter Aktivität (${gruppen.join(", ")})`);
@@ -1331,7 +1331,7 @@ for (const [geraet, wenigBewegung] of [["handy", false], ["laptop", false], ["la
   await antwortAbwarten(page, "TP-02");
   const mitgezogen = await tab2.waitForFunction(() => /Was wollte TP-02\?/.test(document.querySelector("#nachrichten").textContent), null, { timeout: 5000 }).then(() => true).catch(() => false);
   await warte(300);
-  const beideTabs = await page.evaluate(() => new Promise((ok) => { const r = indexedDB.open("gabi-demo", 1); r.onsuccess = () => { const q = r.result.transaction("inhalt").objectStore("inhalt").getAll(); q.onsuccess = () => { r.result.close(); ok(q.result.map((x) => x.nachrichten.map((n) => n.text).join(" | ")).filter((t) => /Hausaufgaben von TP-02/.test(t))); }; }; }));
+  const beideTabs = await page.evaluate(() => new Promise((ok) => { const r = indexedDB.open("puls-demo", 1); r.onsuccess = () => { const q = r.result.transaction("inhalt").objectStore("inhalt").getAll(); q.onsuccess = () => { r.result.close(); ok(q.result.map((x) => x.nachrichten.map((n) => n.text).join(" | ")).filter((t) => /Hausaufgaben von TP-02/.test(t))); }; }; }));
   pruefe(mitgezogen && beideTabs.length === 1 && /Was wollte TP-02/.test(beideTabs[0]),
     "Verlauf: dasselbe Gespräch in zwei Tabs – neue Nachrichten erscheinen im anderen Tab, nichts wird überschrieben");
   await eintrag("Hausaufgaben von TP-02").hover();
@@ -1340,7 +1340,7 @@ for (const [geraet, wenigBewegung] of [["handy", false], ["laptop", false], ["la
   await page.click("#frage-ja");
   await tab2.waitForFunction(() => /anderen Fenster gelöscht/.test(document.querySelector("#toasts").textContent) && location.hash === "#/", null, { timeout: 5000 });
   await warte(600);
-  pruefe(!((await ablageTitel(page, "gabi-demo")) || []).includes("Hausaufgaben von TP-02") && !(await listenTitel(tab2)).includes("Hausaufgaben von TP-02") && k2.length === 0,
+  pruefe(!((await ablageTitel(page, "puls-demo")) || []).includes("Hausaufgaben von TP-02") && !(await listenTitel(tab2)).includes("Hausaufgaben von TP-02") && k2.length === 0,
     "Verlauf: zwei Tabs – neue Gespräche erscheinen im anderen Tab, dort gelöschte werden nicht wieder angelegt");
   await tab2.close();
 
@@ -1351,7 +1351,7 @@ for (const [geraet, wenigBewegung] of [["handy", false], ["laptop", false], ["la
   await page.keyboard.press("Escape");
   merkeAdresse();
   const verraeterisch = adressen.filter((u) => /Theraband|Osteopathie|Standorte|steht|Hausaufgaben/i.test(decodeURIComponent(u)));
-  pruefe(/Gespräche werden nur auf diesem Gerät gespeichert\./.test(info) && !verraeterisch.length && anfragen === 0 && (await page.title()) === "Gabi – PhysioWorks (Testversion)",
+  pruefe(/Gespräche werden nur auf diesem Gerät gespeichert\./.test(info) && !verraeterisch.length && anfragen === 0 && (await page.title()) === "Puls – PhysioWorks (Testversion)",
     `Verlauf: nur auf diesem Gerät – Hinweis im Info-Dialog, keine Inhalte in Adressen (${adressen.length} geprüft) oder im Seitentitel, kein Server-Aufruf`);
   pruefe(konsole.length === 0, `Verlauf: keine Fehler in der Konsole${konsole.length ? ` (${konsole.join(" | ")})` : ""}`);
   await ctx.close();
@@ -1437,9 +1437,9 @@ async function entwurfZweiTabs(browser, name, { art = "speichern", verzoegert = 
   const ka = konsoleBeobachten(a);
   const kb = konsoleBeobachten(b);
   for (const p of [a, b]) { await p.goto(`${basis}/?demo=1#/`); await p.waitForSelector("#ansicht-chat:not([hidden])"); }
-  const notizenTP03 = () => a.evaluate(() => { const d = JSON.parse(localStorage.getItem("gabi.demo.v1")); const id = d.patienten.find((x) => x.kuerzel === "TP-03").id; return d.notizen.filter((n) => n.patient_id === id).length; });
+  const notizenTP03 = () => a.evaluate(() => { const d = JSON.parse(localStorage.getItem("puls.demo.v1")); const id = d.patienten.find((x) => x.kuerzel === "TP-03").id; return d.notizen.filter((n) => n.patient_id === id).length; });
   const ablageKarte = () => a.evaluate(() => new Promise((ok) => {
-    const r = indexedDB.open("gabi-demo", 1);
+    const r = indexedDB.open("puls-demo", 1);
     r.onsuccess = () => { const q = r.result.transaction("inhalt").objectStore("inhalt").getAll(); q.onsuccess = () => { r.result.close(); ok(q.result.flatMap((x) => x.nachrichten).flatMap((n) => n.karten || []).find((k) => k.typ === "entwurf") || {}); }; };
   }));
   await a.bringToFront();
@@ -1612,7 +1612,7 @@ if (!LIVE) {
   const ohneCode = [];
   ctx.on("request", (r) => {
     const u = new URL(r.url());
-    if (u.pathname.startsWith("/api/") && u.pathname !== "/api/status" && !r.headers()["x-gabi-zugang"]) ohneCode.push(`${r.method()} ${u.pathname}`);
+    if (u.pathname.startsWith("/api/") && u.pathname !== "/api/status" && !r.headers()["x-puls-zugang"]) ohneCode.push(`${r.method()} ${u.pathname}`);
   });
   const page = await ctx.newPage();
   const konsole = konsoleBeobachten(page);
@@ -1629,15 +1629,15 @@ if (!LIVE) {
   let versuch = 0;
   await page.route("**/api/chat", (route) => {
     versuch++;
-    if (versuch === 1) return route.fulfill({ status: 502, contentType: "application/json", body: JSON.stringify({ fehler: "Gabi ist gerade ausgelastet. Bitte gleich noch einmal versuchen." }) });
+    if (versuch === 1) return route.fulfill({ status: 502, contentType: "application/json", body: JSON.stringify({ fehler: "Puls ist gerade ausgelastet. Bitte gleich noch einmal versuchen." }) });
     if (versuch === 2) return route.fulfill({ status: 200, contentType: "application/x-ndjson", body: `${JSON.stringify({ t: "status", text: "Durchsuche die Notizen …" })}\n${JSON.stringify({ t: "fehler", text: "KI-Dienst antwortet nicht (529)." })}\n` });
     return route.continue();
   });
   await fragen(page, "Was steht heute an?");
   await page.waitForSelector('[data-aktion="wiederholen"]');
-  pruefe((await page.textContent(".von-gabi .hinweis-box")).includes("ausgelastet"), "Echte API: Fehler wird verständlich angezeigt");
+  pruefe((await page.textContent(".von-puls .hinweis-box")).includes("ausgelastet"), "Echte API: Fehler wird verständlich angezeigt");
   await page.click('[data-aktion="wiederholen"]');
-  await page.waitForFunction(() => /529/.test(document.querySelector(".von-gabi .hinweis-box")?.textContent || ""));
+  await page.waitForFunction(() => /529/.test(document.querySelector(".von-puls .hinweis-box")?.textContent || ""));
   await page.click('[data-aktion="wiederholen"]');
   await antwortAbwarten(page, "Heute ist");
   pruefe(versuch === 3, "Echte API: „Nochmal versuchen“ auch nach einem Fehler mitten im Strom");
@@ -1655,26 +1655,26 @@ if (!LIVE) {
     merken(pA);
     await pA.goto(`${basis}/#/`);
     await pA.waitForSelector("#ansicht-chat:not([hidden])");
-    const tp01 = (await (await pA.request.get(`${basis}/api/patienten`, { headers: { "X-Gabi-Zugang": "test" } })).json()).patienten.find((p) => p.kuerzel === "TP-01");
+    const tp01 = (await (await pA.request.get(`${basis}/api/patienten`, { headers: { "X-Puls-Zugang": "test" } })).json()).patienten.find((p) => p.kuerzel === "TP-01");
     let notizPosts = 0;
     pA.on("request", (r) => { if (r.method() === "POST" && new URL(r.url()).pathname === "/api/notizen") notizPosts++; });
     const entwurfEreignis = (rohtext, befund) => ({ t: "entwurf", entwurf: { patient_id: tp01.id, kuerzel: "TP-01", pseudonym: tp01.pseudonym || "", rohtext, strukturiert: { befund: [befund], massnahmen: ["MLD 20 min"], verlauf: [], hausaufgaben: [], unklar: [] } } });
     const strom = (ereignisse) => ({ status: 200, contentType: "application/x-ndjson", body: ereignisse.map((e) => `${JSON.stringify(e)}\n`).join("") });
     for (const ende of ["fehler", "abriss"]) {
       const ereignisse = [{ t: "status", text: "Strukturiere das Diktat …" }, entwurfEreignis(`Knie rechts, MLD (${ende})`, `Flexion 95° (${ende})`),
-        ...(ende === "fehler" ? [{ t: "fehler", text: "Gabi ist gerade überlastet. Bitte gleich nochmal versuchen." }] : [])];
+        ...(ende === "fehler" ? [{ t: "fehler", text: "Puls ist gerade überlastet. Bitte gleich nochmal versuchen." }] : [])];
       await pA.route("**/api/chat", (route) => route.fulfill(strom(ereignisse)), { times: 1 });
       await pA.click("#seite-neu");
       await fragen(pA, `Notiz für TP-01: Knie rechts, MLD (${ende})`);
-      await pA.waitForSelector(".nachricht.von-gabi:last-child .karte-entwurf");
-      await pA.waitForFunction(() => !document.querySelector("#senden.stoppt") && !document.querySelector(".von-gabi .tippen"));
-      const box = await pA.textContent(".nachricht.von-gabi:last-child .hinweis-box");
-      const nochmal = await pA.locator(".nachricht.von-gabi:last-child [data-aktion='wiederholen']").count();
+      await pA.waitForSelector(".nachricht.von-puls:last-child .karte-entwurf");
+      await pA.waitForFunction(() => !document.querySelector("#senden.stoppt") && !document.querySelector(".von-puls .tippen"));
+      const box = await pA.textContent(".nachricht.von-puls:last-child .hinweis-box");
+      const nochmal = await pA.locator(".nachricht.von-puls:last-child [data-aktion='wiederholen']").count();
       const vorher = notizPosts;
-      await pA.click(".nachricht.von-gabi:last-child [data-aktion='entwurf-speichern']");
-      await pA.waitForSelector(".nachricht.von-gabi:last-child .karte-entwurf.erledigt");
+      await pA.click(".nachricht.von-puls:last-child [data-aktion='entwurf-speichern']");
+      await pA.waitForSelector(".nachricht.von-puls:last-child .karte-entwurf.erledigt");
       await warte(300);
-      pruefe(/Entwurf ist vollständig angekommen/.test(box) && nochmal === 0 && notizPosts === vorher + 1 && (await pA.locator(".nachricht.von-gabi:last-child .karte-entwurf.erledigt").count()) === 1,
+      pruefe(/Entwurf ist vollständig angekommen/.test(box) && nochmal === 0 && notizPosts === vorher + 1 && (await pA.locator(".nachricht.von-puls:last-child .karte-entwurf.erledigt").count()) === 1,
         `Echte API: Entwurf kam, dann ${ende === "fehler" ? "Fehler im Strom" : "Abriss"} → Karte bleibt vollständig und speicherbar, kein „Nochmal versuchen“ (keine zweite Notiz)`);
     }
     // zwei Entwürfe in einer Antwort, zwei Tabs: B tippt in Entwurf 1, A speichert Entwurf 2 → B tippt ungestört weiter
@@ -1703,7 +1703,7 @@ if (!LIVE) {
     pruefe(b2.fokus === "befund" && /Befund eins vorher NACHHER$/.test(b2.wert),
       `Echte API: zwei Entwürfe in einer Antwort, zwei Tabs – A speichert Entwurf 2, B tippt in Entwurf 1 ungestört weiter (${JSON.stringify(b2)})`);
     await warte(300);
-    for (const id of eigeneNotizen) await pA.request.delete(`${basis}/api/notizen/${id}`, { headers: { "X-Gabi-Zugang": "test" } });
+    for (const id of eigeneNotizen) await pA.request.delete(`${basis}/api/notizen/${id}`, { headers: { "X-Puls-Zugang": "test" } });
     pruefe(!kA.length && !kB.length, `Echte API: Entwurf nach Abbruch, zwei Entwürfe – keine Fehler in der Konsole${kA.length || kB.length ? ` (${[...kA, ...kB].join(" | ")})` : ""}`);
     await pB.close();
     await pA.close();
@@ -1791,7 +1791,7 @@ if (!LIVE) {
   await page.unroute("**/api/transkribieren");
 
   // v2.1 B: Platzhalter erst nach 150 ms (langsame Leitung) – zweiter Besuch sofort aus dem Zwischenspeicher
-  await page.evaluate(() => fetch("/api/patienten", { method: "POST", headers: { "X-Gabi-Zugang": "test", "Content-Type": "application/json" }, body: JSON.stringify({ kuerzel: "TP-11", pseudonym: "Testfall Platzhalter (fiktiv)" }) }));
+  await page.evaluate(() => fetch("/api/patienten", { method: "POST", headers: { "X-Puls-Zugang": "test", "Content-Type": "application/json" }, body: JSON.stringify({ kuerzel: "TP-11", pseudonym: "Testfall Platzhalter (fiktiv)" }) }));
   await page.reload(); // Zwischenspeicher leer
   await page.waitForSelector("#ansicht-chat:not([hidden])");
   let verzoegerung = 60;
@@ -1905,7 +1905,7 @@ if (!LIVE) {
   await warte(900);
   await page.fill("#suche", "");
   await page.waitForSelector("#ordner-inhalt .patient-karte");
-  const tp01Id = (await (await page.request.get(`${basis}/api/patienten`, { headers: { "X-Gabi-Zugang": "test" } })).json()).patienten.find((x) => x.kuerzel === "TP-01").id;
+  const tp01Id = (await (await page.request.get(`${basis}/api/patienten`, { headers: { "X-Puls-Zugang": "test" } })).json()).patienten.find((x) => x.kuerzel === "TP-01").id;
   await page.route("**/api/notizen?patient_id=*", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ notizen: suchTreffer.slice(0, 3).map((n) => ({ ...n, patient_id: tp01Id, kuerzel: "TP-01" })) }) }));
   await page.evaluate((id) => { location.hash = `#/notizen/p/${id}`; }, tp01Id);
   await page.waitForFunction(() => document.querySelectorAll("#ordner-inhalt .notiz-karte").length === 3 && document.querySelector("#sortierung"));
@@ -1952,7 +1952,7 @@ if (!LIVE) {
   await page.uncheck("#frage-haken");
   await page.click("#frage-ja");
   await page.waitForSelector("#ansicht-zugang:not([hidden])");
-  const bleiben = (await ablageTitel(page, "gabi")) || [];
+  const bleiben = (await ablageTitel(page, "puls")) || [];
   await anmelden();
   await page.waitForSelector("#seiten-gespraeche .gespraech-link");
   const nachAnmelden = await listenTitel(page);
@@ -1962,8 +1962,8 @@ if (!LIVE) {
   await page.click("#frage-ja");
   await page.waitForSelector("#ansicht-zugang:not([hidden])");
   await warte(200);
-  const weg = (await ablageTitel(page, "gabi")) || [];
-  const demoWeg = (await ablageTitel(page, "gabi-demo")) || [];
+  const weg = (await ablageTitel(page, "puls")) || [];
+  const demoWeg = (await ablageTitel(page, "puls-demo")) || [];
   // Reste mit Inhalt: Gesprächs-Schlüssel oder Gesprächstext in irgendeinem Wert (Marken wie „geleert-am“ oder die Liste
   // gelöschter IDs enthalten keinen Inhalt und dürfen bleiben)
   const reste = await page.evaluate((woerter) => {
@@ -1993,7 +1993,7 @@ if (!LIVE) {
   freigeben(); // jetzt erst kommt die Spracherkennung zurück
   await page.waitForFunction(() => /Aufnahme wurde verworfen/.test(document.querySelector("#toasts").textContent), null, { timeout: 30000 });
   await warte(500);
-  const zurueck = (await ablageTitel(page, "gabi")) || [];
+  const zurueck = (await ablageTitel(page, "puls")) || [];
   await page.unroute("**/api/transkribieren");
   pruefe(!zurueck.length && /Noch keine Gespräche/.test(await page.textContent("#seiten-gespraeche")) && (await page.locator("#nachrichten .nachricht").count()) === 0,
     "Echte API: Spracherkennung, die erst nach „Abmelden + Gespräche löschen“ zurückkommt, bringt nichts zurück (Hinweis, Aufnahme verworfen)");
@@ -2047,7 +2047,7 @@ if (!LIVE) {
   await page.uncheck("#frage-haken");
   await page.click("#frage-ja");
   await page.waitForSelector("#ansicht-laden:not([hidden])", { timeout: 3000 }).catch(() => {}); // Ladekreis mit Text, bis gespeichert ist
-  const waehrend = await page.evaluate(() => ({ laden: !document.querySelector("#ansicht-laden").hidden, code: localStorage.getItem("gabi.zugang"), text: document.querySelector("#laden-text").textContent }));
+  const waehrend = await page.evaluate(() => ({ laden: !document.querySelector("#ansicht-laden").hidden, code: localStorage.getItem("puls.zugang"), text: document.querySelector("#laden-text").textContent }));
   speichernFrei();
   await page.waitForSelector("#ansicht-zugang:not([hidden])");
   await warte(800);
@@ -2111,7 +2111,7 @@ if (!LIVE) {
   await page.click("#seite-neu");
   await page.route("**/api/chat", (route) => route.abort("failed"));
   await fragen(page, "Frage mit Netzfehler vor dem Abmelden");
-  await page.waitForSelector('.nachricht.von-gabi:last-child [data-aktion="wiederholen"]');
+  await page.waitForSelector('.nachricht.von-puls:last-child [data-aktion="wiederholen"]');
   const netzAdresse = await page.evaluate(() => location.hash);
   await page.unroute("**/api/chat");
   await abmelden();
@@ -2120,7 +2120,7 @@ if (!LIVE) {
   await page.waitForSelector("#ansicht-zugang:not([hidden])");
   await anmelden();
   await page.click(`#seiten-gespraeche a.gespraech-link[href="${netzAdresse}"]`);
-  await page.waitForFunction((h) => location.hash === h && Boolean(document.querySelector(".nachricht.von-gabi .hinweis-box")), netzAdresse);
+  await page.waitForFunction((h) => location.hash === h && Boolean(document.querySelector(".nachricht.von-puls .hinweis-box")), netzAdresse);
   const netzText = await page.textContent("#nachrichten");
   pruefe(/Keine Verbindung zum Server/.test(netzText) && !/neu geladen/.test(netzText), "Echte API: Netzfehler und gleich danach Abmelden ohne Häkchen – nach dem Anmelden steht der Verbindungsfehler da, nicht „… neu geladen“");
 
@@ -2168,7 +2168,7 @@ if (!LIVE) {
   if (jetztSenden) {
     await page.click('[data-aktion="aufnahme-senden"]');
     await page.waitForFunction(() => /Nachgeschickt/.test(document.querySelector("#nachrichten").textContent), null, { timeout: 60000 });
-    await page.waitForFunction(() => !document.querySelector("#senden.stoppt") && !document.querySelector(".von-gabi .tippen"), null, { timeout: 30000 });
+    await page.waitForFunction(() => !document.querySelector("#senden.stoppt") && !document.querySelector(".von-puls .tippen"), null, { timeout: 30000 });
   }
   pruefe(jetztSenden && /gilt nicht mehr/.test(meldung401), "Echte API: 401 bei der Spracherkennung – Aufnahme bleibt, nach neuem Anmelden „Jetzt senden“ (ohne neu zu sprechen)");
 
@@ -2204,19 +2204,19 @@ if (!LIVE) {
     const b = await engine.launch();
     const c = await b.newContext({ viewport: { width: 1440, height: 900 } });
     await stumm(c);
-    await c.addInitScript(() => { if (!sessionStorage.getItem("test.zugang")) { sessionStorage.setItem("test.zugang", "1"); localStorage.setItem("gabi.zugang", "test"); } });
+    await c.addInitScript(() => { if (!sessionStorage.getItem("test.zugang")) { sessionStorage.setItem("test.zugang", "1"); localStorage.setItem("puls.zugang", "test"); } });
     const p = await c.newPage();
     const k = konsoleBeobachten(p);
-    const hinweis = () => p.evaluate(() => ([...document.querySelectorAll(".von-gabi .hinweis-box")].pop() || {}).textContent || "");
+    const hinweis = () => p.evaluate(() => ([...document.querySelectorAll(".von-puls .hinweis-box")].pop() || {}).textContent || "");
     await p.goto(`${basis}/#/`);
     await p.waitForSelector("#ansicht-chat:not([hidden])");
     // a) Antwort strömt (erster Text da) → Neuladen
     await fragen(p, "Was kannst du?");
-    await p.waitForFunction(() => document.querySelector("#senden.stoppt") && /\S/.test(([...document.querySelectorAll(".von-gabi .nachricht-text")].pop() || {}).textContent || ""));
+    await p.waitForFunction(() => document.querySelector("#senden.stoppt") && /\S/.test(([...document.querySelectorAll(".von-puls .nachricht-text")].pop() || {}).textContent || ""));
     await p.reload();
     await p.waitForSelector('[data-aktion="wiederholen"]', { timeout: 8000 });
     const a = await hinweis();
-    // b) Antwort angefragt, noch kein Text (Gabi denkt) → Neuladen
+    // b) Antwort angefragt, noch kein Text (Puls denkt) → Neuladen
     await p.click("#seite-neu");
     await fragen(p, "Was kannst du?");
     await p.waitForSelector("#senden.stoppt");
@@ -2237,7 +2237,7 @@ if (!LIVE) {
     await p.waitForSelector('[data-aktion="wiederholen"]', { timeout: 8000 });
     const gespeichert = await hinweis();
     await p.click('[data-aktion="wiederholen"]');
-    const weiter = await p.waitForFunction(() => /Ich bin Gabi/.test(([...document.querySelectorAll(".von-gabi .nachricht-text")].pop() || {}).textContent || "") && !document.querySelector("#senden.stoppt"), null, { timeout: 15000 }).then(() => true).catch(() => false);
+    const weiter = await p.waitForFunction(() => /Ich bin Puls/.test(([...document.querySelectorAll(".von-puls .nachricht-text")].pop() || {}).textContent || "") && !document.querySelector("#senden.stoppt"), null, { timeout: 15000 }).then(() => true).catch(() => false);
     pruefe(/Keine Verbindung zum Server/.test(sofort) && /Keine Verbindung zum Server/.test(gespeichert) && weiter,
       `${name}: echter Verbindungsfehler wird gezeigt, bleibt nach dem Neuladen und „Nochmal versuchen“ klappt`);
     // d) zwei Tabs: Netzfehler in A, A verlässt das Gespräch gleich, B schreibt darin weiter → nach der Frist ist B's
@@ -2248,7 +2248,7 @@ if (!LIVE) {
     const x = await p.evaluate(() => location.hash);
     await p.route("**/api/chat", (route) => route.abort("failed"));
     await fragen(p, "Zweite Frage in X");
-    await p.waitForSelector('.nachricht.von-gabi:last-child [data-aktion="wiederholen"]');
+    await p.waitForSelector('.nachricht.von-puls:last-child [data-aktion="wiederholen"]');
     await p.unroute("**/api/chat");
     await p.click("#seite-neu"); // A verlässt X innerhalb der 5 s
     const q = await c.newPage();
@@ -2280,7 +2280,7 @@ if (!LIVE) {
     const kontext = async () => {
       const c = await b.newContext({ viewport: { width: 1440, height: 900 } });
       await stumm(c);
-      c.on("request", (r) => { const u = new URL(r.url()); if (u.pathname.startsWith("/api/") && u.pathname !== "/api/status" && !r.headers()["x-gabi-zugang"]) ohneCode.push(`${r.method()} ${u.pathname}`); });
+      c.on("request", (r) => { const u = new URL(r.url()); if (u.pathname.startsWith("/api/") && u.pathname !== "/api/status" && !r.headers()["x-puls-zugang"]) ohneCode.push(`${r.method()} ${u.pathname}`); });
       return c;
     };
     const anmelden = async (p) => {
@@ -2297,7 +2297,7 @@ if (!LIVE) {
     const entwurfHolen = async (p, text) => {
       await fragen(p, `Notiz für TP-01: ${text}`);
       await p.waitForSelector(".karte-entwurf:not(.erledigt) [data-aktion='entwurf-speichern']", { timeout: 20000 });
-      await p.waitForFunction(() => !document.querySelector("#senden.stoppt") && !document.querySelector(".von-gabi .tippen") && /^#\/gespraech\//.test(location.hash), null, { timeout: 20000 });
+      await p.waitForFunction(() => !document.querySelector("#senden.stoppt") && !document.querySelector(".von-puls .tippen") && /^#\/gespraech\//.test(location.hash), null, { timeout: 20000 });
       return p.evaluate(() => location.hash);
     };
     const speichernTippen = async (p) => {
@@ -2313,10 +2313,10 @@ if (!LIVE) {
       await p.click("#frage-ja");
     };
     const toastText = (p) => p.evaluate(() => document.querySelector("#toasts").textContent);
-    const reihe = (p) => p.evaluate(() => [...document.querySelectorAll("#nachrichten .nachricht")].map((n) => (n.classList.contains("von-gabi")
-      ? (n.querySelector(".hinweis-box") ? "fehler" : "gabi") : ((n.textContent.match(/Erste Frage in X|Zweite Frage aus A|Dritte Frage aus B/) || ["?"])[0]))));
+    const reihe = (p) => p.evaluate(() => [...document.querySelectorAll("#nachrichten .nachricht")].map((n) => (n.classList.contains("von-puls")
+      ? (n.querySelector(".hinweis-box") ? "fehler" : "puls") : ((n.textContent.match(/Erste Frage in X|Zweite Frage aus A|Dritte Frage aus B/) || ["?"])[0]))));
 
-    // a) Neuladen, während Gabi nach dem Entwurf noch schreibt: Die Karte bleibt (Chromium meldet den Abbruch erst nach pagehide)
+    // a) Neuladen, während Puls nach dem Entwurf noch schreibt: Die Karte bleibt (Chromium meldet den Abbruch erst nach pagehide)
     {
       const c = await kontext();
       const p = await c.newPage();
@@ -2328,8 +2328,8 @@ if (!LIVE) {
       await p.waitForSelector("#ansicht-chat:not([hidden])");
       await p.waitForFunction(() => document.querySelectorAll("#nachrichten .nachricht").length >= 2, null, { timeout: 15000 });
       await warte(500);
-      const nach = await p.evaluate(() => { const g = [...document.querySelectorAll(".nachricht.von-gabi")].pop(); return { karte: Boolean(g && g.querySelector(".karte-entwurf [data-aktion='entwurf-speichern']")), nochmal: Boolean(g && g.querySelector("[data-aktion='wiederholen']")), box: ((g && g.querySelector(".hinweis-box")) || { textContent: "" }).textContent.trim().slice(0, 60) }; });
-      pruefe(nach.karte && !nach.nochmal, `${name}: Neuladen, während Gabi nach einem Entwurf noch schreibt – die Karte bleibt, kein „Nochmal versuchen“ (${JSON.stringify(nach)})`);
+      const nach = await p.evaluate(() => { const g = [...document.querySelectorAll(".nachricht.von-puls")].pop(); return { karte: Boolean(g && g.querySelector(".karte-entwurf [data-aktion='entwurf-speichern']")), nochmal: Boolean(g && g.querySelector("[data-aktion='wiederholen']")), box: ((g && g.querySelector(".hinweis-box")) || { textContent: "" }).textContent.trim().slice(0, 60) }; });
+      pruefe(nach.karte && !nach.nochmal, `${name}: Neuladen, während Puls nach einem Entwurf noch schreibt – die Karte bleibt, kein „Nochmal versuchen“ (${JSON.stringify(nach)})`);
       pruefe(k.length === 0, `${name} 3c a: keine Fehler in der Konsole${k.length ? ` (${k.join(" | ")})` : ""}`);
       await c.close();
     }
@@ -2349,7 +2349,7 @@ if (!LIVE) {
       await bt.waitForFunction(() => /Erste Frage in X/.test(document.querySelector("#nachrichten").textContent));
       await a.route("**/api/chat", (route) => route.abort("failed"));
       await fragen(a, "Zweite Frage aus A");
-      await a.waitForSelector('.nachricht.von-gabi:last-child [data-aktion="wiederholen"]');
+      await a.waitForSelector('.nachricht.von-puls:last-child [data-aktion="wiederholen"]');
       await a.unroute("**/api/chat");
       const bKennt = await bt.waitForFunction(() => /Keine Verbindung/.test(document.querySelector("#nachrichten").textContent), null, { timeout: 4000 }).then(() => true).catch(() => false);
       await fragen(bt, "Dritte Frage aus B");
@@ -2363,15 +2363,15 @@ if (!LIVE) {
       await bt.reload();
       await bt.waitForFunction(() => /Dritte Frage aus B/.test(document.querySelector("#nachrichten").textContent), null, { timeout: 10000 }).catch(() => {});
       const inB = (await reihe(bt)).slice(0, 5);
-      const soll = ["Erste Frage in X", "gabi", "Zweite Frage aus A", "fehler", "Dritte Frage aus B"].join(" · ");
+      const soll = ["Erste Frage in X", "puls", "Zweite Frage aus A", "fehler", "Dritte Frage aus B"].join(" · ");
       pruefe(bKennt && inA.join(" · ") === soll && inB.join(" · ") === soll,
         `${name}: Netzfehler in Tab A, B schreibt, A lädt innerhalb der Frist neu → A's Antwort bleibt an ihrer Stelle (A: ${inA.join(" · ")} | B: ${inB.join(" · ")})`);
       pruefe(k.length === 0, `${name} 3c b: keine Fehler in der Konsole${k.length ? ` (${k.join(" | ")})` : ""}`);
       await c.close();
     }
 
-    // c) Speicher-Sperre: hält ein anderes Fenster die Sperre, sagt Gabi, worauf sie wartet; danach genau eine Notiz.
-    //    Chromium zusätzlich: hält es sie über 25 s fest, gibt Gabi auf („bitte dort nachsehen“), ohne zu senden
+    // c) Speicher-Sperre: hält ein anderes Fenster die Sperre, sagt Puls, worauf sie wartet; danach genau eine Notiz.
+    //    Chromium zusätzlich: hält es sie über 25 s fest, gibt Puls auf („bitte dort nachsehen“), ohne zu senden
     {
       const c = await kontext();
       let posts = 0;
@@ -2384,16 +2384,16 @@ if (!LIVE) {
       await halter.goto(`${basis}/style.css`);
       const sperreHalten = async () => {
         const id = await p.getAttribute(".karte-entwurf:not(.erledigt)", "data-karte");
-        await halter.evaluate((n) => new Promise((ok) => { navigator.locks.request(n, () => new Promise((frei) => { window.__frei = frei; ok(); })); }), `gabi-entwurf-${id}`);
+        await halter.evaluate((n) => new Promise((ok) => { navigator.locks.request(n, () => new Promise((frei) => { window.__frei = frei; ok(); })); }), `puls-entwurf-${id}`);
       };
       await sperreHalten();
       await p.click(".karte-entwurf:not(.erledigt) [data-aktion='entwurf-speichern']");
-      const wartet = await p.waitForFunction(() => /in einem anderen Fenster gespeichert – Gabi wartet darauf/.test(document.querySelector("#toasts").textContent), null, { timeout: 3000 }).then(() => true).catch(() => false);
+      const wartet = await p.waitForFunction(() => /in einem anderen Fenster gespeichert – Puls wartet darauf/.test(document.querySelector("#toasts").textContent), null, { timeout: 3000 }).then(() => true).catch(() => false);
       const vorher = posts;
       await halter.evaluate(() => window.__frei());
       await p.waitForSelector(".karte-entwurf.erledigt", { timeout: 10000 }).catch(() => {});
       pruefe(wartet && posts === vorher + 1 && (await p.locator(".karte-entwurf.erledigt").count()) === 1,
-        `${name}: Speichern, während ein anderes Fenster die Sperre hält – Hinweis „Gabi wartet darauf“, danach genau eine Notiz (${posts - vorher})`);
+        `${name}: Speichern, während ein anderes Fenster die Sperre hält – Hinweis „Puls wartet darauf“, danach genau eine Notiz (${posts - vorher})`);
       if (name === "chromium") {
         await p.click("#seite-neu");
         await entwurfHolen(p, "Hüfte rechts, Extension 10 Grad.");
@@ -2403,7 +2403,7 @@ if (!LIVE) {
         const aufgegeben = await p.waitForFunction(() => /bitte dort nachsehen/.test(document.querySelector("#toasts").textContent), null, { timeout: 32000 }).then(() => true).catch(() => false);
         const knopf = await p.evaluate(() => { const k = document.querySelector(".karte-entwurf:not(.erledigt) [data-aktion='entwurf-speichern']"); return k ? { an: !k.disabled, text: k.textContent.trim() } : null; });
         pruefe(aufgegeben && posts === vor2 && knopf && knopf.an && knopf.text === "Speichern",
-          `${name}: hält ein Fenster die Sperre über 25 s fest, gibt Gabi auf („bitte dort nachsehen“), ohne zu senden – „Speichern“ geht wieder (${JSON.stringify(knopf)})`);
+          `${name}: hält ein Fenster die Sperre über 25 s fest, gibt Puls auf („bitte dort nachsehen“), ohne zu senden – „Speichern“ geht wieder (${JSON.stringify(knopf)})`);
         await halter.evaluate(() => window.__frei());
       }
       pruefe(k.length === 0, `${name} 3c c: keine Fehler in der Konsole${k.length ? ` (${k.join(" | ")})` : ""}`);
@@ -2423,14 +2423,14 @@ if (!LIVE) {
       await abmeldenBestaetigen(p, { haken: true });
       await p.waitForSelector("#ansicht-laden:not([hidden])", { timeout: 3000 }).catch(() => {});
       await warte(400);
-      const waehrend = await p.evaluate(() => ({ fokus: document.activeElement.id, inert: document.querySelector("#app").inert, text: document.querySelector("#laden-text").textContent, code: localStorage.getItem("gabi.zugang") }));
-      const ablageWaehrend = (await ablageTitel(p, "gabi")) || ["?"];
+      const waehrend = await p.evaluate(() => ({ fokus: document.activeElement.id, inert: document.querySelector("#app").inert, text: document.querySelector("#laden-text").textContent, code: localStorage.getItem("puls.zugang") }));
+      const ablageWaehrend = (await ablageTitel(p, "puls")) || ["?"];
       await p.close(); // Tab im Wartefenster zu (iPhone: weggewischt)
       halten = false;
       const q = await c.newPage();
       await q.goto(`${basis}/#/`);
       await q.waitForSelector("#ansicht-zugang:not([hidden])");
-      const nachher = (await ablageTitel(q, "gabi")) || ["?"];
+      const nachher = (await ablageTitel(q, "puls")) || ["?"];
       await anmelden(q);
       await warte(300);
       const liste = await listenTitel(q);
@@ -2457,7 +2457,7 @@ if (!LIVE) {
       await bt.waitForSelector(".karte-entwurf:not(.erledigt) [data-aktion='entwurf-speichern']");
       await speichernTippen(a);
       await bt.click(".karte-entwurf:not(.erledigt) [data-aktion='entwurf-speichern']");
-      const bWartet = await bt.waitForFunction(() => /Gabi wartet darauf/.test(document.querySelector("#toasts").textContent), null, { timeout: 3000 }).then(() => true).catch(() => false);
+      const bWartet = await bt.waitForFunction(() => /Puls wartet darauf/.test(document.querySelector("#toasts").textContent), null, { timeout: 3000 }).then(() => true).catch(() => false);
       await abmeldenBestaetigen(a, { haken: true });
       await a.waitForSelector("#ansicht-laden:not([hidden])", { timeout: 3000 }).catch(() => {});
       await warte(300);
@@ -2465,7 +2465,7 @@ if (!LIVE) {
       await a.waitForSelector("#ansicht-zugang:not([hidden])", { timeout: 30000 });
       const bSagt = await bt.waitForFunction(() => /Nicht gespeichert – das Gespräch wurde inzwischen gelöscht/.test(document.querySelector("#toasts").textContent), null, { timeout: 10000 }).then(() => true).catch(() => false);
       await warte(800);
-      const ablage = (await ablageTitel(bt, "gabi")) || ["?"];
+      const ablage = (await ablageTitel(bt, "puls")) || ["?"];
       pruefe(bWartet && bSagt && posts === 1 && !ablage.length,
         `${name}: A speichert, B wartet auf die Sperre, A meldet sich mit Häkchen ab – nichts kommt aufs Gerät zurück, eine Notiz, B sagt warum (${JSON.stringify({ bWartet, bSagt, posts, ablage })})`);
       pruefe(kb.length === 0, `${name} 3c e: keine Fehler in der Konsole (Tab B)${kb.length ? ` (${kb.join(" | ")})` : ""}`);
@@ -2516,7 +2516,7 @@ if (!LIVE) {
       await bt.waitForSelector(".karte-entwurf:not(.erledigt) [data-aktion='entwurf-speichern']");
       await speichernTippen(bt);
       await a.click(".karte-entwurf:not(.erledigt) [data-aktion='entwurf-speichern']");
-      await a.waitForFunction(() => /Gabi wartet darauf/.test(document.querySelector("#toasts").textContent), null, { timeout: 3000 }).catch(() => {});
+      await a.waitForFunction(() => /Puls wartet darauf/.test(document.querySelector("#toasts").textContent), null, { timeout: 3000 }).catch(() => {});
       const start = Date.now();
       await abmeldenBestaetigen(a, { haken: false });
       await a.waitForSelector("#ansicht-zugang:not([hidden])", { timeout: 45000 });
@@ -2560,9 +2560,9 @@ if (!LIVE) {
       }, `${JSON.stringify({ t: "entwurf", entwurf: { patient_id: "7e3c1a52-0001-4000-8000-000000000001", kuerzel: "TP-01", pseudonym: "", rohtext: "Diktat 3c h",
         strukturiert: { befund: ["Befund ORIGINAL"], massnahmen: ["MLD 20 Minuten"], verlauf: [], hausaufgaben: [], unklar: [] } } })}\n`);
       const fragenUndWarten = async (p, text) => {
-        const vorher = await p.locator("#nachrichten .nachricht.von-gabi").count();
+        const vorher = await p.locator("#nachrichten .nachricht.von-puls").count();
         await fragen(p, text);
-        await p.waitForFunction((v) => document.querySelectorAll("#nachrichten .nachricht.von-gabi").length > v && !document.querySelector("#senden.stoppt") && !document.querySelector(".von-gabi .tippen"), vorher, { timeout: 20000 });
+        await p.waitForFunction((v) => document.querySelectorAll("#nachrichten .nachricht.von-puls").length > v && !document.querySelector("#senden.stoppt") && !document.querySelector(".von-puls .tippen"), vorher, { timeout: 20000 });
       };
       const korrigieren = async (p, text, { offen = false } = {}) => {
         if (!offen) await p.click(".karte-entwurf:not(.erledigt) [data-aktion='entwurf-bearbeiten']");
@@ -2578,7 +2578,7 @@ if (!LIVE) {
       await bt.goto(`${basis}/${x}`);
       await bt.waitForFunction(() => /Erste Frage in H/.test(document.querySelector("#nachrichten").textContent));
       await fragen(a, "Notiz NETZKARTE");
-      await a.waitForSelector(".von-gabi .hinweis-box", { timeout: 10000 });
+      await a.waitForSelector(".von-puls .hinweis-box", { timeout: 10000 });
       const t0 = Date.now();
       const bis = (ms) => warte(Math.max(0, ms - (Date.now() - t0)));
       const bHatKarte = await bt.waitForSelector(".karte-entwurf:not(.erledigt) [data-aktion='entwurf-speichern']", { timeout: 3000 }).then(() => true).catch(() => false);
@@ -2692,7 +2692,7 @@ for (const [name, typ] of [["safari", webkit], ["chromium", chromium]]) {
     for (const t of ["Was steht heute an?", "Wo sind die Standorte?", "Was wollte TP-01?"]) {
       await page.fill("#eingabe-text", t);
       if (art === "tippen") await page.tap("#senden"); else { await page.focus("#eingabe-text"); await page.keyboard.press("Enter"); }
-      await page.waitForFunction(() => !document.querySelector("#senden.stoppt") && !document.querySelector(".von-gabi .tippen") && document.querySelector(".von-gabi"));
+      await page.waitForFunction(() => !document.querySelector("#senden.stoppt") && !document.querySelector(".von-puls .tippen") && document.querySelector(".von-puls"));
       await warte(200);
       if (t !== "Was wollte TP-01?") await tun("#kopf-neu");
     }

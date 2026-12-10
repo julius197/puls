@@ -14,10 +14,10 @@ describe("Herkunft und Header", () => {
     expect(boese.status).toBe(403);
     expect(boese.headers.get("Access-Control-Allow-Origin")).toBeNull();
     expect((await rufe("/api/patienten", { methode: "OPTIONS", origin: "https://boese.example", code: null })).status).toBe(403);
-    const gut = await rufe("/api/patienten", { origin: "https://gabi.automatilabs.de" });
+    const gut = await rufe("/api/patienten", { origin: "https://puls.automatilabs.de" });
     expect(gut.status).toBe(200);
-    expect(gut.headers.get("Access-Control-Allow-Origin")).toBe("https://gabi.automatilabs.de");
-    const lokal = await rufe("/api/pruefen", { origin: "http://localhost:8788", env: { ...ENV, ERLAUBTE_ORIGINS: "https://gabi.automatilabs.de,http://localhost:8788" } });
+    expect(gut.headers.get("Access-Control-Allow-Origin")).toBe("https://puls.automatilabs.de");
+    const lokal = await rufe("/api/pruefen", { origin: "http://localhost:8788", env: { ...ENV, ERLAUBTE_ORIGINS: "https://puls.automatilabs.de,http://localhost:8788" } });
     expect(lokal.status).toBe(200);
   });
 
@@ -64,7 +64,7 @@ describe("Eingaben prüfen", () => {
   it("Größenlimits: JSON und Aufnahme", async () => {
     const { rufe, app } = neueApp();
     const gross = await app(new Request("https://api.test/api/strukturieren", {
-      method: "POST", headers: { "X-Gabi-Zugang": CODE, "Content-Type": "application/json", "Content-Length": "400000" }, body: "{}",
+      method: "POST", headers: { "X-Puls-Zugang": CODE, "Content-Type": "application/json", "Content-Length": "400000" }, body: "{}",
     }), ENV);
     expect(gross.status).toBe(413);
     const lang = wavBase64(30).padEnd(MAX_AUDIO_BASE64 + 4, "A");

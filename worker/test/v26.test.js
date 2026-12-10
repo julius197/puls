@@ -1,4 +1,4 @@
-// v2.6 – Feedback Philipp (09.12.2026): Pflichtfelder, Rezept per Foto mit sicherer Zuordnung (17 × „Michael Maurer“),
+// v2.6 – Feedback Philipp (09.12.2026): Pflichtfelder, Rezept per Foto mit sicherer Zuordnung (17 × „Michael Mustermann“),
 // Patientenhistorie über 20–100 Sitzungen ohne Token-Explosion, einheitlicher Bericht mit Rezeptdiagnose/-datum,
 // Befunde ablegen. Alles mit erfundenen Testdaten; die Anthropic-API ist nachgebaut (kein echter Schlüssel).
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -20,7 +20,7 @@ afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 /** Kleines, gültiges JPEG-Kopfstück als Base64 (FF D8 …) – reicht für die Prüfung, die KI ist nachgebaut. */
 const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(600, 7)]).toString("base64");
 const PDF = new Uint8Array(Buffer.concat([Buffer.from("%PDF-1.7\n"), Buffer.alloc(300, 32)]));
-const maurer = (id, geburtsdatum, strasse, plz, extra = {}) => ({ id, kuerzel: `MM-${id}`, vorname: "Michael", nachname: "Maurer", geburtsdatum, strasse, plz, ort: "Nürnberg", telefon: "0911 000 0100", ...extra });
+const mustermann = (id, geburtsdatum, strasse, plz, extra = {}) => ({ id, kuerzel: `MM-${id}`, vorname: "Michael", nachname: "Mustermann", geburtsdatum, strasse, plz, ort: "Nürnberg", telefon: "0911 000 0100", ...extra });
 
 describe("Pflichtfelder und Prüfungen (praxislogik.js)", () => {
   it("Datum lesen: TT.MM.JJJJ, kurze Jahre, ISO; Unsinn wird erkannt", () => {
@@ -35,7 +35,7 @@ describe("Pflichtfelder und Prüfungen (praxislogik.js)", () => {
 
   it("Pflichtfelder laut Praxis: Vorname, Nachname, Adresse, Geburtsdatum, Diagnose, Rezeptdatum, Telefonnummer", () => {
     expect(P.pflichtfelderFehlen({})).toEqual(["Vorname", "Nachname", "Adresse", "Geburtsdatum", "Diagnose", "Rezeptdatum", "Telefonnummer"]);
-    const p = maurer("01", "1961-04-03", "Musterweg 12", "90402");
+    const p = mustermann("01", "1961-04-03", "Musterweg 12", "90402");
     expect(P.pflichtfelderFehlen({ patient: p, verordnung: { diagnose: "LWS-Syndrom", rezeptdatum: "2026-12-01" } })).toEqual([]);
     expect(P.pflichtfelderFehlen({ patient: { ...p, plz: "" }, verordnung: { diagnose: "LWS-Syndrom" } })).toEqual(["Adresse", "Rezeptdatum"]);
     expect(P.pflichtfelderFehlen({ patient: { ...p, telefon: " " }, verordnung: { diagnose: "x", rezeptdatum: "2026-12-01" } })).toEqual(["Telefonnummer"]);
@@ -59,7 +59,7 @@ describe("Pflichtfelder und Prüfungen (praxislogik.js)", () => {
   });
 
   it("Rezept säubern: nur bekannte Felder, ICD-10 geprüft, Ja/Nein, Anzahl; unbekannte „unsicher“-Felder fallen weg", () => {
-    const r = P.rezeptNormalisieren({ vorname: " Michael ", nachname: "Maurer", geburtsdatum: "1961-04-03", rezeptdatum: "2026-12-01", diagnose: "LWS-Syndrom", icd10: ["M54.5", "kein Code", "m51.2"], anzahl: "6", dringlich: "ja", versichertennummer: "A123", unsicher: ["plz", "passwort"] }, { jetzt: JETZT });
+    const r = P.rezeptNormalisieren({ vorname: " Michael ", nachname: "Mustermann", geburtsdatum: "1961-04-03", rezeptdatum: "2026-12-01", diagnose: "LWS-Syndrom", icd10: ["M54.5", "kein Code", "m51.2"], anzahl: "6", dringlich: "ja", versichertennummer: "A123", unsicher: ["plz", "passwort"] }, { jetzt: JETZT });
     expect(r.rezept).not.toHaveProperty("versichertennummer"); // Datensparsamkeit
     expect(r.rezept).toMatchObject({ vorname: "Michael", icd10: ["M54.5", "M51.2"], anzahl: 6, dringlich: null });
     expect(r.unsicher).toEqual(["plz"]);
@@ -68,26 +68,26 @@ describe("Pflichtfelder und Prüfungen (praxislogik.js)", () => {
   });
 
   it("Kürzel aus den Initialen, laufend nummeriert (Umlaute, Sonderzeichen)", () => {
-    expect(P.kuerzelVorschlag("Michael", "Maurer", ["MM-01", "MM-02"])).toBe("MM-03");
+    expect(P.kuerzelVorschlag("Michael", "Mustermann", ["MM-01", "MM-02"])).toBe("MM-03");
     expect(P.kuerzelVorschlag("Özlem", "Şahin", [])).toBe("OS-01");
   });
 });
 
 describe("Sichere Zuordnung: nur über Name + Geburtsdatum (+ Adresse), nie still", () => {
-  // 17 Patienten heißen „Michael Maurer“ (Philipp) – zwei davon sogar mit demselben Geburtsdatum
-  const kohorte = Array.from({ length: 17 }, (_, i) => maurer(String(i + 1).padStart(2, "0"), `19${50 + i}-0${(i % 9) + 1}-1${i % 9}`, `Testweg ${i + 1}`, `904${String(i).padStart(2, "0")}`));
-  kohorte.push(maurer("18", kohorte[4].geburtsdatum, "Andere Gasse 1", "90491"));
+  // 17 Patienten heißen „Michael Mustermann“ (Philipp) – zwei davon sogar mit demselben Geburtsdatum
+  const kohorte = Array.from({ length: 17 }, (_, i) => mustermann(String(i + 1).padStart(2, "0"), `19${50 + i}-0${(i % 9) + 1}-1${i % 9}`, `Testweg ${i + 1}`, `904${String(i).padStart(2, "0")}`));
+  kohorte.push(mustermann("18", kohorte[4].geburtsdatum, "Andere Gasse 1", "90491"));
   const art = (r, liste = kohorte) => P.zuordnen(r, liste);
 
   it("eindeutig: Name + Geburtsdatum treffen genau einen von 17 gleichen Namen", () => {
-    const z = art({ vorname: "Michael", nachname: "Maurer", geburtsdatum: kohorte[2].geburtsdatum });
+    const z = art({ vorname: "Michael", nachname: "Mustermann", geburtsdatum: kohorte[2].geburtsdatum });
     expect(z.art).toBe("eindeutig");
     expect(z.kandidaten.map((k) => k.id)).toEqual(["03"]);
     expect(z.namensgleiche).toBe(18);
   });
 
   it("gleicher Name + gleiches Geburtsdatum: nur die Adresse darf entscheiden – sonst Auswahl", () => {
-    const zwei = { vorname: "Michael", nachname: "Maurer", geburtsdatum: kohorte[4].geburtsdatum };
+    const zwei = { vorname: "Michael", nachname: "Mustermann", geburtsdatum: kohorte[4].geburtsdatum };
     expect(art(zwei)).toMatchObject({ art: "mehrdeutig" });
     expect(art(zwei).kandidaten.map((k) => k.id).sort()).toEqual(["05", "18"]);
     expect(art({ ...zwei, strasse: "Andere Gasse 1", plz: "90491", ort: "Nürnberg" })).toMatchObject({ art: "eindeutig", kandidaten: [{ id: "18", adresse: true }] });
@@ -95,24 +95,24 @@ describe("Sichere Zuordnung: nur über Name + Geburtsdatum (+ Adresse), nie stil
   });
 
   it("Adresse weicht beim einzigen Treffer ab → „pruefen“ (umgezogen oder andere Person?)", () => {
-    const z = art({ vorname: "Michael", nachname: "Maurer", geburtsdatum: kohorte[2].geburtsdatum, strasse: "Neue Straße 4", plz: "90411", ort: "Nürnberg" });
+    const z = art({ vorname: "Michael", nachname: "Mustermann", geburtsdatum: kohorte[2].geburtsdatum, strasse: "Neue Straße 4", plz: "90411", ort: "Nürnberg" });
     expect(z).toMatchObject({ art: "pruefen", kandidaten: [{ id: "03", adresse: false }] });
   });
 
   it("ohne Geburtsdatum oder Namen keine Zuordnung – alle Namensgleichen zur Auswahl", () => {
-    const z = art({ vorname: "Michael", nachname: "Maurer", geburtsdatum: "" });
+    const z = art({ vorname: "Michael", nachname: "Mustermann", geburtsdatum: "" });
     expect(z.art).toBe("geburtsdatum_fehlt");
     expect(z.kandidaten).toHaveLength(18);
     expect(z.hinweis).toMatch(/18 Patienten heißen so – ohne Geburtsdatum ordne ich nicht zu/);
-    expect(art({ vorname: "", nachname: "Maurer", geburtsdatum: "1960-01-10" }).art).toBe("name_fehlt");
+    expect(art({ vorname: "", nachname: "Mustermann", geburtsdatum: "1960-01-10" }).art).toBe("name_fehlt");
   });
 
   it("neu: niemand mit Name + Geburtsdatum – Lesefehler (vertauschtes Datum, Tippfehler) werden als „ähnlich“ gezeigt", () => {
-    const neu = art({ vorname: "Michael", nachname: "Maurer", geburtsdatum: "1999-12-31" });
+    const neu = art({ vorname: "Michael", nachname: "Mustermann", geburtsdatum: "1999-12-31" });
     expect(neu).toMatchObject({ art: "neu", kandidaten: [], namensgleiche: 18 });
     const tag = kohorte[0].geburtsdatum; // 1950-01-10 → vertauscht 1950-10-01
-    expect(art({ vorname: "Michael", nachname: "Maurer", geburtsdatum: `${tag.slice(0, 4)}-${tag.slice(8, 10)}-${tag.slice(5, 7)}` }).kandidaten.map((k) => [k.id, k.grund])).toContainEqual(["01", "aehnlich"]);
-    expect(art({ vorname: "Michael", nachname: "Mauer", geburtsdatum: kohorte[2].geburtsdatum })).toMatchObject({ art: "neu", kandidaten: [{ id: "03", grund: "aehnlich" }] });
+    expect(art({ vorname: "Michael", nachname: "Mustermann", geburtsdatum: `${tag.slice(0, 4)}-${tag.slice(8, 10)}-${tag.slice(5, 7)}` }).kandidaten.map((k) => [k.id, k.grund])).toContainEqual(["01", "aehnlich"]);
+    expect(art({ vorname: "Michael", nachname: "Musterman", geburtsdatum: kohorte[2].geburtsdatum })).toMatchObject({ art: "neu", kandidaten: [{ id: "03", grund: "aehnlich" }] });
   });
 
   it("Umlaute, Akzente, Groß-/Kleinschreibung und Titel ändern nichts am Vergleich", () => {
@@ -121,7 +121,7 @@ describe("Sichere Zuordnung: nur über Name + Geburtsdatum (+ Adresse), nie stil
   });
 
   it("Test-Patienten ohne Stammdaten (nur Kürzel) werden nie zugeordnet", () => {
-    expect(P.zuordnen({ vorname: "Michael", nachname: "Maurer", geburtsdatum: "1961-04-03" }, [{ id: "t", kuerzel: "TP-01", pseudonym: "x" }]).art).toBe("neu");
+    expect(P.zuordnen({ vorname: "Michael", nachname: "Mustermann", geburtsdatum: "1961-04-03" }, [{ id: "t", kuerzel: "TP-01", pseudonym: "x" }]).art).toBe("neu");
   });
 });
 
@@ -353,9 +353,9 @@ describe("Rezept per Foto: Route und KI-Aufruf (nachgebaut)", () => {
 describe("Zugang bleibt wie bisher", () => {
   it("CORS: die Live-Seite darf beim Hochladen den Dateinamen mitschicken (Vorabfrage erlaubt X-Datei-Name)", async () => {
     const { app } = neueApp();
-    const r = await app(new Request("https://api.test/api/patienten/7e3c1a52-0004-4000-8000-000000000004/dokumente", { method: "OPTIONS", headers: { Origin: "https://gabi.automatilabs.de", "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "content-type,x-datei-name,x-gabi-zugang" } }), { GABI_ZUGANGSCODE: CODE, ERLAUBTE_ORIGINS: "https://gabi.automatilabs.de" });
+    const r = await app(new Request("https://api.test/api/patienten/7e3c1a52-0004-4000-8000-000000000004/dokumente", { method: "OPTIONS", headers: { Origin: "https://puls.automatilabs.de", "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "content-type,x-datei-name,x-puls-zugang" } }), { PULS_ZUGANGSCODE: CODE, ERLAUBTE_ORIGINS: "https://puls.automatilabs.de" });
     expect(r.status).toBe(204);
-    expect(r.headers.get("Access-Control-Allow-Headers").toLowerCase().split(/,\s*/)).toEqual(expect.arrayContaining(["content-type", "x-gabi-zugang", "x-datei-name"]));
+    expect(r.headers.get("Access-Control-Allow-Headers").toLowerCase().split(/,\s*/)).toEqual(expect.arrayContaining(["content-type", "x-puls-zugang", "x-datei-name"]));
   });
 
   it("neue Routen ohne oder mit falschem Code: 401; fremde Herkunft: 403", async () => {

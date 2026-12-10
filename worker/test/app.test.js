@@ -25,18 +25,18 @@ describe("Zugang und CORS", () => {
   });
   it("ohne eingerichteten Code: 503 (geschlossen)", async () => {
     const { rufe } = neueApp();
-    const r = await rufe("/api/patienten", { env: { ...ENV, GABI_ZUGANGSCODE: "" } });
+    const r = await rufe("/api/patienten", { env: { ...ENV, PULS_ZUGANGSCODE: "" } });
     expect(r.status).toBe(503);
   });
   it("CORS nur für erlaubte Origins", async () => {
     const { rufe } = neueApp();
-    const gut = await rufe("/api/pruefen", { origin: "https://gabi.automatilabs.de" });
-    expect(gut.headers.get("Access-Control-Allow-Origin")).toBe("https://gabi.automatilabs.de");
+    const gut = await rufe("/api/pruefen", { origin: "https://puls.automatilabs.de" });
+    expect(gut.headers.get("Access-Control-Allow-Origin")).toBe("https://puls.automatilabs.de");
     const boese = await rufe("/api/pruefen", { origin: "https://boese.example" });
     expect(boese.headers.get("Access-Control-Allow-Origin")).toBeNull();
-    const vorab = await rufe("/api/notizen", { methode: "OPTIONS", origin: "https://gabi.automatilabs.de", code: null });
+    const vorab = await rufe("/api/notizen", { methode: "OPTIONS", origin: "https://puls.automatilabs.de", code: null });
     expect(vorab.status).toBe(204);
-    expect(vorab.headers.get("Access-Control-Allow-Headers")).toContain("X-Gabi-Zugang");
+    expect(vorab.headers.get("Access-Control-Allow-Headers")).toContain("X-Puls-Zugang");
   });
 });
 

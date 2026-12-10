@@ -4,15 +4,15 @@
 // Zeichenkosten je Bild (Median und 95 %), Bilder in Ruhe (muss 0 sein), Speicher (nur Chromium: JS-Heap nach GC).
 // Voraussetzung: `cd worker && npm run brain` läuft (http://localhost:8790). Nie gegen die Live-Seite.
 // Aufruf: PLAYWRIGHT_MODUL=/pfad/zu/playwright/index.mjs node tests/brain-leistung.mjs [basis-url]
-// Ergebnis: Markdown-Tabelle (für GABI-BRAIN-LOG.md). Ende mit Fehler, wenn 500 Knoten am Laptop unter 50 Bildern/s liegen.
+// Ergebnis: Markdown-Tabelle (für PULS-BRAIN-LOG.md). Ende mit Fehler, wenn 500 Knoten am Laptop unter 50 Bildern/s liegen.
 import { zielPruefen } from "./ziel.mjs";
 
 const pw = await import(process.env.PLAYWRIGHT_MODUL || "playwright");
 const [, , basis = "http://localhost:8790"] = process.argv;
-if (/gabi\.automatilabs\.de|workers\.dev/.test(basis)) { console.error("Nur lokal messen."); process.exit(2); }
+if (/puls\.automatilabs\.de|workers\.dev/.test(basis)) { console.error("Nur lokal messen."); process.exit(2); }
 
 await zielPruefen(basis, { live: false }); // siehe tests/ziel.mjs
-const MOTOREN = (process.env.GABI_MOTOREN || "chromium,webkit").split(",").map((m) => m.trim()).filter(Boolean);
+const MOTOREN = (process.env.PULS_MOTOREN || "chromium,webkit").split(",").map((m) => m.trim()).filter(Boolean);
 const warte = (ms) => new Promise((r) => setTimeout(r, ms));
 const rund = (x, n = 1) => (x == null ? "–" : String(Math.round(x * 10 ** n) / 10 ** n).replace(".", ","));
 
@@ -38,11 +38,11 @@ async function messung(browser, motor, knoten, { handy = false } = {}) {
   const fehler = [];
   page.on("pageerror", (e) => fehler.push(e.message));
   await page.goto(`${basis}/?demo=1&brainknoten=${knoten}#/brain`);
-  await page.waitForFunction(() => window.GabiBrainAnsicht && window.GabiBrainAnsicht.aktuell && window.GabiBrainAnsicht.aktuell.messen() && window.GabiBrainAnsicht.aktuell.messen().knoten > 0, null, { timeout: 30000 });
+  await page.waitForFunction(() => window.PulsBrainAnsicht && window.PulsBrainAnsicht.aktuell && window.PulsBrainAnsicht.aktuell.messen() && window.PulsBrainAnsicht.aktuell.messen().knoten > 0, null, { timeout: 30000 });
   const start = await page.evaluate(() => performance.now());
-  await page.waitForFunction(() => window.GabiBrainAnsicht.aktuell.messen().ruht, null, { timeout: 60000 });
+  await page.waitForFunction(() => window.PulsBrainAnsicht.aktuell.messen().ruht, null, { timeout: 60000 });
   const ruhe = await page.evaluate(() => performance.now());
-  const nachLayout = await page.evaluate(() => window.GabiBrainAnsicht.aktuell.messen());
+  const nachLayout = await page.evaluate(() => window.PulsBrainAnsicht.aktuell.messen());
   const layoutRate = rate(await page.evaluate(() => window.__zeiten), start, ruhe);
 
   // Verschieben und Zoomen: 3 Sekunden ununterbrochen
@@ -75,14 +75,14 @@ async function messung(browser, motor, knoten, { handy = false } = {}) {
   }
   const t1 = await page.evaluate(() => performance.now());
   const bewegung = rate(await page.evaluate(() => window.__zeiten), t0, t1);
-  const nachBewegung = await page.evaluate(() => window.GabiBrainAnsicht.aktuell.messen());
+  const nachBewegung = await page.evaluate(() => window.PulsBrainAnsicht.aktuell.messen());
 
   // Knoten ziehen (Physik: die Nachbarn federn mit): die stärkste Nabe 3 Sekunden lang im Kreis führen
   let ziehen = { fps: null, lang: null };
   if (!handy) {
-    await page.waitForFunction(() => window.GabiBrainAnsicht.aktuell.messen().ruht, null, { timeout: 60000 });
+    await page.waitForFunction(() => window.PulsBrainAnsicht.aktuell.messen().ruht, null, { timeout: 60000 });
     const nabe = await page.evaluate(() => {
-      const a = window.GabiBrainAnsicht.aktuell;
+      const a = window.PulsBrainAnsicht.aktuell;
       const f = document.querySelector("canvas.brain-graph-flaeche").getBoundingClientRect();
       // die ersten Testknoten sind die Naben (testDaten: t-0001 …); die erste, die gut im Bild liegt
       for (let i = 1; i < 60; i++) {
@@ -105,11 +105,11 @@ async function messung(browser, motor, knoten, { handy = false } = {}) {
   }
 
   // In Ruhe: kein Bild (der Puls der „Zu klären“-Knoten ist nach 6 s vorbei)
-  await page.waitForFunction(() => window.GabiBrainAnsicht.aktuell.messen().ruht, null, { timeout: 60000 });
+  await page.waitForFunction(() => window.PulsBrainAnsicht.aktuell.messen().ruht, null, { timeout: 60000 });
   await warte(6500);
-  const b1 = (await page.evaluate(() => window.GabiBrainAnsicht.aktuell.messen())).bilder;
+  const b1 = (await page.evaluate(() => window.PulsBrainAnsicht.aktuell.messen())).bilder;
   await warte(1500);
-  const b2 = (await page.evaluate(() => window.GabiBrainAnsicht.aktuell.messen())).bilder;
+  const b2 = (await page.evaluate(() => window.PulsBrainAnsicht.aktuell.messen())).bilder;
 
   let heap = null;
   if (motor === "chromium") {

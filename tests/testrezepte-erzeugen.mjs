@@ -15,10 +15,10 @@ await mkdir(aus, { recursive: true });
 
 const ARZT = "Dr. med. Erika Beispiel (erfunden)<br>Testpraxis · Musterallee 1<br>90000 Musterstadt";
 const REZEPTE = [
-  { datei: "testrezept-1-eindeutig", name: "Maurer, Michael", geb: "17.09.85", strasse: "Beispielstraße 88", ort: "90429 Nürnberg", datum: "07.12.26", icd: "M17.1", diagnose: "Gonarthrose rechts", gruppe: "EX", leit: "a", heilmittel: "KG", einheiten: "6", frequenz: "1-2x wöchentlich", bericht: true },
-  { datei: "testrezept-2-mehrdeutig", name: "Maurer, Michael", geb: "03.04.61", strasse: "Musterweg 12", ort: "90402 Nürnberg", datum: "05.12.26", icd: "M51.2", diagnose: "Bandscheibenvorfall L4/L5", gruppe: "WS", leit: "b", heilmittel: "KG", einheiten: "6", frequenz: "2x wöchentlich", verwischt: ["adresse"] },
+  { datei: "testrezept-1-eindeutig", name: "Mustermann, Michael", geb: "17.09.85", strasse: "Beispielstraße 88", ort: "90429 Nürnberg", datum: "07.12.26", icd: "M17.1", diagnose: "Gonarthrose rechts", gruppe: "EX", leit: "a", heilmittel: "KG", einheiten: "6", frequenz: "1-2x wöchentlich", bericht: true },
+  { datei: "testrezept-2-mehrdeutig", name: "Mustermann, Michael", geb: "03.04.61", strasse: "Musterweg 12", ort: "90402 Nürnberg", datum: "05.12.26", icd: "M51.2", diagnose: "Bandscheibenvorfall L4/L5", gruppe: "WS", leit: "b", heilmittel: "KG", einheiten: "6", frequenz: "2x wöchentlich", verwischt: ["adresse"] },
   { datei: "testrezept-3-neu", name: "Musterfrau, Erika", geb: "12.06.78", strasse: "Lindenweg 3", ort: "90491 Nürnberg", datum: "08.12.26", icd: "M54.5", diagnose: "LWS-Syndrom", gruppe: "WS", leit: "a", heilmittel: "KG", einheiten: "6", frequenz: "2x wöchentlich", verwischt: ["datum"] },
-  { datei: "testrezept-4-ohne-geburtsdatum", name: "Maurer, Michael", geb: "03.04.61", strasse: "Testgasse 5", ort: "90461 Nürnberg", datum: "08.12.26", icd: "M75.4", diagnose: "Impingement-Syndrom Schulter rechts", gruppe: "EX", leit: "a", heilmittel: "MT", einheiten: "6", frequenz: "2x wöchentlich", verwischt: ["geb", "adresse"] },
+  { datei: "testrezept-4-ohne-geburtsdatum", name: "Mustermann, Michael", geb: "03.04.61", strasse: "Testgasse 5", ort: "90461 Nürnberg", datum: "08.12.26", icd: "M75.4", diagnose: "Impingement-Syndrom Schulter rechts", gruppe: "EX", leit: "a", heilmittel: "MT", einheiten: "6", frequenz: "2x wöchentlich", verwischt: ["geb", "adresse"] },
 ];
 
 const kasten = (an) => `<span class="kasten">${an ? "✕" : ""}</span>`;
@@ -62,11 +62,11 @@ function html(r) {
     <div class="haken">Hausbesuch: ${kasten(false)}ja ${kasten(true)}nein &nbsp;&nbsp; Therapiebericht: ${kasten(Boolean(r.bericht))}ja ${kasten(!r.bericht)}nein</div>
     <div class="stempel">${ARZT}</div><div class="unterschrift">E. Beispiel</div>
   </div></div>
-  <div class="fuss"><span>Gabi v2.6 · Testdaten · ${r.datei}</span><span>Alle Angaben erfunden – keine echte Person, Praxis oder Krankenkasse</span></div>
+  <div class="fuss"><span>Puls v2.6 · Testdaten · ${r.datei}</span><span>Alle Angaben erfunden – keine echte Person, Praxis oder Krankenkasse</span></div>
 </div></body></html>`;
 }
 
-const browser = await pw.chromium.launch({ channel: process.env.GABI_CHROMIUM_KANAL || "chrome" });
+const browser = await pw.chromium.launch({ channel: process.env.PULS_CHROMIUM_KANAL || "chrome" });
 const page = await browser.newPage({ viewport: { width: 1480, height: 1050 }, deviceScaleFactor: 1.5 });
 for (const r of REZEPTE) {
   await page.setContent(html(r), { waitUntil: "load" });
@@ -85,7 +85,7 @@ await page.setContent(`<!doctype html><html><head><meta charset="utf-8"><style>@
 await new Promise((ok) => setTimeout(ok, 500));
 await page.pdf({ path: join(aus, "Testrezepte-zum-Ausdrucken.pdf"), format: "A4", landscape: true, printBackground: true });
 await browser.close();
-await writeFile(join(aus, "LIESMICH.md"), `# Erfundene Test-Rezepte (Gabi v2.6) – NUR TESTDATEN
+await writeFile(join(aus, "LIESMICH.md"), `# Erfundene Test-Rezepte (Puls v2.6) – NUR TESTDATEN
 
 Alle Personen, Adressen, Krankenkassen und Ärzte sind erfunden; Kassen-, Versicherten-, Betriebsstätten- und Arztnummern
 bleiben leer. Zum Testen von „Rezept fotografieren“: ausdrucken (\`Testrezepte-zum-Ausdrucken.pdf\`) oder am zweiten
@@ -93,10 +93,10 @@ Bildschirm zeigen und abfotografieren – oder die \`-foto.jpg\` direkt hochlade
 
 | Datei | Erwartung in der App (mit den erfundenen Patienten TP-04 … TP-06) |
 |---|---|
-| testrezept-1-eindeutig | Michael Maurer, geb. 17.09.1985 → genau ein Treffer (TP-05), Vorschlag, Mensch bestätigt |
-| testrezept-2-mehrdeutig | Michael Maurer, geb. 03.04.1961, Adresse verwischt → zwei Treffer (TP-04, TP-06), Auswahl nötig |
+| testrezept-1-eindeutig | Michael Mustermann, geb. 17.09.1985 → genau ein Treffer (TP-05), Vorschlag, Mensch bestätigt |
+| testrezept-2-mehrdeutig | Michael Mustermann, geb. 03.04.1961, Adresse verwischt → zwei Treffer (TP-04, TP-06), Auswahl nötig |
 | testrezept-3-neu | Erika Musterfrau → neuer Patient; Datum verwischt → „Rezeptdatum fehlt“, Telefon fehlt immer |
-| testrezept-4-ohne-geburtsdatum | Geburtsdatum verwischt → keine Zuordnung, alle „Michael Maurer“ zur Auswahl |
+| testrezept-4-ohne-geburtsdatum | Geburtsdatum verwischt → keine Zuordnung, alle „Michael Mustermann“ zur Auswahl |
 
 Erzeugt mit: \`node tests/testrezepte-erzeugen.mjs\` (Playwright).
 `);

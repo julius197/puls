@@ -19,7 +19,7 @@ const demoApi = () => DEMO.erstelleApi({ ablage: DEMO.speicherAblage(), verzoege
 const ereignisse = async (api, body) => { const e = []; await api.chatten(body, (x) => e.push(x)); return e; };
 const text = (e) => e.filter((x) => x.t === "text").map((x) => x.d).join("");
 
-describe("Kern: sicherer Text für Gabis Antworten", () => {
+describe("Kern: sicherer Text für Puls’ Antworten", () => {
   it("escaped HTML, kann **fett**, Listen, Absätze und markiert (unklar)", () => {
     expect(K.formatierterText('<img src=x onerror="alert(1)">')).toBe("<p>&lt;img src=x onerror=&quot;alert(1)&quot;&gt;</p>");
     expect(K.formatierterText("Am **03.11.**:\n- Knie <b>\n- NRS 3 (unklar)\n\nFertig")).toBe(
@@ -43,28 +43,28 @@ describe("Kern: sicherer Text für Gabis Antworten", () => {
 
   it("Verlauf für den Server: ohne lokale Hinweise und Fehler, Karten als Text, gekürzt, beginnt mit der Nutzerin", () => {
     const v = K.verlaufFuerServer([
-      { rolle: "gabi", text: "Für wen?", lokal: true },
+      { rolle: "puls", text: "Für wen?", lokal: true },
       { rolle: "nutzer", text: "Theraband", senden: "Suche in meinen Notizen: Theraband" },
-      { rolle: "gabi", text: "Gefunden.", karten: [{ typ: "entwurf", kuerzel: "TP-01", strukturiert: { befund: ["Flexion 90°"], massnahmen: [] }, gespeichert: "id" }] },
+      { rolle: "puls", text: "Gefunden.", karten: [{ typ: "entwurf", kuerzel: "TP-01", strukturiert: { befund: ["Flexion 90°"], massnahmen: [] }, gespeichert: "id" }] },
       { rolle: "nutzer", text: "Nochmal" },
-      { rolle: "gabi", text: "Teil", fehler: true },
-      { rolle: "gabi", text: "", abgebrochen: true },
+      { rolle: "puls", text: "Teil", fehler: true },
+      { rolle: "puls", text: "", abgebrochen: true },
       { rolle: "nutzer", text: "Bericht" },
-      { rolle: "gabi", text: "", karten: [{ typ: "bericht", bericht: { titel: "Verlaufsbericht", kuerzel: "TP-02", zusammenfassung: ["NRS 4"] } }] },
+      { rolle: "puls", text: "", karten: [{ typ: "bericht", bericht: { titel: "Verlaufsbericht", kuerzel: "TP-02", zusammenfassung: ["NRS 4"] } }] },
     ]);
     expect(v).toEqual([
       { rolle: "nutzer", text: "Suche in meinen Notizen: Theraband" },
-      { rolle: "gabi", text: "Gefunden.\n\n[App-Hinweis: Notiz-Entwurf für TP-01 angezeigt (gespeichert) – Befund: Flexion 90°]" },
+      { rolle: "puls", text: "Gefunden.\n\n[App-Hinweis: Notiz-Entwurf für TP-01 angezeigt (gespeichert) – Befund: Flexion 90°]" },
       // „Nochmal“ fehlt: die Antwort darauf ist gescheitert – der ganze Wortwechsel fällt weg
       { rolle: "nutzer", text: "Bericht" },
-      { rolle: "gabi", text: "[App-Hinweis: Verlaufsbericht für TP-02 angezeigt – NRS 4]" },
+      { rolle: "puls", text: "[App-Hinweis: Verlaufsbericht für TP-02 angezeigt – NRS 4]" },
     ]);
     // altes Diktat nach Abbruch wandert nicht in die nächste Anfrage
     expect(K.verlaufFuerServer([
-      { rolle: "nutzer", text: "Diktat für TP-01: Knie" }, { rolle: "gabi", text: "Abgebrochen.", abgebrochen: true },
+      { rolle: "nutzer", text: "Diktat für TP-01: Knie" }, { rolle: "puls", text: "Abgebrochen.", abgebrochen: true },
       { rolle: "nutzer", text: "Diktat für TP-02: Schulter" },
     ])).toEqual([{ rolle: "nutzer", text: "Diktat für TP-02: Schulter" }]);
-    const lang = Array.from({ length: 30 }, (_, i) => ({ rolle: i % 2 ? "gabi" : "nutzer", text: "x".repeat(5000) }));
+    const lang = Array.from({ length: 30 }, (_, i) => ({ rolle: i % 2 ? "puls" : "nutzer", text: "x".repeat(5000) }));
     const kurz = K.verlaufFuerServer(lang);
     expect(kurz.length).toBeLessThanOrEqual(18);
     expect(kurz[0].rolle).toBe("nutzer");
@@ -75,16 +75,16 @@ describe("Kern: sicherer Text für Gabis Antworten", () => {
     const entwurf = { typ: "entwurf", kuerzel: "TP-01", strukturiert: { befund: ["Flexion 100°"] } };
     expect(K.verlaufFuerServer([
       { rolle: "nutzer", text: "Knie rechts", senden: "Diktat für TP-01: Knie rechts" },
-      { rolle: "gabi", text: "Hier ist", fehler: true, karten: [entwurf] },
+      { rolle: "puls", text: "Hier ist", fehler: true, karten: [entwurf] },
       { rolle: "nutzer", text: "Ergänz noch Kühlen" },
     ])).toEqual([
       { rolle: "nutzer", text: "Diktat für TP-01: Knie rechts" },
-      { rolle: "gabi", text: "Hier ist\n\n[App-Hinweis: Notiz-Entwurf für TP-01 angezeigt (noch nicht gespeichert) – Befund: Flexion 100°]" },
+      { rolle: "puls", text: "Hier ist\n\n[App-Hinweis: Notiz-Entwurf für TP-01 angezeigt (noch nicht gespeichert) – Befund: Flexion 100°]" },
       { rolle: "nutzer", text: "Ergänz noch Kühlen" },
     ]);
     // ohne Entwurf/Bericht wie bisher: der gescheiterte Wortwechsel fällt ganz weg
     expect(K.verlaufFuerServer([
-      { rolle: "nutzer", text: "Frage" }, { rolle: "gabi", text: "Teil", fehler: true, karten: [{ typ: "beispiel", id: "b" }] },
+      { rolle: "nutzer", text: "Frage" }, { rolle: "puls", text: "Teil", fehler: true, karten: [{ typ: "beispiel", id: "b" }] },
       { rolle: "nutzer", text: "Weiter" },
     ])).toEqual([{ rolle: "nutzer", text: "Weiter" }]);
   });
@@ -217,13 +217,13 @@ describe("Demo-Assistent", () => {
     expect(DEMO.DIKTATE.at(-1).rohtext).not.toMatch(/knie|schulter|wirbel|nacken|hüfte/i);
   });
 
-  it("Smalltalk, Praxisfragen und Formulierungen wie bei der echten Gabi", async () => {
+  it("Smalltalk, Praxisfragen und Formulierungen wie bei der echten Puls", async () => {
     const api = demoApi();
     const fall = async (frage) => text(await ereignisse(api, { nachrichten: [{ rolle: "nutzer", text: frage }] }));
     for (const f of ["Danke!", "Super, danke dir", "Tschüss, bis morgen", "Wie geht's dir?"]) expect(await fall(f)).not.toMatch(/nichts gespeichert/);
     expect(await fall("Danke!")).toBe(DEMO.ANTWORT.danke);
     expect(await fall("Wer ist Gabi Diem?")).toMatch(/Praxismanagerin ist Gabi Diem/);
-    expect(await fall("Wer ist Gabi?")).toBe(DEMO.ANTWORT.hilfe);
+    expect(await fall("Wer ist Puls?")).toBe(DEMO.ANTWORT.hilfe);
     expect(await fall("Brauche ich ein Rezept?")).toMatch(/^Ob du für eine Behandlung ein Rezept brauchst, steht nicht auf der Website/);
     expect(await fall("Wann kann man bei euch trainieren?")).toMatch(/Trainingszeiten: Mo–Do 7:00–19:00/);
     expect(await fall("Welche Vereine betreut ihr?")).toMatch(/^Laut Website behandelt PhysioWorks alle/);
@@ -237,7 +237,7 @@ describe("Demo-Assistent", () => {
     expect(DEMO.entwurfText("TP-01", 1)).toMatch(/Schau dir bitte den Punkt unter „Bitte prüfen“ an\.$/);
     expect(DEMO.entwurfText("TP-01", 2)).toMatch(/Schau dir bitte die 2 Punkte unter „Bitte prüfen“ an\.$/);
     expect(DEMO.entwurfText("TP-01", 0)).not.toMatch(/Bitte prüfen|unklar/);
-    // Bedienfragen wie bei der echten Gabi (BEDIENUNG)
+    // Bedienfragen wie bei der echten Puls (BEDIENUNG)
     expect(await fall("Wie verwerfe ich eine Aufnahme?")).toMatch(/wegziehen und loslassen.*„Rückgängig“/);
     expect(await fall("Wie kann ich mich abmelden?")).toMatch(/„Testversion“ und dann auf „Abmelden“/);
     // Modus „Notiz suchen“: der Begriff wird gesucht – auch „Termin“, „Diagnose“, „Bericht“
@@ -261,7 +261,7 @@ describe("Bericht-PDF", () => {
     const doc = PDF.berichtErstellen(bericht, { jsPDF });
     expect(doc.getNumberOfPages()).toBe(1);
     const t = seitenText(doc, 1);
-    for (const teil of ["PhysioWorks", "Verlaufsbericht", "TP-01", "30.10.2026 – 06.11.2026", "Zusammenfassung", "Verlauf", "Aktuelle Hausaufgaben", "Offene Punkte", "Gabi ergänzt keine eigenen Diagnosen", "Wandsitzen 3 × 15 (unklar)", "Testversion – Testdaten", "Seite 1 von 1"]) {
+    for (const teil of ["PhysioWorks", "Verlaufsbericht", "TP-01", "30.10.2026 – 06.11.2026", "Zusammenfassung", "Verlauf", "Aktuelle Hausaufgaben", "Offene Punkte", "Puls ergänzt keine eigenen Diagnosen", "Wandsitzen 3 × 15 (unklar)", "Testversion – Testdaten", "Seite 1 von 1"]) {
       expect(t).toContain(teil);
     }
     expect(PDF.berichtDateiname(bericht)).toBe("PhysioWorks_Bericht_TP-01_2026-11-08.pdf");
@@ -300,23 +300,23 @@ describe("Kern: Brain-Karten im Verlauf für den Server", () => {
     for (const kaputt of [null, undefined, "brain-vorschlag", 42, []]) expect(K.karteAlsText(kaputt)).toBe("");
   });
 
-  it("im Verlauf hängt die Hinweiszeile an Gabis Antwort; Interview-Karten und lokale Hinweise kommen nicht mit", () => {
+  it("im Verlauf hängt die Hinweiszeile an Puls’ Antwort; Interview-Karten und lokale Hinweise kommen nicht mit", () => {
     const v = K.verlaufFuerServer([
       { rolle: "nutzer", text: "Merke dir: Telefonzeiten sind Mo–Fr 8–12 Uhr" },
-      { rolle: "gabi", text: "Das trage ich so ins Brain ein – bitte prüfen.", karten: [vorschlag({ uebernommen: true })] },
+      { rolle: "puls", text: "Das trage ich so ins Brain ein – bitte prüfen.", karten: [vorschlag({ uebernommen: true })] },
       { rolle: "nutzer", text: "Brain füllen" },
-      { rolle: "gabi", text: "Frage 1 von 7: …", karten: [{ typ: "brain-interview", frage: "Gibt es Parkplätze?", knoten: "s-frage-parken" }] },
-      { rolle: "gabi", text: "Brain-Daten liegen nur auf diesem Gerät.", lokal: true, karten: [vorschlag({ titel: "Lokal" })] },
+      { rolle: "puls", text: "Frage 1 von 7: …", karten: [{ typ: "brain-interview", frage: "Gibt es Parkplätze?", knoten: "s-frage-parken" }] },
+      { rolle: "puls", text: "Brain-Daten liegen nur auf diesem Gerät.", lokal: true, karten: [vorschlag({ titel: "Lokal" })] },
       { rolle: "nutzer", text: "Ändere die Telefonzeiten auf 8–13 Uhr" },
-      { rolle: "gabi", text: "", karten: [vorschlag({ verworfen: true }), vorschlag({ titel: "Zweiter Vorschlag" })] },
+      { rolle: "puls", text: "", karten: [vorschlag({ verworfen: true }), vorschlag({ titel: "Zweiter Vorschlag" })] },
     ]);
     expect(v).toEqual([
       { rolle: "nutzer", text: "Merke dir: Telefonzeiten sind Mo–Fr 8–12 Uhr" },
-      { rolle: "gabi", text: "Das trage ich so ins Brain ein – bitte prüfen.\n\n[App-Hinweis: Vorschlag fürs Brain „Telefonzeiten“ angezeigt (übernommen)]" },
+      { rolle: "puls", text: "Das trage ich so ins Brain ein – bitte prüfen.\n\n[App-Hinweis: Vorschlag fürs Brain „Telefonzeiten“ angezeigt (übernommen)]" },
       { rolle: "nutzer", text: "Brain füllen" },
-      { rolle: "gabi", text: "Frage 1 von 7: …" },
+      { rolle: "puls", text: "Frage 1 von 7: …" },
       { rolle: "nutzer", text: "Ändere die Telefonzeiten auf 8–13 Uhr" },
-      { rolle: "gabi", text: "[App-Hinweis: Vorschlag fürs Brain „Telefonzeiten“ angezeigt (nicht übernommen)]\n[App-Hinweis: Vorschlag fürs Brain „Zweiter Vorschlag“ angezeigt (noch nicht übernommen)]" },
+      { rolle: "puls", text: "[App-Hinweis: Vorschlag fürs Brain „Telefonzeiten“ angezeigt (nicht übernommen)]\n[App-Hinweis: Vorschlag fürs Brain „Zweiter Vorschlag“ angezeigt (noch nicht übernommen)]" },
     ]);
     expect(JSON.stringify(v)).not.toMatch(/INHALT-NICHT|GRUND-NICHT|s-frage-parken|Lokal/);
   });
@@ -324,12 +324,12 @@ describe("Kern: Brain-Karten im Verlauf für den Server", () => {
   it("ein gescheiterter Wortwechsel bleibt draußen, auch wenn schon ein Brain-Vorschlag da war (nur Entwurf und Bericht halten ihn)", () => {
     const v = K.verlaufFuerServer([
       { rolle: "nutzer", text: "Hallo" },
-      { rolle: "gabi", text: "Hallo!" },
+      { rolle: "puls", text: "Hallo!" },
       { rolle: "nutzer", text: "Merke dir: Parken hinter dem Haus" },
-      { rolle: "gabi", text: "Das trage ich", fehler: "Verbindung unterbrochen", karten: [vorschlag({ titel: "Parken" })] },
+      { rolle: "puls", text: "Das trage ich", fehler: "Verbindung unterbrochen", karten: [vorschlag({ titel: "Parken" })] },
       { rolle: "nutzer", text: "Wie sind die Telefonzeiten?" },
-      { rolle: "gabi", text: "Dazu steht", abgebrochen: true, karten: [vorschlag()] },
+      { rolle: "puls", text: "Dazu steht", abgebrochen: true, karten: [vorschlag()] },
     ]);
-    expect(v).toEqual([{ rolle: "nutzer", text: "Hallo" }, { rolle: "gabi", text: "Hallo!" }]);
+    expect(v).toEqual([{ rolle: "nutzer", text: "Hallo" }, { rolle: "puls", text: "Hallo!" }]);
   });
 });

@@ -14,14 +14,14 @@
 //  6  Tastatur: per Tastatur öffnen, Fokus bleibt im Dialog (Tab-Runde), Pfeiltasten wechseln das Schema, Escape schließt,
 //     Fokus zurück auf den Öffner; am Handy schließt Escape nur die Einstellungen, die Schublade bleibt offen
 // Aufruf: PLAYWRIGHT_MODUL=… node tests/einstellungen.mjs [basis-url]   (Server: cd worker && npm run lokal oder npm run brain)
-//   GABI_MOTOREN=chromium,webkit
+//   PULS_MOTOREN=chromium,webkit
 import { zielPruefen } from "./ziel.mjs";
 
 const pw = await import(process.env.PLAYWRIGHT_MODUL || "playwright");
 const [, , basis = "http://localhost:8788"] = process.argv;
-if (/gabi\.automatilabs\.de|workers\.dev/.test(basis)) { console.error("Nur lokal."); process.exit(2); }
+if (/puls\.automatilabs\.de|workers\.dev/.test(basis)) { console.error("Nur lokal."); process.exit(2); }
 await zielPruefen(basis, { live: false });
-const MOTOREN = (process.env.GABI_MOTOREN || "chromium,webkit").split(",").map((s) => s.trim()).filter(Boolean);
+const MOTOREN = (process.env.PULS_MOTOREN || "chromium,webkit").split(",").map((s) => s.trim()).filter(Boolean);
 const fehler = []; let n = 0;
 const pruefe = (ok, t) => { n++; if (!ok) { fehler.push(t); console.log(`✗ ${t}`); } else console.log(`✓ ${t}`); };
 const warte = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -36,7 +36,7 @@ async function kontext(browser, { breite = 1440, schema = "light", ...extra } = 
 const stand = (page) => page.evaluate(() => ({
   thema: document.documentElement.dataset.thema, wahl: document.documentElement.dataset.themaWahl, glas: document.documentElement.dataset.glas || "an",
   bg: getComputedStyle(document.body).backgroundColor, meta: [...document.querySelectorAll('meta[name="theme-color"]')].map((m) => m.content),
-  gespeichert: (() => { try { return localStorage.getItem("gabi.darstellung"); } catch { return "fehlt"; } })(),
+  gespeichert: (() => { try { return localStorage.getItem("puls.darstellung"); } catch { return "fehlt"; } })(),
 }));
 async function oeffnen(page, breite) {
   if (breite >= 1024) await page.click("#seite-einstellungen");
@@ -65,7 +65,7 @@ for (const motor of MOTOREN) {
     await page.waitForSelector("#ansicht-chat:not([hidden]) .vorschlag");
     const wo = `${motor} ${breite} px`;
     // Stand ohne Einstellungen (vor v2.4): sauber rot statt Absturz
-    const da = await page.evaluate(() => ({ seite: Boolean(document.querySelector("#seite-einstellungen")), schublade: Boolean(document.querySelector("#schublade-einstellungen")), dialog: Boolean(document.querySelector("#dialog-einstellungen")), darstellung: Boolean(window.GabiDarstellung), thema: document.documentElement.getAttribute("data-thema") }));
+    const da = await page.evaluate(() => ({ seite: Boolean(document.querySelector("#seite-einstellungen")), schublade: Boolean(document.querySelector("#schublade-einstellungen")), dialog: Boolean(document.querySelector("#dialog-einstellungen")), darstellung: Boolean(window.PulsDarstellung), thema: document.documentElement.getAttribute("data-thema") }));
     if (!da.seite || !da.schublade || !da.dialog || !da.darstellung || !da.thema) {
       pruefe(false, `${wo}: Einstellungen und Darstellung fehlen (${JSON.stringify(da)}) – Stand vor v2.4?`);
       await ctx.close(); await browser.close();
@@ -142,7 +142,7 @@ for (const motor of MOTOREN) {
   for (const [gespeichert, system, erwartet] of [["dunkel", "light", DUNKEL], ["hell", "dark", HELL], ["system", "dark", DUNKEL]]) {
     const ctx = await kontext(browser, { breite: 390, schema: system });
     await ctx.addInitScript(([w]) => {
-      try { if (!sessionStorage.getItem("test.gesetzt")) { localStorage.setItem("gabi.darstellung", JSON.stringify({ thema: w, glas: true })); sessionStorage.setItem("test.gesetzt", "1"); } } catch { /* egal */ }
+      try { if (!sessionStorage.getItem("test.gesetzt")) { localStorage.setItem("puls.darstellung", JSON.stringify({ thema: w, glas: true })); sessionStorage.setItem("test.gesetzt", "1"); } } catch { /* egal */ }
       window.__frueh = [];
       // sobald <body> eingefügt wird: steht data-thema schon? (das Skript läuft, bevor es <html> gibt – darum am Dokument)
       new MutationObserver((_, b) => { if (document.body) { window.__frueh.push({ wann: "body", thema: (document.documentElement && document.documentElement.dataset.thema) || "" }); b.disconnect(); } }).observe(document, { childList: true, subtree: true });
@@ -177,7 +177,7 @@ for (const motor of MOTOREN) {
     await page.click("#einstellungen-glas");
     await warte(150);
     const aus = await glas();
-    const gespeichert = await page.evaluate(() => localStorage.getItem("gabi.darstellung"));
+    const gespeichert = await page.evaluate(() => localStorage.getItem("puls.darstellung"));
     await page.click("#einstellungen-glas");
     await warte(150);
     const wieder = await glas();
@@ -237,7 +237,7 @@ for (const motor of MOTOREN) {
     await page.click("#frage-nein");
     await page.waitForFunction(() => !document.querySelector("#dialog-frage").open);
     await warte(300);
-    const nochDa = await page.evaluate(() => ({ chat: !document.querySelector("#ansicht-chat").hidden, code: Boolean(localStorage.getItem("gabi.zugang")), fokus: document.activeElement && document.activeElement.id }));
+    const nochDa = await page.evaluate(() => ({ chat: !document.querySelector("#ansicht-chat").hidden, code: Boolean(localStorage.getItem("puls.zugang")), fokus: document.activeElement && document.activeElement.id }));
     pruefe(sichtbar && f.titel === "Abmelden?" && f.haken && /Gespräche auf diesem Gerät auch löschen/.test(f.hakenText) && nochDa.chat && nochDa.code,
       `${motor} angemeldet: „Abmelden“ öffnet die bestehende Rückfrage mit Häkchen („${f.hakenText}“), Abbrechen lässt angemeldet (Fokus auf ${nochDa.fokus})`);
     // wirklich abmelden über die Einstellungen
@@ -246,7 +246,7 @@ for (const motor of MOTOREN) {
     await page.waitForSelector("#dialog-frage[open]");
     await page.click("#frage-ja");
     await page.waitForSelector("#ansicht-zugang:not([hidden])", { timeout: 20000 });
-    pruefe(!(await page.evaluate(() => localStorage.getItem("gabi.zugang"))), `${motor} angemeldet: Abmelden über die Einstellungen – Zugangsseite, Code gelöscht`);
+    pruefe(!(await page.evaluate(() => localStorage.getItem("puls.zugang"))), `${motor} angemeldet: Abmelden über die Einstellungen – Zugangsseite, Code gelöscht`);
     await ctx.close();
   }
 

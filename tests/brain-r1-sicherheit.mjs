@@ -3,17 +3,17 @@
 //     („SCHULTER-3“, „7B“, „Schulter 3“) und ohne dass die Brain-Ansicht je geöffnet war (die Kürzel kommen aus der
 //     Patientenliste des Gesprächs). Dazu über den Worker: „Merke dir“ und eine Interview-Antwort mit Kürzel werden
 //     kein Vorschlag.
-//  3  Unsichtbare Zeichen: eine Datei mit verstecktem Text (Tag-Zeichen) – Import-Vorschau, Eintrag, Kontext für Gabi und
+//  3  Unsichtbare Zeichen: eine Datei mit verstecktem Text (Tag-Zeichen) – Import-Vorschau, Eintrag, Kontext für Puls und
 //     die Anfrage an den Server tragen nichts Unsichtbares; Emojis bleiben ganz (prüft zugleich, dass die Unicode-Muster
 //     in Chromium UND WebKit laden)
 //  4  Präparierte Dateien (verschachtelte Tag-Reste, Riesen-Eintrag hinter einer Trenner-Zeile) frieren den Import nicht
 //     ein. Dazu als Absicherung eine Zeile aus 199 999 Leerzeichen (die war nur in Node langsam, im Browser nicht).
-//  5  Demo: „Merke dir: TP 2 hat eine Latexallergie.“ wird keine Karte – Gabi sagt, dass das in eine Notiz gehört.
+//  5  Demo: „Merke dir: TP 2 hat eine Latexallergie.“ wird keine Karte – Puls sagt, dass das in eine Notiz gehört.
 //     Praxiswissen bleibt ein Vorschlag. Laptop (1440 × 900) und Handy (390 × 844).
-// Voraussetzung: `cd worker && PORT=<port> GABI_BRAIN=1 node dev/lokal.mjs` läuft (Zugangscode „test“, ohne KI-Schlüssel),
+// Voraussetzung: `cd worker && PORT=<port> PULS_BRAIN=1 node dev/lokal.mjs` läuft (Zugangscode „test“, ohne KI-Schlüssel),
 // Playwright mit Chromium + WebKit. Teil 2 legt auf dem lokalen Server drei Test-Patienten an (nur im Arbeitsspeicher).
 // Aufruf: PLAYWRIGHT_MODUL=/pfad/zu/playwright/index.mjs node tests/brain-r1-sicherheit.mjs [basis-url]
-// Auswahl: GABI_MOTOREN=chromium,webkit · GABI_TEILE=2,3,4,5
+// Auswahl: PULS_MOTOREN=chromium,webkit · PULS_TEILE=2,3,4,5
 import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -21,13 +21,13 @@ import { zielPruefen } from "./ziel.mjs";
 
 const pw = await import(process.env.PLAYWRIGHT_MODUL || "playwright");
 const [, , basis = "http://localhost:8790"] = process.argv;
-if (/gabi\.automatilabs\.de|workers\.dev/.test(basis)) { console.error("Diese Tests laufen nur lokal – nie gegen die Live-Seite oder den Live-Worker."); process.exit(2); }
+if (/puls\.automatilabs\.de|workers\.dev/.test(basis)) { console.error("Diese Tests laufen nur lokal – nie gegen die Live-Seite oder den Live-Worker."); process.exit(2); }
 
 // Auch nicht gegen eine Vorschau, die mit einem echten Worker spricht – siehe tests/ziel.mjs.
 await zielPruefen(basis, { live: false });
-const ablage = await mkdtemp(join(tmpdir(), "gabi-brain-r1-"));
-const MOTOREN = (process.env.GABI_MOTOREN || "chromium,webkit").split(",").map((m) => m.trim()).filter(Boolean);
-const TEILE = new Set((process.env.GABI_TEILE || "2,3,4,5").split(",").map((t) => t.trim()));
+const ablage = await mkdtemp(join(tmpdir(), "puls-brain-r1-"));
+const MOTOREN = (process.env.PULS_MOTOREN || "chromium,webkit").split(",").map((m) => m.trim()).filter(Boolean);
+const TEILE = new Set((process.env.PULS_TEILE || "2,3,4,5").split(",").map((t) => t.trim()));
 
 const fehler = [];
 let gezaehlt = 0;
@@ -72,7 +72,7 @@ async function kontext(browser, { geraet = "laptop" } = {}) {
   });
   return ctx;
 }
-const BEREIT = () => Boolean(window.GabiBrainAnsicht && window.GabiBrainAnsicht.aktuell && window.GabiBrainAnsicht.aktuell.brain);
+const BEREIT = () => Boolean(window.PulsBrainAnsicht && window.PulsBrainAnsicht.aktuell && window.PulsBrainAnsicht.aktuell.brain);
 async function demoSeite(ctx, hash = "#/") {
   const page = await ctx.newPage();
   const konsole = konsoleBeobachten(page);
@@ -91,24 +91,24 @@ async function lokalSeite(ctx, hash = "#/") {
   return { page, konsole };
 }
 const breiteOk = async (page) => (await page.evaluate(() => document.documentElement.scrollWidth)) <= page.viewportSize().width;
-/** Frage stellen und warten, bis Gabis Antwort darauf fertig ist. Liefert Text, Karte, Lücken-Hinweis der Antwort. */
+/** Frage stellen und warten, bis Puls’ Antwort darauf fertig ist. Liefert Text, Karte, Lücken-Hinweis der Antwort. */
 async function fragen(page, text, { timeout = 20000 } = {}) {
-  const vorher = await page.evaluate(() => document.querySelectorAll("#nachrichten .von-gabi").length);
+  const vorher = await page.evaluate(() => document.querySelectorAll("#nachrichten .von-puls").length);
   await page.fill("#eingabe-text", text);
   await page.click("#senden");
   await page.waitForFunction((n) => {
-    const alle = [...document.querySelectorAll("#nachrichten .von-gabi")];
+    const alle = [...document.querySelectorAll("#nachrichten .von-puls")];
     const letzte = alle[alle.length - 1];
-    return alle.length > n && !document.querySelector("#senden.stoppt") && !document.querySelector(".von-gabi .tippen") && letzte.innerText.trim().length > 0;
+    return alle.length > n && !document.querySelector("#senden.stoppt") && !document.querySelector(".von-puls .tippen") && letzte.innerText.trim().length > 0;
   }, vorher, { timeout });
   await warte(700); // die Lücke wird nach dem Ende der Antwort gemeldet (Ablage) – erst dann steht fest, ob ein Hinweis bleibt
   return page.evaluate(() => {
-    const n = [...document.querySelectorAll("#nachrichten .von-gabi")].pop();
+    const n = [...document.querySelectorAll("#nachrichten .von-puls")].pop();
     return { text: n.innerText.replace(/\s+/g, " ").trim(), karte: Boolean(n.querySelector(".brain-karte")), uebernehmen: Boolean(n.querySelector('[data-aktion="brain-uebernehmen"]')), luecke: Boolean(n.querySelector(".brain-luecke-hinweis")) };
   });
 }
 const brainStand = (page) => page.evaluate(() => {
-  const b = window.GabiBrainAnsicht.aktuell.brain;
+  const b = window.PulsBrainAnsicht.aktuell.brain;
   return { luecken: b.luecken({ alle: true }).map((l) => l.frage), patientenKnoten: b.knoten().filter((k) => k.art === "patient").length, titel: b.eigene().map((k) => k.titel), inhalte: b.eigene().map((k) => k.inhalt).join("\n") };
 });
 
@@ -123,7 +123,7 @@ async function teil2(browser, motor) {
   // drei Test-Patienten mit Kürzeln, die das alte Muster nicht kannte (über die API des eigenen lokalen Servers, wie der Dialog „Neuer Test-Patient“)
   // (ein zweiter Lauf gegen denselben Server legt nichts doppelt an – der Arbeitsspeicher des Servers behält sie bis zum Neustart)
   const angelegt = await page.evaluate(async () => {
-    const kopf = { "X-Gabi-Zugang": "test", "Content-Type": "application/json" };
+    const kopf = { "X-Puls-Zugang": "test", "Content-Type": "application/json" };
     const da = ((await (await fetch("/api/patienten", { headers: kopf })).json()).patienten || []).map((p) => p.kuerzel);
     const aus = [];
     for (const kuerzel of ["SCHULTER-3", "PATIENT-12", "7B"]) {
@@ -159,7 +159,7 @@ async function teil2(browser, motor) {
   // vom Server – mit Patientenbezug wird er in der Oberfläche keine Karte
   const merke = await fragen(page, "Merke dir: Schulter 3 hat eine Latexallergie.");
   pruefe(!merke.karte && /Das gehört in eine Notiz, nicht ins Brain: Es geht um SCHULTER-3\./.test(merke.text) && !/Passt das so/.test(merke.text) && !(await brainStand(page)).inhalte.includes("Latexallergie"),
-    `${name}: „Merke dir: Schulter 3 hat eine Latexallergie.“ (Vorschlag vom Server) wird keine Karte – Gabi sagt: „${merke.text.slice(0, 70)}…“`);
+    `${name}: „Merke dir: Schulter 3 hat eine Latexallergie.“ (Vorschlag vom Server) wird keine Karte – Puls sagt: „${merke.text.slice(0, 70)}…“`);
   const merkeGut = await fragen(page, "Merke dir: Hofparkplatz: Im Hof gibt es drei Parkplätze für alle, die zu uns kommen.");
   pruefe(merkeGut.karte && merkeGut.uebernehmen, `${name}: „Merke dir: Hofparkplatz: …“ bleibt ein Vorschlag mit „Übernehmen“`);
   await page.click('.nachricht:last-child .brain-karte [data-aktion="brain-verwerfen"]');
@@ -168,7 +168,7 @@ async function teil2(browser, motor) {
   await page.click('#chips-leiste [data-brain-start="interview"]');
   await page.waitForFunction(() => /Frage 1 von/.test(document.querySelector("#modus-text").textContent));
   const mitKuerzel = await fragen(page, "TP 1 parkt immer im Hof");
-  pruefe(!mitKuerzel.karte && /Das gehört in eine Notiz, nicht ins Brain: Es geht um TP-01\./.test(mitKuerzel.text), `${name}: Interview-Antwort mit Kürzel („TP 1 …“) wird keine Karte – Gabi sagt: „${mitKuerzel.text.slice(0, 70)}…“`);
+  pruefe(!mitKuerzel.karte && /Das gehört in eine Notiz, nicht ins Brain: Es geht um TP-01\./.test(mitKuerzel.text), `${name}: Interview-Antwort mit Kürzel („TP 1 …“) wird keine Karte – Puls sagt: „${mitKuerzel.text.slice(0, 70)}…“`);
   const ohneKuerzel = await fragen(page, "nur privat und für Selbstzahler");
   pruefe(ohneKuerzel.karte && ohneKuerzel.uebernehmen, `${name}: die nächste Antwort ohne Kürzel wird wie bisher ein Vorschlag (die Frage blieb offen)`);
   await page.click('.nachricht:last-child .brain-karte [data-aktion="brain-spaeter"]');
@@ -187,7 +187,7 @@ const EMOJI_TEXT = `Notfall ${z(0x260e, 0xfe0f)} 112, das Team ${z(0x1f469, 0x20
 const unsichtbar = (text) => UNSICHTBAR_ZAEHLEN(String(text).split(EMOJI_TEXT).join(""));
 const dateiMitVerstecktem = () => [
   "---", `titel: "Parken im Hof${verstecken(" geheim")}"`, "art: praxiswissen", "status: bestaetigt", "---", "", `${SICHTBAR}${verstecken(GEHEIM)}`, "",
-  "%%% gabi-brain %%%", "", "---", 'titel: "Notfall und Team"', "art: praxiswissen", "status: bestaetigt", "---", "", EMOJI_TEXT, "",
+  "%%% puls-brain %%%", "", "---", 'titel: "Notfall und Team"', "art: praxiswissen", "status: bestaetigt", "---", "", EMOJI_TEXT, "",
 ].join("\n");
 
 async function importieren(page, pfad) {
@@ -204,7 +204,7 @@ async function teil3(browser, motor) {
     const ctx = await kontext(browser);
     const { page, konsole } = await demoSeite(ctx, "#/brain/liste");
     const imBrowser = await page.evaluate(([sichtbar, geheimCodes, emoji]) => {
-      const B = window.GabiBrain;
+      const B = window.PulsBrain;
       const versteckt = String.fromCodePoint(...geheimCodes);
       return { ohne: B.bereinigen(sichtbar + versteckt) === sichtbar, emoji: B.bereinigen(emoji) === emoji, pruefen: B.pruefen({ titel: "Probe", inhalt: sichtbar + versteckt, status: "entwurf" }).knoten.inhalt === sichtbar };
     }, [SICHTBAR, [...verstecken(GEHEIM)].map((c) => c.codePointAt(0)), EMOJI_TEXT]);
@@ -221,15 +221,15 @@ async function teil3(browser, motor) {
       `${name}: Import-Vorschau zeigt genau den sichtbaren Satz (${parken.inhalt.length} Zeichen, soll ${SICHTBAR.length}) – im Dialog steht kein unsichtbares Zeichen (${unsichtbar(vorschau.html)})`);
     pruefe(notfall.inhalt === EMOJI_TEXT, `${name}: Emojis in der Vorschau bleiben ganz (Variantenselektor, ZWJ-Folge)`);
     await page.click("#brain-import-ja");
-    await page.waitForFunction(() => Boolean(window.GabiBrainAnsicht.aktuell.brain.findeTitel("Parken im Hof")), null, { timeout: 10000 });
+    await page.waitForFunction(() => Boolean(window.PulsBrainAnsicht.aktuell.brain.findeTitel("Parken im Hof")), null, { timeout: 10000 });
     const danach = await page.evaluate(() => {
-      const b = window.GabiBrainAnsicht.aktuell.brain;
+      const b = window.PulsBrainAnsicht.aktuell.brain;
       const k = b.findeTitel("Parken im Hof");
       const n = b.findeTitel("Notfall und Team");
       return { inhalt: k.inhalt, status: k.status, notfall: n ? n.inhalt : "", kontext: JSON.stringify(b.kontextFuer("Wo kann ich parken?")), export: b.exportEineDatei() };
     });
     pruefe(danach.inhalt === SICHTBAR && danach.notfall === EMOJI_TEXT, `${name}: nach „Übernehmen“ steht im Brain genau der sichtbare Satz (${danach.inhalt.length} Zeichen) – und das Emoji-Beispiel unverändert`);
-    pruefe(danach.kontext.includes(SICHTBAR) && unsichtbar(danach.kontext) === 0 && unsichtbar(danach.export) === 0, `${name}: im Kontext für Gabi und im Export steht nichts Unsichtbares (Kontext ${unsichtbar(danach.kontext)}, Export ${unsichtbar(danach.export)})`);
+    pruefe(danach.kontext.includes(SICHTBAR) && unsichtbar(danach.kontext) === 0 && unsichtbar(danach.export) === 0, `${name}: im Kontext für Puls und im Export steht nichts Unsichtbares (Kontext ${unsichtbar(danach.kontext)}, Export ${unsichtbar(danach.export)})`);
     pruefe(konsole.length === 0, `${name}: keine Fehler in der Konsole${konsole.length ? ` (${konsole.slice(0, 3).join(" | ")})` : ""}`);
     await ctx.close();
   }
@@ -243,7 +243,7 @@ async function teil3(browser, motor) {
     await page.waitForSelector("#brain-liste:not([hidden])");
     await importieren(page, pfad);
     await page.click("#brain-import-ja");
-    await page.waitForFunction(() => Boolean(window.GabiBrainAnsicht.aktuell.brain.findeTitel("Parken im Hof")), null, { timeout: 10000 });
+    await page.waitForFunction(() => Boolean(window.PulsBrainAnsicht.aktuell.brain.findeTitel("Parken im Hof")), null, { timeout: 10000 });
     await page.evaluate(() => { location.hash = "#/"; });
     await page.waitForSelector("#ansicht-chat:not([hidden])");
     const a = await fragen(page, "Kann ich im Hof parken?");
@@ -266,7 +266,7 @@ async function teil4(browser, motor) {
   const dateien = [
     ["tief.md", "verschachtelte Tag-Reste (199 950 Zeichen)", "<".repeat(66650) + "a>".repeat(66650), /1 neu/],
     ["leer.md", "eine Zeile aus 199 999 Leerzeichen", `${" ".repeat(199999)}x`, /1 neu/],
-    ["trenner.md", "Riesen-Eintrag (300 000 Zeichen) hinter einer Trenner-Zeile", `# Harmlos\n\nText\n%%% gabi-brain %%%\n${"<".repeat(100000)}${"a>".repeat(100000)}`, /1 neu[\s\S]*Ein Eintrag in dieser Datei ist zu groß/],
+    ["trenner.md", "Riesen-Eintrag (300 000 Zeichen) hinter einer Trenner-Zeile", `# Harmlos\n\nText\n%%% puls-brain %%%\n${"<".repeat(100000)}${"a>".repeat(100000)}`, /1 neu[\s\S]*Ein Eintrag in dieser Datei ist zu groß/],
   ];
   const ctx = await kontext(browser);
   const { page, konsole } = await demoSeite(ctx, "#/brain/liste");
@@ -307,14 +307,14 @@ async function teil5(browser, motor, geraet) {
     const stand = await brainStand(page);
     const m = ABSAGE.exec(a.text);
     pruefe(!a.karte && Boolean(m) && m[1] === kuerzel && !/Passt das so|vorbereitet/.test(a.text) && !stand.inhalte.includes(wort) && !stand.titel.some((t) => t.includes(wort)),
-      `${name}: „${satz}“ wird keine Karte – Gabi sagt, dass das in eine Notiz gehört, und nennt ${kuerzel} (Antwort: „${a.text.slice(0, 80)}…“)`);
+      `${name}: „${satz}“ wird keine Karte – Puls sagt, dass das in eine Notiz gehört, und nennt ${kuerzel} (Antwort: „${a.text.slice(0, 80)}…“)`);
   }
   pruefe(await breiteOk(page), `${name}: kein seitliches Scrollen nach den Absagen`);
   // Gegenstück: Praxiswissen bleibt ein Vorschlag – mit „Übernehmen“ steht es im Brain
   const gut = await fragen(page, "Merke dir: Hofparkplatz: Im Hof gibt es drei Parkplätze für alle, die zu uns kommen.");
   pruefe(gut.karte && gut.uebernehmen && /Passt das so/.test(gut.text), `${name}: „Merke dir: Hofparkplatz: …“ bleibt ein Vorschlag mit „Übernehmen“`);
   await page.click('.nachricht:last-child .brain-karte [data-aktion="brain-uebernehmen"]');
-  await page.waitForFunction(() => Boolean(window.GabiBrainAnsicht.aktuell.brain.findeTitel("Hofparkplatz")), null, { timeout: 8000 }).catch(() => {});
+  await page.waitForFunction(() => Boolean(window.PulsBrainAnsicht.aktuell.brain.findeTitel("Hofparkplatz")), null, { timeout: 8000 }).catch(() => {});
   pruefe((await brainStand(page)).titel.includes("Hofparkplatz"), `${name}: nach „Übernehmen“ steht „Hofparkplatz“ im Brain`);
   // Brain-Interview: eine Antwort mit Kürzel wird kein Vorschlag, die Frage bleibt offen
   await page.click('#chips-leiste [data-brain-start="interview"]');

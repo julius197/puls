@@ -5,7 +5,7 @@ import { arbeitsspeicher } from "../src/speicher.js";
 import { normalisieren } from "../src/notiz.js";
 
 export const CODE = "test-zugang-123";
-export const ENV = { GABI_ZUGANGSCODE: CODE, ERLAUBTE_ORIGINS: "https://gabi.automatilabs.de", AI: {} };
+export const ENV = { PULS_ZUGANGSCODE: CODE, ERLAUBTE_ORIGINS: "https://puls.automatilabs.de", AI: {} };
 /** Kleine gültige WAV-Datei (Stille) als Base64 – so, wie die Oberfläche sie schickt. */
 export function wavBase64(bytes = 600) {
   const b = Buffer.alloc(44 + bytes);
@@ -23,7 +23,7 @@ export function neueApp(extra = {}) {
   const app = erstelleApp({ speicher, transkribieren, strukturieren, ...extra });
   const rufe = (pfad, { methode = "GET", body, code = CODE, origin, env = ENV, roh, typ, ip } = {}) => {
     const headers = {};
-    if (code !== null) headers["X-Gabi-Zugang"] = code;
+    if (code !== null) headers["X-Puls-Zugang"] = code;
     if (origin) headers.Origin = origin;
     if (ip) headers["CF-Connecting-IP"] = ip;
     if (body !== undefined) headers["Content-Type"] = "application/json";

@@ -10,7 +10,7 @@
 //       Inhalt (alles ohne Glas-Ebenen) und Glas-Ebenen (Kopfzeile/Seitenleiste, Eingabe-Band, Dialoge, Toasts) –
 //       dort bleibt der Verlauf dahinter sichtbar, Text auf Glas wird also mit dem gemessen, was darunter liegt.
 //       Platzhalter, Feldinhalte und Auswahllisten zählen mit. Ausnahmen (WCAG 1.4.3): deaktivierte Bedienelemente und
-//       der Markenpunkt „.“ hinter „Gabi“ (Logo).
+//       der Markenpunkt „.“ hinter „Puls“ (Logo).
 //     · kein seitliches Scrollen
 //  B  Schriften wirklich geladen: document.fonts (DM Sans, Red Hat Display „loaded“), Text und Überschrift nutzen sie
 //  C  kein Fremd-Request: jede Anfrage an die eigene Adresse (oder data:/blob:), kein CSP-Verstoß
@@ -21,7 +21,7 @@
 //     backdrop-filter (der @supports-not-Block aus style.css eingespielt): Glas ohne Unschärfe, Fläche deckend,
 //     ohne Übergänge
 //     v2.4: dazu der Schalter „Glas-Effekt“ aus den Einstellungen (data-glas="aus")
-//  H  v2.4 Brain (zweiter Server mit Schalter AN, GABI_BRAIN_BASIS): Graph, Detail, Mehr-Menü, Liste, Lücken, Fähigkeiten
+//  H  v2.4 Brain (zweiter Server mit Schalter AN, PULS_BRAIN_BASIS): Graph, Detail, Mehr-Menü, Liste, Lücken, Fähigkeiten
 //     in Hell/Dunkel, 390 und 1440 px – Screenshot, Kontrast (Panels und Leisten über dem Graphen als Glas-Ebene),
 //     kein seitliches Scrollen
 //  G  Grund ohne Kante: Verlauf und Lichtflächen allein (App ausgeblendet), Zeilen und Spalten über den ganzen Bildschirm.
@@ -29,8 +29,8 @@
 //     zwischen Mitteln aus 8×8 Pixeln (≤ 3 Stufen); eine eingebaute Kontrollkante von etwa 5 Stufen muss erkannt werden
 // Voraussetzung: lokaler Server wie bei v2.mjs (`cd worker && npm run lokal` → http://localhost:8788, Code „test“).
 // Aufruf: PLAYWRIGHT_MODUL=/pfad/zu/playwright/index.mjs node tests/design.mjs [screenshot-ordner] [basis-url]
-//   Eingrenzen: GABI_MOTOREN=chromium,webkit  GABI_SCHEMEN=light,dark  GABI_BREITEN=390,1440  GABI_TEILE=A,D,E,F,G,H
-//   Teil H: GABI_BRAIN_BASIS=http://localhost:8790 (`cd worker && npm run brain`); ohne die Angabe fällt H weg
+//   Eingrenzen: PULS_MOTOREN=chromium,webkit  PULS_SCHEMEN=light,dark  PULS_BREITEN=390,1440  PULS_TEILE=A,D,E,F,G,H
+//   Teil H: PULS_BRAIN_BASIS=http://localhost:8790 (`cd worker && npm run brain`); ohne die Angabe fällt H weg
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -40,11 +40,11 @@ const WURZEL = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const [, , aus = join(WURZEL, "screenshots", "design"), basis = "http://localhost:8788"] = process.argv;
 await mkdir(aus, { recursive: true });
 const liste = (name, standard) => (process.env[name] || standard).split(",").map((s) => s.trim()).filter(Boolean);
-const MOTOREN = liste("GABI_MOTOREN", "chromium,webkit");
-const SCHEMEN = liste("GABI_SCHEMEN", "light,dark");
-const BREITEN = liste("GABI_BREITEN", "390,1440").map(Number);
-const TEILE = liste("GABI_TEILE", "A,D,E,F,G,H");
-const BRAIN_BASIS = process.env.GABI_BRAIN_BASIS || "";
+const MOTOREN = liste("PULS_MOTOREN", "chromium,webkit");
+const SCHEMEN = liste("PULS_SCHEMEN", "light,dark");
+const BREITEN = liste("PULS_BREITEN", "390,1440").map(Number);
+const TEILE = liste("PULS_TEILE", "A,D,E,F,G,H");
+const BRAIN_BASIS = process.env.PULS_BRAIN_BASIS || "";
 const MIN_KONTRAST = 4.5;
 
 const fehler = [];
@@ -54,8 +54,8 @@ const r2 = (v) => Math.round(v * 100) / 100;
 const bericht = { kontrast: [], glas: [], deckend: [], schriften: [], anfragen: [], grund: [] };
 
 // Chromium in der neuen Headless-Variante mit GPU: die alte Headless-Shell zeichnet backdrop-filter nach manchen
-// Stil-Umschaltungen nicht mehr (Bild ohne Unschärfe, obwohl die Seite sie hat). GABI_CHROMIUM_SHELL=1: alte Shell.
-const CHROMIUM = process.env.GABI_CHROMIUM_SHELL === "1" ? {} : { channel: "chromium", args: ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist"] };
+// Stil-Umschaltungen nicht mehr (Bild ohne Unschärfe, obwohl die Seite sie hat). PULS_CHROMIUM_SHELL=1: alte Shell.
+const CHROMIUM = process.env.PULS_CHROMIUM_SHELL === "1" ? {} : { channel: "chromium", args: ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist"] };
 const browser = {};
 for (const m of new Set([...MOTOREN, "chromium"])) browser[m] = await (m === "webkit" ? webkit.launch() : chromium.launch(CHROMIUM));
 const hilfe = await (await browser.chromium.newContext()).newPage(); // Pixel lesen (Canvas)
@@ -93,8 +93,8 @@ async function kontext(motor, { breite, hoehe, schema, ...extra }) {
   return ctx;
 }
 const antwortAbwarten = (page, muster, timeout = 20000) => page.waitForFunction((m) => {
-  const t = [...document.querySelectorAll(".von-gabi .nachricht-text")].pop();
-  return !document.querySelector("#senden.stoppt") && !document.querySelector(".von-gabi .tippen") && t && new RegExp(m).test(t.textContent);
+  const t = [...document.querySelectorAll(".von-puls .nachricht-text")].pop();
+  return !document.querySelector("#senden.stoppt") && !document.querySelector(".von-puls .tippen") && t && new RegExp(m).test(t.textContent);
 }, muster, { timeout });
 async function fragen(page, text, muster) {
   await page.fill("#eingabe-text", text);
@@ -454,9 +454,9 @@ async function ansichten(motor, schema, breite, { bilder = true, kontrast = true
   await fragen(page, "Welche Übung empfiehlst du für TP-01?", "Diagnosen und Empfehlungen gebe ich nicht");
   await page.evaluate(() => {
     const band = document.querySelector(".eingabe-bereich").getBoundingClientRect();
-    // eine Textzeile einer Gabi-Antwort genau unter das Band (und am Handy weiteren Text unter die Kopfzeile) legen
-    const t = [...document.querySelectorAll(".von-gabi .nachricht-text p, .von-gabi .nachricht-text li, .blase")].find((x) => x.getBoundingClientRect().height > 18);
-    const ziele = [...document.querySelectorAll(".von-gabi .nachricht-text p, .von-gabi .nachricht-text li")];
+    // eine Textzeile einer Puls-Antwort genau unter das Band (und am Handy weiteren Text unter die Kopfzeile) legen
+    const t = [...document.querySelectorAll(".von-puls .nachricht-text p, .von-puls .nachricht-text li, .blase")].find((x) => x.getBoundingClientRect().height > 18);
+    const ziele = [...document.querySelectorAll(".von-puls .nachricht-text p, .von-puls .nachricht-text li")];
     const mitte = ziele[Math.floor(ziele.length / 2)] || t;
     window.scrollBy(0, mitte.getBoundingClientRect().top - (band.top + 28));
     // v2.6: Der Therapiebericht ist länger – bei 768 px lag danach unter der Kopfzeile kein Text mehr, die Glasprobe hatte
@@ -464,7 +464,7 @@ async function ansichten(motor, schema, breite, { bilder = true, kontrast = true
     // Schritten nachschieben, bis unter Kopfzeile UND Band Text liegt. Kopfzeile und Band sind fixiert.
     if (innerWidth < 1024) {
       const kopf = document.querySelector(".kopf").getBoundingClientRect();
-      const zeilen = [...document.querySelectorAll(".von-gabi p, .von-gabi li, .blase")];
+      const zeilen = [...document.querySelectorAll(".von-puls p, .von-puls li, .blase")];
       const liegtUnter = (o) => zeilen.some((z) => { const r = z.getBoundingClientRect(); return r.height > 14 && r.top < o.bottom - 10 && r.bottom > o.top + 10; });
       const basis = scrollY;
       for (const d of [0, ...Array.from({ length: 40 }, (_, i) => (i % 2 ? -1 : 1) * 20 * Math.ceil((i + 1) / 2))]) {
@@ -491,7 +491,7 @@ async function ansichten(motor, schema, breite, { bilder = true, kontrast = true
   await page.evaluate(() => { const k = [...document.querySelectorAll(".karte-aenderung")].pop(); window.scrollBy(0, k.getBoundingClientRect().top - (innerWidth < 1024 ? 76 : 24)); });
   await ansicht(page, "07b", "aenderung");
 
-  // v2.6 Rezept per Foto: Karte „mehrdeutig“ (2 × Michael Maurer mit gleichem Geburtsdatum, Auswahl ohne Vorauswahl,
+  // v2.6 Rezept per Foto: Karte „mehrdeutig“ (2 × Michael Mustermann mit gleichem Geburtsdatum, Auswahl ohne Vorauswahl,
   // unsichere Felder gelb) – wie 07b erst nach der Glasprobe, damit deren Aufbau bleibt
   await page.locator('#chips-leiste:not([hidden]) [data-schnell="rezept"]').click();
   await page.waitForSelector(".rezept-start:last-of-type");
@@ -587,7 +587,7 @@ async function ansichten(motor, schema, breite, { bilder = true, kontrast = true
   // Offline (gespeicherter Code, Server nicht erreichbar)
   {
     const c2 = await kontext(motor, { breite, schema });
-    await c2.addInitScript(() => { try { localStorage.setItem("gabi.zugang", "test"); } catch { /* egal */ } });
+    await c2.addInitScript(() => { try { localStorage.setItem("puls.zugang", "test"); } catch { /* egal */ } });
     const p2 = await c2.newPage();
     beobachten(c2, p2, name);
     await p2.route("**/api/status", (route) => route.abort("connectionrefused"));
@@ -647,7 +647,7 @@ async function brainAnsichten(motor, schema, breite) {
   const konsole = [];
   page.on("pageerror", (e) => konsole.push(e.message));
   page.on("request", (r) => { const u = r.url(); if (!u.startsWith(BRAIN_BASIS) && !u.startsWith("data:") && !u.startsWith("blob:")) bericht.anfragen.push(`${name}: ${u}`); });
-  const ruht = () => page.waitForFunction(() => { const m = window.GabiBrainAnsicht && window.GabiBrainAnsicht.aktuell && window.GabiBrainAnsicht.aktuell.messen(); return Boolean(m && m.ruht); }, null, { timeout: 30000 });
+  const ruht = () => page.waitForFunction(() => { const m = window.PulsBrainAnsicht && window.PulsBrainAnsicht.aktuell && window.PulsBrainAnsicht.aktuell.messen(); return Boolean(m && m.ruht); }, null, { timeout: 30000 });
   const ansicht = async (nr, was) => {
     await warte(500);
     await page.screenshot({ path: datei(nr, was), type: "jpeg", quality: 82, caret: "initial" });
@@ -736,7 +736,7 @@ async function deckend() {
   // v2.4: Schalter „Glas-Effekt“ aus (gespeichert wie aus den Einstellungen)
   for (const motor of MOTOREN) for (const schema of SCHEMEN) {
     const ctx = await kontext(motor, { breite: 390, schema });
-    await ctx.addInitScript(() => { try { localStorage.setItem("gabi.darstellung", JSON.stringify({ thema: "system", glas: false })); } catch { /* egal */ } });
+    await ctx.addInitScript(() => { try { localStorage.setItem("puls.darstellung", JSON.stringify({ thema: "system", glas: false })); } catch { /* egal */ } });
     const page = await ctx.newPage();
     await page.goto(`${basis}/?demo=1#/`);
     await page.waitForSelector(".vorschlag");
@@ -817,7 +817,7 @@ if (TEILE.includes("D")) for (const motor of MOTOREN) for (const breite of [320,
 if (TEILE.includes("F")) await deckend();
 if (TEILE.includes("G")) await grund();
 if (TEILE.includes("H") && BRAIN_BASIS) for (const motor of MOTOREN) for (const schema of SCHEMEN) for (const breite of BREITEN) await brainAnsichten(motor, schema, breite);
-else if (TEILE.includes("H")) console.log("– Teil H (Brain) übersprungen: GABI_BRAIN_BASIS fehlt");
+else if (TEILE.includes("H")) console.log("– Teil H (Brain) übersprungen: PULS_BRAIN_BASIS fehlt");
 pruefe(!bericht.anfragen.length, `kein Fremd-Request${bericht.anfragen.length ? `: ${[...new Set(bericht.anfragen)].slice(0, 8).join(" | ")}` : " (alle Anfragen an die eigene Adresse)"}`);
 await writeFile(join(aus, "messwerte.json"), `${JSON.stringify(bericht, null, 1)}\n`);
 for (const b of Object.values(browser)) await b.close();

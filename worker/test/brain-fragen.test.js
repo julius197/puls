@@ -1,4 +1,4 @@
-// Fragenkatalog: Was antwortet Gabi OHNE KI (Demo-Modus und lokaler Betrieb) auf typische Praxisfragen – rein aus dem Brain?
+// Fragenkatalog: Was antwortet Puls OHNE KI (Demo-Modus und lokaler Betrieb) auf typische Praxisfragen – rein aus dem Brain?
 // Geprüft wird der ganze Weg wie in der App: Brain mit dem echten Seed → Kontext-Auswahl (kontextFuer) → Demo-Assistent
 // (demo.js: Absicht, Kernregel-Riegel, Bedienung, Notiz-Fragen) → Antwort aus dem Kontext (antwortAusKontext) → Ereignisse
 // „quellen“ und „luecke“. Grundsatz: Die Antwort deckt die Frage ganz ab – sonst „Dazu steht noch nichts im Brain.“
@@ -293,7 +293,7 @@ describe("Fragenkatalog – nichts dazuerfunden", () => {
 //   R = richtig · B = richtig, aber mit Ballast · L = zu Unrecht eine Lücke · V = verfehlt (falscher Eintrag, falscher Weg)
 //   LR = zu Recht eine Lücke · A = zu Unrecht beantwortet
 // art und quellen sind der festgeschriebene Stand NACH den Korrekturen. Ändert sich die Antwortlogik, zeigt dieser Test jede
-// betroffene Frage; nach Durchsicht neu festschreiben mit:  GABI_KATALOG_SCHREIBEN=1 npx vitest run test/brain-fragen.test.js
+// betroffene Frage; nach Durchsicht neu festschreiben mit:  PULS_KATALOG_SCHREIBEN=1 npx vitest run test/brain-fragen.test.js
 describe("Fragenkatalog der Prüfrunde – 262 Fragen, festgeschriebener Stand", () => {
   const DATEI = fileURLToPath(new URL("./brain-fragenkatalog.json", import.meta.url));
   // bei jedem Test neu gelesen – so prüfen die Tests nach dem Festschreiben gleich den neuen Stand
@@ -315,7 +315,7 @@ describe("Fragenkatalog der Prüfrunde – 262 Fragen, festgeschriebener Stand",
       const r = await frag(k.frage);
       ist.push({ frage: k.frage, wertung: k.wertung, art: r.art, quellen: r.quellen });
     }
-    if (process.env.GABI_KATALOG_SCHREIBEN === "1") {
+    if (process.env.PULS_KATALOG_SCHREIBEN === "1") {
       writeFileSync(DATEI, `[\n${ist.map((x) => JSON.stringify(x)).join(",\n")}\n]\n`);
       return;
     }

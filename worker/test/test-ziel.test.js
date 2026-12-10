@@ -15,10 +15,10 @@ const lauf = async (holen, optionen = {}) => {
 describe("Tests – Schutz vor dem falschen Ziel", () => {
   it("lokaler Server (apiUrl leer oder localhost): der Lauf darf starten", async () => {
     for (const config of [
-      'window.GABI_CONFIG = { apiUrl: "" }; // lokaler Modus',
-      'window.GABI_CONFIG = { apiUrl: "", brain: true }; // lokaler Modus, Brain AN',
-      'window.GABI_CONFIG = {\n  apiUrl: "http://localhost:8790",\n};',
-      "window.GABI_CONFIG = { apiUrl: 'http://127.0.0.1:8791/' };",
+      'window.PULS_CONFIG = { apiUrl: "" }; // lokaler Modus',
+      'window.PULS_CONFIG = { apiUrl: "", brain: true }; // lokaler Modus, Brain AN',
+      'window.PULS_CONFIG = {\n  apiUrl: "http://localhost:8790",\n};',
+      "window.PULS_CONFIG = { apiUrl: 'http://127.0.0.1:8791/' };",
     ]) {
       const r = await lauf(antwort(config));
       expect(r.ok, config).toBe(true);
@@ -37,9 +37,9 @@ describe("Tests – Schutz vor dem falschen Ziel", () => {
   });
 
   it("jede fremde API-Adresse zählt als echter Worker – auch eine, die nur so aussieht wie localhost", async () => {
-    for (const api of ["https://gabi-api-brain.beispiel.workers.dev", "https://localhost.beispiel.de", "http://localhost.evil.test:8788", "http://192.168.0.5:8788", "//gabi-api.beispiel.workers.dev"]) {
+    for (const api of ["https://puls-api-brain.beispiel.workers.dev", "https://localhost.beispiel.de", "http://localhost.evil.test:8788", "http://192.168.0.5:8788", "//puls-api.beispiel.workers.dev"]) {
       expect(istLokaleApi(api), api).toBe(false);
-      const r = await lauf(antwort(`window.GABI_CONFIG = { apiUrl: "${api}" };`));
+      const r = await lauf(antwort(`window.PULS_CONFIG = { apiUrl: "${api}" };`));
       expect(r.enden, api).toEqual([2]);
     }
     for (const api of ["", "http://localhost:8788", "http://127.0.0.1:8790", "http://[::1]:8790", "https://localhost"]) expect(istLokaleApi(api), api).toBe(true);
@@ -47,17 +47,17 @@ describe("Tests – Schutz vor dem falschen Ziel", () => {
     expect(istLokaleApi(undefined)).toBe(false);
   });
 
-  it("kein Gabi-Server unter der Adresse (Fehler, 404 oder config.js ohne apiUrl): Abbruch statt Blindflug", async () => {
+  it("kein Puls-Server unter der Adresse (Fehler, 404 oder config.js ohne apiUrl): Abbruch statt Blindflug", async () => {
     const faelle = [async () => { throw new Error("ECONNREFUSED"); }, antwort("Not found", false), antwort("<html>etwas ganz anderes</html>")];
     for (const holen of faelle) {
       const r = await lauf(holen);
       expect(r.ok).toBe(false);
       expect(r.enden).toEqual([2]);
-      expect(r.meldungen.join(" ")).toMatch(/kein Gabi-Server/);
+      expect(r.meldungen.join(" ")).toMatch(/kein Puls-Server/);
     }
   });
 
-  it("bewusster Live-Lauf (GABI_LIVE=1): keine Prüfung, keine Anfrage", async () => {
+  it("bewusster Live-Lauf (PULS_LIVE=1): keine Prüfung, keine Anfrage", async () => {
     let anfragen = 0;
     const r = await lauf(async () => { anfragen += 1; throw new Error("darf nicht passieren"); }, { live: true });
     expect(r.ok).toBe(true);
@@ -67,7 +67,7 @@ describe("Tests – Schutz vor dem falschen Ziel", () => {
 
   it("gelesen wird nur /config.js – keine API-Adresse", async () => {
     const adressen = [];
-    await lauf(async (url) => { adressen.push(url); return { ok: true, text: async () => 'window.GABI_CONFIG = { apiUrl: "" };' }; });
+    await lauf(async (url) => { adressen.push(url); return { ok: true, text: async () => 'window.PULS_CONFIG = { apiUrl: "" };' }; });
     expect(adressen).toEqual(["http://localhost:8788/config.js"]);
   });
 

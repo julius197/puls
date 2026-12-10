@@ -6,7 +6,7 @@
 import { zielPruefen } from "./ziel.mjs";
 const pw = await import(process.env.PLAYWRIGHT_MODUL || "playwright");
 const [, , basis = "http://localhost:8790"] = process.argv;
-if (/gabi\.automatilabs\.de|workers\.dev/.test(basis)) { console.error("Nur lokal."); process.exit(2); }
+if (/puls\.automatilabs\.de|workers\.dev/.test(basis)) { console.error("Nur lokal."); process.exit(2); }
 await zielPruefen(basis, { live: false });
 const fehler = []; let n = 0;
 const pruefe = (ok, t) => { n++; if (!ok) { fehler.push(t); console.log(`✗ ${t}`); } else console.log(`✓ ${t}`); };
@@ -17,11 +17,11 @@ for (const motor of ["chromium", "webkit"]) {
     await ctx.addInitScript(() => { try { Object.defineProperty(window, "speechSynthesis", { value: { speak() {}, cancel() {}, getVoices: () => [], addEventListener() {}, removeEventListener() {} }, configurable: true }); } catch {} });
     const page = await ctx.newPage();
     await page.goto(`${basis}/?demo=1#/brain`);
-    await page.waitForFunction(() => { const m = window.GabiBrainAnsicht && window.GabiBrainAnsicht.aktuell && window.GabiBrainAnsicht.aktuell.messen(); return m && m.ruht && m.labelInfo && m.labelInfo.length > 5; }, null, { timeout: 30000 });
+    await page.waitForFunction(() => { const m = window.PulsBrainAnsicht && window.PulsBrainAnsicht.aktuell && window.PulsBrainAnsicht.aktuell.messen(); return m && m.ruht && m.labelInfo && m.labelInfo.length > 5; }, null, { timeout: 30000 });
     const f = await page.locator("canvas.brain-graph-flaeche").boundingBox();
     await page.mouse.move(f.x + f.width * 0.45, f.y + f.height * 0.5);
     const proben = [];
-    const messen = async () => proben.push(await page.evaluate(() => { const m = window.GabiBrainAnsicht.aktuell.messen(); return { t: performance.now(), b: m.breite, h: m.hoehe, l: m.labelInfo }; }));
+    const messen = async () => proben.push(await page.evaluate(() => { const m = window.PulsBrainAnsicht.aktuell.messen(); return { t: performance.now(), b: m.breite, h: m.hoehe, l: m.labelInfo }; }));
     await messen();
     for (let i = 0; i < 80; i++) { await page.mouse.wheel(0, i < 40 ? -60 : 60); await page.waitForTimeout(30); await messen(); }
     const info = { seite: [], text: [], ueber: 0, rand: 0, halb: [] };

@@ -14,7 +14,7 @@ describe("Brain-Befehle im Gespräch erkennen", () => {
   it("„Merke dir …“ in mehreren Formulierungen – der Inhalt kommt ohne Vorsatz zurück", () => {
     expect(IV.befehlErkennen("Merke dir: Parken hinter dem Haus")).toEqual({ art: "merken", text: "Parken hinter dem Haus" });
     expect(IV.befehlErkennen("merk dir, dass wir samstags geschlossen haben")).toEqual({ art: "merken", text: "wir samstags geschlossen haben" });
-    expect(IV.befehlErkennen("Gabi, merke dir bitte: ab 10 Uhr ist die Rezeption besetzt")).toEqual({ art: "merken", text: "ab 10 Uhr ist die Rezeption besetzt" });
+    expect(IV.befehlErkennen("Puls, merke dir bitte: ab 10 Uhr ist die Rezeption besetzt")).toEqual({ art: "merken", text: "ab 10 Uhr ist die Rezeption besetzt" });
     expect(IV.befehlErkennen("Bitte merk dir – Handtuch mitbringen")).toEqual({ art: "merken", text: "Handtuch mitbringen" });
     expect(IV.befehlErkennen("  MERKE DIR Osteopathie kostet 85 Euro  ")).toEqual({ art: "merken", text: "Osteopathie kostet 85 Euro" });
     expect(IV.befehlErkennen("Merke dir:\n\nMo–Fr 8–18 Uhr\nSa geschlossen").text).toBe("Mo–Fr 8–18 Uhr\nSa geschlossen");
@@ -37,7 +37,7 @@ describe("Brain-Befehle im Gespräch erkennen", () => {
     expect(IV.befehlErkennen("Könntest du dir bitte merken: Handtuch mitbringen")).toEqual({ art: "merken", text: "Handtuch mitbringen" });
     expect(IV.befehlErkennen("Schreib ins Brain: Parken hinter dem Haus")).toEqual({ art: "merken", text: "Parken hinter dem Haus" });
     expect(IV.befehlErkennen("Bitte trag ins Brain ein, dass die Rezeption ab 8 besetzt ist")).toEqual({ art: "merken", text: "die Rezeption ab 8 besetzt ist" });
-    expect(IV.befehlErkennen("Gabi, speichere im Brain: Osteopathie kostet 85 Euro")).toEqual({ art: "merken", text: "Osteopathie kostet 85 Euro" });
+    expect(IV.befehlErkennen("Puls, speichere im Brain: Osteopathie kostet 85 Euro")).toEqual({ art: "merken", text: "Osteopathie kostet 85 Euro" });
     // alles mit Notiz-Bezug bleibt ausgenommen, eine bloße Frage nach dem Brain ist kein Befehl
     expect(IV.befehlErkennen("Kannst du dir merken, dass TP-01 Knieschmerzen hat?")).toBeNull();
     expect(IV.befehlErkennen("Was steht im Brain über Parken?")).toBeNull();
@@ -46,7 +46,7 @@ describe("Brain-Befehle im Gespräch erkennen", () => {
 
   it("„Ändere …“, „Korrigiere …“, „Aktualisiere …“, „Berichtige …“", () => {
     expect(IV.befehlErkennen("Ändere die Öffnungszeiten auf 8 bis 18 Uhr")).toEqual({ art: "aendern", text: "die Öffnungszeiten auf 8 bis 18 Uhr" });
-    for (const t of ["ändere die Telefonzeiten: freitags nur bis 15 Uhr", "Aendere die Telefonzeiten", "Bitte korrigiere den Preis für Osteopathie", "Gabi, aktualisiere die Trainingszeiten", "Berichtige die Adresse am Thumenberger Weg", "ändern die Zeiten bitte"]) {
+    for (const t of ["ändere die Telefonzeiten: freitags nur bis 15 Uhr", "Aendere die Telefonzeiten", "Bitte korrigiere den Preis für Osteopathie", "Puls, aktualisiere die Trainingszeiten", "Berichtige die Adresse am Thumenberger Weg", "ändern die Zeiten bitte"]) {
       expect(art(t), t).toBe("aendern");
     }
     // kein Befehl: das Wort steht nur irgendwo im Satz
@@ -56,7 +56,7 @@ describe("Brain-Befehle im Gespräch erkennen", () => {
   it("„Was weißt du über …?“ (Suche) – das Thema ohne Fragezeichen", () => {
     expect(IV.befehlErkennen("Was weißt du über die Trainingszeiten?")).toEqual({ art: "wissen", text: "die Trainingszeiten" });
     expect(IV.befehlErkennen("was weisst du zum Parken")).toEqual({ art: "wissen", text: "Parken" });
-    expect(IV.befehlErkennen("Gabi, was weißt du von den Ice Tigers?!")).toEqual({ art: "wissen", text: "den Ice Tigers" });
+    expect(IV.befehlErkennen("Puls, was weißt du von den Ice Tigers?!")).toEqual({ art: "wissen", text: "den Ice Tigers" });
     expect(art("Was weißt du zur Osteopathie?")).toBe("wissen");
     expect(art("Was weißt du?")).toBeNull();
   });
@@ -65,7 +65,7 @@ describe("Brain-Befehle im Gespräch erkennen", () => {
     for (const t of ["Wie vollständig ist mein Brain?", "wie vollstaendig ist das brain", "Wie gut ist unser Brain?", "Brain-Status", "Brain Stand", "Was fehlt noch im Brain?", "Was fehlt im Brain", "Wie steht es um mein Brain?"]) {
       expect(IV.befehlErkennen(t), t).toEqual({ art: "gesundheit", text: "" });
     }
-    for (const t of ["Brain füllen", "brain fuellen", "Gabi, Brain füllen!", "Interview starten", "Frag mich die offenen Fragen", "frag mich die offenen punkte ab", "Stell mir die offenen Fragen."]) {
+    for (const t of ["Brain füllen", "brain fuellen", "Puls, Brain füllen!", "Interview starten", "Frag mich die offenen Fragen", "frag mich die offenen punkte ab", "Stell mir die offenen Fragen."]) {
       expect(IV.befehlErkennen(t), t).toEqual({ art: "interview", text: "" });
     }
     expect(art("Wie füllt man das Brain?")).toBeNull();
@@ -74,7 +74,7 @@ describe("Brain-Befehle im Gespräch erkennen", () => {
 
   // Prüfrunde 1: „Was ist noch offen?“ lief als Praxisfrage und lieferte einen zufälligen Treffer zum Wort „offen“
   it("„Was ist noch offen?“ (offene Punkte) – aber nicht die Öffnungszeiten und nichts mit Notiz-Bezug", () => {
-    for (const t of ["Was ist noch offen?", "Was ist offen", "Gabi, was ist denn noch alles offen?", "Welche Fragen sind noch offen?", "Welche Punkte sind offen?", "Offene Punkte", "offene Fragen?", "Zeig mir die offenen Fragen im Brain", "Was ist noch zu klären?"]) {
+    for (const t of ["Was ist noch offen?", "Was ist offen", "Puls, was ist denn noch alles offen?", "Welche Fragen sind noch offen?", "Welche Punkte sind offen?", "Offene Punkte", "offene Fragen?", "Zeig mir die offenen Fragen im Brain", "Was ist noch zu klären?"]) {
       expect(IV.befehlErkennen(t), t).toEqual({ art: "offen", text: "" });
     }
     for (const t of ["Habt ihr offen?", "Wann habt ihr offen?", "Ist die Praxis offen?", "Was ist bei TP-01 noch offen?", "offene Fragen zur Akupunktur", "Was ist noch offen bei der Abrechnung von Frau Muster?"]) {
@@ -95,7 +95,7 @@ describe("Brain-Befehle im Gespräch erkennen", () => {
   });
 
   it("normale Fragen, Leeres und Überlanges sind kein Befehl", () => {
-    for (const t of ["", "   ", null, undefined, "Wo sind die Standorte?", "Was wollte TP-01?", "Merke", "Merke dir", "Merke dir: ab", "Ändere", "Hallo Gabi"]) expect(art(t), String(t)).toBeNull();
+    for (const t of ["", "   ", null, undefined, "Wo sind die Standorte?", "Was wollte TP-01?", "Merke", "Merke dir", "Merke dir: ab", "Ändere", "Hallo Puls"]) expect(art(t), String(t)).toBeNull();
     expect(art(`Merke dir: ${"x".repeat(4000)}`)).toBeNull();
     expect(art(`Wie vollständig ist mein Brain? ${"und ".repeat(40)}`)).toBeNull(); // lange Sätze sind keine Kurzfrage
   });
@@ -174,7 +174,7 @@ describe("Vorschläge ohne KI: nur glätten, nichts dazuerfinden", () => {
     expect(IV.aendernOhneKi({ knoten: null, wunsch: "neu" })).toMatchObject({ id: "", titel: "", inhalt: "Neu." });
   });
 
-  it("auf einem Kontext-Knoten (wie Gabi ihn bekommt) bleiben vorhandene Verweise erhalten", () => {
+  it("auf einem Kontext-Knoten (wie Puls ihn bekommt) bleiben vorhandene Verweise erhalten", () => {
     const [kontext] = S.kontextWaehlen({ frage: "Telefonnummer Kontakt", knoten: SEED.knoten });
     expect(kontext.id).toBe("s-kontakt");
     expect(kontext.inhalt).toContain("[[Telefonzeiten]]"); // der Kontext entfernt die Klammern nicht

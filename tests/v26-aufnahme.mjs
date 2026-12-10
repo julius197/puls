@@ -27,7 +27,7 @@
 //   P  Textfeld hatte den Fokus (Tastatur offen), dann Mikrofon halten
 //   Q  stop-Ereignis kommt nie → Wächter schließt nach 4 s ab
 // Aufruf: PLAYWRIGHT_MODUL=…/playwright-core/index.mjs node tests/v26-aufnahme.mjs [basis-url] [screenshot-ordner]
-//   Eingrenzen: GABI_MOTOREN=chromium,webkit  GABI_GERAETE=handy,laptop  GABI_FAELLE=A,F,…  GABI_MODI=gespraech,diktat
+//   Eingrenzen: PULS_MOTOREN=chromium,webkit  PULS_GERAETE=handy,laptop  PULS_FAELLE=A,F,…  PULS_MODI=gespraech,diktat
 import { mkdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -36,14 +36,14 @@ import { zielPruefen } from "./ziel.mjs";
 const pw = await import(process.env.PLAYWRIGHT_MODUL || "playwright");
 const WURZEL = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const [, , basis = "http://localhost:8788", aus = join(WURZEL, "screenshots", "v26")] = process.argv;
-if (/gabi\.automatilabs\.de|workers\.dev/.test(basis)) { console.error("Nur lokal."); process.exit(2); }
+if (/puls\.automatilabs\.de|workers\.dev/.test(basis)) { console.error("Nur lokal."); process.exit(2); }
 await zielPruefen(basis, { live: false });
 await mkdir(aus, { recursive: true });
 const liste = (name, standard) => (process.env[name] || standard).split(",").map((s) => s.trim()).filter(Boolean);
-const MOTOREN = liste("GABI_MOTOREN", "chromium,webkit");
-const GERAETE = liste("GABI_GERAETE", "handy,laptop");
-const FAELLE = new Set(liste("GABI_FAELLE", "A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q"));
-const MODI = liste("GABI_MODI", "gespraech,diktat");
+const MOTOREN = liste("PULS_MOTOREN", "chromium,webkit");
+const GERAETE = liste("PULS_GERAETE", "handy,laptop");
+const FAELLE = new Set(liste("PULS_FAELLE", "A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q"));
+const MODI = liste("PULS_MODI", "gespraech,diktat");
 const fehler = []; let n = 0;
 const pruefe = (ok, t) => { n++; if (!ok) { fehler.push(t); console.log(`✗ ${t}`); } else console.log(`✓ ${t}`); };
 const warte = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -133,7 +133,7 @@ async function gestoppt(page, ms = 1500) {
     return true;
   } catch { return false; }
 }
-/** Ruhe: nichts nimmt auf, nichts erkennt, Gabi antwortet nicht mehr – Mikrofon wieder bedienbar. */
+/** Ruhe: nichts nimmt auf, nichts erkennt, Puls antwortet nicht mehr – Mikrofon wieder bedienbar. */
 async function ruhe(page, ms = 15000) {
   await page.waitForFunction(() => {
     const e = document.querySelector("#eingabe");
@@ -469,7 +469,7 @@ async function alleFaelle(motor, browser, geraet, modus) {
 
 for (const motor of MOTOREN) {
   const browser = motor === "chromium"
-    ? await pw.chromium.launch({ channel: process.env.GABI_CHROMIUM_KANAL || "chrome", args: ["--mute-audio", "--autoplay-policy=no-user-gesture-required"] })
+    ? await pw.chromium.launch({ channel: process.env.PULS_CHROMIUM_KANAL || "chrome", args: ["--mute-audio", "--autoplay-policy=no-user-gesture-required"] })
     : await pw.webkit.launch();
   try {
     for (const geraet of GERAETE) for (const modus of MODI) await alleFaelle(motor, browser, geraet, modus);

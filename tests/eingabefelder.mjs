@@ -1,6 +1,6 @@
 // v2.1.2: Eingabefelder ohne Anschnitt – Cursor, Text und Platzhalter (Chromium und WebKit, 320/390/1440 px, Hell/Dunkel).
 // Gemessen per Bildvergleich (Bild mit Cursor bzw. Schrift minus Bild ohne):
-//  · Haupt-Eingabe „Frag Gabi oder diktiere …“ (320/390/1440 px): Textanfang ≥ 16 px vom Rahmen, Innenabstand im Textfeld
+//  · Haupt-Eingabe „Frag Puls oder diktiere …“ (320/390/1440 px): Textanfang ≥ 16 px vom Rahmen, Innenabstand im Textfeld
 //    links/rechts ≥ 18 px. Cursor am Zeilenanfang (leeres Feld ohne Platzhalter; vor Leerzeichen) so hoch wie ein freier
 //    Cursor am Zeilenende und mindestens 85 % seiner Fläche – eine runde Schnittkante nimmt dem Cursor Fläche. „gyÄÖ“ so groß
 //    wie frei gesetzt. Platzhalter einzeilig wie eine vom Browser sauber mit „…“ gekürzte Vergleichszeile, mit Fokus ohne
@@ -9,7 +9,7 @@
 //    Felder): Cursor am Anfang wie oben, kein scrollWidth > clientWidth.
 // Dazu Screenshots (leer, „gyÄÖ“, 5 Zeilen; mit Fokus und Cursor) für die Sichtprüfung.
 // Allein: PLAYWRIGHT_MODUL=… node tests/eingabefelder.mjs [screenshot-ordner] [basis-url]   (lokaler Server wie bei v2.mjs)
-// In tests/v2.mjs als Block 5 eingebunden. GABI_LIVE=1: ohne Zugangscode-Feld (keine Seite ohne Demo am Live-Worker).
+// In tests/v2.mjs als Block 5 eingebunden. PULS_LIVE=1: ohne Zugangscode-Feld (keine Seite ohne Demo am Live-Worker).
 import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -147,9 +147,9 @@ async function cursorPruefen(page, hilfe, dsf, sel, text = "gyÄÖ") {
 
 export async function eingabefelderPruefen({ chromium, webkit, basis, aus, pruefe, live = false, breiten = [320, 390, 1440] }) { // eslint-disable-line max-statements
   await mkdir(aus, { recursive: true });
-  // z. B. GABI_MOTOREN=chromium (schneller Einzellauf); „webkit“ und „safari“ meinen dasselbe
-  const nur = process.env.GABI_MOTOREN ? process.env.GABI_MOTOREN.split(",").map((m) => (m.trim() === "webkit" ? "safari" : m.trim())) : null;
-  if (process.env.GABI_BREITEN) breiten = process.env.GABI_BREITEN.split(",").map(Number);
+  // z. B. PULS_MOTOREN=chromium (schneller Einzellauf); „webkit“ und „safari“ meinen dasselbe
+  const nur = process.env.PULS_MOTOREN ? process.env.PULS_MOTOREN.split(",").map((m) => (m.trim() === "webkit" ? "safari" : m.trim())) : null;
+  if (process.env.PULS_BREITEN) breiten = process.env.PULS_BREITEN.split(",").map(Number);
   const motoren = [["chromium", chromium], ["safari", webkit]].filter(([m]) => !nur || nur.includes(m));
   pruefe(motoren.length > 0 && breiten.length > 0 && breiten.every((b) => b >= 300), `Eingabefelder: Auswahl ergibt Prüfungen (Browser ${motoren.map(([m]) => m).join(", ") || "keiner"}, Breiten ${breiten.join(", ") || "keine"})`);
   for (const [motor, typ] of motoren) {
@@ -240,7 +240,7 @@ export async function eingabefelderPruefen({ chromium, webkit, basis, aus, pruef
         // Umbenennen: ein Gespräch anlegen, Stift in der Seitenleiste bzw. Schublade
         await page.fill(T, "Was kostet Osteopathie?");
         await page.click("#senden");
-        await page.waitForFunction(() => /85 €/.test(([...document.querySelectorAll(".von-gabi .nachricht-text")].pop() || {}).textContent || "") && !document.querySelector("#senden.stoppt"), null, { timeout: 20000 });
+        await page.waitForFunction(() => /85 €/.test(([...document.querySelectorAll(".von-puls .nachricht-text")].pop() || {}).textContent || "") && !document.querySelector("#senden.stoppt"), null, { timeout: 20000 });
         const seitenleiste = await page.isVisible("#seiten-gespraeche"); // erst ab 1024 px, sonst Schublade über ☰
         const liste = seitenleiste ? "#seiten-gespraeche" : "#schublade-liste";
         if (!seitenleiste) { await page.click("#kopf-menue"); await page.waitForSelector("#schublade[open]"); await warte(350); }
@@ -305,10 +305,10 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const WURZEL = resolve(fileURLToPath(new URL("..", import.meta.url)));
   const [, , aus = join(WURZEL, "screenshots", "eingabefelder"), basis = "http://localhost:8788"] = process.argv;
   const { zielPruefen } = await import("./ziel.mjs");
-  await zielPruefen(basis); // nie gegen einen echten Worker, außer bewusst mit GABI_LIVE=1
+  await zielPruefen(basis); // nie gegen einen echten Worker, außer bewusst mit PULS_LIVE=1
   const fehler = [];
   const pruefe = (ok, text) => { if (!ok) { fehler.push(text); console.log(`✗ ${text}`); } else console.log(`✓ ${text}`); };
-  await eingabefelderPruefen({ chromium, webkit, basis, aus, pruefe, live: process.env.GABI_LIVE === "1" });
+  await eingabefelderPruefen({ chromium, webkit, basis, aus, pruefe, live: process.env.PULS_LIVE === "1" });
   console.log(fehler.length ? `\n${fehler.length} Prüfung(en) fehlgeschlagen` : "\nAlle Prüfungen bestanden");
   process.exit(fehler.length ? 1 : 0);
 }

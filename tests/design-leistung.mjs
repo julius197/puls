@@ -5,16 +5,16 @@
 // Ziel: kein Frame über 33 ms. Zum Vergleich derselbe Lauf mit abgeschaltetem Glas (--glas-filter: none).
 // Voraussetzung: lokaler Server wie bei v2.mjs (`cd worker && npm run lokal` → http://localhost:8788).
 // Aufruf: PLAYWRIGHT_MODUL=/pfad/zu/playwright/index.mjs node tests/design-leistung.mjs [basis-url] [ergebnis.json]
-//   GABI_BREITEN=390,1440  GABI_SCHEMEN=light,dark  GABI_CHROMIUM_SHELL=1 (alte Headless-Shell statt GPU)
+//   PULS_BREITEN=390,1440  PULS_SCHEMEN=light,dark  PULS_CHROMIUM_SHELL=1 (alte Headless-Shell statt GPU)
 import { writeFile } from "node:fs/promises";
 
 const { chromium } = await import(process.env.PLAYWRIGHT_MODUL || "playwright");
 const [, , basis = "http://localhost:8788", ergebnisDatei = ""] = process.argv;
 const liste = (name, standard) => (process.env[name] || standard).split(",").map((s) => s.trim()).filter(Boolean);
-const BREITEN = liste("GABI_BREITEN", "390,1440").map(Number);
-const SCHEMEN = liste("GABI_SCHEMEN", "light,dark");
+const BREITEN = liste("PULS_BREITEN", "390,1440").map(Number);
+const SCHEMEN = liste("PULS_SCHEMEN", "light,dark");
 const GRENZE = 34; // ms – „über 33 ms“: länger als zwei Bilder bei 60 Hz (33,3 ms, Zeitstempel sind auf Bildwechsel gerundet)
-const CHROMIUM = process.env.GABI_CHROMIUM_SHELL === "1" ? {} : { channel: "chromium", args: ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist"] };
+const CHROMIUM = process.env.PULS_CHROMIUM_SHELL === "1" ? {} : { channel: "chromium", args: ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist"] };
 
 const fehler = [];
 const pruefe = (ok, text) => { if (!ok) { fehler.push(text); console.log(`✗ ${text}`); } else console.log(`✓ ${text}`); };
@@ -31,12 +31,12 @@ async function stumm(ctx) {
     try { Object.defineProperty(window, "speechSynthesis", { value: attrappe, configurable: true }); } catch { /* egal */ }
   });
 }
-const ruhig = (page) => page.waitForFunction(() => !document.querySelector("#senden.stoppt") && !document.querySelector(".von-gabi .tippen") && !document.querySelector(".eingabe.erkennt"), null, { timeout: 20000 });
+const ruhig = (page) => page.waitForFunction(() => !document.querySelector("#senden.stoppt") && !document.querySelector(".von-puls .tippen") && !document.querySelector(".eingabe.erkennt"), null, { timeout: 20000 });
 const anzahl = (page) => page.evaluate(() => document.querySelectorAll("#nachrichten .nachricht").length);
-const gabiZahl = (page) => page.evaluate(() => document.querySelectorAll("#nachrichten .von-gabi").length);
-/** erst warten, bis Gabi mit einer neuen Nachricht anfängt, dann bis sie fertig ist */
+const pulsZahl = (page) => page.evaluate(() => document.querySelectorAll("#nachrichten .von-puls").length);
+/** erst warten, bis Puls mit einer neuen Nachricht anfängt, dann bis sie fertig ist */
 async function antwort(page, vorher) {
-  await page.waitForFunction((n) => document.querySelectorAll("#nachrichten .von-gabi").length > n, vorher, { timeout: 20000 });
+  await page.waitForFunction((n) => document.querySelectorAll("#nachrichten .von-puls").length > n, vorher, { timeout: 20000 });
   await ruhig(page);
 }
 
@@ -45,13 +45,13 @@ async function gespraechAufbauen(page) {
   const fragen = ["Was wollte TP-01?", "Wo sind die Standorte?", "Was kostet Osteopathie?", "Was hat TP-02 als Hausaufgabe?", "Wann hat die Praxis geöffnet?", "Was wollte TP-03?"];
   const patienten = ["TP-01", "TP-02", "TP-03"];
   for (let runde = 0; (await anzahl(page)) < 50 && runde < 60; runde++) {
-    const vorher = await gabiZahl(page);
+    const vorher = await pulsZahl(page);
     if (runde % 6 === 1) { // Diktat mit Beispiel → Entwurfskarte, gespeichert
       await page.click('#chips-leiste [data-schnell="diktat"]');
       await antwort(page, vorher);
       await page.locator(`[data-aktion="waehle"]:has-text("${patienten[runde % 3]}")`).last().click();
       await page.waitForSelector("#modus-pill:not([hidden])");
-      const vorDiktat = await gabiZahl(page);
+      const vorDiktat = await pulsZahl(page);
       await page.locator('[data-aktion="beispiel"]').last().click();
       await antwort(page, vorDiktat);
       await page.waitForSelector(".karte-entwurf:not(.erledigt)", { timeout: 20000 });

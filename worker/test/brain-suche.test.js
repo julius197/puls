@@ -1,4 +1,4 @@
-// Brain-Suche (brain-suche.js) ohne Browser: deutsche Normalisierung, Rangfolge, Filter, Kontext-Auswahl für Gabi und
+// Brain-Suche (brain-suche.js) ohne Browser: deutsche Normalisierung, Rangfolge, Filter, Kontext-Auswahl für Puls und
 // die Demo-Antwort rein aus dem Kontext („nichts dazuerfunden“). Zum Schluss ein Dutzend Fragen gegen den echten Seed.
 import { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
@@ -167,7 +167,7 @@ describe("Rangfolge der Suche", () => {
     const t = suche(knoten, "Was sind die Kosten?");
     expect(ids(t)).toEqual(["kosten", "preis"]);
     // über das Wortfeld gefunden: schwächer gewertet, aber das Suchwort gilt als gefunden – sonst käme der Knoten nie
-    // in Gabis Kontext („Wer ist der Chef?“ fände den Inhaber nicht)
+    // in Puls’ Kontext („Wer ist der Chef?“ fände den Inhaber nicht)
     expect(t[1].punkte).toBeLessThan(t[0].punkte * 0.6);
     expect(t[1].deckung).toBe(1);
     expect(t[1].stark).toBe(true);
@@ -264,7 +264,7 @@ describe("Filter", () => {
   });
 });
 
-describe("Kontext-Auswahl für Gabi", () => {
+describe("Kontext-Auswahl für Puls", () => {
   const lang = (wort, n) => Array.from({ length: n }, (_, i) => `${wort} Satz ${i + 1} mit etwas Text zum Auffüllen.`).join(" ");
 
   it("nur Praxiswissen, Fragen und Vorlagen – nie Patienten, Notizen, Berichte, Regeln, Persona, Papierkorb", () => {
@@ -644,9 +644,9 @@ describe("Antwort ohne KI: lieber eine Lücke als eine Antwort am Thema vorbei",
     expect(antwort("Wann ist die Rezeption besetzt?", rez).quellen).toEqual(["r"]);
   });
 
-  it("gebeugte Füllwörter, Gruß und Anrede tragen nichts: „In welchem …“, „Guten Morgen Gabi, …“", () => {
+  it("gebeugte Füllwörter, Gruß und Anrede tragen nichts: „In welchem …“, „Guten Morgen Puls, …“", () => {
     expect(S.woerter("In welchem Haus seid ihr?")).toEqual([]);
-    expect(S.frageWoerter("Guten Morgen Gabi, habt ihr am Samstag auf?").such).toEqual(["samstag", "oeffnungszeit"]);
+    expect(S.frageWoerter("Guten Morgen Puls, habt ihr am Samstag auf?").such).toEqual(["samstag", "oeffnungszeit"]);
     expect(S.frageWoerter("Hey, wo seid ihr?").such).toEqual(["standort"]);
     expect(S.frageWoerter("Hallo").such).toEqual(["hallo"].filter((w) => S.woerter(w).length)); // „hallo“ ist selbst ein Füllwort
     expect(S.frageWoerter("Wann macht ihr zu?").such).toEqual(["oeffnungszeit"]);

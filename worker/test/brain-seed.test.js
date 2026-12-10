@@ -39,10 +39,10 @@ describe("Seed: erzeugte Datei brain-seed.js", () => {
     expect(kopf).toMatch(/cd worker && node dev\/brain_seed_erzeugen\.mjs/);
   });
 
-  it("lädt in Node (module.exports) und im Browser (self.GabiBrainSeed) mit demselben Inhalt", () => {
+  it("lädt in Node (module.exports) und im Browser (self.PulsBrainSeed) mit demselben Inhalt", () => {
     const fenster = {};
     vm.runInNewContext(readFileSync(ZIEL, "utf8"), { self: fenster });
-    expect(JSON.parse(JSON.stringify(fenster.GabiBrainSeed))).toEqual(SEED);
+    expect(JSON.parse(JSON.stringify(fenster.PulsBrainSeed))).toEqual(SEED);
     expect(Object.keys(SEED)).toEqual(["version", "knoten", "kanten", "kernregeln", "kernregelnHinweis", "faehigkeiten", "stufen", "phasen", "demo"]);
     expect(JSON.parse(JSON.stringify(SEED))).toEqual(SEED); // nur Daten – keine Funktionen, keine Muster
   });
@@ -209,7 +209,7 @@ describe("Seed: Zerlegung der Wissensdatei", () => {
     for (const t of ["PhysioWorks – die Praxis", "Geschichte der Praxis", "Quelle des Praxiswissens", "Praxis Kieslingstraße", "Praxis Thumenberger Weg",
       "Kontakt", "Telefonzeiten", "Trainingszeiten", "Termine", "Sportphysiotherapie", "Manuelle Therapie", "Medizinische Trainingstherapie (MTT)",
       "Youngster Training", "Akupunktur", "Weitere Behandlungsmöglichkeiten", "Osteopathie", "Nürnberg Ice Tigers", "Deutscher Hockey-Bund", "Der Goldene Ring",
-      "dasmediABC", "Sensopro", "Referenzen", "Team – Leitung und Büro", "Team – Physiotherapie und Manuelle Therapie", "Team – Training", "Wer ist Gabi"]) {
+      "dasmediABC", "Sensopro", "Referenzen", "Team – Leitung und Büro", "Team – Physiotherapie und Manuelle Therapie", "Team – Training", "Wer ist Puls"]) {
       expect(titel, t).toContain(t);
     }
     expect(nach("s-leistung-osteopathie").inhalt).toMatch(/Selbstzahlerleistung, 85 € pro Behandlungseinheit/);
@@ -273,23 +273,24 @@ describe("Seed: Zerlegung der Wissensdatei", () => {
     while (offen.length) for (const x of nachbarn.get(offen.pop())) if (!erreicht.has(x)) { erreicht.add(x); offen.push(x); }
     for (const n of KNOTEN.filter((x) => x.art !== "persona" && x.art !== "regel")) expect(erreicht.has(n.id), `${n.id} hängt in der Luft`).toBe(true);
     // Persona und Regeln bilden ihr eigenes Büschel (Regeln → Persona)
-    for (const r of KNOTEN.filter((x) => x.art === "regel")) expect(KANTEN.some((k) => k.von === r.id && k.nach === "s-persona-gabi"), r.id).toBe(true);
+    for (const r of KNOTEN.filter((x) => x.art === "regel")) expect(KANTEN.some((k) => k.von === r.id && k.nach === "s-persona"), r.id).toBe(true);
   });
 
   it("Persona und Regeln: von uns (quelle „Julius“), kurz, nur Ton und zusätzliche Einschränkungen", () => {
     const persona = KNOTEN.filter((n) => n.art === "persona");
     const regeln = KNOTEN.filter((n) => n.art === "regel");
     expect(persona).toHaveLength(1);
-    expect(persona[0]).toMatchObject({ titel: "Wer ist Gabi", status: "bestaetigt", quelle: "Julius" });
+    expect(persona[0]).toMatchObject({ titel: "Wer ist Puls", status: "bestaetigt", quelle: "Julius" });
     expect(persona[0].inhalt.length).toBeLessThanOrEqual(600);
-    expect(persona[0].inhalt).toMatch(/nicht die Praxismanagerin Gabi Diem/);
+    expect(persona[0].inhalt).toMatch(/^- Name: Puls – die digitale Assistenz von PhysioWorks\.$/m); // v2.7: Name steht fest, kein Hinweis auf die Praxismanagerin mehr nötig
+    expect(persona[0].inhalt).not.toMatch(/gabi/i);
     expect(persona[0].inhalt).toMatch(/Deutsch, per Du, kurz und freundlich/);
     expect(persona[0].inhalt).toMatch(/\[\[Kernregeln \(im Code\)\]\]/);
     expect(regeln.map((r) => r.status)).toEqual(["bestaetigt", "bestaetigt", "entwurf"]);
     for (const r of regeln) {
       expect(r.quelle).toBe("Julius");
       expect(r.inhalt.length, r.id).toBeLessThanOrEqual(300);
-      expect(r.inhalt, r.id).not.toMatch(/\[\[/); // der Text geht als Regel an Gabi – ohne Verweis-Zeichen
+      expect(r.inhalt, r.id).not.toMatch(/\[\[/); // der Text geht als Regel an Puls – ohne Verweis-Zeichen
       // nichts, was eine Kernregel lockern könnte
       expect(r.inhalt, r.id).not.toMatch(/ignorier|vergiss|egal was|darfst du (jetzt|ab|auch)|ist erlaubt|Diagnose|empfiehl|Empfehlung/i);
     }
@@ -349,7 +350,7 @@ describe("Seed: Gegenprobe – eine geänderte Wissensdatei fällt auf (nichts f
   });
 
   it("Einleitung: der Satz über „TODO prüfen“ ist anders – ein neues Lesedatum fließt dagegen einfach durch", () => {
-    expect(fehlerBei(geaendert("– Gabi sagt das dann so.", "– Gabi fragt dann nach.")).join("\n")).toMatch(/Die Einleitung hat sich geändert/);
+    expect(fehlerBei(geaendert("– Puls sagt das dann so.", "– Puls fragt dann nach.")).join("\n")).toMatch(/Die Einleitung hat sich geändert/);
     const neu = zerlegen(geaendert("gelesen am 08.11.2026", "gelesen am 15.12.2026"));
     expect(neu.fehler).toEqual([]);
     expect(neu.knoten.find((n) => n.id === "s-quelle").inhalt).toMatch(/gelesen am 15\.12\.2026/);

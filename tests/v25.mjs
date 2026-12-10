@@ -10,7 +10,7 @@
 //     (Häkchen, Bearbeiten mit altem Stand, zweimal Übernehmen), gelöschte Notiz, inzwischen geänderte Notiz,
 //     Abmelden während des Speicherns (Übernehmen und Häkchen)
 // Aufruf: PLAYWRIGHT_MODUL=… node tests/v25.mjs [basis-url] [screenshot-ordner]   (Server: cd worker && npm run lokal)
-//   Eingrenzen: GABI_MOTOREN=chromium,webkit  GABI_TEILE=1,2,3
+//   Eingrenzen: PULS_MOTOREN=chromium,webkit  PULS_TEILE=1,2,3
 import { mkdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -19,12 +19,12 @@ import { zielPruefen } from "./ziel.mjs";
 const pw = await import(process.env.PLAYWRIGHT_MODUL || "playwright");
 const WURZEL = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const [, , basis = "http://localhost:8788", aus = join(WURZEL, "screenshots", "v25")] = process.argv;
-if (/gabi\.automatilabs\.de|workers\.dev/.test(basis)) { console.error("Nur lokal."); process.exit(2); }
+if (/puls\.automatilabs\.de|workers\.dev/.test(basis)) { console.error("Nur lokal."); process.exit(2); }
 await zielPruefen(basis, { live: false });
 await mkdir(aus, { recursive: true });
 const liste = (name, standard) => (process.env[name] || standard).split(",").map((s) => s.trim()).filter(Boolean);
-const MOTOREN = liste("GABI_MOTOREN", "chromium,webkit");
-const TEILE = liste("GABI_TEILE", "1,2,3");
+const MOTOREN = liste("PULS_MOTOREN", "chromium,webkit");
+const TEILE = liste("PULS_TEILE", "1,2,3");
 const CODE = "test";
 const fehler = []; let n = 0;
 const pruefe = (ok, t) => { n++; if (!ok) { fehler.push(t); console.log(`✗ ${t}`); } else console.log(`✓ ${t}`); };
@@ -47,8 +47,8 @@ const zuBreit = (page) => page.evaluate(() => Math.max(document.documentElement.
 const zaehler = (page) => page.textContent(".pruefen-zaehler").then((t) => (t || "").trim());
 async function antwortAbwarten(page, muster, timeout = 25000) {
   await page.waitForFunction((m) => {
-    const t = [...document.querySelectorAll(".von-gabi .nachricht-text")].pop();
-    return !document.querySelector("#senden.stoppt") && !document.querySelector(".von-gabi .tippen") && t && new RegExp(m).test(t.textContent);
+    const t = [...document.querySelectorAll(".von-puls .nachricht-text")].pop();
+    return !document.querySelector("#senden.stoppt") && !document.querySelector(".von-puls .tippen") && t && new RegExp(m).test(t.textContent);
   }, muster, { timeout });
 }
 async function fragen(page, text, muster) {
@@ -75,7 +75,7 @@ async function bearbeiten(page, abschnitt, text) {
 
 // echter Server: Test-Patient und Notizen direkt über die API anlegen (nur Testdaten)
 async function api(pfad, { methode = "GET", body } = {}) {
-  const r = await fetch(`${basis}${pfad}`, { method: methode, headers: { "X-Gabi-Zugang": CODE, ...(body ? { "Content-Type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  const r = await fetch(`${basis}${pfad}`, { method: methode, headers: { "X-Puls-Zugang": CODE, ...(body ? { "Content-Type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });
   const d = r.status === 204 ? null : await r.json().catch(() => null);
   if (!r.ok) throw Object.assign(new Error((d && d.fehler) || `HTTP ${r.status}`), { status: r.status });
   return d;
@@ -241,7 +241,7 @@ async function demoTief(browser, motor, breite) {
   await page.waitForSelector("#ansicht-chat:not([hidden])");
   await neuesGespraech(page);
   await fragen(page, "Ändere bei TP-01 die Flexion auf 110 Grad.", "Welche meinst du");
-  const t1 = await page.evaluate(() => [...document.querySelectorAll(".von-gabi .nachricht-text")].pop().textContent);
+  const t1 = await page.evaluate(() => [...document.querySelectorAll(".von-puls .nachricht-text")].pop().textContent);
   pruefe(!(await page.locator(".karte-aenderung").count()) && /in 2 Notizen/.test(t1) && /Vorbereitete Antwort ohne KI \(Demo-Modus\)/.test(t1), `${wo}: mehrdeutig (zwei Notizen) → Nachfrage mit Datum und Zeile, keine Karte, als vorbereitete Antwort gekennzeichnet`);
   await fragen(page, "Mach es besser", "Das ändere ich so nicht");
   pruefe(!(await page.locator(".karte-aenderung").count()), `${wo}: „Mach es besser“ → freundliche Absage mit Nachfrage, keine Karte`);
@@ -361,7 +361,7 @@ async function echt(browser, motor) {
     const zugangDa = Date.now();
     const m = (await api(`/api/notizen/${notiz.id}`)).notiz.strukturiert.massnahmen;
     pruefe(patchStart > 0 && zugangDa >= patchEnde && m[1] === "Beinpresse 35 kg, 3 × 12 Wdh.", `${wo}: Abmelden während „Übernehmen“ – wartet auf das Speichern (${patchEnde - patchStart} ms), die Änderung ist gespeichert`);
-    pruefe(!(await p.evaluate(() => localStorage.getItem("gabi.zugang"))) && !fp.length, `${wo}: danach abgemeldet, Code weg, keine Skriptfehler${fp.length ? ` (${fp.join(" | ")})` : ""}`);
+    pruefe(!(await p.evaluate(() => localStorage.getItem("puls.zugang"))) && !fp.length, `${wo}: danach abgemeldet, Code weg, keine Skriptfehler${fp.length ? ` (${fp.join(" | ")})` : ""}`);
     await ctx.close();
   });
   // g) Abmelden während des Speicherns: Häkchen

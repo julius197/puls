@@ -60,11 +60,11 @@ function nachgebauterServer({ konfliktMitDaten = true } = {}) {
 const VARIANTEN = [
   ["IndexedDB (Nachbau)", () => {
     const idb = falscheIndexedDB();
-    return { art: "indexeddb", verlaufMax: 20, idb, tab: async () => { const a = S.idbAblage("gabi-brain", idb, { zeitlimit: 500 }); await a.bereit(); return a; } };
+    return { art: "indexeddb", verlaufMax: 20, idb, tab: async () => { const a = S.idbAblage("puls-brain", idb, { zeitlimit: 500 }); await a.bereit(); return a; } };
   }],
   ["localStorage (Nachbau)", () => {
     const ls = falscherSpeicher();
-    return { art: "localstorage", verlaufMax: 5, ls, tab: async () => { const a = S.lsAblage("gabi.brain.", ls); await a.bereit(); return a; } };
+    return { art: "localstorage", verlaufMax: 5, ls, tab: async () => { const a = S.lsAblage("puls.brain.", ls); await a.bereit(); return a; } };
   }],
   ["Arbeitsspeicher", () => {
     const dokument = S.neuesDokument();
@@ -344,7 +344,7 @@ describe.each(VARIANTEN)("Brain-Ablage: %s", (_name, bauen) => {
 // 2 IndexedDB im Besonderen
 // ---------------------------------------------------------------------------
 describe("IndexedDB-Ablage", () => {
-  const neu = async (idb = falscheIndexedDB(), name = "gabi-brain") => {
+  const neu = async (idb = falscheIndexedDB(), name = "puls-brain") => {
     const a = S.idbAblage(name, idb, { zeitlimit: 500 });
     await a.bereit();
     return { a, idb };
@@ -352,14 +352,14 @@ describe("IndexedDB-Ablage", () => {
 
   it("legt genau die Stores aus dem Bauplan an; die Schreibprobe hinterlässt nichts", async () => {
     const { idb } = await neu();
-    expect(idb.namen()).toEqual(["gabi-brain"]);
+    expect(idb.namen()).toEqual(["puls-brain"]);
     expect(S.STORES).toEqual(["knoten", "versionen", "kanten", "luecken", "nutzung", "meta"]);
-    for (const s of S.STORES) expect(idb.inhalt("gabi-brain", s), s).not.toBeNull();
-    expect(idb.inhalt("gabi-brain", "meta")).toEqual([{ schluessel: "schema", wert: 1 }]);
+    for (const s of S.STORES) expect(idb.inhalt("puls-brain", s), s).not.toBeNull();
+    expect(idb.inhalt("puls-brain", "meta")).toEqual([{ schluessel: "schema", wert: 1 }]);
     // bereit() ein zweites Mal: keine zweite Verbindung, nichts doppelt
     const { a, idb: idb2 } = await neu();
     await a.bereit();
-    expect(idb2.verbindungen("gabi-brain")).toBe(1);
+    expect(idb2.verbindungen("puls-brain")).toBe(1);
     expect(idb2.zaehler.geoeffnet).toBe(1);
   });
 
@@ -409,14 +409,14 @@ describe("IndexedDB-Ablage", () => {
   it("lässt die Datenbank nicht schreiben (privates Fenster): bereit() scheitert und lässt keine Verbindung offen", async () => {
     const idb = falscheIndexedDB();
     idb.schreibenScheitert = true;
-    await expect(S.idbAblage("gabi-brain", idb, { zeitlimit: 500 }).bereit()).rejects.toThrow();
-    expect(idb.verbindungen("gabi-brain")).toBe(0);
+    await expect(S.idbAblage("puls-brain", idb, { zeitlimit: 500 }).bereit()).rejects.toThrow();
+    expect(idb.verbindungen("puls-brain")).toBe(0);
     // auch eine schon gestempelte, leere Datenbank: die Schreibprobe läuft bei jedem Öffnen
     const idb2 = falscheIndexedDB();
     (await neu(idb2)).a.schliessen();
     idb2.schreibenScheitert = true;
-    await expect(S.idbAblage("gabi-brain", idb2, { zeitlimit: 500 }).bereit()).rejects.toThrow();
-    expect(idb2.verbindungen("gabi-brain")).toBe(0);
+    await expect(S.idbAblage("puls-brain", idb2, { zeitlimit: 500 }).bereit()).rejects.toThrow();
+    expect(idb2.verbindungen("puls-brain")).toBe(0);
   });
 
   it("liegt schon ein Brain in der Datenbank und sie lässt gerade nicht schreiben (Gerät voll): bleibt sichtbar – nur lesen, Speichern nennt den Grund", async () => {
@@ -424,7 +424,7 @@ describe("IndexedDB-Ablage", () => {
     await a.knotenSchreiben(knoten("k-eins"), { neu: true });
     a.schliessen();
     idb.schreibenScheitert = true;
-    const b = S.idbAblage("gabi-brain", idb, { zeitlimit: 500 });
+    const b = S.idbAblage("puls-brain", idb, { zeitlimit: 500 });
     await b.bereit();
     expect(b.nurLesen).toBe(true);
     expect((await b.laden()).knoten).toEqual([{ ...knoten("k-eins"), rev: 1 }]);
@@ -440,7 +440,7 @@ describe("IndexedDB-Ablage", () => {
     await a.knotenSchreiben(knoten("k-eins"), { neu: true });
     a.schliessen();
     idb.schreibenScheitert = true;
-    const b = S.idbAblage("gabi-brain", idb, { zeitlimit: 500 });
+    const b = S.idbAblage("puls-brain", idb, { zeitlimit: 500 });
     await b.bereit();
     expect(b.nurLesen).toBe(true);
     await b.knotenSchreiben(knoten("k-eins", { inhalt: "neu" }), { erwartet: 1 }).catch(() => {});
@@ -459,7 +459,7 @@ describe("IndexedDB-Ablage", () => {
   it("hängt das Öffnen: bereit() gibt nach dem Zeitlimit auf; kommt die Datenbank später doch, wird sie wieder geschlossen", async () => {
     const haengt = falscheIndexedDB();
     haengt.oeffnenHaengt = true;
-    await expect(S.idbAblage("gabi-brain", haengt, { zeitlimit: 20 }).bereit()).rejects.toThrow(/antwortet nicht/);
+    await expect(S.idbAblage("puls-brain", haengt, { zeitlimit: 20 }).bereit()).rejects.toThrow(/antwortet nicht/);
     // langsam statt nie: meldet sich erst nach 80 ms
     const echt = falscheIndexedDB();
     const langsam = {
@@ -473,16 +473,16 @@ describe("IndexedDB-Ablage", () => {
         return r;
       },
     };
-    await expect(S.idbAblage("gabi-brain", langsam, { zeitlimit: 20 }).bereit()).rejects.toThrow(/antwortet nicht/);
+    await expect(S.idbAblage("puls-brain", langsam, { zeitlimit: 20 }).bereit()).rejects.toThrow(/antwortet nicht/);
     await warte(160);
-    expect(echt.namen()).toEqual(["gabi-brain"]);
-    expect(echt.verbindungen("gabi-brain")).toBe(0);
+    expect(echt.namen()).toEqual(["puls-brain"]);
+    expect(echt.verbindungen("puls-brain")).toBe(0);
   });
 
   it("geschlossen (von Hand oder weil ein anderer Tab die Datenbank abräumt): verständlicher Fehler statt Neuanlage", async () => {
     const { a, idb } = await neu();
     await a.knotenSchreiben(knoten("k-eins"), { neu: true });
-    idb.deleteDatabase("gabi-brain"); // ruft onversionchange → die Ablage macht Platz
+    idb.deleteDatabase("puls-brain"); // ruft onversionchange → die Ablage macht Platz
     await warte(20);
     expect(idb.namen()).toEqual([]);
     const f = await a.knotenSchreiben(knoten("k-zwei"), { neu: true }).catch((e) => e);
@@ -500,15 +500,15 @@ describe("IndexedDB-Ablage", () => {
 // 3 localStorage im Besonderen
 // ---------------------------------------------------------------------------
 describe("localStorage-Ablage", () => {
-  it("ein Dokument „gabi.brain.v1“ (Demo: „gabi.demo.brain.v1“) – die Schreibprobe hinterlässt nichts", async () => {
+  it("ein Dokument „puls.brain.v1“ (Demo: „puls.demo.brain.v1“) – die Schreibprobe hinterlässt nichts", async () => {
     const ls = falscherSpeicher();
-    const a = S.lsAblage("gabi.brain.", ls);
+    const a = S.lsAblage("puls.brain.", ls);
     await a.bereit();
-    const demo = S.lsAblage("gabi.demo.brain.", ls);
+    const demo = S.lsAblage("puls.demo.brain.", ls);
     await demo.bereit();
     await a.knotenSchreiben(knoten("k-eins"), { neu: true });
-    expect(ls.schluessel()).toEqual(["gabi.brain.v1", "gabi.demo.brain.v1"]);
-    expect(JSON.parse(ls.getItem("gabi.brain.v1")).knoten["k-eins"].rev).toBe(1);
+    expect(ls.schluessel()).toEqual(["puls.brain.v1", "puls.demo.brain.v1"]);
+    expect(JSON.parse(ls.getItem("puls.brain.v1")).knoten["k-eins"].rev).toBe(1);
     expect((await demo.laden()).knoten).toEqual([]);
     expect(S.VERLAUF_MAX_LS).toBe(5);
     expect(a.verlaufMax).toBe(5);
@@ -516,14 +516,14 @@ describe("localStorage-Ablage", () => {
 
   it("voller Speicher: verständlicher Fehler, der alte Stand bleibt stehen (kein stiller Verlust)", async () => {
     const ls = falscherSpeicher({ grenze: 2500 });
-    const a = S.lsAblage("gabi.brain.", ls);
+    const a = S.lsAblage("puls.brain.", ls);
     await a.bereit();
     await a.knotenSchreiben(knoten("k-eins"), { neu: true });
-    const vorher = ls.getItem("gabi.brain.v1");
+    const vorher = ls.getItem("puls.brain.v1");
     const f = await a.knotenSchreiben(knoten("k-zwei", { inhalt: "x".repeat(5000) }), { neu: true }).catch((e) => e);
     expect(f.message).toMatch(/Speicher dieses Browsers ist voll/);
     expect(f.voll).toBe(true);
-    expect(ls.getItem("gabi.brain.v1")).toBe(vorher);
+    expect(ls.getItem("puls.brain.v1")).toBe(vorher);
     expect((await a.laden()).knoten).toEqual([{ ...knoten("k-eins"), rev: 1 }]);
     await expect(a.knotenSchreiben(knoten("k-eins", { inhalt: "y".repeat(5000) }), { erwartet: 1, version: version() })).rejects.toThrow(/voll/);
     expect((await a.laden()).knoten[0].rev).toBe(1);
@@ -531,15 +531,15 @@ describe("localStorage-Ablage", () => {
 
   it("unlesbares Dokument: wird beiseitegelegt, nicht still weggeworfen – die Ablage beginnt leer", async () => {
     const ls = falscherSpeicher();
-    ls.setItem("gabi.brain.v1", "{kaputt");
-    const a = S.lsAblage("gabi.brain.", ls);
+    ls.setItem("puls.brain.v1", "{kaputt");
+    const a = S.lsAblage("puls.brain.", ls);
     await a.bereit();
     expect(await a.laden()).toEqual(LEER);
-    expect(ls.getItem("gabi.brain.v1.defekt")).toBe("{kaputt");
+    expect(ls.getItem("puls.brain.v1.defekt")).toBe("{kaputt");
     // auch ein Dokument in falscher Form (Liste statt Objekt) zählt als unlesbar
     const ls2 = falscherSpeicher();
-    ls2.setItem("gabi.brain.v1", "[1,2]");
-    const b = S.lsAblage("gabi.brain.", ls2);
+    ls2.setItem("puls.brain.v1", "[1,2]");
+    const b = S.lsAblage("puls.brain.", ls2);
     await b.bereit();
     expect((await b.laden()).knoten).toEqual([]);
   });
@@ -547,7 +547,7 @@ describe("localStorage-Ablage", () => {
   it("gesperrter Speicher: bereit() scheitert (dann nimmt oeffnen() die nächste Ablage)", async () => {
     const ls = falscherSpeicher();
     ls.gesperrt = true;
-    await expect(S.lsAblage("gabi.brain.", ls).bereit()).rejects.toThrow();
+    await expect(S.lsAblage("puls.brain.", ls).bereit()).rejects.toThrow();
   });
 });
 
@@ -642,9 +642,9 @@ describe("oeffnen(): beste verfügbare Ablage", () => {
     const a = await S.oeffnen({ umgebung: u, zeitlimit: 500 });
     expect(a.art).toBe("indexeddb");
     expect(a.schema).toBe(1);
-    expect(u.indexedDB.namen()).toEqual(["gabi-brain"]);
-    expect(u.localStorage.schluessel()).toEqual(["gabi.brain.ablage"]); // kein Ersatz-Dokument angelegt – nur die Marke „das Brain liegt in IndexedDB“ (Prüfrunde 1, Fund 4)
-    expect(u.localStorage.getItem("gabi.brain.ablage")).toBe("indexeddb");
+    expect(u.indexedDB.namen()).toEqual(["puls-brain"]);
+    expect(u.localStorage.schluessel()).toEqual(["puls.brain.ablage"]); // kein Ersatz-Dokument angelegt – nur die Marke „das Brain liegt in IndexedDB“ (Prüfrunde 1, Fund 4)
+    expect(u.localStorage.getItem("puls.brain.ablage")).toBe("indexeddb");
   });
 
   it("IndexedDB hängt → localStorage", async () => {
@@ -653,7 +653,7 @@ describe("oeffnen(): beste verfügbare Ablage", () => {
     const a = await S.oeffnen({ umgebung: u, zeitlimit: 20 });
     expect(a.art).toBe("localstorage");
     await a.knotenSchreiben(knoten("k-eins"), { neu: true });
-    expect(u.localStorage.schluessel()).toEqual(["gabi.brain.v1"]);
+    expect(u.localStorage.schluessel()).toEqual(["puls.brain.v1"]);
   });
 
   it("IndexedDB öffnet, lässt aber nicht schreiben → localStorage (und keine offene Verbindung bleibt zurück)", async () => {
@@ -661,7 +661,7 @@ describe("oeffnen(): beste verfügbare Ablage", () => {
     u.indexedDB.schreibenScheitert = true;
     const a = await S.oeffnen({ umgebung: u, zeitlimit: 500 });
     expect(a.art).toBe("localstorage");
-    expect(u.indexedDB.verbindungen("gabi-brain")).toBe(0);
+    expect(u.indexedDB.verbindungen("puls-brain")).toBe(0);
   });
 
   it("IndexedDB mit vorhandenem Brain lässt gerade nicht schreiben → KEIN Ausweichen in ein leeres Ersatz-Brain (nur lesen)", async () => {
@@ -674,15 +674,15 @@ describe("oeffnen(): beste verfügbare Ablage", () => {
     expect(a.art).toBe("indexeddb");
     expect(a.nurLesen).toBe(true);
     expect((await a.laden()).knoten.map((k) => k.id)).toEqual(["k-eins"]);
-    expect(u.localStorage.schluessel()).toEqual(["gabi.brain.ablage"]); // nur die Marke aus dem ersten Öffnen, kein Ersatz-Dokument
+    expect(u.localStorage.schluessel()).toEqual(["puls.brain.ablage"]); // nur die Marke aus dem ersten Öffnen, kein Ersatz-Dokument
     // soll aber gelöscht werden (offene Marke) und es geht nicht: Marke bleibt, weiter im Ersatz – das alte Brain wird nicht gezeigt
     a.schliessen();
-    u.localStorage.setItem("gabi.brain.leeren-offen", "1");
+    u.localStorage.setItem("puls.brain.leeren-offen", "1");
     const b = await S.oeffnen({ umgebung: u, zeitlimit: 500 });
     expect(b.art).toBe("localstorage");
     expect((await b.laden()).knoten).toEqual([]);
-    expect(u.localStorage.getItem("gabi.brain.leeren-offen")).toBe("1");
-    expect(u.indexedDB.verbindungen("gabi-brain")).toBe(0);
+    expect(u.localStorage.getItem("puls.brain.leeren-offen")).toBe("1");
+    expect(u.indexedDB.verbindungen("puls-brain")).toBe(0);
   });
 
   it("IndexedDB meldet einen Fehler → localStorage", async () => {
@@ -709,12 +709,12 @@ describe("oeffnen(): beste verfügbare Ablage", () => {
     const f = await S.oeffnen({ umgebung: u, zeitlimit: 20 }).catch((e) => e);
     expect(f).toBeInstanceOf(Error);
     expect(f).toMatchObject({ brain: true, gestoert: true, message: "Das Brain ließ sich gerade nicht öffnen." });
-    expect(u.localStorage.schluessel()).toEqual(["gabi.brain.ablage"]); // kein Ersatz-Dokument „gabi.brain.v1“ – dort entstünde das zweite Brain
-    expect(u.indexedDB.verbindungen("gabi-brain")).toBe(0);
-    expect(u.indexedDB.inhalt("gabi-brain", "knoten").map((k) => k.id)).toEqual(["k-eigener"]); // unberührt
+    expect(u.localStorage.schluessel()).toEqual(["puls.brain.ablage"]); // kein Ersatz-Dokument „puls.brain.v1“ – dort entstünde das zweite Brain
+    expect(u.indexedDB.verbindungen("puls-brain")).toBe(0);
+    expect(u.indexedDB.inhalt("puls-brain", "knoten").map((k) => k.id)).toEqual(["k-eigener"]); // unberührt
     // ein zweiter Versuch scheitert genauso (kein Ausweichen beim Wiederholen)
     await expect(S.oeffnen({ umgebung: u, zeitlimit: 20 })).rejects.toMatchObject({ gestoert: true });
-    expect(u.localStorage.schluessel()).toEqual(["gabi.brain.ablage"]);
+    expect(u.localStorage.schluessel()).toEqual(["puls.brain.ablage"]);
     // nächster normaler Start: das Brain mit dem eigenen Eintrag
     heilen(u);
     const a = await S.oeffnen({ umgebung: u, zeitlimit: 500 });
@@ -724,14 +724,14 @@ describe("oeffnen(): beste verfügbare Ablage", () => {
 
   it("die Marke gilt je Betrieb: hängt IndexedDB, bleibt die Demo ohne eigenes Brain beim Ersatz – das echte Brain weicht nicht aus", async () => {
     const u = await mitBrain();
-    expect(u.localStorage.getItem("gabi.demo.brain.ablage")).toBeNull();
+    expect(u.localStorage.getItem("puls.demo.brain.ablage")).toBeNull();
     u.indexedDB.oeffnenHaengt = true;
     const demo = await S.oeffnen({ demo: true, umgebung: u, zeitlimit: 20 }); // die Demo lag noch nie in IndexedDB: Ersatz wie bisher
     expect(demo.art).toBe("localstorage");
     await expect(S.oeffnen({ umgebung: u, zeitlimit: 20 })).rejects.toMatchObject({ gestoert: true });
     // IndexedDB fehlt ganz (z. B. abgeschaltet), die Marke sagt aber: dort liegt das Brain → ebenfalls kein Ersatz-Brain
     await expect(S.oeffnen({ umgebung: { localStorage: u.localStorage, sessionStorage: u.sessionStorage } })).rejects.toMatchObject({ gestoert: true });
-    expect(u.localStorage.schluessel().filter((k) => k.startsWith("gabi.brain."))).toEqual(["gabi.brain.ablage"]);
+    expect(u.localStorage.schluessel().filter((k) => k.startsWith("puls.brain."))).toEqual(["puls.brain.ablage"]);
   });
 
   it("nach „alles vom Gerät“ ist auch die Marke weg: ein Hänger beim nächsten Start weicht wieder aus (dort gibt es nichts zu verstecken); ein offenes Löschen ebenso", async () => {
@@ -742,12 +742,12 @@ describe("oeffnen(): beste verfügbare Ablage", () => {
     expect((await S.oeffnen({ umgebung: u, zeitlimit: 20 })).art).toBe("localstorage");
     // offenes Löschen (Marke „leeren-offen“) und IndexedDB hängt: Das alte Brain soll weg – weiter im Ersatz, wie bisher
     const v = await mitBrain();
-    v.localStorage.setItem("gabi.brain.leeren-offen", "1");
+    v.localStorage.setItem("puls.brain.leeren-offen", "1");
     v.indexedDB.oeffnenHaengt = true;
     const ersatz = await S.oeffnen({ umgebung: v, zeitlimit: 20 });
     expect(ersatz.art).toBe("localstorage");
     expect((await ersatz.laden()).knoten).toEqual([]);
-    expect(v.localStorage.getItem("gabi.brain.leeren-offen")).toBe("1");
+    expect(v.localStorage.getItem("puls.brain.leeren-offen")).toBe("1");
     // sobald IndexedDB wieder antwortet, wird zuerst gelöscht – das alte Brain taucht nicht wieder auf
     v.indexedDB.oeffnenHaengt = false;
     const danach = await S.oeffnen({ umgebung: v, zeitlimit: 500 });
@@ -768,7 +768,7 @@ describe("oeffnen(): beste verfügbare Ablage", () => {
     expect(await a.knotenSchreiben(knoten("k-eins"), { neu: true })).toMatchObject({ ok: true }); // arbeitet trotzdem
   });
 
-  it("Demo und echt sind getrennt: eigene Datenbanken, nichts sickert durch – die Gespräche („gabi“) bleiben unberührt", async () => {
+  it("Demo und echt sind getrennt: eigene Datenbanken, nichts sickert durch – die Gespräche („puls“) bleiben unberührt", async () => {
     const u = umgebung();
     const echt = await S.oeffnen({ umgebung: u, zeitlimit: 500 });
     const demo = await S.oeffnen({ demo: true, umgebung: u, zeitlimit: 500 });
@@ -776,7 +776,7 @@ describe("oeffnen(): beste verfügbare Ablage", () => {
     await echt.metaSchreiben("seed", "echt");
     await demo.knotenSchreiben(knoten("k-demo"), { neu: true });
     await demo.nutzungZaehlen(["k-demo"], 1);
-    expect(u.indexedDB.namen()).toEqual(["gabi-brain", "gabi-brain-demo"]);
+    expect(u.indexedDB.namen()).toEqual(["puls-brain", "puls-brain-demo"]);
     expect((await echt.laden()).knoten.map((k) => k.id)).toEqual(["k-echt"]);
     expect((await echt.laden()).nutzung).toEqual([]);
     expect((await demo.laden()).knoten.map((k) => k.id)).toEqual(["k-demo"]);
@@ -791,11 +791,11 @@ describe("oeffnen(): beste verfügbare Ablage", () => {
     const demo = await S.oeffnen({ demo: true, umgebung: u });
     await echt.knotenSchreiben(knoten("k-echt"), { neu: true });
     await demo.knotenSchreiben(knoten("k-demo"), { neu: true });
-    expect(u.localStorage.schluessel()).toEqual(["gabi.brain.v1", "gabi.demo.brain.v1"]);
+    expect(u.localStorage.schluessel()).toEqual(["puls.brain.v1", "puls.demo.brain.v1"]);
     expect((await echt.laden()).knoten.map((k) => k.id)).toEqual(["k-echt"]);
     expect((await demo.laden()).knoten.map((k) => k.id)).toEqual(["k-demo"]);
-    expect(S.namen(false)).toEqual({ db: "gabi-brain", vorsatz: "gabi.brain.", kanal: "gabi-brain", marke: "gabi.brain.leeren-offen", notfall: "gabi.brain.notfall" });
-    expect(S.namen(true)).toEqual({ db: "gabi-brain-demo", vorsatz: "gabi.demo.brain.", kanal: "gabi-brain-demo", marke: "gabi.demo.brain.leeren-offen", notfall: "gabi.demo.brain.notfall" });
+    expect(S.namen(false)).toEqual({ db: "puls-brain", vorsatz: "puls.brain.", kanal: "puls-brain", marke: "puls.brain.leeren-offen", notfall: "puls.brain.notfall" });
+    expect(S.namen(true)).toEqual({ db: "puls-brain-demo", vorsatz: "puls.demo.brain.", kanal: "puls-brain-demo", marke: "puls.demo.brain.leeren-offen", notfall: "puls.demo.brain.notfall" });
   });
 
   it("offenes Löschen von einem früheren Abmelden wird beim Öffnen zuerst nachgeholt (je Betrieb eigene Marke)", async () => {
@@ -804,24 +804,24 @@ describe("oeffnen(): beste verfügbare Ablage", () => {
     await vorher.knotenSchreiben(knoten("k-eins"), { neu: true });
     const demo = await S.oeffnen({ demo: true, umgebung: u, zeitlimit: 500 });
     await demo.knotenSchreiben(knoten("k-demo"), { neu: true });
-    u.localStorage.setItem("gabi.brain.leeren-offen", "1");
+    u.localStorage.setItem("puls.brain.leeren-offen", "1");
     const a = await S.oeffnen({ umgebung: u, zeitlimit: 500 });
     expect(a.nachgeholt).toBe(true);
     expect(await a.laden()).toEqual(LEER);
-    expect(u.localStorage.getItem("gabi.brain.leeren-offen")).toBeNull();
+    expect(u.localStorage.getItem("puls.brain.leeren-offen")).toBeNull();
     const d2 = await S.oeffnen({ demo: true, umgebung: u, zeitlimit: 500 });
     expect(d2.nachgeholt).toBeUndefined();
     expect((await d2.laden()).knoten.map((k) => k.id)).toEqual(["k-demo"]); // die Demo-Daten gehörten nicht dazu
   });
 
-  it("Datenbank von einer neueren Gabi (höhere Version): kein Ausweichen in ein leeres Ersatz-Brain – nur dieser Tab, mit Kennzeichen", async () => {
+  it("Datenbank von einer neueren Puls (höhere Version): kein Ausweichen in ein leeres Ersatz-Brain – nur dieser Tab, mit Kennzeichen", async () => {
     const u = umgebung();
-    await new Promise((ok) => { const r = u.indexedDB.open("gabi-brain", 2); r.onupgradeneeded = () => {}; r.onsuccess = () => { r.result.close(); ok(); }; });
+    await new Promise((ok) => { const r = u.indexedDB.open("puls-brain", 2); r.onupgradeneeded = () => {}; r.onsuccess = () => { r.result.close(); ok(); }; });
     const a = await S.oeffnen({ umgebung: u, zeitlimit: 500 });
     expect(a.art).toBe("speicher");
     expect(a.schemaFremd).toBe(true);
     expect(u.localStorage.schluessel()).toEqual([]);
-    await expect(a.stapel({ knoten: [knoten("s-eins")] })).rejects.toThrow(/neueren Gabi/); // kein Seed in ein Ersatz-Brain
+    await expect(a.stapel({ knoten: [knoten("s-eins")] })).rejects.toThrow(/neueren Puls/); // kein Seed in ein Ersatz-Brain
     expect(await a.laden()).toEqual(LEER);
   });
 });
@@ -871,7 +871,7 @@ describe("Migration auf das aktuelle Schema", () => {
   it("IndexedDB: ein Altbestand ohne Schema-Nummer wird beim Öffnen gehoben – in einem Zug, auch mit zwei Tabs gleichzeitig", async () => {
     const idb = falscheIndexedDB();
     await new Promise((ok, nein) => {
-      const r = idb.open("gabi-brain", 1);
+      const r = idb.open("puls-brain", 1);
       r.onupgradeneeded = () => { for (const s of S.STORES) r.result.createObjectStore(s, { keyPath: s === "meta" ? "schluessel" : "id" }); };
       r.onerror = nein;
       r.onsuccess = () => {
@@ -898,7 +898,7 @@ describe("Migration auf das aktuelle Schema", () => {
 
   it("localStorage: ein Altbestand wird beim Öffnen gehoben", async () => {
     const ls = falscherSpeicher();
-    ls.setItem("gabi.brain.v1", JSON.stringify({ knoten: { "k-offen": ALT.knoten[0] }, versionen: { "k-offen": { id: "k-offen", liste: ALT.versionen["k-offen"] } }, kanten: {}, luecken: {}, nutzung: {}, meta: {} }));
+    ls.setItem("puls.brain.v1", JSON.stringify({ knoten: { "k-offen": ALT.knoten[0] }, versionen: { "k-offen": { id: "k-offen", liste: ALT.versionen["k-offen"] } }, kanten: {}, luecken: {}, nutzung: {}, meta: {} }));
     const a = await S.oeffnen({ umgebung: { localStorage: ls } });
     expect(a.art).toBe("localstorage");
     expect(a.migriert).toEqual({ von: 0, nach: 1 });
@@ -907,24 +907,24 @@ describe("Migration auf das aktuelle Schema", () => {
     expect((await S.oeffnen({ umgebung: { localStorage: ls } })).migriert).toBeUndefined(); // beim nächsten Start nichts mehr zu tun
   });
 
-  it("ein Stand von einer neueren Gabi (höhere Schema-Nummer) wird nicht angefasst", async () => {
+  it("ein Stand von einer neueren Puls (höhere Schema-Nummer) wird nicht angefasst", async () => {
     const ls = falscherSpeicher();
     const dok = JSON.stringify({ knoten: { "k-neu": { id: "k-neu", status: "offen", zukunft: true } }, versionen: {}, kanten: {}, luecken: {}, nutzung: {}, meta: { schema: { schluessel: "schema", wert: 99 } } });
-    ls.setItem("gabi.brain.v1", dok);
+    ls.setItem("puls.brain.v1", dok);
     const a = await S.oeffnen({ umgebung: { localStorage: ls } });
     expect(a.schemaFremd).toBe(true);
     expect(a.schema).toBe(99);
-    expect(ls.getItem("gabi.brain.v1")).toBe(dok);
+    expect(ls.getItem("puls.brain.v1")).toBe(dok);
     // lesen geht, schreiben nicht – alter Code verbiegt keine neueren Daten
     expect((await a.laden()).knoten.map((k) => k.id)).toEqual(["k-neu"]);
     const schreibversuche = [() => a.knotenSchreiben(knoten("k-eins"), { neu: true }), () => a.knotenEntfernen(["k-neu"]), () => a.kantenSchreiben([kante("ka-1")]), () => a.lueckenEntfernen(["l-1"]),
       () => a.nutzungZaehlen(["k-neu"], 1), () => a.metaSchreiben("seed", "x"), () => a.stapel({ knoten: [knoten("k-eins")] }), () => a.leeren()];
     for (const tun of schreibversuche) {
       const f = await tun().catch((e) => e);
-      expect(f.message).toBe("Dieses Brain wurde mit einer neueren Gabi angelegt. Bitte lade die Seite neu.");
+      expect(f.message).toBe("Dieses Brain wurde mit einer neueren Puls angelegt. Bitte lade die Seite neu.");
       expect(f.schemaFremd).toBe(true);
     }
-    expect(ls.getItem("gabi.brain.v1")).toBe(dok);
+    expect(ls.getItem("puls.brain.v1")).toBe(dok);
   });
 });
 
@@ -941,7 +941,7 @@ describe("Notfall-Kopie", () => {
     expect(n.lesen()).toEqual({ zeit: 4711, daten: { id: "k-eins", titel: "Kontakt", inhalt: "noch nicht gespeichert", rev: 3 } });
     expect(demo.lesen()).toBeNull();
     demo.merken({ id: "k-demo" });
-    expect(ss.schluessel()).toEqual(["gabi.brain.notfall", "gabi.demo.brain.notfall"]);
+    expect(ss.schluessel()).toEqual(["puls.brain.notfall", "puls.demo.brain.notfall"]);
     n.loeschen();
     expect(n.lesen()).toBeNull();
     expect(demo.lesen()).toEqual({ zeit: 4712, daten: { id: "k-demo" } });
@@ -952,7 +952,7 @@ describe("Notfall-Kopie", () => {
     const n = S.notfall({ umgebung: { sessionStorage: ss }, jetzt: () => 1 });
     expect(n.merken({ id: "k-eins", titel: "T".repeat(500), inhalt: "x".repeat(S.NOTFALL_MAX + 10) })).toBe(true);
     expect(n.lesen()).toEqual({ zeit: 1, zuGross: true, id: "k-eins", titel: "T".repeat(200) });
-    expect(ss.getItem("gabi.brain.notfall").length).toBeLessThan(1000);
+    expect(ss.getItem("puls.brain.notfall").length).toBeLessThan(1000);
   });
 
   it("wirft nie: gesperrter oder voller Speicher, fehlender Speicher, kaputter Inhalt, nicht speicherbare Daten", () => {
@@ -969,9 +969,9 @@ describe("Notfall-Kopie", () => {
     const voll = S.notfall({ umgebung: { sessionStorage: falscherSpeicher({ grenze: 30 }) } });
     expect(voll.merken({ id: "k-eins", inhalt: "x".repeat(100) })).toBe(false);
     const kaputt = falscherSpeicher();
-    kaputt.setItem("gabi.brain.notfall", "{kein json");
+    kaputt.setItem("puls.brain.notfall", "{kein json");
     expect(S.notfall({ umgebung: { sessionStorage: kaputt } }).lesen()).toBeNull();
-    kaputt.setItem("gabi.brain.notfall", "[1]");
+    kaputt.setItem("puls.brain.notfall", "[1]");
     expect(S.notfall({ umgebung: { sessionStorage: kaputt } }).lesen()).toBeNull();
     const kreis = {};
     kreis.selbst = kreis;
@@ -996,20 +996,20 @@ describe("resteLoeschen(): alles vom Gerät", () => {
       await a.nutzungZaehlen([id], 1);
       await a.metaSchreiben("seed", "abc");
     }
-    for (const k of ["gabi.brain.positionen", "gabi.brain.ansicht", "gabi.brain.hinweis", "gabi.brain.v1", "gabi.brain.v1.defekt", "gabi.demo.brain.positionen", "gabi.demo.brain.v1", "gabi.zugang", "gabi.gespraeche.v1", "gabi.demo.v1"]) u.localStorage.setItem(k, "x");
-    u.sessionStorage.setItem("gabi.brain.notfall", "x");
-    u.sessionStorage.setItem("gabi.demo.brain.notfall", "x");
-    u.sessionStorage.setItem("gabi.gespraeche.notfall", "x");
+    for (const k of ["puls.brain.positionen", "puls.brain.ansicht", "puls.brain.hinweis", "puls.brain.v1", "puls.brain.v1.defekt", "puls.demo.brain.positionen", "puls.demo.brain.v1", "puls.zugang", "puls.gespraeche.v1", "puls.demo.v1"]) u.localStorage.setItem(k, "x");
+    u.sessionStorage.setItem("puls.brain.notfall", "x");
+    u.sessionStorage.setItem("puls.demo.brain.notfall", "x");
+    u.sessionStorage.setItem("puls.gespraeche.notfall", "x");
     return { u, echt, demo };
   };
 
   it("nimmt Datenbank-Inhalt, localStorage-Schlüssel (Dokument, Positionen, Ansicht, Hinweise) und Notfall-Kopie – nur vom gewählten Betrieb", async () => {
     const { u, echt, demo } = await gefuellt();
     expect(await S.resteLoeschen({ umgebung: u, zeitlimit: 500 })).toBe(true);
-    for (const s of S.STORES) expect(u.indexedDB.inhalt("gabi-brain", s), s).toEqual([]);
+    for (const s of S.STORES) expect(u.indexedDB.inhalt("puls-brain", s), s).toEqual([]);
     // (auch die Marke „liegt in IndexedDB“ des gewählten Betriebs ist weg – die der Demo bleibt, bis die Demo gelöscht wird)
-    expect(u.localStorage.schluessel()).toEqual(["gabi.demo.brain.ablage", "gabi.demo.brain.positionen", "gabi.demo.brain.v1", "gabi.demo.v1", "gabi.gespraeche.v1", "gabi.zugang"]);
-    expect(u.sessionStorage.schluessel()).toEqual(["gabi.demo.brain.notfall", "gabi.gespraeche.notfall"]);
+    expect(u.localStorage.schluessel()).toEqual(["puls.demo.brain.ablage", "puls.demo.brain.positionen", "puls.demo.brain.v1", "puls.demo.v1", "puls.gespraeche.v1", "puls.zugang"]);
+    expect(u.sessionStorage.schluessel()).toEqual(["puls.demo.brain.notfall", "puls.gespraeche.notfall"]);
     expect((await demo.laden()).knoten.map((k) => k.id)).toEqual(["k-demo"]);
     expect(await demo.verlauf("k-demo")).toHaveLength(1);
     // ein noch offener Tab arbeitet auf der geleerten Datenbank – und legt seinen Knoten nicht wieder an
@@ -1019,10 +1019,10 @@ describe("resteLoeschen(): alles vom Gerät", () => {
     expect(await (await S.oeffnen({ umgebung: u, zeitlimit: 500 })).laden()).toEqual(LEER);
     // und die Demo für sich
     expect(await S.resteLoeschen({ demo: true, umgebung: u, zeitlimit: 500 })).toBe(true);
-    // („gabi.brain.ablage“ stammt vom Start des echten Brains zwei Zeilen weiter oben – die Demo-Marke ist mit der Demo weg)
-    expect(u.localStorage.schluessel()).toEqual(["gabi.brain.ablage", "gabi.demo.v1", "gabi.gespraeche.v1", "gabi.zugang"]);
-    expect(u.sessionStorage.schluessel()).toEqual(["gabi.gespraeche.notfall"]);
-    for (const s of S.STORES) expect(u.indexedDB.inhalt("gabi-brain-demo", s), s).toEqual([]);
+    // („puls.brain.ablage“ stammt vom Start des echten Brains zwei Zeilen weiter oben – die Demo-Marke ist mit der Demo weg)
+    expect(u.localStorage.schluessel()).toEqual(["puls.brain.ablage", "puls.demo.v1", "puls.gespraeche.v1", "puls.zugang"]);
+    expect(u.sessionStorage.schluessel()).toEqual(["puls.gespraeche.notfall"]);
+    for (const s of S.STORES) expect(u.indexedDB.inhalt("puls-brain-demo", s), s).toEqual([]);
   });
 
   it("legt keine Datenbank an, wenn es keine gab", async () => {
@@ -1035,7 +1035,7 @@ describe("resteLoeschen(): alles vom Gerät", () => {
 
   it("ohne IndexedDB liegt dort nichts: true; gesperrte Speicher bringen es nicht zum Absturz", async () => {
     const ls = falscherSpeicher();
-    ls.setItem("gabi.brain.v1", "x");
+    ls.setItem("puls.brain.v1", "x");
     expect(await S.resteLoeschen({ umgebung: { localStorage: ls, sessionStorage: falscherSpeicher() } })).toBe(true);
     expect(ls.schluessel()).toEqual([]);
     const gesperrt = falscherSpeicher();
@@ -1048,23 +1048,23 @@ describe("resteLoeschen(): alles vom Gerät", () => {
     const { u } = await gefuellt();
     u.indexedDB.oeffnenHaengt = true;
     expect(await S.resteLoeschen({ umgebung: u, zeitlimit: 20 })).toBe(false);
-    expect(u.localStorage.getItem("gabi.brain.leeren-offen")).toBe("1");
-    expect(u.localStorage.getItem("gabi.demo.brain.leeren-offen")).toBeNull();
-    expect(u.indexedDB.inhalt("gabi-brain", "knoten")).toHaveLength(1); // liegt noch da
+    expect(u.localStorage.getItem("puls.brain.leeren-offen")).toBe("1");
+    expect(u.localStorage.getItem("puls.demo.brain.leeren-offen")).toBeNull();
+    expect(u.indexedDB.inhalt("puls-brain", "knoten")).toHaveLength(1); // liegt noch da
     u.indexedDB.oeffnenHaengt = false;
     const a = await S.oeffnen({ umgebung: u, zeitlimit: 500 });
     expect(a.nachgeholt).toBe(true);
     expect(await a.laden()).toEqual(LEER);
-    expect(u.localStorage.getItem("gabi.brain.leeren-offen")).toBeNull();
+    expect(u.localStorage.getItem("puls.brain.leeren-offen")).toBeNull();
     // Schreiben scheitert beim Leeren: ebenfalls false + Marke; ein späterer erfolgreicher Lauf nimmt die Marke weg
     await a.knotenSchreiben(knoten("k-eins"), { neu: true });
     u.indexedDB.schreibenScheitert = true;
     expect(await S.resteLoeschen({ umgebung: u, zeitlimit: 500 })).toBe(false);
-    expect(u.localStorage.getItem("gabi.brain.leeren-offen")).toBe("1");
+    expect(u.localStorage.getItem("puls.brain.leeren-offen")).toBe("1");
     u.indexedDB.schreibenScheitert = false;
     expect(await S.resteLoeschen({ umgebung: u, zeitlimit: 500 })).toBe(true);
-    expect(u.localStorage.getItem("gabi.brain.leeren-offen")).toBeNull();
-    expect(u.indexedDB.inhalt("gabi-brain", "knoten")).toEqual([]);
+    expect(u.localStorage.getItem("puls.brain.leeren-offen")).toBeNull();
+    expect(u.indexedDB.inhalt("puls-brain", "knoten")).toEqual([]);
   });
 });
 
@@ -1099,13 +1099,13 @@ describe("Kanal zwischen Tabs", () => {
     expect(() => { ohne.senden({ a: 1 }); ohne.schliessen(); }).not.toThrow();
   });
 
-  it("nimmt ohne Angabe den BroadcastChannel der Umgebung, mit den Namen „gabi-brain“ und „gabi-brain-demo“", async () => {
+  it("nimmt ohne Angabe den BroadcastChannel der Umgebung, mit den Namen „puls-brain“ und „puls-brain-demo“", async () => {
     const namen = [];
     vi.stubGlobal("BroadcastChannel", class { constructor(name) { namen.push(name); } postMessage() {} close() {} });
     S.kanal(false, () => {}).schliessen();
     S.kanal(true, () => {}).schliessen();
     vi.unstubAllGlobals();
-    expect(namen).toEqual(["gabi-brain", "gabi-brain-demo"]);
+    expect(namen).toEqual(["puls-brain", "puls-brain-demo"]);
   });
 });
 
@@ -1119,7 +1119,7 @@ describe("Brain-Daten gehören nie in Logs", () => {
     expect(QUELLE).not.toMatch(/console\s*\./);
     const spione = ["log", "info", "warn", "error", "debug"].map((n) => vi.spyOn(console, n).mockImplementation(() => {}));
     const idb = falscheIndexedDB();
-    const a = S.idbAblage("gabi-brain", idb, { zeitlimit: 500 });
+    const a = S.idbAblage("puls-brain", idb, { zeitlimit: 500 });
     await a.bereit();
     await a.knotenSchreiben(knoten("k-eins", { inhalt: "GEHEIMER-INHALT" }), { neu: true });
     await a.knotenSchreiben(knoten("k-eins", { inhalt: "GEHEIMER-INHALT 2" }), { erwartet: 7 }); // Konflikt
@@ -1127,7 +1127,7 @@ describe("Brain-Daten gehören nie in Logs", () => {
     await a.knotenSchreiben(knoten("k-zwei", { inhalt: "GEHEIMER-INHALT 3" }), { neu: true }).catch(() => {});
     await a.knotenSchreiben({ inhalt: "GEHEIMER-INHALT 4" }).catch(() => {});
     const ls = falscherSpeicher({ grenze: 200 });
-    const b = S.lsAblage("gabi.brain.", ls);
+    const b = S.lsAblage("puls.brain.", ls);
     await b.bereit().catch(() => {});
     await b.knotenSchreiben(knoten("k-eins", { inhalt: "GEHEIMER-INHALT".repeat(50) }), { neu: true }).catch(() => {});
     for (const s of spione) expect(s).not.toHaveBeenCalled();
@@ -1135,7 +1135,7 @@ describe("Brain-Daten gehören nie in Logs", () => {
 
   it("Fehlermeldungen nennen keine Inhalte – nur den deutschen Satz (und die Art des Fehlers)", async () => {
     const idb = falscheIndexedDB();
-    const a = S.idbAblage("gabi-brain", idb, { zeitlimit: 500 });
+    const a = S.idbAblage("puls-brain", idb, { zeitlimit: 500 });
     await a.bereit();
     idb.fehlerBeimSchreiben = 1;
     const f = await a.knotenSchreiben(knoten("k-eins", { titel: "GEHEIMER-TITEL", inhalt: "GEHEIMER-INHALT" }), { neu: true }).catch((e) => e);

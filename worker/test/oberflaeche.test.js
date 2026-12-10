@@ -25,8 +25,8 @@ describe("Demo-Modus: Fake-API", () => {
     const api = demoApi();
     const { patienten } = await api.anfrage("/api/patienten");
     expect(patienten.map((p) => [p.kuerzel, p.anzahl])).toEqual([["TP-01", 2], ["TP-02", 2], ["TP-03", 2], ["TP-04", 24], ["TP-05", 2], ["TP-06", 0]]);
-    // v2.6: drei heißen „Michael Maurer“, zwei mit demselben Geburtsdatum – für die sichere Zuordnung beim Rezept-Foto
-    expect(patienten.filter((p) => p.nachname === "Maurer").map((p) => p.geburtsdatum)).toEqual(["1961-04-03", "1985-09-17", "1961-04-03"]);
+    // v2.6: drei heißen „Michael Mustermann“, zwei mit demselben Geburtsdatum – für die sichere Zuordnung beim Rezept-Foto
+    expect(patienten.filter((p) => p.nachname === "Mustermann").map((p) => p.geburtsdatum)).toEqual(["1961-04-03", "1985-09-17", "1961-04-03"]);
     expect(patienten.slice(3).every((p) => p.verordnung && p.verordnung.rezeptdatum && p.verordnung.diagnose)).toBe(true);
     expect(patienten.slice(0, 3).every((p) => !p.vorname && p.verordnung === null)).toBe(true);
     for (const p of patienten) expect(p.kuerzel).toMatch(/^[A-Z0-9-]+$/); // nur Kürzel
@@ -196,8 +196,8 @@ describe("Versionsstempel", () => {
     for (const m of eigene) expect(`${m[1]}?v=${m[2]}`).toBe(`${m[1]}?v=${version}`);
   });
 
-  it("die Fassung mit Rezept-Foto, Akte und einheitlichem Bericht heißt 2.6.0 – und passt unverändert in eine Adresse", () => {
-    expect(version).toBe("2.6.0");
+  it("die Fassung mit dem neuen Namen Puls heißt 2.7.0 – und passt unverändert in eine Adresse", () => {
+    expect(version).toBe("2.7.0");
     expect(encodeURIComponent(version)).toBe(version);
     // jede eigene Datei in index.html trägt den Stempel – keine ohne, keine mit einem alten (nur die fremde Bibliothek hat ihre eigene Nummer)
     const eigene = geladen.filter(([datei]) => !datei.startsWith("vendor/") && /\.(js|css)$/.test(datei));
@@ -212,11 +212,11 @@ describe("Versionsstempel", () => {
     // config.js: brain steht auf false (nicht nur „nicht true“)
     const fenster = {};
     new Function("window", lies("config.js"))(fenster);
-    expect(fenster.GABI_CONFIG.brain).toBe(false);
-    expect(typeof fenster.GABI_CONFIG.apiUrl).toBe("string");
+    expect(fenster.PULS_CONFIG.brain).toBe(false);
+    expect(typeof fenster.PULS_CONFIG.apiUrl).toBe("string");
     // der Schalter selbst: ?brain=1 schaltet an, ?brain=0 schaltet aus (auch gegen config.js), sonst entscheidet config.js
     const ausdruck = /const BRAIN_AN = ([^;]+);/.exec(app)[1];
-    const an = (BRAIN_PARAM, config) => new Function("BRAIN_PARAM", "window", `return ${ausdruck};`)(BRAIN_PARAM, { GABI_CONFIG: config });
+    const an = (BRAIN_PARAM, config) => new Function("BRAIN_PARAM", "window", `return ${ausdruck};`)(BRAIN_PARAM, { PULS_CONFIG: config });
     expect(an(null, { brain: false })).toBe(false);
     expect(an(null, {})).toBe(false);
     expect(an(null, undefined)).toBe(false);
@@ -246,18 +246,18 @@ describe("Versionsstempel", () => {
     expect(new Set(brainDateien).size).toBe(brainDateien.length);
     // Reihenfolge: jedes Skript liest beim Laden nur, was eine frühere Datei bereitgestellt hat
     const skripte = brainDateien.filter((datei) => datei.endsWith(".js"));
-    const stellt = new Map(); // GabiBrain… → Datei
-    for (const datei of skripte) for (const m of lies(datei).matchAll(/\bwurzel\.(GabiBrain[A-Za-z]*)\s*=[^=]/g)) stellt.set(m[1], datei);
-    expect([...stellt.keys()].sort()).toEqual(["GabiBrain", "GabiBrainAnsicht", "GabiBrainGespraech", "GabiBrainGraph", "GabiBrainInterview", "GabiBrainSeed", "GabiBrainSpeicher", "GabiBrainSuche"]);
+    const stellt = new Map(); // PulsBrain… → Datei
+    for (const datei of skripte) for (const m of lies(datei).matchAll(/\bwurzel\.(PulsBrain[A-Za-z]*)\s*=[^=]/g)) stellt.set(m[1], datei);
+    expect([...stellt.keys()].sort()).toEqual(["PulsBrain", "PulsBrainAnsicht", "PulsBrainGespraech", "PulsBrainGraph", "PulsBrainInterview", "PulsBrainSeed", "PulsBrainSpeicher", "PulsBrainSuche"]);
     for (const datei of skripte) {
       // gelesen wird über das globale Objekt (wurzel/W/window/self) – Erwähnungen in Kommentaren zählen nicht
-      const braucht = new Set([...lies(datei).matchAll(/\b(?:wurzel|W|window|self)\.(GabiBrain[A-Za-z]*)\b(?!\s*=[^=])/g)].map((m) => m[1]).filter((name) => stellt.get(name) !== datei));
+      const braucht = new Set([...lies(datei).matchAll(/\b(?:wurzel|W|window|self)\.(PulsBrain[A-Za-z]*)\b(?!\s*=[^=])/g)].map((m) => m[1]).filter((name) => stellt.get(name) !== datei));
       for (const name of braucht) expect(stellt.has(name), `${datei} braucht ${name} – das stellt keine Brain-Datei bereit`).toBe(true);
       for (const name of braucht) expect(skripte.indexOf(stellt.get(name)), `${datei} braucht ${name} aus ${stellt.get(name)}`).toBeLessThan(skripte.indexOf(datei));
     }
     expect(skripte.indexOf("brain-suche.js")).toBeLessThan(skripte.indexOf("brain.js")); // das Modell baut schon beim Laden auf der Suche auf
-    expect(lies("brain.js")).toContain("wurzel.GabiBrain = fabrik(wurzel.GabiBrainSuche)");
-    expect(lies("brain-ansicht.js").match(/\bW\.GabiBrain[A-Za-z]*/g).length).toBeGreaterThanOrEqual(5); // die Prüfung oben greift wirklich
+    expect(lies("brain.js")).toContain("wurzel.PulsBrain = fabrik(wurzel.PulsBrainSuche)");
+    expect(lies("brain-ansicht.js").match(/\bW\.PulsBrain[A-Za-z]*/g).length).toBeGreaterThanOrEqual(5); // die Prüfung oben greift wirklich
     // app.js greift erst nach dem Laden auf die Ansicht und das Gespräch zu
     expect(app).toMatch(/Promise\.all\(BRAIN_DATEIEN\.map\(dateiLaden\)\)\.then\(/);
     // geladen wird mit dem Versionsstempel (Stil und Skript), Skripte in fester Reihenfolge
@@ -363,7 +363,7 @@ describe("Zugang: nie eine Worker-Anfrage ohne Code, Abmelden in fester Reihenfo
 
   it("Abmelden: Code sofort vom Gerät, Hinweise weg, Laufendes beenden, mit Häkchen SOFORT löschen, dann warten, Sitzung beenden, Reste leeren, zuletzt Code im Tab vergessen", () => {
     const r = rumpf("abmelden");
-    const reihe = ['speicher.loeschen("lokal", "gabi.zugang")', 'if (!t.classList.contains("fehler")) t.remove()', "aufnahme.abbrechen()", "chat.laeuft.abbruch.abort()",
+    const reihe = ['speicher.loeschen("lokal", "puls.zugang")', 'if (!t.classList.contains("fehler")) t.remove()', "aufnahme.abbrechen()", "chat.laeuft.abbruch.abort()",
       "gespraecheLeeren()", "Promise.allSettled([...laufend])", 'if (t.classList.contains("erfolg")) t.remove()', "neuesLeeresZeigen()",
       "verlauf.abgemeldet = true", "aufnahmen.clear()", "ordnerLeeren()", 'el.text.value = ""', "zugangVergessen()", "zugangZeigen("];
     const stellen = reihe.map((s) => r.indexOf(s));
@@ -409,7 +409,7 @@ describe("Zugang: nie eine Worker-Anfrage ohne Code, Abmelden in fester Reihenfo
 
   it("zwei Tabs: eine übernommene vorläufige Antwort gilt hier, sobald an ihrer Karte gearbeitet wird (nicht beim PDF)", () => {
     const klick = quelle.slice(quelle.indexOf('el.nachrichten.addEventListener("click"'));
-    const regel = 'if (n.unterwegs && aktion.startsWith("entwurf-") && aktion !== "entwurf-pdf" && !netzVorlaeufig.has(n) && !(chat.laeuft && chat.laeuft.gabi === n)) delete n.unterwegs;';
+    const regel = 'if (n.unterwegs && aktion.startsWith("entwurf-") && aktion !== "entwurf-pdf" && !netzVorlaeufig.has(n) && !(chat.laeuft && chat.laeuft.puls === n)) delete n.unterwegs;';
     expect(klick.indexOf(regel)).toBeGreaterThan(klick.indexOf("if (!k) return;"));
     expect(klick.indexOf(regel)).toBeLessThan(klick.indexOf('aktion === "entwurf-bearbeiten"'));
     expect(quelle.indexOf("const netzVorlaeufig = new Map();")).toBeLessThan(quelle.indexOf('el.nachrichten.addEventListener("click"'));

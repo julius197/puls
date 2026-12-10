@@ -4,14 +4,14 @@
    "name": "chromium hell 390 01-zugang",
    "stellen": 11,
    "min": 4.97,
-   "schwaechste": "G (div.zugang-inhalt > div.zugang-marke > div.zugang-zeichen, rgb(255,255,255) auf #1a6fd0)",
+   "schwaechste": "P (div.zugang-inhalt > div.zugang-marke > div.zugang-zeichen, rgb(255,255,255) auf #1a6fd0)",
    "ausnahmen": [
     "Markenpunkt „.“ (Logo)"
    ]
   },
   {
    "name": "chromium hell 390 02-start",
-   "stellen": 20,
+   "stellen": 22,
    "min": 5.83,
    "schwaechste": "Demo (#kopf > div.kopf-marke > #test-badge, rgb(21,86,159) auf #d6e7fb)",
    "ausnahmen": [
@@ -30,6 +30,11 @@
     "deaktiviert: Schulter links",
     "deaktiviert: TP-03",
     "deaktiviert: LWS",
+    "deaktiviert: TP-04",
+    "deaktiviert: Michael Mustermann · 03.04.196",
+    "deaktiviert: TP-05",
+    "deaktiviert: Michael Mustermann · 17.09.198",
+    "deaktiviert: TP-06",
     "deaktiviert: Neuer Test-Patient",
     "deaktiviert: Beispieldiktat nehmen",
     "Markenpunkt „.“ (Logo)"
@@ -47,6 +52,11 @@
     "deaktiviert: Schulter links",
     "deaktiviert: TP-03",
     "deaktiviert: LWS",
+    "deaktiviert: TP-04",
+    "deaktiviert: Michael Mustermann · 03.04.196",
+    "deaktiviert: TP-05",
+    "deaktiviert: Michael Mustermann · 17.09.198",
+    "deaktiviert: TP-06",
     "deaktiviert: Neuer Test-Patient",
     "deaktiviert: Beispieldiktat nehmen",
     "Markenpunkt „.“ (Logo)"
@@ -56,7 +66,7 @@
    "name": "chromium hell 390 05-antwort-quellen",
    "stellen": 29,
    "min": 4.97,
-   "schwaechste": "G (#nachrichten > div.nachricht.von-gabi > div.avatar, rgb(255,255,255) auf #1a6fd0)",
+   "schwaechste": "P (#nachrichten > div.nachricht.von-puls > div.avatar, rgb(255,255,255) auf #1a6fd0)",
    "ausnahmen": [
     "deaktiviert: TP-01",
     "deaktiviert: Knie rechts",
@@ -64,6 +74,11 @@
     "deaktiviert: Schulter links",
     "deaktiviert: TP-03",
     "deaktiviert: LWS",
+    "deaktiviert: TP-04",
+    "deaktiviert: Michael Mustermann · 03.04.196",
+    "deaktiviert: TP-05",
+    "deaktiviert: Michael Mustermann · 17.09.198",
+    "deaktiviert: TP-06",
     "deaktiviert: Neuer Test-Patient",
     "deaktiviert: Beispieldiktat nehmen",
     "Markenpunkt „.“ (Logo)"
@@ -71,9 +86,9 @@
   },
   {
    "name": "chromium hell 390 06-bericht",
-   "stellen": 30,
-   "min": 5.83,
-   "schwaechste": "Platzhalter: Frag Gabi oder diktiere … (div.eingabe-innen > #eingabe > #eingabe-text, rgb(85,100,119) auf #f9fbfd)",
+   "stellen": 28,
+   "min": 5.81,
+   "schwaechste": "Platzhalter: Frag Puls oder diktiere … (div.eingabe-innen > #eingabe > #eingabe-text, rgb(85,100,119) auf #f9fbfd)",
    "ausnahmen": [
     "deaktiviert: TP-01",
     "deaktiviert: Knie rechts",
@@ -81,18 +96,22 @@
     "deaktiviert: Schulter links",
     "deaktiviert: TP-03",
     "deaktiviert: LWS",
+    "deaktiviert: TP-04",
+    "deaktiviert: Michael Mustermann · 03.04.196",
+    "deaktiviert: TP-05",
+    "deaktiviert: Michael Mustermann · 17.09.198",
+    "deaktiviert: TP-06",
     "deaktiviert: Neuer Test-Patient",
     "deaktiviert: Beispieldiktat nehmen",
-    "deaktiviert: Verlaufsbericht",
-    "deaktiviert: Zusammenfassung",
+    "deaktiviert: noch keine Notiz",
     "Markenpunkt „.“ (Logo)"
    ]
   },
   {
    "name": "chromium hell 390 07-glas-ueber-verlauf",
-   "stellen": 26,
+   "stellen": 30,
    "min": 4.97,
-   "schwaechste": "Was wollte TP-01? (#nachrichten > div.nachricht.von-nutzer > div.blase, rgb(255,255,255) auf #1a6fd0)",
+   "schwaechste": "P (#nachrichten > div.nachricht.von-puls > div.avatar, rgb(255,255,255) auf #1a6fd0)",
    "ausnahmen": [
     "deaktiviert: TP-01",
     "deaktiviert: Knie rechts",
@@ -100,10 +119,14 @@
     "deaktiviert: Schulter links",
     "deaktiviert: TP-03",
     "deaktiviert: LWS",
+    "deaktiviert: TP-04",
+    "deaktiviert: Michael Mustermann · 03.04.196",
+    "deaktiviert: TP-05",
+    "deaktiviert: Michael Mustermann · 17.09.198",
+    "deaktiviert: TP-06",
     "deaktiviert: Neuer Test-Patient",
     "deaktiviert: Beispieldiktat nehmen",
-    "deaktiviert: Verlaufsbericht",
-    "deaktiviert: Zusammenfassung",
+    "deaktiviert: noch keine Notiz",
     "Markenpunkt „.“ (Logo)"
    ]
   },
@@ -119,23 +142,95 @@
     "deaktiviert: Schulter links",
     "deaktiviert: TP-03",
     "deaktiviert: LWS",
+    "deaktiviert: TP-04",
+    "deaktiviert: Michael Mustermann · 03.04.196",
+    "deaktiviert: TP-05",
+    "deaktiviert: Michael Mustermann · 17.09.198",
+    "deaktiviert: TP-06",
     "deaktiviert: Neuer Test-Patient",
     "deaktiviert: Beispieldiktat nehmen",
-    "deaktiviert: Verlaufsbericht",
-    "deaktiviert: Zusammenfassung",
+    "deaktiviert: noch keine Notiz",
+    "Markenpunkt „.“ (Logo)"
+   ]
+  },
+  {
+   "name": "chromium hell 390 07c-rezept-karte",
+   "stellen": 36,
+   "min": 5.83,
+   "schwaechste": "Demo (#kopf > div.kopf-marke > #test-badge, rgb(21,86,159) auf #d6e7fb)",
+   "ausnahmen": [
+    "deaktiviert: TP-01",
+    "deaktiviert: Knie rechts",
+    "deaktiviert: TP-02",
+    "deaktiviert: Schulter links",
+    "deaktiviert: TP-03",
+    "deaktiviert: LWS",
+    "deaktiviert: TP-04",
+    "deaktiviert: Michael Mustermann · 03.04.196",
+    "deaktiviert: TP-05",
+    "deaktiviert: Michael Mustermann · 17.09.198",
+    "deaktiviert: TP-06",
+    "deaktiviert: Neuer Test-Patient",
+    "deaktiviert: Beispieldiktat nehmen",
+    "deaktiviert: noch keine Notiz",
+    "deaktiviert: Foto aufnehmen oder wählen",
+    "deaktiviert: Von Hand eintragen",
+    "deaktiviert: Michael Mustermann, geb. 17.09",
+    "deaktiviert: eindeutig zuzuordnen",
+    "deaktiviert: Michael Mustermann, geb. 03.04",
+    "deaktiviert: zwei mit gleichem Namen und Ge",
+    "deaktiviert: Erika Musterfrau, geb. 12.06.1",
+    "deaktiviert: neue Patientin, Rezeptdatum un",
+    "deaktiviert: Michael Mustermann, Geburtsdat",
+    "deaktiviert: ohne Geburtsdatum keine Zuordn",
+    "deaktiviert: Erst auswählen",
+    "Markenpunkt „.“ (Logo)"
+   ]
+  },
+  {
+   "name": "chromium hell 390 07d-not-aus",
+   "stellen": 39,
+   "min": 5.83,
+   "schwaechste": "Demo (#kopf > div.kopf-marke > #test-badge, rgb(21,86,159) auf #d6e7fb)",
+   "ausnahmen": [
+    "deaktiviert: TP-01",
+    "deaktiviert: Knie rechts",
+    "deaktiviert: TP-02",
+    "deaktiviert: Schulter links",
+    "deaktiviert: TP-03",
+    "deaktiviert: LWS",
+    "deaktiviert: TP-04",
+    "deaktiviert: Michael Mustermann · 03.04.196",
+    "deaktiviert: TP-05",
+    "deaktiviert: Michael Mustermann · 17.09.198",
+    "deaktiviert: TP-06",
+    "deaktiviert: Neuer Test-Patient",
+    "deaktiviert: Beispieldiktat nehmen",
+    "deaktiviert: noch keine Notiz",
+    "deaktiviert: Foto aufnehmen oder wählen",
+    "deaktiviert: Von Hand eintragen",
+    "deaktiviert: Michael Mustermann, geb. 17.09",
+    "deaktiviert: eindeutig zuzuordnen",
+    "deaktiviert: Michael Mustermann, geb. 03.04",
+    "deaktiviert: zwei mit gleichem Namen und Ge",
+    "deaktiviert: Erika Musterfrau, geb. 12.06.1",
+    "deaktiviert: neue Patientin, Rezeptdatum un",
+    "deaktiviert: Michael Mustermann, Geburtsdat",
+    "deaktiviert: ohne Geburtsdatum keine Zuordn",
+    "deaktiviert: Erst auswählen",
     "Markenpunkt „.“ (Logo)"
    ]
   },
   {
    "name": "chromium hell 390 08-schublade",
    "stellen": 8,
-   "min": 6.13,
-   "schwaechste": "Nur auf diesem Gerät · höchstens 50 (#schublade-liste > div.gespraeche-fuss > p, rgb(74,88,106) auf #e6edf3)",
+   "min": 6.19,
+   "schwaechste": "Alle Gespräche löschen (#schublade-liste > div.gespraeche-fuss > button.knopf.leise, rgb(74,88,106) auf #e7eef5)",
    "ausnahmen": []
   },
   {
    "name": "chromium hell 390 09-dialog-info",
-   "stellen": 17,
+   "stellen": 20,
    "min": 4.97,
    "schwaechste": "Verstanden (form.dialog-form > #info-knoepfe > button.knopf.primaer, rgb(255,255,255) auf #1a6fd0)",
    "ausnahmen": []
@@ -154,23 +249,23 @@
   },
   {
    "name": "chromium hell 390 10-notizen",
-   "stellen": 21,
-   "min": 5.69,
-   "schwaechste": "Neuer Test-Patient (#ordner-inhalt > div.raster > button.patient-karte.neu-karte, rgb(21,86,159) auf #d7e7f4)",
+   "stellen": 28,
+   "min": 5.83,
+   "schwaechste": "01 (div.raster > a.patient-karte > span.patient-kachel, rgb(21,86,159) auf #d6e7fb)",
    "ausnahmen": [
     "Markenpunkt „.“ (Logo)"
    ]
   },
   {
    "name": "chromium hell 390 11-dialog-neuer-patient",
-   "stellen": 9,
+   "stellen": 12,
    "min": 4.97,
    "schwaechste": "Anlegen (#patient-form > div.dialog-knoepfe > #patient-anlegen, rgb(255,255,255) auf #1a6fd0)",
    "ausnahmen": []
   },
   {
    "name": "chromium hell 390 12-suche",
-   "stellen": 20,
+   "stellen": 26,
    "min": 5.83,
    "schwaechste": "TP-01 (a.notiz-karte > div.notiz-karte-kopf > span.badge.akzent, rgb(21,86,159) auf #d6e7fb)",
    "ausnahmen": [
@@ -188,7 +283,7 @@
   },
   {
    "name": "chromium hell 390 14-patient",
-   "stellen": 18,
+   "stellen": 28,
    "min": 4.97,
    "schwaechste": "Behandlung diktieren (div.leser-kopf > div.leser-aktionen > button.knopf.primaer, rgb(255,255,255) auf #1a6fd0)",
    "ausnahmen": [
@@ -221,6 +316,15 @@
    "ausnahmen": []
   },
   {
+   "name": "chromium hell 390 14b-akte",
+   "stellen": 33,
+   "min": 4.97,
+   "schwaechste": "Behandlung diktieren (div.leser-kopf > div.leser-aktionen > button.knopf.primaer, rgb(255,255,255) auf #1a6fd0)",
+   "ausnahmen": [
+    "Markenpunkt „.“ (Logo)"
+   ]
+  },
+  {
    "name": "chromium hell 390 17-offline",
    "stellen": 6,
    "min": 4.97,
@@ -231,7 +335,7 @@
    "name": "chromium hell 390 18-mikrofon-hilfe",
    "stellen": 20,
    "min": 4.97,
-   "schwaechste": "G (#nachrichten > div.nachricht.von-gabi > div.avatar, rgb(255,255,255) auf #1a6fd0)",
+   "schwaechste": "P (#nachrichten > div.nachricht.von-puls > div.avatar, rgb(255,255,255) auf #1a6fd0)",
    "ausnahmen": [
     "Markenpunkt „.“ (Logo)"
    ]
@@ -240,14 +344,14 @@
    "name": "chromium hell 1440 01-zugang",
    "stellen": 11,
    "min": 4.97,
-   "schwaechste": "G (div.zugang-inhalt > div.zugang-marke > div.zugang-zeichen, rgb(255,255,255) auf #1a6fd0)",
+   "schwaechste": "P (div.zugang-inhalt > div.zugang-marke > div.zugang-zeichen, rgb(255,255,255) auf #1a6fd0)",
    "ausnahmen": [
     "Markenpunkt „.“ (Logo)"
    ]
   },
   {
    "name": "chromium hell 1440 02-start",
-   "stellen": 42,
+   "stellen": 43,
    "min": 5.83,
    "schwaechste": "Demo (#kopf > div.kopf-marke > #test-badge, rgb(21,86,159) auf #d6e7fb)",
    "ausnahmen": [
@@ -256,7 +360,7 @@
   },
   {
    "name": "chromium hell 1440 03-entwurf",
-   "stellen": 57,
+   "stellen": 62,
    "min": 4.97,
    "schwaechste": "Knie rechts. Patientin berichtet weniger (#nachrichten > div.nachricht.von-nutzer > div.blase, rgb(255,255,255) auf #1a6fd0)",
    "ausnahmen": [
@@ -266,6 +370,11 @@
     "deaktiviert: Schulter links",
     "deaktiviert: TP-03",
     "deaktiviert: LWS",
+    "deaktiviert: TP-04",
+    "deaktiviert: Michael Mustermann · 03.04.196",
+    "deaktiviert: TP-05",
+    "deaktiviert: Michael Mustermann · 17.09.198",
+    "deaktiviert: TP-06",
     "deaktiviert: Neuer Test-Patient",
     "deaktiviert: Beispieldiktat nehmen",
     "Markenpunkt „.“ (Logo)"
@@ -273,9 +382,9 @@
   },
   {
    "name": "chromium hell 1440 04-gespeichert-toast",
-   "stellen": 57,
+   "stellen": 60,
    "min": 4.97,
-   "schwaechste": "G (#nachrichten > div.nachricht.von-gabi > div.avatar, rgb(255,255,255) auf #1a6fd0)",
+   "schwaechste": "P (#nachrichten > div.nachricht.von-puls > div.avatar, rgb(255,255,255) auf #1a6fd0)",
    "ausnahmen": [
     "deaktiviert: TP-01",
     "deaktiviert: Knie rechts",
@@ -283,6 +392,11 @@
     "deaktiviert: Schulter links",
     "deaktiviert: TP-03",
     "deaktiviert: LWS",
+    "deaktiviert: TP-04",
+    "deaktiviert: Michael Mustermann · 03.04.196",
+    "deaktiviert: TP-05",
+    "deaktiviert: Michael Mustermann · 17.09.198",
+    "deaktiviert: TP-06",
     "deaktiviert: Neuer Test-Patient",
     "deaktiviert: Beispieldiktat nehmen",
     "Markenpunkt „.“ (Logo)"
@@ -290,7 +404,7 @@
   },
   {
    "name": "chromium hell 1440 05-antwort-quellen",
-   "stellen": 60,
+   "stellen": 65,
    "min": 4.97,
    "schwaechste": "Diktat · TP-01 · Beispiel (div.nachricht.von-nutzer > div.blase > div.blase-kopf, rgb(255,255,255) auf #1a6fd0)",
    "ausnahmen": [
@@ -300,6 +414,11 @@
     "deaktiviert: Schulter links",
     "deaktiviert: TP-03",
     "deaktiviert: LWS",
+    "deaktiviert: TP-04",
+    "deaktiviert: Michael Mustermann · 03.04.196",
+    "deaktiviert: TP-05",
+    "deaktiviert: Michael Mustermann · 17.09.198",
+    "deaktiviert: TP-06",
     "deaktiviert: Neuer Test-Patient",
     "deaktiviert: Beispieldiktat nehmen",
     "Markenpunkt „.“ (Logo)"
@@ -307,9 +426,9 @@
   },
   {
    "name": "chromium hell 1440 06-bericht",
-   "stellen": 59,
-   "min": 4.97,
-   "schwaechste": "G (#nachrichten > div.nachricht.von-gabi > div.avatar, rgb(255,255,255) auf #1a6fd0)",
+   "stellen": 72,
+   "min": 5.83,
+   "schwaechste": "Platzhalter: Frag Puls oder diktiere … (div.eingabe-innen > #eingabe > #eingabe-text, rgb(85,100,119) auf #f9fbfe)",
    "ausnahmen": [
     "deaktiviert: TP-01",
     "deaktiviert: Knie rechts",
@@ -317,18 +436,22 @@
     "deaktiviert: Schulter links",
     "deaktiviert: TP-03",
     "deaktiviert: LWS",
+    "deaktiviert: TP-04",
+    "deaktiviert: Michael Mustermann · 03.04.196",
+    "deaktiviert: TP-05",
+    "deaktiviert: Michael Mustermann · 17.09.198",
+    "deaktiviert: TP-06",
     "deaktiviert: Neuer Test-Patient",
     "deaktiviert: Beispieldiktat nehmen",
-    "deaktiviert: Verlaufsbericht",
-    "deaktiviert: Zusammenfassung",
+    "deaktiviert: noch keine Notiz",
     "Markenpunkt „.“ (Logo)"
    ]
   },
   {
    "name": "chromium hell 1440 07-glas-ueber-verlauf",
-   "stellen": 61,
+   "stellen": 65,
    "min": 4.97,
-   "schwaechste": "Knie rechts. Patientin berichtet weniger (#nachrichten > div.nachricht.von-nutzer > div.blase, rgb(255,255,255) auf #1a6fd0)",
+   "schwaechste": "Diktat · TP-01 · Beispiel (div.nachricht.von-nutzer > div.blase > div.blase-kopf, rgb(255,255,255) auf #1a6fd0)",
    "ausnahmen": [
     "deaktiviert: TP-01",
     "deaktiviert: Knie rechts",
@@ -336,18 +459,22 @@
     "deaktiviert: Schulter links",
     "deaktiviert: TP-03",
     "deaktiviert: LWS",
+    "deaktiviert: TP-04",
+    "deaktiviert: Michael Mustermann · 03.04.196",
+    "deaktiviert: TP-05",
+    "deaktiviert: Michael Mustermann · 17.09.198",
+    "deaktiviert: TP-06",
     "deaktiviert: Neuer Test-Patient",
     "deaktiviert: Beispieldiktat nehmen",
-    "deaktiviert: Verlaufsbericht",
-    "deaktiviert: Zusammenfassung",
+    "deaktiviert: noch keine Notiz",
     "Markenpunkt „.“ (Logo)"
    ]
   },
   {
    "name": "chromium hell 1440 07b-aenderung",
-   "stellen": 62,
+   "stellen": 67,
    "min": 4.97,
-   "schwaechste": "G (#nachrichten > div.nachricht.von-gabi > div.avatar, rgb(255,255,255) auf #1a6fd0)",
+   "schwaechste": "P (#nachrichten > div.nachricht.von-puls > div.avatar, rgb(255,255,255) auf #1a6fd0)",
    "ausnahmen": [
     "deaktiviert: TP-01",
     "deaktiviert: Knie rechts",
@@ -355,18 +482,90 @@
     "deaktiviert: Schulter links",
     "deaktiviert: TP-03",
     "deaktiviert: LWS",
+    "deaktiviert: TP-04",
+    "deaktiviert: Michael Mustermann · 03.04.196",
+    "deaktiviert: TP-05",
+    "deaktiviert: Michael Mustermann · 17.09.198",
+    "deaktiviert: TP-06",
     "deaktiviert: Neuer Test-Patient",
     "deaktiviert: Beispieldiktat nehmen",
-    "deaktiviert: Verlaufsbericht",
-    "deaktiviert: Zusammenfassung",
+    "deaktiviert: noch keine Notiz",
+    "Markenpunkt „.“ (Logo)"
+   ]
+  },
+  {
+   "name": "chromium hell 1440 07c-rezept-karte",
+   "stellen": 68,
+   "min": 5.83,
+   "schwaechste": "Demo (#kopf > div.kopf-marke > #test-badge, rgb(21,86,159) auf #d6e7fb)",
+   "ausnahmen": [
+    "deaktiviert: TP-01",
+    "deaktiviert: Knie rechts",
+    "deaktiviert: TP-02",
+    "deaktiviert: Schulter links",
+    "deaktiviert: TP-03",
+    "deaktiviert: LWS",
+    "deaktiviert: TP-04",
+    "deaktiviert: Michael Mustermann · 03.04.196",
+    "deaktiviert: TP-05",
+    "deaktiviert: Michael Mustermann · 17.09.198",
+    "deaktiviert: TP-06",
+    "deaktiviert: Neuer Test-Patient",
+    "deaktiviert: Beispieldiktat nehmen",
+    "deaktiviert: noch keine Notiz",
+    "deaktiviert: Foto aufnehmen oder wählen",
+    "deaktiviert: Von Hand eintragen",
+    "deaktiviert: Michael Mustermann, geb. 17.09",
+    "deaktiviert: eindeutig zuzuordnen",
+    "deaktiviert: Michael Mustermann, geb. 03.04",
+    "deaktiviert: zwei mit gleichem Namen und Ge",
+    "deaktiviert: Erika Musterfrau, geb. 12.06.1",
+    "deaktiviert: neue Patientin, Rezeptdatum un",
+    "deaktiviert: Michael Mustermann, Geburtsdat",
+    "deaktiviert: ohne Geburtsdatum keine Zuordn",
+    "deaktiviert: Erst auswählen",
+    "Markenpunkt „.“ (Logo)"
+   ]
+  },
+  {
+   "name": "chromium hell 1440 07d-not-aus",
+   "stellen": 71,
+   "min": 5.83,
+   "schwaechste": "Demo (#kopf > div.kopf-marke > #test-badge, rgb(21,86,159) auf #d6e7fb)",
+   "ausnahmen": [
+    "deaktiviert: TP-01",
+    "deaktiviert: Knie rechts",
+    "deaktiviert: TP-02",
+    "deaktiviert: Schulter links",
+    "deaktiviert: TP-03",
+    "deaktiviert: LWS",
+    "deaktiviert: TP-04",
+    "deaktiviert: Michael Mustermann · 03.04.196",
+    "deaktiviert: TP-05",
+    "deaktiviert: Michael Mustermann · 17.09.198",
+    "deaktiviert: TP-06",
+    "deaktiviert: Neuer Test-Patient",
+    "deaktiviert: Beispieldiktat nehmen",
+    "deaktiviert: noch keine Notiz",
+    "deaktiviert: Foto aufnehmen oder wählen",
+    "deaktiviert: Von Hand eintragen",
+    "deaktiviert: Michael Mustermann, geb. 17.09",
+    "deaktiviert: eindeutig zuzuordnen",
+    "deaktiviert: Michael Mustermann, geb. 03.04",
+    "deaktiviert: zwei mit gleichem Namen und Ge",
+    "deaktiviert: Erika Musterfrau, geb. 12.06.1",
+    "deaktiviert: neue Patientin, Rezeptdatum un",
+    "deaktiviert: Michael Mustermann, Geburtsdat",
+    "deaktiviert: ohne Geburtsdatum keine Zuordn",
+    "deaktiviert: Erst auswählen",
     "Markenpunkt „.“ (Logo)"
    ]
   },
   {
    "name": "chromium hell 1440 08-seitenleiste",
-   "stellen": 62,
-   "min": 4.97,
-   "schwaechste": "G (#nachrichten > div.nachricht.von-gabi > div.avatar, rgb(255,255,255) auf #1a6fd0)",
+   "stellen": 68,
+   "min": 5.83,
+   "schwaechste": "Demo (#kopf > div.kopf-marke > #test-badge, rgb(21,86,159) auf #d6e7fb)",
    "ausnahmen": [
     "deaktiviert: TP-01",
     "deaktiviert: Knie rechts",
@@ -374,16 +573,31 @@
     "deaktiviert: Schulter links",
     "deaktiviert: TP-03",
     "deaktiviert: LWS",
+    "deaktiviert: TP-04",
+    "deaktiviert: Michael Mustermann · 03.04.196",
+    "deaktiviert: TP-05",
+    "deaktiviert: Michael Mustermann · 17.09.198",
+    "deaktiviert: TP-06",
     "deaktiviert: Neuer Test-Patient",
     "deaktiviert: Beispieldiktat nehmen",
-    "deaktiviert: Verlaufsbericht",
-    "deaktiviert: Zusammenfassung",
+    "deaktiviert: noch keine Notiz",
+    "deaktiviert: Foto aufnehmen oder wählen",
+    "deaktiviert: Von Hand eintragen",
+    "deaktiviert: Michael Mustermann, geb. 17.09",
+    "deaktiviert: eindeutig zuzuordnen",
+    "deaktiviert: Michael Mustermann, geb. 03.04",
+    "deaktiviert: zwei mit gleichem Namen und Ge",
+    "deaktiviert: Erika Musterfrau, geb. 12.06.1",
+    "deaktiviert: neue Patientin, Rezeptdatum un",
+    "deaktiviert: Michael Mustermann, Geburtsdat",
+    "deaktiviert: ohne Geburtsdatum keine Zuordn",
+    "deaktiviert: Erst auswählen",
     "Markenpunkt „.“ (Logo)"
    ]
   },
   {
    "name": "chromium hell 1440 09-dialog-info",
-   "stellen": 16,
+   "stellen": 18,
    "min": 4.97,
    "schwaechste": "Verstanden (form.dialog-form > #info-knoepfe > button.knopf.primaer, rgb(255,255,255) auf #1a6fd0)",
    "ausnahmen": []
@@ -391,8 +605,8 @@
   {
    "name": "chromium hell 1440 09b-einstellungen",
    "stellen": 21,
-   "min": 6.2,
-   "schwaechste": "Später (form.dialog-form.einstellungen-form > section.einstellungen-abschnitt.einstellungen-spaeter > #einstellungen-spaeter, rgb(74,88,106) auf #e7eff5)",
+   "min": 6.22,
+   "schwaechste": "Konto und Gerät (form.dialog-form.einstellungen-form > section.einstellungen-abschnitt > #einstellungen-konto, rgb(74,88,106) auf #e9eff5)",
    "ausnahmen": [
     "deaktiviert: Benutzerkonto",
     "deaktiviert: Folgt",
@@ -402,7 +616,7 @@
   },
   {
    "name": "chromium hell 1440 10-notizen",
-   "stellen": 44,
+   "stellen": 63,
    "min": 5.83,
    "schwaechste": "01 (div.raster > a.patient-karte > span.patient-kachel, rgb(21,86,159) auf #d6e7fb)",
    "ausnahmen": [
@@ -411,14 +625,14 @@
   },
   {
    "name": "chromium hell 1440 11-dialog-neuer-patient",
-   "stellen": 9,
+   "stellen": 12,
    "min": 4.97,
    "schwaechste": "Anlegen (#patient-form > div.dialog-knoepfe > #patient-anlegen, rgb(255,255,255) auf #1a6fd0)",
    "ausnahmen": []
   },
   {
    "name": "chromium hell 1440 12-suche",
-   "stellen": 42,
+   "stellen": 52,
    "min": 5.83,
    "schwaechste": "TP-01 (a.notiz-karte > div.notiz-karte-kopf > span.badge.akzent, rgb(21,86,159) auf #d6e7fb)",
    "ausnahmen": [
@@ -427,7 +641,7 @@
   },
   {
    "name": "chromium hell 1440 13-suche-leer",
-   "stellen": 33,
+   "stellen": 37,
    "min": 5.83,
    "schwaechste": "Demo (#kopf > div.kopf-marke > #test-badge, rgb(21,86,159) auf #d6e7fb)",
    "ausnahmen": [
@@ -436,7 +650,7 @@
   },
   {
    "name": "chromium hell 1440 14-patient",
-   "stellen": 40,
+   "stellen": 55,
    "min": 4.97,
    "schwaechste": "Behandlung diktieren (div.leser-kopf > div.leser-aktionen > button.knopf.primaer, rgb(255,255,255) auf #1a6fd0)",
    "ausnahmen": [
@@ -445,7 +659,7 @@
   },
   {
    "name": "chromium hell 1440 15-notiz",
-   "stellen": 44,
+   "stellen": 48,
    "min": 5.83,
    "schwaechste": "Demo (#kopf > div.kopf-marke > #test-badge, rgb(21,86,159) auf #d6e7fb)",
    "ausnahmen": [
@@ -454,7 +668,7 @@
   },
   {
    "name": "chromium hell 1440 15b-pruefliste-erledigt",
-   "stellen": 51,
+   "stellen": 55,
    "min": 5.83,
    "schwaechste": "Demo (#kopf > div.kopf-marke > #test-badge, rgb(21,86,159) auf #d6e7fb)",
    "ausnahmen": [
@@ -469,6 +683,15 @@
    "ausnahmen": []
   },
   {
+   "name": "chromium hell 1440 14b-akte",
+   "stellen": 60,
+   "min": 4.97,
+   "schwaechste": "Behandlung diktieren (div.leser-kopf > div.leser-aktionen > button.knopf.primaer, rgb(255,255,255) auf #1a6fd0)",
+   "ausnahmen": [
+    "Markenpunkt „.“ (Logo)"
+   ]
+  },
+  {
    "name": "chromium hell 1440 17-offline",
    "stellen": 5,
    "min": 4.97,
@@ -477,9 +700,9 @@
   },
   {
    "name": "chromium hell 1440 18-mikrofon-hilfe",
-   "stellen": 40,
+   "stellen": 45,
    "min": 4.97,
-   "schwaechste": "G (#nachrichten > div.nachricht.von-gabi > div.avatar, rgb(255,255,255) auf #1a6fd0)",
+   "schwaechste": "P (#nachrichten > div.nachricht.von-puls > div.avatar, rgb(255,255,255) auf #1a6fd0)",
    "ausnahmen": [
     "Markenpunkt „.“ (Logo)"
    ]
@@ -488,14 +711,14 @@
    "name": "chromium dunkel 390 01-zugang",
    "stellen": 11,
    "min": 5.49,
-   "schwaechste": "G (div.zugang-inhalt > div.zugang-marke > div.zugang-zeichen, rgb(4,24,46) auf #3391f0)",
+   "schwaechste": "P (div.zugang-inhalt > div.zugang-marke > div.zugang-zeichen, rgb(4,24,46) auf #3391f0)",
    "ausnahmen": [
     "Markenpunkt „.“ (Logo)"
    ]
   },
   {
    "name": "chromium dunkel 390 02-start",
-   "stellen": 20,
+   "stellen": 22,
    "min": 5.79,
    "schwaechste": "Demo (#kopf > div.kopf-marke > #test-badge, rgb(147,200,251) auf #11436f)",
    "ausnahmen": [
@@ -514,6 +737,11 @@
     "deaktiviert: Schulter links",
     "deaktiviert: TP-03",
     "deaktiviert: LWS",
+    "deaktiviert: TP-04",
+    "deaktiviert: Michael Mustermann · 03.04.196",
+    "deaktiviert: TP-05",
+    "deaktiviert: Michael Mustermann · 17.09.198",
+    "deaktiviert: TP-06",
     "deaktiviert: Neuer Test-Patient",
     "deaktiviert: Beispieldiktat nehmen",
     "Markenpunkt „.“ (Logo)"
@@ -523,7 +751,7 @@
    "name": "chromium dunkel 390 04-gespeichert-toast",
    "stellen": 36,
    "min": 5.49,
-   "schwaechste": "G (#nachrichten > div.nachricht.von-gabi > div.avatar, rgb(4,24,46) auf #3391f0)",
+   "schwaechste": "P (#nachrichten > div.nachricht.von-puls > div.avatar, rgb(4,24,46) auf #3391f0)",
    "ausnahmen": [
     "deaktiviert: TP-01",
     "deaktiviert: Knie rechts",
@@ -531,6 +759,11 @@
     "deaktiviert: Schulter links",
     "deaktiviert: TP-03",
     "deaktiviert: LWS",
+    "deaktiviert: TP-04",
+    "deaktiviert: Michael Mustermann · 03.04.196",
+    "deaktiviert: TP-05",
+    "deaktiviert: Michael Mustermann · 17.09.198",
+    "deaktiviert: TP-06",
     "deaktiviert: Neuer Test-Patient",
     "deaktiviert: Beispieldiktat nehmen",
     "Markenpunkt „.“ (Logo)"
@@ -540,7 +773,7 @@
    "name": "chromium dunkel 390 05-antwort-quellen",
    "stellen": 29,
    "min": 5.49,
-   "schwaechste": "G (#nachrichten > div.nachricht.von-gabi > div.avatar, rgb(4,24,46) auf #3391f0)",
+   "schwaechste": "P (#nachrichten > div.nachricht.von-puls > div.avatar, rgb(4,24,46) auf #3391f0)",
    "ausnahmen": [
     "deaktiviert: TP-01",
     "deaktiviert: Knie rechts",
@@ -548,6 +781,11 @@
     "deaktiviert: Schulter links",
     "deaktiviert: TP-03",
     "deaktiviert: LWS",
+    "deaktiviert: TP-04",
+    "deaktiviert: Michael Mustermann · 03.04.196",
+    "deaktiviert: TP-05",
+    "deaktiviert: Michael Mustermann · 17.09.198",
+    "deaktiviert: TP-06",
     "deaktiviert: Neuer Test-Patient",
     "deaktiviert: Beispieldiktat nehmen",
     "Markenpunkt „.“ (Logo)"
@@ -555,9 +793,9 @@
   },
   {
    "name": "chromium dunkel 390 06-bericht",
-   "stellen": 30,
+   "stellen": 28,
    "min": 5.79,
-   "schwaechste": "Demo (#kopf > div.kopf-marke > #test-badge, rgb(147,200,251) auf #11436f)",
+   "schwaechste": "S1 · 28.11. (li > span.quellen-s > a.quelle-s, rgb(147,200,251) auf #11436f)",
    "ausnahmen": [
     "deaktiviert: TP-01",
     "deaktiviert: Knie rechts",
@@ -565,18 +803,22 @@
     "deaktiviert: Schulter links",
     "deaktiviert: TP-03",
     "deaktiviert: LWS",
+    "deaktiviert: TP-04",
+    "deaktiviert: Michael Mustermann · 03.04.196",
+    "deaktiviert: TP-05",
+    "deaktiviert: Michael Mustermann · 17.09.198",
+    "deaktiviert: TP-06",
     "deaktiviert: Neuer Test-Patient",
     "deaktiviert: Beispieldiktat nehmen",
-    "deaktiviert: Verlaufsbericht",
-    "deaktiviert: Zusammenfassung",
+    "deaktiviert: noch keine Notiz",
     "Markenpunkt „.“ (Logo)"
    ]
   },
   {
    "name": "chromium dunkel 390 07-glas-ueber-verlauf",
-   "stellen": 26,
+   "stellen": 30,
    "min": 5.49,
-   "schwaechste": "G (#nachrichten > div.nachricht.von-gabi > div.avatar, rgb(4,24,46) auf #3391f0)",
+   "schwaechste": "P (#nachrichten > div.nachricht.von-puls > div.avatar, rgb(4,24,46) auf #3391f0)",
    "ausnahmen": [
     "deaktiviert: TP-01",
     "deaktiviert: Knie rechts",
@@ -584,10 +826,14 @@
     "deaktiviert: Schulter links",
     "deaktiviert: TP-03",
     "deaktiviert: LWS",
+    "deaktiviert: TP-04",
+    "deaktiviert: Michael Mustermann · 03.04.196",
+    "deaktiviert: TP-05",
+    "deaktiviert: Michael Mustermann · 17.09.198",
+    "deaktiviert: TP-06",
     "deaktiviert: Neuer Test-Patient",
     "deaktiviert: Beispieldiktat nehmen",
-    "deaktiviert: Verlaufsbericht",
-    "deaktiviert: Zusammenfassung",
+    "deaktiviert: noch keine Notiz",
     "Markenpunkt „.“ (Logo)"
    ]
   },
@@ -603,23 +849,95 @@
     "deaktiviert: Schulter links",
     "deaktiviert: TP-03",
     "deaktiviert: LWS",
+    "deaktiviert: TP-04",
+    "deaktiviert: Michael Mustermann · 03.04.196",
+    "deaktiviert: TP-05",
+    "deaktiviert: Michael Mustermann · 17.09.198",
+    "deaktiviert: TP-06",
     "deaktiviert: Neuer Test-Patient",
     "deaktiviert: Beispieldiktat nehmen",
-    "deaktiviert: Verlaufsbericht",
-    "deaktiviert: Zusammenfassung",
+    "deaktiviert: noch keine Notiz",
+    "Markenpunkt „.“ (Logo)"
+   ]
+  },
+  {
+   "name": "chromium dunkel 390 07c-rezept-karte",
+   "stellen": 36,
+   "min": 5.79,
+   "schwaechste": "Demo (#kopf > div.kopf-marke > #test-badge, rgb(147,200,251) auf #11436f)",
+   "ausnahmen": [
+    "deaktiviert: TP-01",
+    "deaktiviert: Knie rechts",
+    "deaktiviert: TP-02",
+    "deaktiviert: Schulter links",
+    "deaktiviert: TP-03",
+    "deaktiviert: LWS",
+    "deaktiviert: TP-04",
+    "deaktiviert: Michael Mustermann · 03.04.196",
+    "deaktiviert: TP-05",
+    "deaktiviert: Michael Mustermann · 17.09.198",
+    "deaktiviert: TP-06",
+    "deaktiviert: Neuer Test-Patient",
+    "deaktiviert: Beispieldiktat nehmen",
+    "deaktiviert: noch keine Notiz",
+    "deaktiviert: Foto aufnehmen oder wählen",
+    "deaktiviert: Von Hand eintragen",
+    "deaktiviert: Michael Mustermann, geb. 17.09",
+    "deaktiviert: eindeutig zuzuordnen",
+    "deaktiviert: Michael Mustermann, geb. 03.04",
+    "deaktiviert: zwei mit gleichem Namen und Ge",
+    "deaktiviert: Erika Musterfrau, geb. 12.06.1",
+    "deaktiviert: neue Patientin, Rezeptdatum un",
+    "deaktiviert: Michael Mustermann, Geburtsdat",
+    "deaktiviert: ohne Geburtsdatum keine Zuordn",
+    "deaktiviert: Erst auswählen",
+    "Markenpunkt „.“ (Logo)"
+   ]
+  },
+  {
+   "name": "chromium dunkel 390 07d-not-aus",
+   "stellen": 39,
+   "min": 5.79,
+   "schwaechste": "Demo (#kopf > div.kopf-marke > #test-badge, rgb(147,200,251) auf #11436f)",
+   "ausnahmen": [
+    "deaktiviert: TP-01",
+    "deaktiviert: Knie rechts",
+    "deaktiviert: TP-02",
+    "deaktiviert: Schulter links",
+    "deaktiviert: TP-03",
+    "deaktiviert: LWS",
+    "deaktiviert: TP-04",
+    "deaktiviert: Michael Mustermann · 03.04.196",
+    "deaktiviert: TP-05",
+    "deaktiviert: Michael Mustermann · 17.09.198",
+    "deaktiviert: TP-06",
+    "deaktiviert: Neuer Test-Patient",
+    "deaktiviert: Beispieldiktat nehmen",
+    "deaktiviert: noch keine Notiz",
+    "deaktiviert: Foto aufnehmen oder wählen",
+    "deaktiviert: Von Hand eintragen",
+    "deaktiviert: Michael Mustermann, geb. 17.09",
+    "deaktiviert: eindeutig zuzuordnen",
+    "deaktiviert: Michael Mustermann, geb. 03.04",
+    "deaktiviert: zwei mit gleichem Namen und Ge",
+    "deaktiviert: Erika Musterfrau, geb. 12.06.1",
+    "deaktiviert: neue Patientin, Rezeptdatum un",
+    "deaktiviert: Michael Mustermann, Geburtsdat",
+    "deaktiviert: ohne Geburtsdatum keine Zuordn",
+    "deaktiviert: Erst auswählen",
     "Markenpunkt „.“ (Logo)"
    ]
   },
   {
    "name": "chromium dunkel 390 08-schublade",
    "stellen": 8,
-   "min": 7.82,
-   "schwaechste": "Nur auf diesem Gerät · höchstens 50 (#schublade-liste > div.gespraeche-fuss > p, rgb(176,195,217) auf #092b51)",
+   "min": 7.9,
+   "schwaechste": "Nur auf diesem Gerät · höchstens 50 (#schublade-liste > div.gespraeche-fuss > p, rgb(176,195,217) auf #082b51)",
    "ausnahmen": []
   },
   {
    "name": "chromium dunkel 390 09-dialog-info",
-   "stellen": 17,
+   "stellen": 20,
    "min": 5.49,
    "schwaechste": "Verstanden (form.dialog-form > #info-knoepfe > button.knopf.primaer, rgb(4,24,46) auf #3391f0)",
    "ausnahmen": []
@@ -638,7 +956,7 @@
   },
   {
    "name": "chromium dunkel 390 10-notizen",
-   "stellen": 21,
+   "stellen": 28,
    "min": 5.79,
    "schwaechste": "01 (div.raster > a.patient-karte > span.patient-kachel, rgb(147,200,251) auf #11436f)",
    "ausnahmen": [
@@ -647,14 +965,14 @@
   },
   {
    "name": "chromium dunkel 390 11-dialog-neuer-patient",
-   "stellen": 9,
+   "stellen": 12,
    "min": 5.49,
    "schwaechste": "Anlegen (#patient-form > div.dialog-knoepfe > #patient-anlegen, rgb(4,24,46) auf #3391f0)",
    "ausnahmen": []
   },
   {
    "name": "chromium dunkel 390 12-suche",
-   "stellen": 20,
+   "stellen": 26,
    "min": 5.79,
    "schwaechste": "TP-01 (a.notiz-karte > div.notiz-karte-kopf > span.badge.akzent, rgb(147,200,251) auf #11436f)",
    "ausnahmen": [
@@ -672,7 +990,7 @@
   },
   {
    "name": "chromium dunkel 390 14-patient",
-   "stellen": 18,
+   "stellen": 28,
    "min": 5.49,
    "schwaechste": "Behandlung diktieren (div.leser-kopf > div.leser-aktionen > button.knopf.primaer, rgb(4,24,46) auf #3391f0)",
    "ausnahmen": [
@@ -705,6 +1023,15 @@
    "ausnahmen": []
   },
   {
+   "name": "chromium dunkel 390 14b-akte",
+   "stellen": 33,
+   "min": 5.49,
+   "schwaechste": "Behandlung diktieren (div.leser-kopf > div.leser-aktionen > button.knopf.primaer, rgb(4,24,46) auf #3391f0)",
+   "ausnahmen": [
+    "Markenpunkt „.“ (Logo)"
+   ]
+  },
+  {
    "name": "chromium dunkel 390 17-offline",
    "stellen": 6,
    "min": 5.49,
@@ -715,7 +1042,7 @@
    "name": "chromium dunkel 390 18-mikrofon-hilfe",
    "stellen": 20,
    "min": 5.49,
-   "schwaechste": "G (#nachrichten > div.nachricht.von-gabi > div.avatar, rgb(4,24,46) auf #3391f0)",
+   "schwaechste": "P (#nachrichten > div.nachricht.von-puls > div.avatar, rgb(4,24,46) auf #3391f0)",
    "ausnahmen": [
     "Markenpunkt „.“ (Logo)"
    ]
@@ -724,14 +1051,14 @@
    "name": "chromium dunkel 1440 01-zugang",
    "stellen": 11,
    "min": 5.49,
-   "schwaechste": "G (div.zugang-inhalt > div.zugang-marke > div.zugang-zeichen, rgb(4,24,46) auf #3391f0)",
+   "schwaechste": "P (div.zugang-inhalt > div.zugang-marke > div.zugang-zeichen, rgb(4,24,46) auf #3391f0)",
    "ausnahmen": [
     "Markenpunkt „.“ (Logo)"
    ]
   },
   {
    "name": "chromium dunkel 1440 02-start",
-   "stellen": 42,
+   "stellen": 43,
    "min": 5.79,
    "schwaechste": "Demo (#kopf > div.kopf-marke > #test-badge, rgb(147,200,251) auf #11436f)",
    "ausnahmen": [
@@ -740,9 +1067,9 @@
   },
   {
    "name": "chromium dunkel 1440 03-entwurf",
-   "stellen": 57,
+   "stellen": 62,
    "min": 5.49,
-   "schwaechste": "G (#nachrichten > div.nachricht.von-gabi > div.avatar, rgb(4,24,46) auf #3391f0)",
+   "schwaechste": "P (#nachrichten > div.nachricht.von-puls > div.avatar, rgb(4,24,46) auf #3391f0)",
    "ausnahmen": [
     "deaktiviert: TP-01",
     "deaktiviert: Knie rechts",
@@ -750,6 +1077,11 @@
     "deaktiviert: Schulter links",
     "deaktiviert: TP-03",
     "deaktiviert: LWS",
+    "deaktiviert: TP-04",
+    "deaktiviert: Michael Mustermann · 03.04.196",
+    "deaktiviert: TP-05",
+    "deaktiviert: Michael Mustermann · 17.09.198",
+    "deaktiviert: TP-06",
     "deaktiviert: Neuer Test-Patient",
     "deaktiviert: Beispieldiktat nehmen",
     "Markenpunkt „.“ (Logo)"
@@ -757,9 +1089,9 @@
   },
   {
    "name": "chromium dunkel 1440 04-gespeichert-toast",
-   "stellen": 57,
+   "stellen": 60,
    "min": 5.49,
-   "schwaechste": "G (#nachrichten > div.nachricht.von-gabi > div.avatar, rgb(4,24,46) auf #3391f0)",
+   "schwaechste": "P (#nachrichten > div.nachricht.von-puls > div.avatar, rgb(4,24,46) auf #3391f0)",
    "ausnahmen": [
     "deaktiviert: TP-01",
     "deaktiviert: Knie rechts",
@@ -767,6 +1099,11 @@
     "deaktiviert: Schulter links",
     "deaktiviert: TP-03",
     "deaktiviert: LWS",
+    "deaktiviert: TP-04",
+    "deaktiviert: Michael Mustermann · 03.04.196",
+    "deaktiviert: TP-05",
+    "deaktiviert: Michael Mustermann · 17.09.198",
+    "deaktiviert: TP-06",
     "deaktiviert: Neuer Test-Patient",
     "deaktiviert: Beispieldiktat nehmen",
     "Markenpunkt „.“ (Logo)"
@@ -774,9 +1111,9 @@
   },
   {
    "name": "chromium dunkel 1440 05-antwort-quellen",
-   "stellen": 60,
+   "stellen": 65,
    "min": 5.49,
-   "schwaechste": "G (#nachrichten > div.nachricht.von-gabi > div.avatar, rgb(4,24,46) auf #3391f0)",
+   "schwaechste": "P (#nachrichten > div.nachricht.von-puls > div.avatar, rgb(4,24,46) auf #3391f0)",
    "ausnahmen": [
     "deaktiviert: TP-01",
     "deaktiviert: Knie rechts",
@@ -784,6 +1121,11 @@
     "deaktiviert: Schulter links",
     "deaktiviert: TP-03",
     "deaktiviert: LWS",
+    "deaktiviert: TP-04",
+    "deaktiviert: Michael Mustermann · 03.04.196",
+    "deaktiviert: TP-05",
+    "deaktiviert: Michael Mustermann · 17.09.198",
+    "deaktiviert: TP-06",
     "deaktiviert: Neuer Test-Patient",
     "deaktiviert: Beispieldiktat nehmen",
     "Markenpunkt „.“ (Logo)"
@@ -791,9 +1133,9 @@
   },
   {
    "name": "chromium dunkel 1440 06-bericht",
-   "stellen": 59,
-   "min": 5.49,
-   "schwaechste": "G (#nachrichten > div.nachricht.von-gabi > div.avatar, rgb(4,24,46) auf #3391f0)",
+   "stellen": 72,
+   "min": 5.79,
+   "schwaechste": "S1 · 28.11. (li > span.quellen-s > a.quelle-s, rgb(147,200,251) auf #11436f)",
    "ausnahmen": [
     "deaktiviert: TP-01",
     "deaktiviert: Knie rechts",
@@ -801,18 +1143,22 @@
     "deaktiviert: Schulter links",
     "deaktiviert: TP-03",
     "deaktiviert: LWS",
+    "deaktiviert: TP-04",
+    "deaktiviert: Michael Mustermann · 03.04.196",
+    "deaktiviert: TP-05",
+    "deaktiviert: Michael Mustermann · 17.09.198",
+    "deaktiviert: TP-06",
     "deaktiviert: Neuer Test-Patient",
     "deaktiviert: Beispieldiktat nehmen",
-    "deaktiviert: Verlaufsbericht",
-    "deaktiviert: Zusammenfassung",
+    "deaktiviert: noch keine Notiz",
     "Markenpunkt „.“ (Logo)"
    ]
   },
   {
    "name": "chromium dunkel 1440 07-glas-ueber-verlauf",
-   "stellen": 61,
+   "stellen": 65,
    "min": 5.49,
-   "schwaechste": "G (#nachrichten > div.nachricht.von-gabi > div.avatar, rgb(4,24,46) auf #3391f0)",
+   "schwaechste": "P (#nachrichten > div.nachricht.von-puls > div.avatar, rgb(4,24,46) auf #3391f0)",
    "ausnahmen": [
     "deaktiviert: TP-01",
     "deaktiviert: Knie rechts",
@@ -820,18 +1166,22 @@
     "deaktiviert: Schulter links",
     "deaktiviert: TP-03",
     "deaktiviert: LWS",
+    "deaktiviert: TP-04",
+    "deaktiviert: Michael Mustermann · 03.04.196",
+    "deaktiviert: TP-05",
+    "deaktiviert: Michael Mustermann · 17.09.198",
+    "deaktiviert: TP-06",
     "deaktiviert: Neuer Test-Patient",
     "deaktiviert: Beispieldiktat nehmen",
-    "deaktiviert: Verlaufsbericht",
-    "deaktiviert: Zusammenfassung",
+    "deaktiviert: noch keine Notiz",
     "Markenpunkt „.“ (Logo)"
    ]
   },
   {
    "name": "chromium dunkel 1440 07b-aenderung",
-   "stellen": 62,
+   "stellen": 67,
    "min": 5.49,
-   "schwaechste": "G (#nachrichten > div.nachricht.von-gabi > div.avatar, rgb(4,24,46) auf #3391f0)",
+   "schwaechste": "P (#nachrichten > div.nachricht.von-puls > div.avatar, rgb(4,24,46) auf #3391f0)",
    "ausnahmen": [
     "deaktiviert: TP-01",
     "deaktiviert: Knie rechts",
@@ -839,18 +1189,90 @@
     "deaktiviert: Schulter links",
     "deaktiviert: TP-03",
     "deaktiviert: LWS",
+    "deaktiviert: TP-04",
+    "deaktiviert: Michael Mustermann · 03.04.196",
+    "deaktiviert: TP-05",
+    "deaktiviert: Michael Mustermann · 17.09.198",
+    "deaktiviert: TP-06",
     "deaktiviert: Neuer Test-Patient",
     "deaktiviert: Beispieldiktat nehmen",
-    "deaktiviert: Verlaufsbericht",
-    "deaktiviert: Zusammenfassung",
+    "deaktiviert: noch keine Notiz",
+    "Markenpunkt „.“ (Logo)"
+   ]
+  },
+  {
+   "name": "chromium dunkel 1440 07c-rezept-karte",
+   "stellen": 68,
+   "min": 5.79,
+   "schwaechste": "Demo (#kopf > div.kopf-marke > #test-badge, rgb(147,200,251) auf #11436f)",
+   "ausnahmen": [
+    "deaktiviert: TP-01",
+    "deaktiviert: Knie rechts",
+    "deaktiviert: TP-02",
+    "deaktiviert: Schulter links",
+    "deaktiviert: TP-03",
+    "deaktiviert: LWS",
+    "deaktiviert: TP-04",
+    "deaktiviert: Michael Mustermann · 03.04.196",
+    "deaktiviert: TP-05",
+    "deaktiviert: Michael Mustermann · 17.09.198",
+    "deaktiviert: TP-06",
+    "deaktiviert: Neuer Test-Patient",
+    "deaktiviert: Beispieldiktat nehmen",
+    "deaktiviert: noch keine Notiz",
+    "deaktiviert: Foto aufnehmen oder wählen",
+    "deaktiviert: Von Hand eintragen",
+    "deaktiviert: Michael Mustermann, geb. 17.09",
+    "deaktiviert: eindeutig zuzuordnen",
+    "deaktiviert: Michael Mustermann, geb. 03.04",
+    "deaktiviert: zwei mit gleichem Namen und Ge",
+    "deaktiviert: Erika Musterfrau, geb. 12.06.1",
+    "deaktiviert: neue Patientin, Rezeptdatum un",
+    "deaktiviert: Michael Mustermann, Geburtsdat",
+    "deaktiviert: ohne Geburtsdatum keine Zuordn",
+    "deaktiviert: Erst auswählen",
+    "Markenpunkt „.“ (Logo)"
+   ]
+  },
+  {
+   "name": "chromium dunkel 1440 07d-not-aus",
+   "stellen": 71,
+   "min": 5.79,
+   "schwaechste": "Demo (#kopf > div.kopf-marke > #test-badge, rgb(147,200,251) auf #11436f)",
+   "ausnahmen": [
+    "deaktiviert: TP-01",
+    "deaktiviert: Knie rechts",
+    "deaktiviert: TP-02",
+    "deaktiviert: Schulter links",
+    "deaktiviert: TP-03",
+    "deaktiviert: LWS",
+    "deaktiviert: TP-04",
+    "deaktiviert: Michael Mustermann · 03.04.196",
+    "deaktiviert: TP-05",
+    "deaktiviert: Michael Mustermann · 17.09.198",
+    "deaktiviert: TP-06",
+    "deaktiviert: Neuer Test-Patient",
+    "deaktiviert: Beispieldiktat nehmen",
+    "deaktiviert: noch keine Notiz",
+    "deaktiviert: Foto aufnehmen oder wählen",
+    "deaktiviert: Von Hand eintragen",
+    "deaktiviert: Michael Mustermann, geb. 17.09",
+    "deaktiviert: eindeutig zuzuordnen",
+    "deaktiviert: Michael Mustermann, geb. 03.04",
+    "deaktiviert: zwei mit gleichem Namen und Ge",
+    "deaktiviert: Erika Musterfrau, geb. 12.06.1",
+    "deaktiviert: neue Patientin, Rezeptdatum un",
+    "deaktiviert: Michael Mustermann, Geburtsdat",
+    "deaktiviert: ohne Geburtsdatum keine Zuordn",
+    "deaktiviert: Erst auswählen",
     "Markenpunkt „.“ (Logo)"
    ]
   },
   {
    "name": "chromium dunkel 1440 08-seitenleiste",
-   "stellen": 62,
-   "min": 5.49,
-   "schwaechste": "G (#nachrichten > div.nachricht.von-gabi > div.avatar, rgb(4,24,46) auf #3391f0)",
+   "stellen": 68,
+   "min": 5.79,
+   "schwaechste": "Demo (#kopf > div.kopf-marke > #test-badge, rgb(147,200,251) auf #11436f)",
    "ausnahmen": [
     "deaktiviert: TP-01",
     "deaktiviert: Knie rechts",
@@ -858,16 +1280,31 @@
     "deaktiviert: Schulter links",
     "deaktiviert: TP-03",
     "deaktiviert: LWS",
+    "deaktiviert: TP-04",
+    "deaktiviert: Michael Mustermann · 03.04.196",
+    "deaktiviert: TP-05",
+    "deaktiviert: Michael Mustermann · 17.09.198",
+    "deaktiviert: TP-06",
     "deaktiviert: Neuer Test-Patient",
     "deaktiviert: Beispieldiktat nehmen",
-    "deaktiviert: Verlaufsbericht",
-    "deaktiviert: Zusammenfassung",
+    "deaktiviert: noch keine Notiz",
+    "deaktiviert: Foto aufnehmen oder wählen",
+    "deaktiviert: Von Hand eintragen",
+    "deaktiviert: Michael Mustermann, geb. 17.09",
+    "deaktiviert: eindeutig zuzuordnen",
+    "deaktiviert: Michael Mustermann, geb. 03.04",
+    "deaktiviert: zwei mit gleichem Namen und Ge",
+    "deaktiviert: Erika Musterfrau, geb. 12.06.1",
+    "deaktiviert: neue Patientin, Rezeptdatum un",
+    "deaktiviert: Michael Mustermann, Geburtsdat",
+    "deaktiviert: ohne Geburtsdatum keine Zuordn",
+    "deaktiviert: Erst auswählen",
     "Markenpunkt „.“ (Logo)"
    ]
   },
   {
    "name": "chromium dunkel 1440 09-dialog-info",
-   "stellen": 16,
+   "stellen": 18,
    "min": 5.49,
    "schwaechste": "Verstanden (form.dialog-form > #info-knoepfe > button.knopf.primaer, rgb(4,24,46) auf #3391f0)",
    "ausnahmen": []
@@ -886,7 +1323,7 @@
   },
   {
    "name": "chromium dunkel 1440 10-notizen",
-   "stellen": 44,
+   "stellen": 63,
    "min": 5.79,
    "schwaechste": "01 (div.raster > a.patient-karte > span.patient-kachel, rgb(147,200,251) auf #11436f)",
    "ausnahmen": [
@@ -895,14 +1332,14 @@
   },
   {
    "name": "chromium dunkel 1440 11-dialog-neuer-patient",
-   "stellen": 9,
+   "stellen": 12,
    "min": 5.49,
    "schwaechste": "Anlegen (#patient-form > div.dialog-knoepfe > #patient-anlegen, rgb(4,24,46) auf #3391f0)",
    "ausnahmen": []
   },
   {
    "name": "chromium dunkel 1440 12-suche",
-   "stellen": 42,
+   "stellen": 52,
    "min": 5.79,
    "schwaechste": "TP-01 (a.notiz-karte > div.notiz-karte-kopf > span.badge.akzent, rgb(147,200,251) auf #11436f)",
    "ausnahmen": [
@@ -911,7 +1348,7 @@
   },
   {
    "name": "chromium dunkel 1440 13-suche-leer",
-   "stellen": 33,
+   "stellen": 37,
    "min": 5.79,
    "schwaechste": "Demo (#kopf > div.kopf-marke > #test-badge, rgb(147,200,251) auf #11436f)",
    "ausnahmen": [
@@ -920,7 +1357,7 @@
   },
   {
    "name": "chromium dunkel 1440 14-patient",
-   "stellen": 40,
+   "stellen": 55,
    "min": 5.49,
    "schwaechste": "Behandlung diktieren (div.leser-kopf > div.leser-aktionen > button.knopf.primaer, rgb(4,24,46) auf #3391f0)",
    "ausnahmen": [
@@ -929,7 +1366,7 @@
   },
   {
    "name": "chromium dunkel 1440 15-notiz",
-   "stellen": 44,
+   "stellen": 48,
    "min": 5.79,
    "schwaechste": "Demo (#kopf > div.kopf-marke > #test-badge, rgb(147,200,251) auf #11436f)",
    "ausnahmen": [
@@ -938,7 +1375,7 @@
   },
   {
    "name": "chromium dunkel 1440 15b-pruefliste-erledigt",
-   "stellen": 51,
+   "stellen": 55,
    "min": 5.79,
    "schwaechste": "Demo (#kopf > div.kopf-marke > #test-badge, rgb(147,200,251) auf #11436f)",
    "ausnahmen": [
@@ -953,6 +1390,15 @@
    "ausnahmen": []
   },
   {
+   "name": "chromium dunkel 1440 14b-akte",
+   "stellen": 60,
+   "min": 5.49,
+   "schwaechste": "Behandlung diktieren (div.leser-kopf > div.leser-aktionen > button.knopf.primaer, rgb(4,24,46) auf #3391f0)",
+   "ausnahmen": [
+    "Markenpunkt „.“ (Logo)"
+   ]
+  },
+  {
    "name": "chromium dunkel 1440 17-offline",
    "stellen": 5,
    "min": 5.49,
@@ -961,9 +1407,9 @@
   },
   {
    "name": "chromium dunkel 1440 18-mikrofon-hilfe",
-   "stellen": 40,
+   "stellen": 45,
    "min": 5.49,
-   "schwaechste": "G (#nachrichten > div.nachricht.von-gabi > div.avatar, rgb(4,24,46) auf #3391f0)",
+   "schwaechste": "P (#nachrichten > div.nachricht.von-puls > div.avatar, rgb(4,24,46) auf #3391f0)",
    "ausnahmen": [
     "Markenpunkt „.“ (Logo)"
    ]
@@ -972,16 +1418,16 @@
    "name": "webkit hell 390 01-zugang",
    "stellen": 11,
    "min": 4.97,
-   "schwaechste": "G (div.zugang-inhalt > div.zugang-marke > div.zugang-zeichen, rgb(255,255,255) auf #1a6fd0)",
+   "schwaechste": "P (div.zugang-inhalt > div.zugang-marke > div.zugang-zeichen, rgb(255,255,255) auf #1a6fd0)",
    "ausnahmen": [
     "Markenpunkt „.“ (Logo)"
    ]
   },
   {
    "name": "webkit hell 390 02-start",
-   "stellen": 20,
+   "stellen": 22,
    "min": 5.83,
-   "schwaechste": "Platzhalter: Frag Gabi oder diktiere … (div.eingabe-innen > #eingabe > #eingabe-text, rgb(85,100,119) auf #f9fbfd)",
+   "schwaechste": "Platzhalter: Frag Puls oder diktiere … (div.eingabe-innen > #eingabe > #eingabe-text, rgb(85,100,119) auf #f9fbfd)",
    "ausnahmen": [
     "Markenpunkt „.“ (Logo)"
    ]
@@ -998,6 +1444,11 @@
     "deaktiviert: Schulter links",
     "deaktiviert: TP-03",
     "deaktiviert: LWS",
+    "deaktiviert: TP-04",
+    "deaktiviert: Michael Mustermann · 03.04.196",
+    "deaktiviert: TP-05",
+    "deaktiviert: Michael Mustermann · 17.09.198",
+    "deaktiviert: TP-06",
     "deaktiviert: Neuer Test-Patient",
     "deaktiviert: Beispieldiktat nehmen",
     "Markenpunkt „.“ (Logo)"
@@ -1015,6 +1466,11 @@
     "deaktiviert: Schulter links",
     "deaktiviert: TP-03",
     "deaktiviert: LWS",
+    "deaktiviert: TP-04",
+    "deaktiviert: Michael Mustermann · 03.04.196",
+    "deaktiviert: TP-05",
+    "deaktiviert: Michael Mustermann · 17.09.198",
+    "deaktiviert: TP-06",
     "deaktiviert: Neuer Test-Patient",
     "deaktiviert: Beispieldiktat nehmen",
     "Markenpunkt „.“ (Logo)"
@@ -1024,7 +1480,7 @@
    "name": "webkit hell 390 05-antwort-quellen",
    "stellen": 29,
    "min": 4.97,
-   "schwaechste": "G (#nachrichten > div.nachricht.von-gabi > div.avatar, rgb(255,255,255) auf #1a6fd0)",
+   "schwaechste": "P (#nachrichten > div.nachricht.von-puls > div.avatar, rgb(255,255,255) auf #1a6fd0)",
    "ausnahmen": [
     "deaktiviert: TP-01",
     "deaktiviert: Knie rechts",
@@ -1032,6 +1488,11 @@
     "deaktiviert: Schulter links",
     "deaktiviert: TP-03",
     "deaktiviert: LWS",
+    "deaktiviert: TP-04",
+    "deaktiviert: Michael Mustermann · 03.04.196",
+    "deaktiviert: TP-05",
+    "deaktiviert: Michael Mustermann · 17.09.198",
+    "deaktiviert: TP-06",
     "deaktiviert: Neuer Test-Patient",
     "deaktiviert: Beispieldiktat nehmen",
     "Markenpunkt „.“ (Logo)"
@@ -1039,9 +1500,9 @@
   },
   {
    "name": "webkit hell 390 06-bericht",
-   "stellen": 30,
-   "min": 5.29,
-   "schwaechste": "Gabi kann sich irren – bitte prüfen. Nur (#eingabe-bereich > div.eingabe-innen > p.eingabe-fuss, rgb(59,72,88) auf #e8eef6)",
+   "stellen": 28,
+   "min": 5.65,
+   "schwaechste": "Puls kann sich irren – bitte prüfen. Nur (#eingabe-bereich > div.eingabe-innen > p.eingabe-fuss, rgb(59,72,88) auf #eaf0f8)",
    "ausnahmen": [
     "deaktiviert: TP-01",
     "deaktiviert: Knie rechts",
@@ -1049,18 +1510,22 @@
     "deaktiviert: Schulter links",
     "deaktiviert: TP-03",
     "deaktiviert: LWS",
+    "deaktiviert: TP-04",
+    "deaktiviert: Michael Mustermann · 03.04.196",
+    "deaktiviert: TP-05",
+    "deaktiviert: Michael Mustermann · 17.09.198",
+    "deaktiviert: TP-06",
     "deaktiviert: Neuer Test-Patient",
     "deaktiviert: Beispieldiktat nehmen",
-    "deaktiviert: Verlaufsbericht",
-    "deaktiviert: Zusammenfassung",
+    "deaktiviert: noch keine Notiz",
     "Markenpunkt „.“ (Logo)"
    ]
   },
   {
    "name": "webkit hell 390 07-glas-ueber-verlauf",
-   "stellen": 26,
+   "stellen": 30,
    "min": 4.97,
-   "schwaechste": "Was wollte TP-01? (#nachrichten > div.nachricht.von-nutzer > div.blase, rgb(255,255,255) auf #1a6fd0)",
+   "schwaechste": "P (#nachrichten > div.nachricht.von-puls > div.avatar, rgb(255,255,255) auf #1a6fd0)",
    "ausnahmen": [
     "deaktiviert: TP-01",
     "deaktiviert: Knie rechts",
@@ -1068,10 +1533,14 @@
     "deaktiviert: Schulter links",
     "deaktiviert: TP-03",
     "deaktiviert: LWS",
+    "deaktiviert: TP-04",
+    "deaktiviert: Michael Mustermann · 03.04.196",
+    "deaktiviert: TP-05",
+    "deaktiviert: Michael Mustermann · 17.09.198",
+    "deaktiviert: TP-06",
     "deaktiviert: Neuer Test-Patient",
     "deaktiviert: Beispieldiktat nehmen",
-    "deaktiviert: Verlaufsbericht",
-    "deaktiviert: Zusammenfassung",
+    "deaktiviert: noch keine Notiz",
     "Markenpunkt „.“ (Logo)"
    ]
   },
@@ -1087,23 +1556,95 @@
     "deaktiviert: Schulter links",
     "deaktiviert: TP-03",
     "deaktiviert: LWS",
+    "deaktiviert: TP-04",
+    "deaktiviert: Michael Mustermann · 03.04.196",
+    "deaktiviert: TP-05",
+    "deaktiviert: Michael Mustermann · 17.09.198",
+    "deaktiviert: TP-06",
     "deaktiviert: Neuer Test-Patient",
     "deaktiviert: Beispieldiktat nehmen",
-    "deaktiviert: Verlaufsbericht",
-    "deaktiviert: Zusammenfassung",
+    "deaktiviert: noch keine Notiz",
+    "Markenpunkt „.“ (Logo)"
+   ]
+  },
+  {
+   "name": "webkit hell 390 07c-rezept-karte",
+   "stellen": 36,
+   "min": 5.79,
+   "schwaechste": "Platzhalter: Frag Puls oder diktiere … (div.eingabe-innen > #eingabe > #eingabe-text, rgb(85,100,119) auf #fafcfe)",
+   "ausnahmen": [
+    "deaktiviert: TP-01",
+    "deaktiviert: Knie rechts",
+    "deaktiviert: TP-02",
+    "deaktiviert: Schulter links",
+    "deaktiviert: TP-03",
+    "deaktiviert: LWS",
+    "deaktiviert: TP-04",
+    "deaktiviert: Michael Mustermann · 03.04.196",
+    "deaktiviert: TP-05",
+    "deaktiviert: Michael Mustermann · 17.09.198",
+    "deaktiviert: TP-06",
+    "deaktiviert: Neuer Test-Patient",
+    "deaktiviert: Beispieldiktat nehmen",
+    "deaktiviert: noch keine Notiz",
+    "deaktiviert: Foto aufnehmen oder wählen",
+    "deaktiviert: Von Hand eintragen",
+    "deaktiviert: Michael Mustermann, geb. 17.09",
+    "deaktiviert: eindeutig zuzuordnen",
+    "deaktiviert: Michael Mustermann, geb. 03.04",
+    "deaktiviert: zwei mit gleichem Namen und Ge",
+    "deaktiviert: Erika Musterfrau, geb. 12.06.1",
+    "deaktiviert: neue Patientin, Rezeptdatum un",
+    "deaktiviert: Michael Mustermann, Geburtsdat",
+    "deaktiviert: ohne Geburtsdatum keine Zuordn",
+    "deaktiviert: Erst auswählen",
+    "Markenpunkt „.“ (Logo)"
+   ]
+  },
+  {
+   "name": "webkit hell 390 07d-not-aus",
+   "stellen": 39,
+   "min": 5.83,
+   "schwaechste": "Demo (#kopf > div.kopf-marke > #test-badge, rgb(21,86,159) auf #d6e7fb)",
+   "ausnahmen": [
+    "deaktiviert: TP-01",
+    "deaktiviert: Knie rechts",
+    "deaktiviert: TP-02",
+    "deaktiviert: Schulter links",
+    "deaktiviert: TP-03",
+    "deaktiviert: LWS",
+    "deaktiviert: TP-04",
+    "deaktiviert: Michael Mustermann · 03.04.196",
+    "deaktiviert: TP-05",
+    "deaktiviert: Michael Mustermann · 17.09.198",
+    "deaktiviert: TP-06",
+    "deaktiviert: Neuer Test-Patient",
+    "deaktiviert: Beispieldiktat nehmen",
+    "deaktiviert: noch keine Notiz",
+    "deaktiviert: Foto aufnehmen oder wählen",
+    "deaktiviert: Von Hand eintragen",
+    "deaktiviert: Michael Mustermann, geb. 17.09",
+    "deaktiviert: eindeutig zuzuordnen",
+    "deaktiviert: Michael Mustermann, geb. 03.04",
+    "deaktiviert: zwei mit gleichem Namen und Ge",
+    "deaktiviert: Erika Musterfrau, geb. 12.06.1",
+    "deaktiviert: neue Patientin, Rezeptdatum un",
+    "deaktiviert: Michael Mustermann, Geburtsdat",
+    "deaktiviert: ohne Geburtsdatum keine Zuordn",
+    "deaktiviert: Erst auswählen",
     "Markenpunkt „.“ (Logo)"
    ]
   },
   {
    "name": "webkit hell 390 08-schublade",
    "stellen": 7,
-   "min": 5.25,
-   "schwaechste": "Nur auf diesem Gerät · höchstens 50 (#schublade-liste > div.gespraeche-fuss > p, rgb(74,88,106) auf #e9eef3)",
+   "min": 6.15,
+   "schwaechste": "Nur auf diesem Gerät · höchstens 50 (#schublade-liste > div.gespraeche-fuss > p, rgb(74,88,106) auf #ebf0f4)",
    "ausnahmen": []
   },
   {
    "name": "webkit hell 390 09-dialog-info",
-   "stellen": 17,
+   "stellen": 20,
    "min": 4.97,
    "schwaechste": "Verstanden (form.dialog-form > #info-knoepfe > button.knopf.primaer, rgb(255,255,255) auf #1a6fd0)",
    "ausnahmen": []
@@ -1112,7 +1653,7 @@
    "name": "webkit hell 390 09b-einstellungen",
    "stellen": 22,
    "min": 6.15,
-   "schwaechste": "Transparenz (form.dialog-form.einstellungen-form > section.einstellungen-abschnitt > #einstellungen-transparenz, rgb(74,88,106) auf #eaeff3)",
+   "schwaechste": "Konto und Gerät (form.dialog-form.einstellungen-form > section.einstellungen-abschnitt > #einstellungen-konto, rgb(74,88,106) auf #ebeff3)",
    "ausnahmen": [
     "deaktiviert: Benutzerkonto",
     "deaktiviert: Folgt",
@@ -1122,23 +1663,23 @@
   },
   {
    "name": "webkit hell 390 10-notizen",
-   "stellen": 21,
-   "min": 5.69,
-   "schwaechste": "Neuer Test-Patient (#ordner-inhalt > div.raster > button.patient-karte.neu-karte, rgb(21,86,159) auf #d7e7f4)",
+   "stellen": 28,
+   "min": 5.83,
+   "schwaechste": "01 (div.raster > a.patient-karte > span.patient-kachel, rgb(21,86,159) auf #d6e7fb)",
    "ausnahmen": [
     "Markenpunkt „.“ (Logo)"
    ]
   },
   {
    "name": "webkit hell 390 11-dialog-neuer-patient",
-   "stellen": 9,
+   "stellen": 12,
    "min": 4.97,
    "schwaechste": "Anlegen (#patient-form > div.dialog-knoepfe > #patient-anlegen, rgb(255,255,255) auf #1a6fd0)",
    "ausnahmen": []
   },
   {
    "name": "webkit hell 390 12-suche",
-   "stellen": 20,
+   "stellen": 26,
    "min": 5.83,
    "schwaechste": "TP-01 (a.notiz-karte > div.notiz-karte-kopf > span.badge.akzent, rgb(21,86,159) auf #d6e7fb)",
    "ausnahmen": [
@@ -1156,7 +1697,7 @@
   },
   {
    "name": "webkit hell 390 14-patient",
-   "stellen": 18,
+   "stellen": 28,
    "min": 4.97,
    "schwaechste": "Behandlung diktieren (div.leser-kopf > div.leser-aktionen > button.knopf.primaer, rgb(255,255,255) auf #1a6fd0)",
    "ausnahmen": [
@@ -1185,8 +1726,17 @@
    "name": "webkit hell 390 16-dialog-rueckfrage",
    "stellen": 5,
    "min": 6.49,
-   "schwaechste": "Die Notiz vom 14.11.2026 (TP-01) wird en (#dialog-frage > form.dialog-form > #frage-text, rgb(59,72,88) auf #ebeff3)",
+   "schwaechste": "Die Notiz vom 08.12.2026 (TP-01) wird en (#dialog-frage > form.dialog-form > #frage-text, rgb(59,72,88) auf #ebeff3)",
    "ausnahmen": []
+  },
+  {
+   "name": "webkit hell 390 14b-akte",
+   "stellen": 33,
+   "min": 4.97,
+   "schwaechste": "Behandlung diktieren (div.leser-kopf > div.leser-aktionen > button.knopf.primaer, rgb(255,255,255) auf #1a6fd0)",
+   "ausnahmen": [
+    "Markenpunkt „.“ (Logo)"
+   ]
   },
   {
    "name": "webkit hell 390 17-offline",
@@ -1199,7 +1749,7 @@
    "name": "webkit hell 390 18-mikrofon-hilfe",
    "stellen": 20,
    "min": 4.97,
-   "schwaechste": "G (#nachrichten > div.nachricht.von-gabi > div.avatar, rgb(255,255,255) auf #1a6fd0)",
+   "schwaechste": "P (#nachrichten > div.nachricht.von-puls > div.avatar, rgb(255,255,255) auf #1a6fd0)",
    "ausnahmen": [
     "Markenpunkt „.“ (Logo)"
    ]
@@ -1208,7 +1758,7 @@
    "name": "webkit hell 1440 01-zugang",
    "stellen": 11,
    "min": 4.97,
-   "schwaechste": "G (div.zugang-inhalt > div.zugang-marke > div.zugang-zeichen, rgb(255,255,255) auf #1a6fd0)",
+   "schwaechste": "P (div.zugang-inhalt > div.zugang-marke > div.zugang-zeichen, rgb(255,255,255) auf #1a6fd0)",
    "ausnahmen": [
     "Markenpunkt „.“ (Logo)"
    ]
@@ -1217,14 +1767,14 @@
    "name": "webkit hell 1440 02-start",
    "stellen": 42,
    "min": 5.83,
-   "schwaechste": "Platzhalter: Frag Gabi oder diktiere … (div.eingabe-innen > #eingabe > #eingabe-text, rgb(85,100,119) auf #f9fbfd)",
+   "schwaechste": "Platzhalter: Frag Puls oder diktiere … (div.eingabe-innen > #eingabe > #eingabe-text, rgb(85,100,119) auf #f9fbfd)",
    "ausnahmen": [
     "Markenpunkt „.“ (Logo)"
    ]
   },
   {
    "name": "webkit hell 1440 03-entwurf",
-   "stellen": 54,
+   "stellen": 58,
    "min": 4.97,
    "schwaechste": "Knie rechts. Patientin berichtet weniger (#nachrichten > div.nachricht.von-nutzer > div.blase, rgb(255,255,255) auf #1a6fd0)",
    "ausnahmen": [
@@ -1234,6 +1784,11 @@
     "deaktiviert: Schulter links",
     "deaktiviert: TP-03",
     "deaktiviert: LWS",
+    "deaktiviert: TP-04",
+    "deaktiviert: Michael Mustermann · 03.04.196",
+    "deaktiviert: TP-05",
+    "deaktiviert: Michael Mustermann · 17.09.198",
+    "deaktiviert: TP-06",
     "deaktiviert: Neuer Test-Patient",
     "deaktiviert: Beispieldiktat nehmen",
     "Markenpunkt „.“ (Logo)"
@@ -1241,9 +1796,9 @@
   },
   {
    "name": "webkit hell 1440 04-gespeichert-toast",
-   "stellen": 53,
+   "stellen": 55,
    "min": 4.97,
-   "schwaechste": "G (#nachrichten > div.nachricht.von-gabi > div.avatar, rgb(255,255,255) auf #1a6fd0)",
+   "schwaechste": "P (#nachrichten > div.nachricht.von-puls > div.avatar, rgb(255,255,255) auf #1a6fd0)",
    "ausnahmen": [
     "deaktiviert: TP-01",
     "deaktiviert: Knie rechts",
@@ -1251,6 +1806,11 @@
     "deaktiviert: Schulter links",
     "deaktiviert: TP-03",
     "deaktiviert: LWS",
+    "deaktiviert: TP-04",
+    "deaktiviert: Michael Mustermann · 03.04.196",
+    "deaktiviert: TP-05",
+    "deaktiviert: Michael Mustermann · 17.09.198",
+    "deaktiviert: TP-06",
     "deaktiviert: Neuer Test-Patient",
     "deaktiviert: Beispieldiktat nehmen",
     "Markenpunkt „.“ (Logo)"
@@ -1258,7 +1818,7 @@
   },
   {
    "name": "webkit hell 1440 05-antwort-quellen",
-   "stellen": 56,
+   "stellen": 60,
    "min": 4.97,
    "schwaechste": "Diktat · TP-01 · Beispiel (div.nachricht.von-nutzer > div.blase > div.blase-kopf, rgb(255,255,255) auf #1a6fd0)",
    "ausnahmen": [
@@ -1268,6 +1828,11 @@
     "deaktiviert: Schulter links",
     "deaktiviert: TP-03",
     "deaktiviert: LWS",
+    "deaktiviert: TP-04",
+    "deaktiviert: Michael Mustermann · 03.04.196",
+    "deaktiviert: TP-05",
+    "deaktiviert: Michael Mustermann · 17.09.198",
+    "deaktiviert: TP-06",
     "deaktiviert: Neuer Test-Patient",
     "deaktiviert: Beispieldiktat nehmen",
     "Markenpunkt „.“ (Logo)"
@@ -1275,9 +1840,9 @@
   },
   {
    "name": "webkit hell 1440 06-bericht",
-   "stellen": 58,
-   "min": 4.97,
-   "schwaechste": "G (#nachrichten > div.nachricht.von-gabi > div.avatar, rgb(255,255,255) auf #1a6fd0)",
+   "stellen": 70,
+   "min": 5.35,
+   "schwaechste": "Platzhalter: Frag Puls oder diktiere … (div.eingabe-innen > #eingabe > #eingabe-text, rgb(85,100,119) auf #f9fbfd)",
    "ausnahmen": [
     "deaktiviert: TP-01",
     "deaktiviert: Knie rechts",
@@ -1285,18 +1850,22 @@
     "deaktiviert: Schulter links",
     "deaktiviert: TP-03",
     "deaktiviert: LWS",
+    "deaktiviert: TP-04",
+    "deaktiviert: Michael Mustermann · 03.04.196",
+    "deaktiviert: TP-05",
+    "deaktiviert: Michael Mustermann · 17.09.198",
+    "deaktiviert: TP-06",
     "deaktiviert: Neuer Test-Patient",
     "deaktiviert: Beispieldiktat nehmen",
-    "deaktiviert: Verlaufsbericht",
-    "deaktiviert: Zusammenfassung",
+    "deaktiviert: noch keine Notiz",
     "Markenpunkt „.“ (Logo)"
    ]
   },
   {
    "name": "webkit hell 1440 07-glas-ueber-verlauf",
-   "stellen": 57,
+   "stellen": 60,
    "min": 4.97,
-   "schwaechste": "Knie rechts. Patientin berichtet weniger (#nachrichten > div.nachricht.von-nutzer > div.blase, rgb(255,255,255) auf #1a6fd0)",
+   "schwaechste": "Diktat · TP-01 · Beispiel (div.nachricht.von-nutzer > div.blase > div.blase-kopf, rgb(255,255,255) auf #1a6fd0)",
    "ausnahmen": [
     "deaktiviert: TP-01",
     "deaktiviert: Knie rechts",
@@ -1304,18 +1873,22 @@
     "deaktiviert: Schulter links",
     "deaktiviert: TP-03",
     "deaktiviert: LWS",
+    "deaktiviert: TP-04",
+    "deaktiviert: Michael Mustermann · 03.04.196",
+    "deaktiviert: TP-05",
+    "deaktiviert: Michael Mustermann · 17.09.198",
+    "deaktiviert: TP-06",
     "deaktiviert: Neuer Test-Patient",
     "deaktiviert: Beispieldiktat nehmen",
-    "deaktiviert: Verlaufsbericht",
-    "deaktiviert: Zusammenfassung",
+    "deaktiviert: noch keine Notiz",
     "Markenpunkt „.“ (Logo)"
    ]
   },
   {
    "name": "webkit hell 1440 07b-aenderung",
-   "stellen": 61,
+   "stellen": 65,
    "min": 4.97,
-   "schwaechste": "G (#nachrichten > div.nachricht.von-gabi > div.avatar, rgb(255,255,255) auf #1a6fd0)",
+   "schwaechste": "P (#nachrichten > div.nachricht.von-puls > div.avatar, rgb(255,255,255) auf #1a6fd0)",
    "ausnahmen": [
     "deaktiviert: TP-01",
     "deaktiviert: Knie rechts",
@@ -1323,18 +1896,90 @@
     "deaktiviert: Schulter links",
     "deaktiviert: TP-03",
     "deaktiviert: LWS",
+    "deaktiviert: TP-04",
+    "deaktiviert: Michael Mustermann · 03.04.196",
+    "deaktiviert: TP-05",
+    "deaktiviert: Michael Mustermann · 17.09.198",
+    "deaktiviert: TP-06",
     "deaktiviert: Neuer Test-Patient",
     "deaktiviert: Beispieldiktat nehmen",
-    "deaktiviert: Verlaufsbericht",
-    "deaktiviert: Zusammenfassung",
+    "deaktiviert: noch keine Notiz",
+    "Markenpunkt „.“ (Logo)"
+   ]
+  },
+  {
+   "name": "webkit hell 1440 07c-rezept-karte",
+   "stellen": 66,
+   "min": 5.79,
+   "schwaechste": "Platzhalter: Frag Puls oder diktiere … (div.eingabe-innen > #eingabe > #eingabe-text, rgb(85,100,119) auf #fafcfe)",
+   "ausnahmen": [
+    "deaktiviert: TP-01",
+    "deaktiviert: Knie rechts",
+    "deaktiviert: TP-02",
+    "deaktiviert: Schulter links",
+    "deaktiviert: TP-03",
+    "deaktiviert: LWS",
+    "deaktiviert: TP-04",
+    "deaktiviert: Michael Mustermann · 03.04.196",
+    "deaktiviert: TP-05",
+    "deaktiviert: Michael Mustermann · 17.09.198",
+    "deaktiviert: TP-06",
+    "deaktiviert: Neuer Test-Patient",
+    "deaktiviert: Beispieldiktat nehmen",
+    "deaktiviert: noch keine Notiz",
+    "deaktiviert: Foto aufnehmen oder wählen",
+    "deaktiviert: Von Hand eintragen",
+    "deaktiviert: Michael Mustermann, geb. 17.09",
+    "deaktiviert: eindeutig zuzuordnen",
+    "deaktiviert: Michael Mustermann, geb. 03.04",
+    "deaktiviert: zwei mit gleichem Namen und Ge",
+    "deaktiviert: Erika Musterfrau, geb. 12.06.1",
+    "deaktiviert: neue Patientin, Rezeptdatum un",
+    "deaktiviert: Michael Mustermann, Geburtsdat",
+    "deaktiviert: ohne Geburtsdatum keine Zuordn",
+    "deaktiviert: Erst auswählen",
+    "Markenpunkt „.“ (Logo)"
+   ]
+  },
+  {
+   "name": "webkit hell 1440 07d-not-aus",
+   "stellen": 69,
+   "min": 5.71,
+   "schwaechste": "Puls kann sich irren – bitte prüfen. Nur (#eingabe-bereich > div.eingabe-innen > p.eingabe-fuss, rgb(59,72,88) auf #eeebef)",
+   "ausnahmen": [
+    "deaktiviert: TP-01",
+    "deaktiviert: Knie rechts",
+    "deaktiviert: TP-02",
+    "deaktiviert: Schulter links",
+    "deaktiviert: TP-03",
+    "deaktiviert: LWS",
+    "deaktiviert: TP-04",
+    "deaktiviert: Michael Mustermann · 03.04.196",
+    "deaktiviert: TP-05",
+    "deaktiviert: Michael Mustermann · 17.09.198",
+    "deaktiviert: TP-06",
+    "deaktiviert: Neuer Test-Patient",
+    "deaktiviert: Beispieldiktat nehmen",
+    "deaktiviert: noch keine Notiz",
+    "deaktiviert: Foto aufnehmen oder wählen",
+    "deaktiviert: Von Hand eintragen",
+    "deaktiviert: Michael Mustermann, geb. 17.09",
+    "deaktiviert: eindeutig zuzuordnen",
+    "deaktiviert: Michael Mustermann, geb. 03.04",
+    "deaktiviert: zwei mit gleichem Namen und Ge",
+    "deaktiviert: Erika Musterfrau, geb. 12.06.1",
+    "deaktiviert: neue Patientin, Rezeptdatum un",
+    "deaktiviert: Michael Mustermann, Geburtsdat",
+    "deaktiviert: ohne Geburtsdatum keine Zuordn",
+    "deaktiviert: Erst auswählen",
     "Markenpunkt „.“ (Logo)"
    ]
   },
   {
    "name": "webkit hell 1440 08-seitenleiste",
-   "stellen": 61,
-   "min": 4.97,
-   "schwaechste": "G (#nachrichten > div.nachricht.von-gabi > div.avatar, rgb(255,255,255) auf #1a6fd0)",
+   "stellen": 66,
+   "min": 5.79,
+   "schwaechste": "Platzhalter: Frag Puls oder diktiere … (div.eingabe-innen > #eingabe > #eingabe-text, rgb(85,100,119) auf #fafcfe)",
    "ausnahmen": [
     "deaktiviert: TP-01",
     "deaktiviert: Knie rechts",
@@ -1342,16 +1987,31 @@
     "deaktiviert: Schulter links",
     "deaktiviert: TP-03",
     "deaktiviert: LWS",
+    "deaktiviert: TP-04",
+    "deaktiviert: Michael Mustermann · 03.04.196",
+    "deaktiviert: TP-05",
+    "deaktiviert: Michael Mustermann · 17.09.198",
+    "deaktiviert: TP-06",
     "deaktiviert: Neuer Test-Patient",
     "deaktiviert: Beispieldiktat nehmen",
-    "deaktiviert: Verlaufsbericht",
-    "deaktiviert: Zusammenfassung",
+    "deaktiviert: noch keine Notiz",
+    "deaktiviert: Foto aufnehmen oder wählen",
+    "deaktiviert: Von Hand eintragen",
+    "deaktiviert: Michael Mustermann, geb. 17.09",
+    "deaktiviert: eindeutig zuzuordnen",
+    "deaktiviert: Michael Mustermann, geb. 03.04",
+    "deaktiviert: zwei mit gleichem Namen und Ge",
+    "deaktiviert: Erika Musterfrau, geb. 12.06.1",
+    "deaktiviert: neue Patientin, Rezeptdatum un",
+    "deaktiviert: Michael Mustermann, Geburtsdat",
+    "deaktiviert: ohne Geburtsdatum keine Zuordn",
+    "deaktiviert: Erst auswählen",
     "Markenpunkt „.“ (Logo)"
    ]
   },
   {
    "name": "webkit hell 1440 09-dialog-info",
-   "stellen": 16,
+   "stellen": 18,
    "min": 4.97,
    "schwaechste": "Verstanden (form.dialog-form > #info-knoepfe > button.knopf.primaer, rgb(255,255,255) auf #1a6fd0)",
    "ausnahmen": []
@@ -1359,8 +2019,8 @@
   {
    "name": "webkit hell 1440 09b-einstellungen",
    "stellen": 21,
-   "min": 5.62,
-   "schwaechste": "Konto und Gerät (form.dialog-form.einstellungen-form > section.einstellungen-abschnitt > #einstellungen-konto, rgb(74,88,106) auf #e9eff3)",
+   "min": 6.08,
+   "schwaechste": "Transparenz (form.dialog-form.einstellungen-form > section.einstellungen-abschnitt > #einstellungen-transparenz, rgb(74,88,106) auf #eaeff4)",
    "ausnahmen": [
     "deaktiviert: Benutzerkonto",
     "deaktiviert: Folgt",
@@ -1370,7 +2030,7 @@
   },
   {
    "name": "webkit hell 1440 10-notizen",
-   "stellen": 43,
+   "stellen": 58,
    "min": 5.83,
    "schwaechste": "01 (div.raster > a.patient-karte > span.patient-kachel, rgb(21,86,159) auf #d6e7fb)",
    "ausnahmen": [
@@ -1379,14 +2039,14 @@
   },
   {
    "name": "webkit hell 1440 11-dialog-neuer-patient",
-   "stellen": 9,
+   "stellen": 12,
    "min": 4.97,
    "schwaechste": "Anlegen (#patient-form > div.dialog-knoepfe > #patient-anlegen, rgb(255,255,255) auf #1a6fd0)",
    "ausnahmen": []
   },
   {
    "name": "webkit hell 1440 12-suche",
-   "stellen": 41,
+   "stellen": 50,
    "min": 5.83,
    "schwaechste": "TP-01 (a.notiz-karte > div.notiz-karte-kopf > span.badge.akzent, rgb(21,86,159) auf #d6e7fb)",
    "ausnahmen": [
@@ -1395,7 +2055,7 @@
   },
   {
    "name": "webkit hell 1440 13-suche-leer",
-   "stellen": 32,
+   "stellen": 35,
    "min": 5.83,
    "schwaechste": "Demo (#kopf > div.kopf-marke > #test-badge, rgb(21,86,159) auf #d6e7fb)",
    "ausnahmen": [
@@ -1404,7 +2064,7 @@
   },
   {
    "name": "webkit hell 1440 14-patient",
-   "stellen": 39,
+   "stellen": 53,
    "min": 4.97,
    "schwaechste": "Behandlung diktieren (div.leser-kopf > div.leser-aktionen > button.knopf.primaer, rgb(255,255,255) auf #1a6fd0)",
    "ausnahmen": [
@@ -1413,7 +2073,7 @@
   },
   {
    "name": "webkit hell 1440 15-notiz",
-   "stellen": 43,
+   "stellen": 46,
    "min": 5.83,
    "schwaechste": "Demo (#kopf > div.kopf-marke > #test-badge, rgb(21,86,159) auf #d6e7fb)",
    "ausnahmen": [
@@ -1422,7 +2082,7 @@
   },
   {
    "name": "webkit hell 1440 15b-pruefliste-erledigt",
-   "stellen": 50,
+   "stellen": 53,
    "min": 5.83,
    "schwaechste": "Demo (#kopf > div.kopf-marke > #test-badge, rgb(21,86,159) auf #d6e7fb)",
    "ausnahmen": [
@@ -1433,8 +2093,17 @@
    "name": "webkit hell 1440 16-dialog-rueckfrage",
    "stellen": 5,
    "min": 6.49,
-   "schwaechste": "Die Notiz vom 14.11.2026 (TP-01) wird en (#dialog-frage > form.dialog-form > #frage-text, rgb(59,72,88) auf #e8ecf0)",
+   "schwaechste": "Die Notiz vom 08.12.2026 (TP-01) wird en (#dialog-frage > form.dialog-form > #frage-text, rgb(59,72,88) auf #e8ecf0)",
    "ausnahmen": []
+  },
+  {
+   "name": "webkit hell 1440 14b-akte",
+   "stellen": 58,
+   "min": 4.97,
+   "schwaechste": "Behandlung diktieren (div.leser-kopf > div.leser-aktionen > button.knopf.primaer, rgb(255,255,255) auf #1a6fd0)",
+   "ausnahmen": [
+    "Markenpunkt „.“ (Logo)"
+   ]
   },
   {
    "name": "webkit hell 1440 17-offline",
@@ -1445,9 +2114,9 @@
   },
   {
    "name": "webkit hell 1440 18-mikrofon-hilfe",
-   "stellen": 39,
+   "stellen": 43,
    "min": 4.97,
-   "schwaechste": "G (#nachrichten > div.nachricht.von-gabi > div.avatar, rgb(255,255,255) auf #1a6fd0)",
+   "schwaechste": "P (#nachrichten > div.nachricht.von-puls > div.avatar, rgb(255,255,255) auf #1a6fd0)",
    "ausnahmen": [
     "Markenpunkt „.“ (Logo)"
    ]
@@ -1456,14 +2125,14 @@
    "name": "webkit dunkel 390 01-zugang",
    "stellen": 11,
    "min": 5.49,
-   "schwaechste": "G (div.zugang-inhalt > div.zugang-marke > div.zugang-zeichen, rgb(4,24,46) auf #3391f0)",
+   "schwaechste": "P (div.zugang-inhalt > div.zugang-marke > div.zugang-zeichen, rgb(4,24,46) auf #3391f0)",
    "ausnahmen": [
     "Markenpunkt „.“ (Logo)"
    ]
   },
   {
    "name": "webkit dunkel 390 02-start",
-   "stellen": 20,
+   "stellen": 22,
    "min": 5.79,
    "schwaechste": "Demo (#kopf > div.kopf-marke > #test-badge, rgb(147,200,251) auf #11436f)",
    "ausnahmen": [
@@ -1482,6 +2151,11 @@
     "deaktiviert: Schulter links",
     "deaktiviert: TP-03",
     "deaktiviert: LWS",
+    "deaktiviert: TP-04",
+    "deaktiviert: Michael Mustermann · 03.04.196",
+    "deaktiviert: TP-05",
+    "deaktiviert: Michael Mustermann · 17.09.198",
+    "deaktiviert: TP-06",
     "deaktiviert: Neuer Test-Patient",
     "deaktiviert: Beispieldiktat nehmen",
     "Markenpunkt „.“ (Logo)"
@@ -1499,6 +2173,11 @@
     "deaktiviert: Schulter links",
     "deaktiviert: TP-03",
     "deaktiviert: LWS",
+    "deaktiviert: TP-04",
+    "deaktiviert: Michael Mustermann · 03.04.196",
+    "deaktiviert: TP-05",
+    "deaktiviert: Michael Mustermann · 17.09.198",
+    "deaktiviert: TP-06",
     "deaktiviert: Neuer Test-Patient",
     "deaktiviert: Beispieldiktat nehmen",
     "Markenpunkt „.“ (Logo)"
@@ -1508,7 +2187,7 @@
    "name": "webkit dunkel 390 05-antwort-quellen",
    "stellen": 29,
    "min": 5.49,
-   "schwaechste": "G (#nachrichten > div.nachricht.von-gabi > div.avatar, rgb(4,24,46) auf #3391f0)",
+   "schwaechste": "P (#nachrichten > div.nachricht.von-puls > div.avatar, rgb(4,24,46) auf #3391f0)",
    "ausnahmen": [
     "deaktiviert: TP-01",
     "deaktiviert: Knie rechts",
@@ -1516,6 +2195,11 @@
     "deaktiviert: Schulter links",
     "deaktiviert: TP-03",
     "deaktiviert: LWS",
+    "deaktiviert: TP-04",
+    "deaktiviert: Michael Mustermann · 03.04.196",
+    "deaktiviert: TP-05",
+    "deaktiviert: Michael Mustermann · 17.09.198",
+    "deaktiviert: TP-06",
     "deaktiviert: Neuer Test-Patient",
     "deaktiviert: Beispieldiktat nehmen",
     "Markenpunkt „.“ (Logo)"
@@ -1523,9 +2207,9 @@
   },
   {
    "name": "webkit dunkel 390 06-bericht",
-   "stellen": 30,
-   "min": 4.68,
-   "schwaechste": "PhysioWorks (div.kopf-marke > a.marke > span.marke-unter, rgb(147,200,251) auf #0a3057)",
+   "stellen": 28,
+   "min": 5.27,
+   "schwaechste": "PhysioWorks (div.kopf-marke > a.marke > span.marke-unter, rgb(147,200,251) auf #092f56)",
    "ausnahmen": [
     "deaktiviert: TP-01",
     "deaktiviert: Knie rechts",
@@ -1533,18 +2217,22 @@
     "deaktiviert: Schulter links",
     "deaktiviert: TP-03",
     "deaktiviert: LWS",
+    "deaktiviert: TP-04",
+    "deaktiviert: Michael Mustermann · 03.04.196",
+    "deaktiviert: TP-05",
+    "deaktiviert: Michael Mustermann · 17.09.198",
+    "deaktiviert: TP-06",
     "deaktiviert: Neuer Test-Patient",
     "deaktiviert: Beispieldiktat nehmen",
-    "deaktiviert: Verlaufsbericht",
-    "deaktiviert: Zusammenfassung",
+    "deaktiviert: noch keine Notiz",
     "Markenpunkt „.“ (Logo)"
    ]
   },
   {
    "name": "webkit dunkel 390 07-glas-ueber-verlauf",
-   "stellen": 26,
-   "min": 5.49,
-   "schwaechste": "G (#nachrichten > div.nachricht.von-gabi > div.avatar, rgb(4,24,46) auf #3391f0)",
+   "stellen": 30,
+   "min": 4.53,
+   "schwaechste": "PhysioWorks (div.kopf-marke > a.marke > span.marke-unter, rgb(147,200,251) auf #0e3762)",
    "ausnahmen": [
     "deaktiviert: TP-01",
     "deaktiviert: Knie rechts",
@@ -1552,10 +2240,14 @@
     "deaktiviert: Schulter links",
     "deaktiviert: TP-03",
     "deaktiviert: LWS",
+    "deaktiviert: TP-04",
+    "deaktiviert: Michael Mustermann · 03.04.196",
+    "deaktiviert: TP-05",
+    "deaktiviert: Michael Mustermann · 17.09.198",
+    "deaktiviert: TP-06",
     "deaktiviert: Neuer Test-Patient",
     "deaktiviert: Beispieldiktat nehmen",
-    "deaktiviert: Verlaufsbericht",
-    "deaktiviert: Zusammenfassung",
+    "deaktiviert: noch keine Notiz",
     "Markenpunkt „.“ (Logo)"
    ]
   },
@@ -1563,7 +2255,7 @@
    "name": "webkit dunkel 390 07b-aenderung",
    "stellen": 32,
    "min": 4.68,
-   "schwaechste": "PhysioWorks (div.kopf-marke > a.marke > span.marke-unter, rgb(147,200,251) auf #0f345a)",
+   "schwaechste": "PhysioWorks (div.kopf-marke > a.marke > span.marke-unter, rgb(147,200,251) auf #0e3459)",
    "ausnahmen": [
     "deaktiviert: TP-01",
     "deaktiviert: Knie rechts",
@@ -1571,23 +2263,95 @@
     "deaktiviert: Schulter links",
     "deaktiviert: TP-03",
     "deaktiviert: LWS",
+    "deaktiviert: TP-04",
+    "deaktiviert: Michael Mustermann · 03.04.196",
+    "deaktiviert: TP-05",
+    "deaktiviert: Michael Mustermann · 17.09.198",
+    "deaktiviert: TP-06",
     "deaktiviert: Neuer Test-Patient",
     "deaktiviert: Beispieldiktat nehmen",
-    "deaktiviert: Verlaufsbericht",
-    "deaktiviert: Zusammenfassung",
+    "deaktiviert: noch keine Notiz",
+    "Markenpunkt „.“ (Logo)"
+   ]
+  },
+  {
+   "name": "webkit dunkel 390 07c-rezept-karte",
+   "stellen": 36,
+   "min": 5.79,
+   "schwaechste": "Demo (#kopf > div.kopf-marke > #test-badge, rgb(147,200,251) auf #11436f)",
+   "ausnahmen": [
+    "deaktiviert: TP-01",
+    "deaktiviert: Knie rechts",
+    "deaktiviert: TP-02",
+    "deaktiviert: Schulter links",
+    "deaktiviert: TP-03",
+    "deaktiviert: LWS",
+    "deaktiviert: TP-04",
+    "deaktiviert: Michael Mustermann · 03.04.196",
+    "deaktiviert: TP-05",
+    "deaktiviert: Michael Mustermann · 17.09.198",
+    "deaktiviert: TP-06",
+    "deaktiviert: Neuer Test-Patient",
+    "deaktiviert: Beispieldiktat nehmen",
+    "deaktiviert: noch keine Notiz",
+    "deaktiviert: Foto aufnehmen oder wählen",
+    "deaktiviert: Von Hand eintragen",
+    "deaktiviert: Michael Mustermann, geb. 17.09",
+    "deaktiviert: eindeutig zuzuordnen",
+    "deaktiviert: Michael Mustermann, geb. 03.04",
+    "deaktiviert: zwei mit gleichem Namen und Ge",
+    "deaktiviert: Erika Musterfrau, geb. 12.06.1",
+    "deaktiviert: neue Patientin, Rezeptdatum un",
+    "deaktiviert: Michael Mustermann, Geburtsdat",
+    "deaktiviert: ohne Geburtsdatum keine Zuordn",
+    "deaktiviert: Erst auswählen",
+    "Markenpunkt „.“ (Logo)"
+   ]
+  },
+  {
+   "name": "webkit dunkel 390 07d-not-aus",
+   "stellen": 39,
+   "min": 5.79,
+   "schwaechste": "Demo (#kopf > div.kopf-marke > #test-badge, rgb(147,200,251) auf #11436f)",
+   "ausnahmen": [
+    "deaktiviert: TP-01",
+    "deaktiviert: Knie rechts",
+    "deaktiviert: TP-02",
+    "deaktiviert: Schulter links",
+    "deaktiviert: TP-03",
+    "deaktiviert: LWS",
+    "deaktiviert: TP-04",
+    "deaktiviert: Michael Mustermann · 03.04.196",
+    "deaktiviert: TP-05",
+    "deaktiviert: Michael Mustermann · 17.09.198",
+    "deaktiviert: TP-06",
+    "deaktiviert: Neuer Test-Patient",
+    "deaktiviert: Beispieldiktat nehmen",
+    "deaktiviert: noch keine Notiz",
+    "deaktiviert: Foto aufnehmen oder wählen",
+    "deaktiviert: Von Hand eintragen",
+    "deaktiviert: Michael Mustermann, geb. 17.09",
+    "deaktiviert: eindeutig zuzuordnen",
+    "deaktiviert: Michael Mustermann, geb. 03.04",
+    "deaktiviert: zwei mit gleichem Namen und Ge",
+    "deaktiviert: Erika Musterfrau, geb. 12.06.1",
+    "deaktiviert: neue Patientin, Rezeptdatum un",
+    "deaktiviert: Michael Mustermann, Geburtsdat",
+    "deaktiviert: ohne Geburtsdatum keine Zuordn",
+    "deaktiviert: Erst auswählen",
     "Markenpunkt „.“ (Logo)"
    ]
   },
   {
    "name": "webkit dunkel 390 08-schublade",
    "stellen": 7,
-   "min": 6.93,
+   "min": 7.91,
    "schwaechste": "Nur auf diesem Gerät · höchstens 50 (#schublade-liste > div.gespraeche-fuss > p, rgb(176,195,217) auf #092a4e)",
    "ausnahmen": []
   },
   {
    "name": "webkit dunkel 390 09-dialog-info",
-   "stellen": 17,
+   "stellen": 20,
    "min": 5.49,
    "schwaechste": "Verstanden (form.dialog-form > #info-knoepfe > button.knopf.primaer, rgb(4,24,46) auf #3391f0)",
    "ausnahmen": []
@@ -1606,7 +2370,7 @@
   },
   {
    "name": "webkit dunkel 390 10-notizen",
-   "stellen": 21,
+   "stellen": 28,
    "min": 5.79,
    "schwaechste": "01 (div.raster > a.patient-karte > span.patient-kachel, rgb(147,200,251) auf #11436f)",
    "ausnahmen": [
@@ -1615,14 +2379,14 @@
   },
   {
    "name": "webkit dunkel 390 11-dialog-neuer-patient",
-   "stellen": 9,
+   "stellen": 12,
    "min": 5.49,
    "schwaechste": "Anlegen (#patient-form > div.dialog-knoepfe > #patient-anlegen, rgb(4,24,46) auf #3391f0)",
    "ausnahmen": []
   },
   {
    "name": "webkit dunkel 390 12-suche",
-   "stellen": 20,
+   "stellen": 26,
    "min": 5.79,
    "schwaechste": "TP-01 (a.notiz-karte > div.notiz-karte-kopf > span.badge.akzent, rgb(147,200,251) auf #11436f)",
    "ausnahmen": [
@@ -1640,7 +2404,7 @@
   },
   {
    "name": "webkit dunkel 390 14-patient",
-   "stellen": 18,
+   "stellen": 28,
    "min": 5.49,
    "schwaechste": "Behandlung diktieren (div.leser-kopf > div.leser-aktionen > button.knopf.primaer, rgb(4,24,46) auf #3391f0)",
    "ausnahmen": [
@@ -1673,6 +2437,15 @@
    "ausnahmen": []
   },
   {
+   "name": "webkit dunkel 390 14b-akte",
+   "stellen": 33,
+   "min": 5.49,
+   "schwaechste": "Behandlung diktieren (div.leser-kopf > div.leser-aktionen > button.knopf.primaer, rgb(4,24,46) auf #3391f0)",
+   "ausnahmen": [
+    "Markenpunkt „.“ (Logo)"
+   ]
+  },
+  {
    "name": "webkit dunkel 390 17-offline",
    "stellen": 6,
    "min": 5.49,
@@ -1683,7 +2456,7 @@
    "name": "webkit dunkel 390 18-mikrofon-hilfe",
    "stellen": 20,
    "min": 5.49,
-   "schwaechste": "G (#nachrichten > div.nachricht.von-gabi > div.avatar, rgb(4,24,46) auf #3391f0)",
+   "schwaechste": "P (#nachrichten > div.nachricht.von-puls > div.avatar, rgb(4,24,46) auf #3391f0)",
    "ausnahmen": [
     "Markenpunkt „.“ (Logo)"
    ]
@@ -1692,7 +2465,7 @@
    "name": "webkit dunkel 1440 01-zugang",
    "stellen": 11,
    "min": 5.49,
-   "schwaechste": "G (div.zugang-inhalt > div.zugang-marke > div.zugang-zeichen, rgb(4,24,46) auf #3391f0)",
+   "schwaechste": "P (div.zugang-inhalt > div.zugang-marke > div.zugang-zeichen, rgb(4,24,46) auf #3391f0)",
    "ausnahmen": [
     "Markenpunkt „.“ (Logo)"
    ]
@@ -1708,9 +2481,9 @@
   },
   {
    "name": "webkit dunkel 1440 03-entwurf",
-   "stellen": 54,
+   "stellen": 58,
    "min": 5.49,
-   "schwaechste": "G (#nachrichten > div.nachricht.von-gabi > div.avatar, rgb(4,24,46) auf #3391f0)",
+   "schwaechste": "P (#nachrichten > div.nachricht.von-puls > div.avatar, rgb(4,24,46) auf #3391f0)",
    "ausnahmen": [
     "deaktiviert: TP-01",
     "deaktiviert: Knie rechts",
@@ -1718,6 +2491,11 @@
     "deaktiviert: Schulter links",
     "deaktiviert: TP-03",
     "deaktiviert: LWS",
+    "deaktiviert: TP-04",
+    "deaktiviert: Michael Mustermann · 03.04.196",
+    "deaktiviert: TP-05",
+    "deaktiviert: Michael Mustermann · 17.09.198",
+    "deaktiviert: TP-06",
     "deaktiviert: Neuer Test-Patient",
     "deaktiviert: Beispieldiktat nehmen",
     "Markenpunkt „.“ (Logo)"
@@ -1725,9 +2503,9 @@
   },
   {
    "name": "webkit dunkel 1440 04-gespeichert-toast",
-   "stellen": 53,
+   "stellen": 55,
    "min": 5.49,
-   "schwaechste": "G (#nachrichten > div.nachricht.von-gabi > div.avatar, rgb(4,24,46) auf #3391f0)",
+   "schwaechste": "P (#nachrichten > div.nachricht.von-puls > div.avatar, rgb(4,24,46) auf #3391f0)",
    "ausnahmen": [
     "deaktiviert: TP-01",
     "deaktiviert: Knie rechts",
@@ -1735,6 +2513,11 @@
     "deaktiviert: Schulter links",
     "deaktiviert: TP-03",
     "deaktiviert: LWS",
+    "deaktiviert: TP-04",
+    "deaktiviert: Michael Mustermann · 03.04.196",
+    "deaktiviert: TP-05",
+    "deaktiviert: Michael Mustermann · 17.09.198",
+    "deaktiviert: TP-06",
     "deaktiviert: Neuer Test-Patient",
     "deaktiviert: Beispieldiktat nehmen",
     "Markenpunkt „.“ (Logo)"
@@ -1742,9 +2525,9 @@
   },
   {
    "name": "webkit dunkel 1440 05-antwort-quellen",
-   "stellen": 56,
+   "stellen": 60,
    "min": 5.49,
-   "schwaechste": "G (#nachrichten > div.nachricht.von-gabi > div.avatar, rgb(4,24,46) auf #3391f0)",
+   "schwaechste": "P (#nachrichten > div.nachricht.von-puls > div.avatar, rgb(4,24,46) auf #3391f0)",
    "ausnahmen": [
     "deaktiviert: TP-01",
     "deaktiviert: Knie rechts",
@@ -1752,6 +2535,11 @@
     "deaktiviert: Schulter links",
     "deaktiviert: TP-03",
     "deaktiviert: LWS",
+    "deaktiviert: TP-04",
+    "deaktiviert: Michael Mustermann · 03.04.196",
+    "deaktiviert: TP-05",
+    "deaktiviert: Michael Mustermann · 17.09.198",
+    "deaktiviert: TP-06",
     "deaktiviert: Neuer Test-Patient",
     "deaktiviert: Beispieldiktat nehmen",
     "Markenpunkt „.“ (Logo)"
@@ -1759,9 +2547,9 @@
   },
   {
    "name": "webkit dunkel 1440 06-bericht",
-   "stellen": 58,
-   "min": 5.49,
-   "schwaechste": "G (#nachrichten > div.nachricht.von-gabi > div.avatar, rgb(4,24,46) auf #3391f0)",
+   "stellen": 70,
+   "min": 5.79,
+   "schwaechste": "S1 · 28.11. (li > span.quellen-s > a.quelle-s, rgb(147,200,251) auf #11436f)",
    "ausnahmen": [
     "deaktiviert: TP-01",
     "deaktiviert: Knie rechts",
@@ -1769,18 +2557,22 @@
     "deaktiviert: Schulter links",
     "deaktiviert: TP-03",
     "deaktiviert: LWS",
+    "deaktiviert: TP-04",
+    "deaktiviert: Michael Mustermann · 03.04.196",
+    "deaktiviert: TP-05",
+    "deaktiviert: Michael Mustermann · 17.09.198",
+    "deaktiviert: TP-06",
     "deaktiviert: Neuer Test-Patient",
     "deaktiviert: Beispieldiktat nehmen",
-    "deaktiviert: Verlaufsbericht",
-    "deaktiviert: Zusammenfassung",
+    "deaktiviert: noch keine Notiz",
     "Markenpunkt „.“ (Logo)"
    ]
   },
   {
    "name": "webkit dunkel 1440 07-glas-ueber-verlauf",
-   "stellen": 57,
+   "stellen": 60,
    "min": 5.49,
-   "schwaechste": "G (#nachrichten > div.nachricht.von-gabi > div.avatar, rgb(4,24,46) auf #3391f0)",
+   "schwaechste": "P (#nachrichten > div.nachricht.von-puls > div.avatar, rgb(4,24,46) auf #3391f0)",
    "ausnahmen": [
     "deaktiviert: TP-01",
     "deaktiviert: Knie rechts",
@@ -1788,18 +2580,22 @@
     "deaktiviert: Schulter links",
     "deaktiviert: TP-03",
     "deaktiviert: LWS",
+    "deaktiviert: TP-04",
+    "deaktiviert: Michael Mustermann · 03.04.196",
+    "deaktiviert: TP-05",
+    "deaktiviert: Michael Mustermann · 17.09.198",
+    "deaktiviert: TP-06",
     "deaktiviert: Neuer Test-Patient",
     "deaktiviert: Beispieldiktat nehmen",
-    "deaktiviert: Verlaufsbericht",
-    "deaktiviert: Zusammenfassung",
+    "deaktiviert: noch keine Notiz",
     "Markenpunkt „.“ (Logo)"
    ]
   },
   {
    "name": "webkit dunkel 1440 07b-aenderung",
-   "stellen": 61,
+   "stellen": 65,
    "min": 5.49,
-   "schwaechste": "G (#nachrichten > div.nachricht.von-gabi > div.avatar, rgb(4,24,46) auf #3391f0)",
+   "schwaechste": "P (#nachrichten > div.nachricht.von-puls > div.avatar, rgb(4,24,46) auf #3391f0)",
    "ausnahmen": [
     "deaktiviert: TP-01",
     "deaktiviert: Knie rechts",
@@ -1807,18 +2603,90 @@
     "deaktiviert: Schulter links",
     "deaktiviert: TP-03",
     "deaktiviert: LWS",
+    "deaktiviert: TP-04",
+    "deaktiviert: Michael Mustermann · 03.04.196",
+    "deaktiviert: TP-05",
+    "deaktiviert: Michael Mustermann · 17.09.198",
+    "deaktiviert: TP-06",
     "deaktiviert: Neuer Test-Patient",
     "deaktiviert: Beispieldiktat nehmen",
-    "deaktiviert: Verlaufsbericht",
-    "deaktiviert: Zusammenfassung",
+    "deaktiviert: noch keine Notiz",
+    "Markenpunkt „.“ (Logo)"
+   ]
+  },
+  {
+   "name": "webkit dunkel 1440 07c-rezept-karte",
+   "stellen": 66,
+   "min": 5.79,
+   "schwaechste": "Demo (#kopf > div.kopf-marke > #test-badge, rgb(147,200,251) auf #11436f)",
+   "ausnahmen": [
+    "deaktiviert: TP-01",
+    "deaktiviert: Knie rechts",
+    "deaktiviert: TP-02",
+    "deaktiviert: Schulter links",
+    "deaktiviert: TP-03",
+    "deaktiviert: LWS",
+    "deaktiviert: TP-04",
+    "deaktiviert: Michael Mustermann · 03.04.196",
+    "deaktiviert: TP-05",
+    "deaktiviert: Michael Mustermann · 17.09.198",
+    "deaktiviert: TP-06",
+    "deaktiviert: Neuer Test-Patient",
+    "deaktiviert: Beispieldiktat nehmen",
+    "deaktiviert: noch keine Notiz",
+    "deaktiviert: Foto aufnehmen oder wählen",
+    "deaktiviert: Von Hand eintragen",
+    "deaktiviert: Michael Mustermann, geb. 17.09",
+    "deaktiviert: eindeutig zuzuordnen",
+    "deaktiviert: Michael Mustermann, geb. 03.04",
+    "deaktiviert: zwei mit gleichem Namen und Ge",
+    "deaktiviert: Erika Musterfrau, geb. 12.06.1",
+    "deaktiviert: neue Patientin, Rezeptdatum un",
+    "deaktiviert: Michael Mustermann, Geburtsdat",
+    "deaktiviert: ohne Geburtsdatum keine Zuordn",
+    "deaktiviert: Erst auswählen",
+    "Markenpunkt „.“ (Logo)"
+   ]
+  },
+  {
+   "name": "webkit dunkel 1440 07d-not-aus",
+   "stellen": 69,
+   "min": 5.79,
+   "schwaechste": "Demo (#kopf > div.kopf-marke > #test-badge, rgb(147,200,251) auf #11436f)",
+   "ausnahmen": [
+    "deaktiviert: TP-01",
+    "deaktiviert: Knie rechts",
+    "deaktiviert: TP-02",
+    "deaktiviert: Schulter links",
+    "deaktiviert: TP-03",
+    "deaktiviert: LWS",
+    "deaktiviert: TP-04",
+    "deaktiviert: Michael Mustermann · 03.04.196",
+    "deaktiviert: TP-05",
+    "deaktiviert: Michael Mustermann · 17.09.198",
+    "deaktiviert: TP-06",
+    "deaktiviert: Neuer Test-Patient",
+    "deaktiviert: Beispieldiktat nehmen",
+    "deaktiviert: noch keine Notiz",
+    "deaktiviert: Foto aufnehmen oder wählen",
+    "deaktiviert: Von Hand eintragen",
+    "deaktiviert: Michael Mustermann, geb. 17.09",
+    "deaktiviert: eindeutig zuzuordnen",
+    "deaktiviert: Michael Mustermann, geb. 03.04",
+    "deaktiviert: zwei mit gleichem Namen und Ge",
+    "deaktiviert: Erika Musterfrau, geb. 12.06.1",
+    "deaktiviert: neue Patientin, Rezeptdatum un",
+    "deaktiviert: Michael Mustermann, Geburtsdat",
+    "deaktiviert: ohne Geburtsdatum keine Zuordn",
+    "deaktiviert: Erst auswählen",
     "Markenpunkt „.“ (Logo)"
    ]
   },
   {
    "name": "webkit dunkel 1440 08-seitenleiste",
-   "stellen": 61,
-   "min": 5.49,
-   "schwaechste": "G (#nachrichten > div.nachricht.von-gabi > div.avatar, rgb(4,24,46) auf #3391f0)",
+   "stellen": 66,
+   "min": 5.79,
+   "schwaechste": "Demo (#kopf > div.kopf-marke > #test-badge, rgb(147,200,251) auf #11436f)",
    "ausnahmen": [
     "deaktiviert: TP-01",
     "deaktiviert: Knie rechts",
@@ -1826,16 +2694,31 @@
     "deaktiviert: Schulter links",
     "deaktiviert: TP-03",
     "deaktiviert: LWS",
+    "deaktiviert: TP-04",
+    "deaktiviert: Michael Mustermann · 03.04.196",
+    "deaktiviert: TP-05",
+    "deaktiviert: Michael Mustermann · 17.09.198",
+    "deaktiviert: TP-06",
     "deaktiviert: Neuer Test-Patient",
     "deaktiviert: Beispieldiktat nehmen",
-    "deaktiviert: Verlaufsbericht",
-    "deaktiviert: Zusammenfassung",
+    "deaktiviert: noch keine Notiz",
+    "deaktiviert: Foto aufnehmen oder wählen",
+    "deaktiviert: Von Hand eintragen",
+    "deaktiviert: Michael Mustermann, geb. 17.09",
+    "deaktiviert: eindeutig zuzuordnen",
+    "deaktiviert: Michael Mustermann, geb. 03.04",
+    "deaktiviert: zwei mit gleichem Namen und Ge",
+    "deaktiviert: Erika Musterfrau, geb. 12.06.1",
+    "deaktiviert: neue Patientin, Rezeptdatum un",
+    "deaktiviert: Michael Mustermann, Geburtsdat",
+    "deaktiviert: ohne Geburtsdatum keine Zuordn",
+    "deaktiviert: Erst auswählen",
     "Markenpunkt „.“ (Logo)"
    ]
   },
   {
    "name": "webkit dunkel 1440 09-dialog-info",
-   "stellen": 16,
+   "stellen": 18,
    "min": 5.49,
    "schwaechste": "Verstanden (form.dialog-form > #info-knoepfe > button.knopf.primaer, rgb(4,24,46) auf #3391f0)",
    "ausnahmen": []
@@ -1854,7 +2737,7 @@
   },
   {
    "name": "webkit dunkel 1440 10-notizen",
-   "stellen": 43,
+   "stellen": 58,
    "min": 5.79,
    "schwaechste": "01 (div.raster > a.patient-karte > span.patient-kachel, rgb(147,200,251) auf #11436f)",
    "ausnahmen": [
@@ -1863,14 +2746,14 @@
   },
   {
    "name": "webkit dunkel 1440 11-dialog-neuer-patient",
-   "stellen": 9,
+   "stellen": 12,
    "min": 5.49,
    "schwaechste": "Anlegen (#patient-form > div.dialog-knoepfe > #patient-anlegen, rgb(4,24,46) auf #3391f0)",
    "ausnahmen": []
   },
   {
    "name": "webkit dunkel 1440 12-suche",
-   "stellen": 41,
+   "stellen": 50,
    "min": 5.79,
    "schwaechste": "TP-01 (a.notiz-karte > div.notiz-karte-kopf > span.badge.akzent, rgb(147,200,251) auf #11436f)",
    "ausnahmen": [
@@ -1879,7 +2762,7 @@
   },
   {
    "name": "webkit dunkel 1440 13-suche-leer",
-   "stellen": 32,
+   "stellen": 35,
    "min": 5.79,
    "schwaechste": "Demo (#kopf > div.kopf-marke > #test-badge, rgb(147,200,251) auf #11436f)",
    "ausnahmen": [
@@ -1888,7 +2771,7 @@
   },
   {
    "name": "webkit dunkel 1440 14-patient",
-   "stellen": 39,
+   "stellen": 53,
    "min": 5.49,
    "schwaechste": "Behandlung diktieren (div.leser-kopf > div.leser-aktionen > button.knopf.primaer, rgb(4,24,46) auf #3391f0)",
    "ausnahmen": [
@@ -1897,7 +2780,7 @@
   },
   {
    "name": "webkit dunkel 1440 15-notiz",
-   "stellen": 43,
+   "stellen": 46,
    "min": 5.79,
    "schwaechste": "Demo (#kopf > div.kopf-marke > #test-badge, rgb(147,200,251) auf #11436f)",
    "ausnahmen": [
@@ -1906,7 +2789,7 @@
   },
   {
    "name": "webkit dunkel 1440 15b-pruefliste-erledigt",
-   "stellen": 50,
+   "stellen": 53,
    "min": 5.79,
    "schwaechste": "Demo (#kopf > div.kopf-marke > #test-badge, rgb(147,200,251) auf #11436f)",
    "ausnahmen": [
@@ -1921,6 +2804,15 @@
    "ausnahmen": []
   },
   {
+   "name": "webkit dunkel 1440 14b-akte",
+   "stellen": 58,
+   "min": 5.49,
+   "schwaechste": "Behandlung diktieren (div.leser-kopf > div.leser-aktionen > button.knopf.primaer, rgb(4,24,46) auf #3391f0)",
+   "ausnahmen": [
+    "Markenpunkt „.“ (Logo)"
+   ]
+  },
+  {
    "name": "webkit dunkel 1440 17-offline",
    "stellen": 5,
    "min": 5.49,
@@ -1929,523 +2821,11 @@
   },
   {
    "name": "webkit dunkel 1440 18-mikrofon-hilfe",
-   "stellen": 39,
+   "stellen": 43,
    "min": 5.49,
-   "schwaechste": "G (#nachrichten > div.nachricht.von-gabi > div.avatar, rgb(4,24,46) auf #3391f0)",
+   "schwaechste": "P (#nachrichten > div.nachricht.von-puls > div.avatar, rgb(4,24,46) auf #3391f0)",
    "ausnahmen": [
     "Markenpunkt „.“ (Logo)"
-   ]
-  },
-  {
-   "name": "chromium hell 390 Brain 20-brain-graph",
-   "stellen": 26,
-   "min": 5.83,
-   "schwaechste": "Demo (#kopf > div.kopf-marke > #test-badge, rgb(21,86,159) auf #d6e7fb)",
-   "ausnahmen": [
-    "Markenpunkt „.“ (Logo)"
-   ]
-  },
-  {
-   "name": "chromium hell 390 Brain 21-brain-detail",
-   "stellen": 28,
-   "min": 5.83,
-   "schwaechste": "Demo (#kopf > div.kopf-marke > #test-badge, rgb(21,86,159) auf #d6e7fb)",
-   "ausnahmen": [
-    "Markenpunkt „.“ (Logo)"
-   ]
-  },
-  {
-   "name": "chromium hell 390 Brain 22-brain-mehr",
-   "stellen": 33,
-   "min": 5.83,
-   "schwaechste": "Demo (#kopf > div.kopf-marke > #test-badge, rgb(21,86,159) auf #d6e7fb)",
-   "ausnahmen": [
-    "Markenpunkt „.“ (Logo)",
-    "deaktiviert: Rückgängig",
-    "deaktiviert: Wiederholen"
-   ]
-  },
-  {
-   "name": "chromium hell 390 Brain 23-brain-liste",
-   "stellen": 57,
-   "min": 5.35,
-   "schwaechste": "Praxiswissen (#brain-liste > section.brain-gruppe > #brain-gruppe-praxiswissen, rgb(74,88,106) auf #c1e5f5)",
-   "ausnahmen": [
-    "Markenpunkt „.“ (Logo)"
-   ]
-  },
-  {
-   "name": "chromium hell 390 Brain 24-brain-luecken",
-   "stellen": 33,
-   "min": 4.97,
-   "schwaechste": "Ins Brain eintragen (li.karte.brain-luecke > div.knopf-reihe.links > button.knopf.primaer, rgb(255,255,255) auf #1a6fd0)",
-   "ausnahmen": [
-    "Markenpunkt „.“ (Logo)",
-    "deaktiviert: Platzhalter: Suchen …"
-   ]
-  },
-  {
-   "name": "chromium hell 390 Brain 25-brain-faehigkeiten",
-   "stellen": 46,
-   "min": 5.37,
-   "schwaechste": "6 (div.brain-abschnitt-kopf > h2 > span.zahl.stumm, rgb(74,88,106) auf #c1e5f5)",
-   "ausnahmen": [
-    "Markenpunkt „.“ (Logo)",
-    "deaktiviert: Platzhalter: Suchen …"
-   ]
-  },
-  {
-   "name": "chromium hell 390 Brain 26-schublade-brain",
-   "stellen": 7,
-   "min": 6.25,
-   "schwaechste": "Sie erscheinen hier – nur auf diesem Ger (div.gespraeche-leer > p > span, rgb(74,88,106) auf #e8eff5)",
-   "ausnahmen": []
-  },
-  {
-   "name": "chromium hell 1440 Brain 20-brain-graph",
-   "stellen": 69,
-   "min": 4.97,
-   "schwaechste": "Neu (div.brain-werkzeuge > button.knopf.primaer > span, rgb(255,255,255) auf #1a6fd0)",
-   "ausnahmen": [
-    "Markenpunkt „.“ (Logo)",
-    "Legenden-Zeichen (Grafik)"
-   ]
-  },
-  {
-   "name": "chromium hell 1440 Brain 21-brain-detail",
-   "stellen": 100,
-   "min": 4.97,
-   "schwaechste": "Neu (div.brain-werkzeuge > button.knopf.primaer > span, rgb(255,255,255) auf #1a6fd0)",
-   "ausnahmen": [
-    "Markenpunkt „.“ (Logo)",
-    "Legenden-Zeichen (Grafik)"
-   ]
-  },
-  {
-   "name": "chromium hell 1440 Brain 22-brain-mehr",
-   "stellen": 76,
-   "min": 4.97,
-   "schwaechste": "Neu (div.brain-werkzeuge > button.knopf.primaer > span, rgb(255,255,255) auf #1a6fcf)",
-   "ausnahmen": [
-    "Markenpunkt „.“ (Logo)",
-    "deaktiviert: Rückgängig",
-    "deaktiviert: Wiederholen",
-    "Legenden-Zeichen (Grafik)"
-   ]
-  },
-  {
-   "name": "chromium hell 1440 Brain 23-brain-liste",
-   "stellen": 114,
-   "min": 4.97,
-   "schwaechste": "Neu (div.brain-werkzeuge > button.knopf.primaer > span, rgb(255,255,255) auf #1a6fd0)",
-   "ausnahmen": [
-    "Markenpunkt „.“ (Logo)"
-   ]
-  },
-  {
-   "name": "chromium hell 1440 Brain 24-brain-luecken",
-   "stellen": 61,
-   "min": 4.97,
-   "schwaechste": "Neu (div.brain-werkzeuge > button.knopf.primaer > span, rgb(255,255,255) auf #1a6fd0)",
-   "ausnahmen": [
-    "Markenpunkt „.“ (Logo)",
-    "deaktiviert: Filter",
-    "deaktiviert: Platzhalter: Im Brain suchen …"
-   ]
-  },
-  {
-   "name": "chromium hell 1440 Brain 25-brain-faehigkeiten",
-   "stellen": 104,
-   "min": 4.97,
-   "schwaechste": "Neu (div.brain-werkzeuge > button.knopf.primaer > span, rgb(255,255,255) auf #1a6fd0)",
-   "ausnahmen": [
-    "Markenpunkt „.“ (Logo)",
-    "deaktiviert: Filter",
-    "deaktiviert: Platzhalter: Im Brain suchen …"
-   ]
-  },
-  {
-   "name": "chromium dunkel 390 Brain 20-brain-graph",
-   "stellen": 26,
-   "min": 5.31,
-   "schwaechste": "3 (#brain-reiter > button.brain-reiter-knopf > span.badge.warn, rgb(255,192,120) auf #364f64)",
-   "ausnahmen": [
-    "Markenpunkt „.“ (Logo)"
-   ]
-  },
-  {
-   "name": "chromium dunkel 390 Brain 21-brain-detail",
-   "stellen": 28,
-   "min": 5.79,
-   "schwaechste": "Demo (#kopf > div.kopf-marke > #test-badge, rgb(147,200,251) auf #11436f)",
-   "ausnahmen": [
-    "Markenpunkt „.“ (Logo)"
-   ]
-  },
-  {
-   "name": "chromium dunkel 390 Brain 22-brain-mehr",
-   "stellen": 33,
-   "min": 5.31,
-   "schwaechste": "3 (#brain-reiter > button.brain-reiter-knopf > span.badge.warn, rgb(255,192,120) auf #364f64)",
-   "ausnahmen": [
-    "Markenpunkt „.“ (Logo)",
-    "deaktiviert: Rückgängig",
-    "deaktiviert: Wiederholen"
-   ]
-  },
-  {
-   "name": "chromium dunkel 390 Brain 23-brain-liste",
-   "stellen": 57,
-   "min": 5.31,
-   "schwaechste": "3 (#brain-reiter > button.brain-reiter-knopf > span.badge.warn, rgb(255,192,120) auf #364f64)",
-   "ausnahmen": [
-    "Markenpunkt „.“ (Logo)"
-   ]
-  },
-  {
-   "name": "chromium dunkel 390 Brain 24-brain-luecken",
-   "stellen": 33,
-   "min": 5.49,
-   "schwaechste": "Ins Brain eintragen (li.karte.brain-luecke > div.knopf-reihe.links > button.knopf.primaer, rgb(4,24,46) auf #3391f0)",
-   "ausnahmen": [
-    "Markenpunkt „.“ (Logo)",
-    "deaktiviert: Platzhalter: Suchen …"
-   ]
-  },
-  {
-   "name": "chromium dunkel 390 Brain 25-brain-faehigkeiten",
-   "stellen": 46,
-   "min": 5.31,
-   "schwaechste": "3 (#brain-reiter > button.brain-reiter-knopf > span.badge.warn, rgb(255,192,120) auf #364f64)",
-   "ausnahmen": [
-    "Markenpunkt „.“ (Logo)",
-    "deaktiviert: Platzhalter: Suchen …"
-   ]
-  },
-  {
-   "name": "chromium dunkel 390 Brain 26-schublade-brain",
-   "stellen": 7,
-   "min": 7.89,
-   "schwaechste": "Sie erscheinen hier – nur auf diesem Ger (div.gespraeche-leer > p > span, rgb(176,195,217) auf #082b51)",
-   "ausnahmen": []
-  },
-  {
-   "name": "chromium dunkel 1440 Brain 20-brain-graph",
-   "stellen": 69,
-   "min": 5.31,
-   "schwaechste": "3 (#brain-reiter > button.brain-reiter-knopf > span.badge.warn, rgb(255,192,120) auf #364f64)",
-   "ausnahmen": [
-    "Markenpunkt „.“ (Logo)",
-    "Legenden-Zeichen (Grafik)"
-   ]
-  },
-  {
-   "name": "chromium dunkel 1440 Brain 21-brain-detail",
-   "stellen": 100,
-   "min": 5.31,
-   "schwaechste": "3 (#brain-reiter > button.brain-reiter-knopf > span.badge.warn, rgb(255,192,120) auf #364f64)",
-   "ausnahmen": [
-    "Markenpunkt „.“ (Logo)",
-    "Legenden-Zeichen (Grafik)"
-   ]
-  },
-  {
-   "name": "chromium dunkel 1440 Brain 22-brain-mehr",
-   "stellen": 76,
-   "min": 5.31,
-   "schwaechste": "3 (#brain-reiter > button.brain-reiter-knopf > span.badge.warn, rgb(255,192,120) auf #364f64)",
-   "ausnahmen": [
-    "Markenpunkt „.“ (Logo)",
-    "deaktiviert: Rückgängig",
-    "deaktiviert: Wiederholen",
-    "Legenden-Zeichen (Grafik)"
-   ]
-  },
-  {
-   "name": "chromium dunkel 1440 Brain 23-brain-liste",
-   "stellen": 114,
-   "min": 5.31,
-   "schwaechste": "3 (#brain-reiter > button.brain-reiter-knopf > span.badge.warn, rgb(255,192,120) auf #364f64)",
-   "ausnahmen": [
-    "Markenpunkt „.“ (Logo)"
-   ]
-  },
-  {
-   "name": "chromium dunkel 1440 Brain 24-brain-luecken",
-   "stellen": 61,
-   "min": 5.49,
-   "schwaechste": "Neu (div.brain-werkzeuge > button.knopf.primaer > span, rgb(4,24,46) auf #3391f0)",
-   "ausnahmen": [
-    "Markenpunkt „.“ (Logo)",
-    "deaktiviert: Filter",
-    "deaktiviert: Platzhalter: Im Brain suchen …"
-   ]
-  },
-  {
-   "name": "chromium dunkel 1440 Brain 25-brain-faehigkeiten",
-   "stellen": 104,
-   "min": 5.31,
-   "schwaechste": "3 (#brain-reiter > button.brain-reiter-knopf > span.badge.warn, rgb(255,192,120) auf #364f64)",
-   "ausnahmen": [
-    "Markenpunkt „.“ (Logo)",
-    "deaktiviert: Filter",
-    "deaktiviert: Platzhalter: Im Brain suchen …"
-   ]
-  },
-  {
-   "name": "webkit hell 390 Brain 20-brain-graph",
-   "stellen": 26,
-   "min": 5.83,
-   "schwaechste": "Demo (#kopf > div.kopf-marke > #test-badge, rgb(21,86,159) auf #d6e7fb)",
-   "ausnahmen": [
-    "Markenpunkt „.“ (Logo)"
-   ]
-  },
-  {
-   "name": "webkit hell 390 Brain 21-brain-detail",
-   "stellen": 28,
-   "min": 5.83,
-   "schwaechste": "Demo (#kopf > div.kopf-marke > #test-badge, rgb(21,86,159) auf #d6e7fb)",
-   "ausnahmen": [
-    "Markenpunkt „.“ (Logo)"
-   ]
-  },
-  {
-   "name": "webkit hell 390 Brain 22-brain-mehr",
-   "stellen": 33,
-   "min": 5.83,
-   "schwaechste": "Demo (#kopf > div.kopf-marke > #test-badge, rgb(21,86,159) auf #d6e7fb)",
-   "ausnahmen": [
-    "Markenpunkt „.“ (Logo)",
-    "deaktiviert: Rückgängig",
-    "deaktiviert: Wiederholen"
-   ]
-  },
-  {
-   "name": "webkit hell 390 Brain 23-brain-liste",
-   "stellen": 57,
-   "min": 5.35,
-   "schwaechste": "Praxiswissen (#brain-liste > section.brain-gruppe > #brain-gruppe-praxiswissen, rgb(74,88,106) auf #c1e5f5)",
-   "ausnahmen": [
-    "Markenpunkt „.“ (Logo)"
-   ]
-  },
-  {
-   "name": "webkit hell 390 Brain 24-brain-luecken",
-   "stellen": 33,
-   "min": 4.97,
-   "schwaechste": "Ins Brain eintragen (li.karte.brain-luecke > div.knopf-reihe.links > button.knopf.primaer, rgb(255,255,255) auf #1a6fd0)",
-   "ausnahmen": [
-    "Markenpunkt „.“ (Logo)",
-    "deaktiviert: Platzhalter: Suchen …"
-   ]
-  },
-  {
-   "name": "webkit hell 390 Brain 25-brain-faehigkeiten",
-   "stellen": 46,
-   "min": 5.37,
-   "schwaechste": "6 (div.brain-abschnitt-kopf > h2 > span.zahl.stumm, rgb(74,88,106) auf #c1e5f5)",
-   "ausnahmen": [
-    "Markenpunkt „.“ (Logo)",
-    "deaktiviert: Platzhalter: Suchen …"
-   ]
-  },
-  {
-   "name": "webkit hell 390 Brain 26-schublade-brain",
-   "stellen": 7,
-   "min": 6.15,
-   "schwaechste": "Sie erscheinen hier – nur auf diesem Ger (div.gespraeche-leer > p > span, rgb(74,88,106) auf #eaeff4)",
-   "ausnahmen": []
-  },
-  {
-   "name": "webkit hell 1440 Brain 20-brain-graph",
-   "stellen": 69,
-   "min": 4.97,
-   "schwaechste": "Neu (div.brain-werkzeuge > button.knopf.primaer > span, rgb(255,255,255) auf #1a6fd0)",
-   "ausnahmen": [
-    "Markenpunkt „.“ (Logo)",
-    "Legenden-Zeichen (Grafik)"
-   ]
-  },
-  {
-   "name": "webkit hell 1440 Brain 21-brain-detail",
-   "stellen": 100,
-   "min": 4.97,
-   "schwaechste": "Neu (div.brain-werkzeuge > button.knopf.primaer > span, rgb(255,255,255) auf #1a6fd0)",
-   "ausnahmen": [
-    "Markenpunkt „.“ (Logo)",
-    "Legenden-Zeichen (Grafik)"
-   ]
-  },
-  {
-   "name": "webkit hell 1440 Brain 22-brain-mehr",
-   "stellen": 76,
-   "min": 4.97,
-   "schwaechste": "Neu (div.brain-werkzeuge > button.knopf.primaer > span, rgb(255,255,255) auf #1a6fd0)",
-   "ausnahmen": [
-    "Markenpunkt „.“ (Logo)",
-    "deaktiviert: Rückgängig",
-    "deaktiviert: Wiederholen",
-    "Legenden-Zeichen (Grafik)"
-   ]
-  },
-  {
-   "name": "webkit hell 1440 Brain 23-brain-liste",
-   "stellen": 114,
-   "min": 4.97,
-   "schwaechste": "Neu (div.brain-werkzeuge > button.knopf.primaer > span, rgb(255,255,255) auf #1a6fd0)",
-   "ausnahmen": [
-    "Markenpunkt „.“ (Logo)"
-   ]
-  },
-  {
-   "name": "webkit hell 1440 Brain 24-brain-luecken",
-   "stellen": 61,
-   "min": 4.97,
-   "schwaechste": "Neu (div.brain-werkzeuge > button.knopf.primaer > span, rgb(255,255,255) auf #1a6fd0)",
-   "ausnahmen": [
-    "Markenpunkt „.“ (Logo)",
-    "deaktiviert: Filter",
-    "deaktiviert: Platzhalter: Im Brain suchen …"
-   ]
-  },
-  {
-   "name": "webkit hell 1440 Brain 25-brain-faehigkeiten",
-   "stellen": 104,
-   "min": 4.97,
-   "schwaechste": "Neu (div.brain-werkzeuge > button.knopf.primaer > span, rgb(255,255,255) auf #1a6fd0)",
-   "ausnahmen": [
-    "Markenpunkt „.“ (Logo)",
-    "deaktiviert: Filter",
-    "deaktiviert: Platzhalter: Im Brain suchen …"
-   ]
-  },
-  {
-   "name": "webkit dunkel 390 Brain 20-brain-graph",
-   "stellen": 26,
-   "min": 5.31,
-   "schwaechste": "3 (#brain-reiter > button.brain-reiter-knopf > span.badge.warn, rgb(255,192,120) auf #364f64)",
-   "ausnahmen": [
-    "Markenpunkt „.“ (Logo)"
-   ]
-  },
-  {
-   "name": "webkit dunkel 390 Brain 21-brain-detail",
-   "stellen": 28,
-   "min": 4.68,
-   "schwaechste": "PhysioWorks (div.kopf-marke > a.marke > span.marke-unter, rgb(147,200,251) auf #0c3259)",
-   "ausnahmen": [
-    "Markenpunkt „.“ (Logo)"
-   ]
-  },
-  {
-   "name": "webkit dunkel 390 Brain 22-brain-mehr",
-   "stellen": 33,
-   "min": 5.31,
-   "schwaechste": "3 (#brain-reiter > button.brain-reiter-knopf > span.badge.warn, rgb(255,192,120) auf #364f64)",
-   "ausnahmen": [
-    "Markenpunkt „.“ (Logo)",
-    "deaktiviert: Rückgängig",
-    "deaktiviert: Wiederholen"
-   ]
-  },
-  {
-   "name": "webkit dunkel 390 Brain 23-brain-liste",
-   "stellen": 57,
-   "min": 5.31,
-   "schwaechste": "3 (#brain-reiter > button.brain-reiter-knopf > span.badge.warn, rgb(255,192,120) auf #364f64)",
-   "ausnahmen": [
-    "Markenpunkt „.“ (Logo)"
-   ]
-  },
-  {
-   "name": "webkit dunkel 390 Brain 24-brain-luecken",
-   "stellen": 33,
-   "min": 5.49,
-   "schwaechste": "Ins Brain eintragen (li.karte.brain-luecke > div.knopf-reihe.links > button.knopf.primaer, rgb(4,24,46) auf #3391f0)",
-   "ausnahmen": [
-    "Markenpunkt „.“ (Logo)",
-    "deaktiviert: Platzhalter: Suchen …"
-   ]
-  },
-  {
-   "name": "webkit dunkel 390 Brain 25-brain-faehigkeiten",
-   "stellen": 46,
-   "min": 5.31,
-   "schwaechste": "3 (#brain-reiter > button.brain-reiter-knopf > span.badge.warn, rgb(255,192,120) auf #364f64)",
-   "ausnahmen": [
-    "Markenpunkt „.“ (Logo)",
-    "deaktiviert: Platzhalter: Suchen …"
-   ]
-  },
-  {
-   "name": "webkit dunkel 390 Brain 26-schublade-brain",
-   "stellen": 7,
-   "min": 7.91,
-   "schwaechste": "Sie erscheinen hier – nur auf diesem Ger (div.gespraeche-leer > p > span, rgb(176,195,217) auf #092a4e)",
-   "ausnahmen": []
-  },
-  {
-   "name": "webkit dunkel 1440 Brain 20-brain-graph",
-   "stellen": 69,
-   "min": 5.31,
-   "schwaechste": "3 (#brain-reiter > button.brain-reiter-knopf > span.badge.warn, rgb(255,192,120) auf #364f64)",
-   "ausnahmen": [
-    "Markenpunkt „.“ (Logo)",
-    "Legenden-Zeichen (Grafik)"
-   ]
-  },
-  {
-   "name": "webkit dunkel 1440 Brain 21-brain-detail",
-   "stellen": 100,
-   "min": 5.31,
-   "schwaechste": "Verweist auf (div.brain-detail-rumpf > section.brain-teil > h3.augenbraue, rgb(176,195,217) auf #0b2d52)",
-   "ausnahmen": [
-    "Markenpunkt „.“ (Logo)",
-    "Legenden-Zeichen (Grafik)"
-   ]
-  },
-  {
-   "name": "webkit dunkel 1440 Brain 22-brain-mehr",
-   "stellen": 76,
-   "min": 5.31,
-   "schwaechste": "3 (#brain-reiter > button.brain-reiter-knopf > span.badge.warn, rgb(255,192,120) auf #364f64)",
-   "ausnahmen": [
-    "Markenpunkt „.“ (Logo)",
-    "deaktiviert: Rückgängig",
-    "deaktiviert: Wiederholen",
-    "Legenden-Zeichen (Grafik)"
-   ]
-  },
-  {
-   "name": "webkit dunkel 1440 Brain 23-brain-liste",
-   "stellen": 114,
-   "min": 5.31,
-   "schwaechste": "3 (#brain-reiter > button.brain-reiter-knopf > span.badge.warn, rgb(255,192,120) auf #364f64)",
-   "ausnahmen": [
-    "Markenpunkt „.“ (Logo)"
-   ]
-  },
-  {
-   "name": "webkit dunkel 1440 Brain 24-brain-luecken",
-   "stellen": 61,
-   "min": 5.49,
-   "schwaechste": "Neu (div.brain-werkzeuge > button.knopf.primaer > span, rgb(4,24,46) auf #3391f0)",
-   "ausnahmen": [
-    "Markenpunkt „.“ (Logo)",
-    "deaktiviert: Filter",
-    "deaktiviert: Platzhalter: Im Brain suchen …"
-   ]
-  },
-  {
-   "name": "webkit dunkel 1440 Brain 25-brain-faehigkeiten",
-   "stellen": 104,
-   "min": 5.31,
-   "schwaechste": "3 (#brain-reiter > button.brain-reiter-knopf > span.badge.warn, rgb(255,192,120) auf #364f64)",
-   "ausnahmen": [
-    "Markenpunkt „.“ (Logo)",
-    "deaktiviert: Filter",
-    "deaktiviert: Platzhalter: Im Brain suchen …"
    ]
   }
  ],
@@ -2453,67 +2833,67 @@
   {
    "name": "chromium hell 390 Eingabe-Band",
    "mit": {
-    "mittel": 0.02,
+    "mittel": 0.03,
     "max": 0.89
    },
    "ohne": {
-    "mittel": 0.71,
-    "max": 42.74
+    "mittel": 0.9,
+    "max": 43.33
    }
   },
   {
    "name": "chromium hell 390 Kopfzeile",
    "mit": {
-    "mittel": 0.01,
-    "max": 1
+    "mittel": 0.06,
+    "max": 0.89
    },
    "ohne": {
-    "mittel": 0.62,
-    "max": 44.11
+    "mittel": 1.54,
+    "max": 34.87
    }
   },
   {
    "name": "chromium hell 1440 Eingabe-Band",
    "mit": {
-    "mittel": 0.03,
-    "max": 1
+    "mittel": 0.02,
+    "max": 0.89
    },
    "ohne": {
-    "mittel": 0.57,
-    "max": 41.63
+    "mittel": 0.72,
+    "max": 41.86
    }
   },
   {
    "name": "chromium dunkel 390 Eingabe-Band",
    "mit": {
     "mittel": 0.01,
-    "max": 1
+    "max": 0.89
    },
    "ohne": {
-    "mittel": 0.53,
-    "max": 36.22
+    "mittel": 0.69,
+    "max": 36.51
    }
   },
   {
    "name": "chromium dunkel 390 Kopfzeile",
    "mit": {
-    "mittel": 0.01,
-    "max": 0.89
+    "mittel": 0.03,
+    "max": 1
    },
    "ohne": {
-    "mittel": 0.51,
-    "max": 35.3
+    "mittel": 1.33,
+    "max": 30.99
    }
   },
   {
    "name": "chromium dunkel 1440 Eingabe-Band",
    "mit": {
-    "mittel": 0.02,
+    "mittel": 0.01,
     "max": 0.89
    },
    "ohne": {
-    "mittel": 0.45,
-    "max": 35.63
+    "mittel": 0.57,
+    "max": 35.81
    }
   },
   {
@@ -2535,45 +2915,45 @@
   {
    "name": "chromium hell 320 Eingabe-Band",
    "mit": {
-    "mittel": 0.03,
-    "max": 1
+    "mittel": 0.02,
+    "max": 0.89
    },
    "ohne": {
-    "mittel": 0.83,
+    "mittel": 0.91,
     "max": 42.74
    }
   },
   {
    "name": "chromium hell 320 Kopfzeile",
    "mit": {
-    "mittel": 0.01,
+    "mittel": 0.03,
     "max": 0.89
    },
    "ohne": {
-    "mittel": 0.61,
-    "max": 35.41
+    "mittel": 1,
+    "max": 43.74
    }
   },
   {
    "name": "chromium hell 768 Eingabe-Band",
    "mit": {
     "mittel": 0.04,
-    "max": 0.89
+    "max": 1
    },
    "ohne": {
-    "mittel": 0.69,
-    "max": 42.81
+    "mittel": 0.86,
+    "max": 43.04
    }
   },
   {
    "name": "chromium hell 768 Kopfzeile",
    "mit": {
-    "mittel": 0.07,
-    "max": 1.19
+    "mittel": 0.02,
+    "max": 0.89
    },
    "ohne": {
-    "mittel": 2.63,
-    "max": 34.87
+    "mittel": 0.52,
+    "max": 46.82
    }
   },
   {
@@ -3278,8 +3658,8 @@
    "titel": "Red Hat Display",
    "titelGewicht": "700",
    "res": [
-    "dm-sans-latin-wght-normal.woff2",
-    "red-hat-display-latin-700-normal.woff2"
+    "red-hat-display-latin-700-normal.woff2",
+    "dm-sans-latin-wght-normal.woff2"
    ]
   },
   {

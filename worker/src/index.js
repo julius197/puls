@@ -14,11 +14,11 @@ import BRAIN_SUCHE from "../../brain-suche.js";
 // Einmal je Worker-Instanz, damit das Rate-Limit über mehrere Anfragen zählt
 const begrenzer = erstelleBegrenzer();
 
-// Staging ohne Datenbank (wrangler.brain.toml: GABI_SPEICHER = "arbeitsspeicher"): drei Test-Patienten im
+// Staging ohne Datenbank (wrangler.brain.toml: PULS_SPEICHER = "arbeitsspeicher"): drei Test-Patienten im
 // Arbeitsspeicher, einmal je Worker-Instanz – die echte Datenbank wird so nie berührt. Standard bleibt Supabase.
 let probeSpeicher = null;
 function speicherFuer(env) {
-  if (env.GABI_SPEICHER !== "arbeitsspeicher") return supabaseSpeicher(env);
+  if (env.PULS_SPEICHER !== "arbeitsspeicher") return supabaseSpeicher(env);
   if (!probeSpeicher) probeSpeicher = arbeitsspeicherMitTestdaten();
   return probeSpeicher;
 }
@@ -26,7 +26,7 @@ function speicherFuer(env) {
 export default {
   async fetch(request, env) {
     // Brain in Supabase – Entwurf hinter zwei Schaltern, beide Standard AUS (siehe brain_abruf.js):
-    // BRAIN_SPEICHER = "supabase" → Routen /api/brain… · BRAIN_QUELLE = "supabase" → Gabi holt den Kontext selbst
+    // BRAIN_SPEICHER = "supabase" → Routen /api/brain… · BRAIN_QUELLE = "supabase" → Puls holt den Kontext selbst
     const brainSpeicher = env.BRAIN_SPEICHER === "supabase" || env.BRAIN_QUELLE === "supabase" ? supabaseBrain(env) : null;
     const app = erstelleApp({
       speicher: speicherFuer(env),

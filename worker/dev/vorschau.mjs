@@ -1,13 +1,13 @@
-// Vorschau der Oberfläche gegen den ECHTEN Gabi-Worker (wie auf gabi.automatilabs.de, aber vom eigenen Rechner):
+// Vorschau der Oberfläche gegen den ECHTEN Puls-Worker (wie auf puls.automatilabs.de, aber vom eigenen Rechner):
 //   npm run vorschau                  → http://localhost:8788  (Zugangscode wie live)
 // Liefert nur die Dateien aus (mit der echten config.js) – die API ist der Live-Worker, der localhost:8788 erlaubt.
 // Gut zum Testen eines Branches, bevor er auf main (GitHub Pages) geht. Nur Testdaten verwenden.
 //
 // Brain-Prototyp gegen den STAGING-Worker (nur nach Freigabe von Julius deployt, siehe README „Echten Claude-Weg testen“):
-//   GABI_API=https://gabi-api-brain.<konto>.workers.dev npm run brain:staging   → http://localhost:8790, Brain AN
-//   GABI_API=<adresse>   überschreibt die API-Adresse in /config.js und erlaubt genau diese Herkunft in der
+//   PULS_API=https://puls-api-brain.<konto>.workers.dev npm run brain:staging   → http://localhost:8790, Brain AN
+//   PULS_API=<adresse>   überschreibt die API-Adresse in /config.js und erlaubt genau diese Herkunft in der
 //                        ausgelieferten index.html (connect-src) – die Dateien im Repo bleiben unverändert
-//   GABI_BRAIN=1         meldet brain: true (braucht GABI_API – das Brain wird nie gegen den Live-Worker gestartet)
+//   PULS_BRAIN=1         meldet brain: true (braucht PULS_API – das Brain wird nie gegen den Live-Worker gestartet)
 // Ohne diese Variablen verhält sich die Vorschau genau wie bisher.
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
@@ -16,7 +16,7 @@ import { fileURLToPath } from "node:url";
 
 const WURZEL = resolve(fileURLToPath(new URL("../..", import.meta.url)));
 const PORT = Number(process.env.PORT || 8788);
-const BRAIN = process.env.GABI_BRAIN === "1";
+const BRAIN = process.env.PULS_BRAIN === "1";
 const TYPEN = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
   ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".txt": "text/plain; charset=utf-8",
@@ -28,19 +28,19 @@ async function liveApi() {
   return m ? m[1].replace(/\/+$/, "") : "";
 }
 
-/** GABI_API prüfen: https (oder localhost), nur die Herkunft – und im Brain-Modus nie der Live-Worker. */
+/** PULS_API prüfen: https (oder localhost), nur die Herkunft – und im Brain-Modus nie der Live-Worker. */
 async function apiAdresse() {
-  const roh = String(process.env.GABI_API || "").trim();
+  const roh = String(process.env.PULS_API || "").trim();
   const live = await liveApi();
   if (!roh) {
-    if (BRAIN) throw new Error("GABI_API fehlt. Der Brain-Prototyp startet nie gegen den Live-Worker – bitte die Adresse des Staging-Workers angeben:\n  GABI_API=https://gabi-api-brain.<konto>.workers.dev npm run brain:staging\nOhne Staging-Worker: npm run brain (lokal, ohne Konten).");
+    if (BRAIN) throw new Error("PULS_API fehlt. Der Brain-Prototyp startet nie gegen den Live-Worker – bitte die Adresse des Staging-Workers angeben:\n  PULS_API=https://puls-api-brain.<konto>.workers.dev npm run brain:staging\nOhne Staging-Worker: npm run brain (lokal, ohne Konten).");
     return "";
   }
   let url;
-  try { url = new URL(roh); } catch { throw new Error("GABI_API ist keine gültige Adresse (erwartet: https://…workers.dev)."); }
+  try { url = new URL(roh); } catch { throw new Error("PULS_API ist keine gültige Adresse (erwartet: https://…workers.dev)."); }
   const lokal = ["localhost", "127.0.0.1"].includes(url.hostname);
-  if (url.protocol !== "https:" && !(lokal && url.protocol === "http:")) throw new Error("GABI_API muss mit https:// beginnen.");
-  if (BRAIN && live && url.origin === new URL(live).origin) throw new Error("GABI_API zeigt auf den Live-Worker. Für den Brain-Test bitte den Staging-Worker (gabi-api-brain) angeben.");
+  if (url.protocol !== "https:" && !(lokal && url.protocol === "http:")) throw new Error("PULS_API muss mit https:// beginnen.");
+  if (BRAIN && live && url.origin === new URL(live).origin) throw new Error("PULS_API zeigt auf den Live-Worker. Für den Brain-Test bitte den Staging-Worker (puls-api-brain) angeben.");
   return url.origin;
 }
 
@@ -57,7 +57,7 @@ createServer(async (req, res) => {
   try {
     if (url.pathname === "/config.js" && (API || BRAIN)) {
       res.writeHead(200, { "Content-Type": TYPEN[".js"], "Cache-Control": "no-store" });
-      res.end(`window.GABI_CONFIG = { apiUrl: ${JSON.stringify(API)}${BRAIN ? ", brain: true" : ""} }; // Vorschau gegen ${API}\n`);
+      res.end(`window.PULS_CONFIG = { apiUrl: ${JSON.stringify(API)}${BRAIN ? ", brain: true" : ""} }; // Vorschau gegen ${API}\n`);
       return;
     }
     const pfad = normalize(join(WURZEL, url.pathname === "/" ? "index.html" : decodeURIComponent(url.pathname)));
@@ -73,9 +73,9 @@ createServer(async (req, res) => {
   }
 }).listen(PORT, "127.0.0.1", () => {
   if (API) {
-    console.log(`Gabi-Vorschau: http://localhost:${PORT}  →  Worker ${API}${BRAIN ? " · Brain AN" : ""} (Zugangscode dieses Workers)`);
+    console.log(`Puls-Vorschau: http://localhost:${PORT}  →  Worker ${API}${BRAIN ? " · Brain AN" : ""} (Zugangscode dieses Workers)`);
   } else {
-    console.log(`Gabi-Vorschau: http://localhost:${PORT}  →  echter Worker aus config.js (Zugangscode wie live)`);
+    console.log(`Puls-Vorschau: http://localhost:${PORT}  →  echter Worker aus config.js (Zugangscode wie live)`);
   }
   console.log(`Demo ohne Server: http://localhost:${PORT}/?demo=1`);
 });

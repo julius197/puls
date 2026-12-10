@@ -1,15 +1,15 @@
-/* Gabi – Darstellung vor dem ersten Bild (v2.4).
+/* Puls – Darstellung vor dem ersten Bild (v2.4).
    Läuft im <head> vor style.css (CSP: script-src 'self', also eine eigene kleine Datei statt Inline-Skript) und setzt am
    <html>-Element:
      data-thema="hell" | "dunkel"     – das wirksame Farbschema (bei „System“ nach prefers-color-scheme)
      data-thema-wahl="hell" | "dunkel" | "system"
      data-glas="aus"                  – Glas-Effekt in den Einstellungen ausgeschaltet (sonst fehlt das Attribut)
-   Dazu meta theme-color. Gespeichert wird nur lokal im Browser (localStorage „gabi.darstellung“, jeder Zugriff in
-   try/catch – ohne Speicher läuft alles mit „System“ und Glas an). Andere Skripte nutzen window.GabiDarstellung und das
-   Ereignis „gabi:darstellung“ (z. B. der Brain-Graph, der seine Canvas-Farben neu liest). */
+   Dazu meta theme-color. Gespeichert wird nur lokal im Browser (localStorage „puls.darstellung“, jeder Zugriff in
+   try/catch – ohne Speicher läuft alles mit „System“ und Glas an). Andere Skripte nutzen window.PulsDarstellung und das
+   Ereignis „puls:darstellung“ (z. B. der Brain-Graph, der seine Canvas-Farben neu liest). */
 (function () {
   "use strict";
-  var SCHLUESSEL = "gabi.darstellung";
+  var SCHLUESSEL = "puls.darstellung";
   var FARBE = { hell: "#edf4fa", dunkel: "#072d53" }; // = --pw-grund / --pw-marine in style.css
   var wurzel = document.documentElement;
   var mq = null;
@@ -34,7 +34,7 @@
     for (var i = 0; i < metas.length; i++) metas[i].setAttribute("content", FARBE[t]);
   }
   function melden() {
-    try { window.dispatchEvent(new CustomEvent("gabi:darstellung", { detail: { thema: wirksam(), wahl: stand.thema, glas: stand.glas } })); } catch (e) { /* sehr alter Browser */ }
+    try { window.dispatchEvent(new CustomEvent("puls:darstellung", { detail: { thema: wirksam(), wahl: stand.thema, glas: stand.glas } })); } catch (e) { /* sehr alter Browser */ }
   }
 
   anwenden();
@@ -49,7 +49,7 @@
     stand = lesen(); anwenden(); melden();
   });
 
-  window.GabiDarstellung = {
+  window.PulsDarstellung = {
     /** { thema: "hell" | "dunkel" | "system", glas: true | false } – die Wahl, nicht das wirksame Schema */
     wahl: function () { return { thema: stand.thema, glas: stand.glas }; },
     /** wirksames Schema: "hell" | "dunkel" */

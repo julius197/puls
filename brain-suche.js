@@ -1,15 +1,15 @@
-/* Gabi Brain – Suche: deutsche Normalisierung, Rangfolge (BM25 über Titel, Tags, Inhalt), Filter und die Auswahl
-   des Kontexts, den Gabi für eine Praxisfrage bekommt. Reine Funktionen ohne Browser – auch in Node und im Worker
+/* Puls Brain – Suche: deutsche Normalisierung, Rangfolge (BM25 über Titel, Tags, Inhalt), Filter und die Auswahl
+   des Kontexts, den Puls für eine Praxisfrage bekommt. Reine Funktionen ohne Browser – auch in Node und im Worker
    nutzbar. Der Demo-Assistent antwortet mit antwortAusKontext() rein aus den übergebenen Knoten (nichts dazuerfunden). */
 (function (wurzel, fabrik) {
   if (typeof module === "object" && module.exports) module.exports = fabrik();
-  else wurzel.GabiBrainSuche = fabrik();
+  else wurzel.PulsBrainSuche = fabrik();
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
   const TAG_MS = 86400000;
   const VERALTET_TAGE = 90;
-  /** Nur diese Arten bekommt Gabi als Praxiswissen – nie Patienten, Notizen oder Berichte. */
+  /** Nur diese Arten bekommt Puls als Praxiswissen – nie Patienten, Notizen oder Berichte. */
   const KONTEXT_ARTEN = ["praxiswissen", "frage", "vorlage"];
   const NICHTS_IM_BRAIN = "Dazu steht noch nichts im Brain.";
 
@@ -36,7 +36,7 @@
     "der die das den dem des ein eine einer eines einem einen und oder aber auch nicht kein keine keinen ist sind war waren wird werden wurde " +
     "hat haben habe hast habt hatte seid kann kannst koennen koennt man ich du er sie es wir ihr mir mich dir dich uns euch ihm ihn ihnen mein meine dein deine " +
     "sein seine unser unsere euer eure von vom zu zum zur mit bei beim fuer auf aus an am im in ins um ueber unter nach vor bis durch als wie was wer " +
-    "wo wann warum wieso weshalb welche welcher welches welchen dass ob wenn dann denn noch schon nur sehr mal bitte gibt gib geht gabi sich so da hier " +
+    "wo wann warum wieso weshalb welche welcher welches welchen dass ob wenn dann denn noch schon nur sehr mal bitte gibt gib geht sich so da hier " +
     "dort dazu davon diese dieser dieses diesen heute etwas alle alles mehr viel viele gern gerne eigentlich doch ja nein sag sage sagen weisst weiss " +
     "wissen bietet bieten biete anbieten macht machen mach tun tut soll sollen muss muessen darf duerfen will wollen moechte genau denn eure eurer " +
     "euren bitte danke hallo steht stehen laut zb bzw usw etc pro je " +
@@ -190,8 +190,9 @@
   ];
   // Fragen ganz ohne Inhaltswort („Wo seid ihr?“, „Wann habt ihr auf?“, „Wo ist die Praxis?“): das Fragewort ist dann die Frage
   const ABSICHT_OHNE_INHALT = [[/\bwo\b|\bwohin\b/, "standort"], [/\bwann\b/, "oeffnungszeit"], [/\bwie ?viel\b|\bwieviel\b/, "preis"], [/\b(?:bietet|bieten|anbieten|angebot)\b/, "leistung"], [/\bwer\b/, "team"]];
-  // Begrüßung und Anrede am Anfang gehören nicht zur Frage („Guten Morgen, kannst du mir sagen …“, „Hey Gabi, …“)
-  const GRUSS = /^\s*(?:(?:hallo|hi|hey|servus|moin|grü(?:ß|ss)\s+(?:gott|dich)|guten\s+(?:morgen|tag|abend)|sag\s+mal)(?![A-Za-zÄÖÜäöüß])[\s,!.]*)+(?:gabi(?![A-Za-zÄÖÜäöüß])[\s,!.:]*)?/i;
+  // Begrüßung und Anrede am Anfang gehören nicht zur Frage („Guten Morgen, kannst du mir sagen …“, „Hey Puls, …“, „Puls, …“).
+  // v2.7: „Puls“ ist auch ein Fachwort (Herzfrequenz) – darum kein Füllwort mehr, nur die Anrede am Anfang fällt weg.
+  const GRUSS = /^\s*(?:(?:(?:hallo|hi|hey|servus|moin|grü(?:ß|ss)\s+(?:gott|dich)|guten\s+(?:morgen|tag|abend)|sag\s+mal)(?![A-Za-zÄÖÜäöüß])[\s,!.]*)+(?:puls(?![A-Za-zÄÖÜäöüß])[\s,!.:]*)?|puls(?![A-Za-zÄÖÜäöüß])\s*[,:!]+\s*)/i;
 
   /** Abstand zweier Wörter in Tippfehlern (Buchstabe fehlt, zu viel, falsch oder zwei vertauscht) – höchstens bis max gezählt. */
   function tippAbstand(a, b, max) {
@@ -468,7 +469,7 @@
   function istVeraltet(k, jetzt = Date.now()) {
     return Boolean(k && !k.abgeleitet && !k.geloescht && k.status !== "zu_klaeren" && Number(k.geaendert) > 0 && jetzt - Number(k.geaendert) > VERALTET_TAGE * TAG_MS);
   }
-  /** Bestätigtes Praxiswissen, das Gabi noch nie für eine Antwort verwendet hat. */
+  /** Bestätigtes Praxiswissen, das Puls noch nie für eine Antwort verwendet hat. */
   function istNieVerwendet(k, nutzung) {
     return Boolean(k && !k.abgeleitet && !k.geloescht && KONTEXT_ARTEN.includes(k.art) && k.status === "bestaetigt" && anzahlVon(nutzung, k.id) === 0);
   }
@@ -491,7 +492,7 @@
     });
   }
 
-  // ---------- Kontext für Gabi ----------
+  // ---------- Kontext für Puls ----------
   /** Text auf höchstens max Zeichen kürzen – möglichst am Zeilen- oder Satzende, mit „…“. */
   function kuerzen(text, max) {
     const t = String(text == null ? "" : text).trim();
@@ -504,7 +505,7 @@
   /**
    * Die besten Knoten für eine Praxisfrage: Rangfolge über Titel/Tags/Inhalt, dazu Nachbarn über Verweise (ein Sprung),
    * höchstens maxKnoten und rund maxZeichen. Nur Praxiswissen, Fragen und Vorlagen – nie Patienten, Notizen, Berichte,
-   * nie der Papierkorb. Der Status geht mit (Entwürfe und „zu klären“ kennzeichnet Gabi in der Antwort).
+   * nie der Papierkorb. Der Status geht mit (Entwürfe und „zu klären“ kennzeichnet Puls in der Antwort).
    * dazu: Kennungen von Einträgen, die ausdrücklich dazugehören – die Quellen der vorigen Antwort bei einer Folgefrage
    * („Und am Samstag?“). Sie kommen gleich nach den Treffern (höchstens drei), auch wenn die Frage selbst nichts findet.
    */
@@ -549,7 +550,7 @@
       if (!drin.has(n.id)) { drin.add(n.id); reihe.push(n.id); }
     }
     // (4) Freie Plätze mit den nächstbesten Treffern füllen, die ein Suchwort deutlich tragen – die Auswahl ist nur eine
-    //     Wortsuche; was Gabi (mit KI) davon braucht, entscheidet sie selbst
+    //     Wortsuche; was Puls (mit KI) davon braucht, entscheidet sie selbst
     for (const t of treffer) {
       if (reihe.length >= maxKnoten) break;
       if (!drin.has(t.id) && Object.values(t.je).some((p) => p >= 0.5)) { drin.add(t.id); reihe.push(t.id); }
@@ -840,7 +841,7 @@
       // wenn die Frage nichts enthält, was das Brain gar nicht kennt, und kein Wissens-Eintrag das Thema schon trägt.
       // Thema = ein Wort, das in dieser Auswahl nicht überall steht („Öffnungszeiten“ ja, „Training“ nein).
       // Was das Brain gar nicht kennt, ist ein großgeschriebenes Hauptwort oder ein Name („Massage“, „WLAN“); ein Wort, das
-      // Gabi einordnen kann (ein Wochentag, „Feiertag“), oder ein kleingeschriebenes Füllsel hindert nicht.
+      // Puls einordnen kann (ein Wochentag, „Feiertag“), oder ein kleingeschriebenes Füllsel hindert nicht.
       if (unbekannt.some((s) => gross.includes(s) && !FELD_ZU_WORT.has(s)) || fakten.length) return luecke;
       const selten = (s) => bewertet.filter((b) => b.deckt.includes(s)).length <= Math.max(1, Math.floor(bewertet.length / 2));
       const punkte = offenePunkte.filter((b) => b.imKopf.some(selten) && b.deckt.length / bekannt.length >= 0.5 && thema.every((s) => b.deckt.includes(s))).slice(0, 2);

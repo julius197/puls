@@ -1,4 +1,4 @@
-// Gabi-API: Zugangsschutz, CORS, Rate-Limit, Eingabeprüfung, Routen.
+// Puls-API: Zugangsschutz, CORS, Rate-Limit, Eingabeprüfung, Routen.
 // Abhängigkeiten werden hereingereicht (testbar, lokal ohne Konten).
 // Logs: nie Inhalte, Schlüssel, Codes oder IP-Adressen – höchstens die Art eines Fehlers.
 import { GRENZEN, erstelleBegrenzer } from "./begrenzer.js";
@@ -12,7 +12,7 @@ import MARKE from "../../marke.js"; // v2.6: Name der Assistenz nur in marke.js
 import PRAXIS from "../../praxislogik.js"; // v2.6: Stammdaten, Pflichtfelder, Rezept, Zuordnung (dieselbe Datei wie Oberfläche/Demo)
 import { MAX_REZEPT_BYTES, RezeptFehler, rezeptAuswerten, rezeptBildPruefen } from "./rezept.js";
 
-export const VERSION = "2.6.0"; // v2.6: Stammdaten, Rezept per Foto, Befunde, einheitlicher Bericht mit Verlauf (vorher 2.1.0-brain = Worker zu v2.5)
+export const VERSION = "2.7.0"; // v2.7: neuer Name Puls (Worker puls-api). v2.6: Stammdaten, Rezept per Foto, Befunde, einheitlicher Bericht mit Verlauf (vorher 2.1.0-brain = Worker zu v2.5)
 export const MAX_AUDIO_BASE64 = 14_000_000; // ≈ 10 MB WAV ≈ 5 Minuten bei 16 kHz mono
 const MIN_AUDIO_BASE64 = 200;
 const MAX_JSON = 300_000;
@@ -64,7 +64,7 @@ function corsHeaders(origin, env) {
     h["Access-Control-Allow-Origin"] = origin;
     // PUT brauchen nur die Brain-Routen (Entwurf, Schalter BRAIN_SPEICHER) – ohne Schalter bleibt die Kopfzeile wie bisher
     h["Access-Control-Allow-Methods"] = env.BRAIN_SPEICHER === "supabase" ? "GET, POST, PUT, PATCH, DELETE, OPTIONS" : "GET, POST, PATCH, DELETE, OPTIONS";
-    h["Access-Control-Allow-Headers"] = "Content-Type, X-Gabi-Zugang, X-Datei-Name"; // v2.6: Dateiname beim Hochladen von Befunden
+    h["Access-Control-Allow-Headers"] = "Content-Type, X-Puls-Zugang, X-Datei-Name"; // v2.6: Dateiname beim Hochladen von Befunden
     h["Access-Control-Max-Age"] = "86400";
   }
   return h;
@@ -145,7 +145,7 @@ function brainGeprueft(pruefung) {
 }
 
 /**
- * Gesprächsanfrage prüfen: { nachrichten: [{ rolle: "nutzer" | "gabi", text }], aktion?: { typ, patient_id, art },
+ * Gesprächsanfrage prüfen: { nachrichten: [{ rolle: "nutzer" | "puls", text }], aktion?: { typ, patient_id, art },
  * brainKontext?: { … } }.
  * Ergebnis: Verlauf im Format der Anthropic-API (abwechselnd, beginnt und endet mit der Nutzerin); brain = geprüfter
  * Brain-Kontext (nur bei freien Fragen, sonst null); Aktion „brain_antwort“ (Brain-Interview) kommt ohne Test-Patient.
@@ -158,7 +158,7 @@ export function chatAnfrage(daten) {
   let gesamt = 0;
   let letzteNachricht = ""; // die letzte einzelne Nachricht der Nutzerin (nicht zusammengefasst)
   for (const n of liste) {
-    if (!n || typeof n !== "object" || Array.isArray(n) || !["nutzer", "gabi"].includes(n.rolle)) throw new HttpFehler(400, "Ungültige Nachricht.");
+    if (!n || typeof n !== "object" || Array.isArray(n) || !["nutzer", "puls"].includes(n.rolle)) throw new HttpFehler(400, "Ungültige Nachricht.");
     const text = textFeld(n.text, "text").replace(/\r\n?/g, "\n").trim();
     if (text.length > MAX_ZEICHEN_NACHRICHT) throw new HttpFehler(413, "Nachricht zu lang.");
     gesamt += text.length;
@@ -274,11 +274,11 @@ export function erstelleApp({ speicher, transkribieren, strukturieren, chatten =
   }
 
   async function zugangPruefen(request, env, ip) {
-    const soll = env.GABI_ZUGANGSCODE || "";
+    const soll = env.PULS_ZUGANGSCODE || "";
     if (!soll) throw new HttpFehler(503, "Zugangscode ist auf dem Server nicht eingerichtet.");
     const gesperrt = begrenzer.gesperrt(`fehl:${ip}`, grenzen.fehlversuch);
     if (gesperrt) throw zuViele(gesperrt, "Zu viele falsche Zugangscodes.");
-    const ist = request.headers.get("X-Gabi-Zugang") || "";
+    const ist = request.headers.get("X-Puls-Zugang") || "";
     if (ist.length > 500 || !(await codeStimmt(ist, soll))) {
       begrenzer.treffer(`fehl:${ip}`, grenzen.fehlversuch);
       await new Promise((r) => setTimeout(r, 400)); // Raten bremsen
@@ -298,12 +298,12 @@ export function erstelleApp({ speicher, transkribieren, strukturieren, chatten =
         ok: true,
         version: VERSION,
         // bereit = Zugangscode und Datenbank eingerichtet; sonst lokal Demo-Modus, auf der echten Adresse eine Hinweisseite
-        bereit: Boolean(env.GABI_ZUGANGSCODE) && datenbank,
+        bereit: Boolean(env.PULS_ZUGANGSCODE) && datenbank,
         // „brain“: dieser Server versteht brainKontext in /api/chat (Quellen, Lücken, Vorschläge)
         funktionen: ["notizen", "chat", "bericht", "brain", "stammdaten", "rezept", "dokumente", "verlauf"],
         brain: { speicher: env.BRAIN_SPEICHER === "supabase" ? "supabase" : "geraet", abruf: brainAbruf ? "server" : "oberflaeche" },
         eingerichtet: {
-          zugang: Boolean(env.GABI_ZUGANGSCODE),
+          zugang: Boolean(env.PULS_ZUGANGSCODE),
           anthropic: Boolean(env.ANTHROPIC_API_KEY),
           supabase: Boolean(env.SUPABASE_URL && env.SUPABASE_SECRET_KEY),
           spracherkennung: Boolean(env.AI),
@@ -615,7 +615,7 @@ export function erstelleApp({ speicher, transkribieren, strukturieren, chatten =
     const ip = request.headers.get("CF-Connecting-IP") || "unbekannt";
     let antwort;
     if (origin && !cors["Access-Control-Allow-Origin"]) {
-      antwort = json({ fehler: "Herkunft nicht erlaubt." }, 403); // nur gabi.automatilabs.de (und localhost zum Testen)
+      antwort = json({ fehler: "Herkunft nicht erlaubt." }, 403); // nur puls.automatilabs.de (und localhost zum Testen)
     } else if (request.method === "OPTIONS") {
       antwort = new Response(null, { status: 204 });
     } else {

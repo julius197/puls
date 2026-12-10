@@ -1,6 +1,6 @@
 // ENTWURF hinter zwei Schaltern (beide Standard AUS): das Brain in Supabase statt nur auf dem Gerät.
 //   BRAIN_SPEICHER = "supabase" → Routen /api/brain… (sonst 404 wie bisher); die Oberfläche nutzt dann apiAblage()
-//   BRAIN_QUELLE   = "supabase" → Gabi holt den Kontext selbst aus brain_nodes (statt brainKontext aus der Oberfläche)
+//   BRAIN_QUELLE   = "supabase" → Puls holt den Kontext selbst aus brain_nodes (statt brainKontext aus der Oberfläche)
 // Tabellen: supabase/migrations/brain.sql – NICHT ausführen ohne Freigabe von Julius. Zugriff nur hier im Worker
 // (geheimer Schlüssel, RLS an). Logs: nie Inhalte.
 // Vor dem echten Einsatz nötig: Benutzerkonten und Rollen (Admin = Praxisinhaber). Mit einem gemeinsamen Zugangscode
@@ -309,7 +309,7 @@ export function supabaseBrain(env) {
     async lueckenSchreiben(luecken) { await hochladen("brain_gaps", liste(luecken).map(lueckePruefen).map(lueckeZuZeile)); },
     async lueckenEntfernen(ids) { await entfernen("brain_gaps", idsPruefen(ids)); },
 
-    /** „Von Gabi verwendet“: anzahl + 1 in der Datenbank (ein UPDATE – zwei Geräte gleichzeitig zählen beide). */
+    /** „Von Puls verwendet“: anzahl + 1 in der Datenbank (ein UPDATE – zwei Geräte gleichzeitig zählen beide). */
     async nutzungZaehlen(ids, wann) {
       const eindeutig = idsPruefen(liste(ids));
       if (!eindeutig.length) return [];

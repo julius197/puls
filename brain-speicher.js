@@ -1,6 +1,6 @@
-/* Gabi – Brain-Speicher: wo das Brain liegt (Praxiswissen, Regeln, Persona, offene Fragen, Lücken, Nutzung).
-   LOKAL/DEMO: nur im Browser dieses Geräts – IndexedDB „gabi-brain“ (Demo: „gabi-brain-demo“), sonst localStorage, sonst
-   nur dieser Tab. Getrennt von den Gesprächen („gabi“/„gabi-demo“) und getrennt nach Demo und echtem Betrieb.
+/* Puls – Brain-Speicher: wo das Brain liegt (Praxiswissen, Regeln, Persona, offene Fragen, Lücken, Nutzung).
+   LOKAL/DEMO: nur im Browser dieses Geräts – IndexedDB „puls-brain“ (Demo: „puls-brain-demo“), sonst localStorage, sonst
+   nur dieser Tab. Getrennt von den Gesprächen („puls“/„puls-demo“) und getrennt nach Demo und echtem Betrieb.
    SUPABASE (Entwurf, Schalter im Worker, Standard AUS): apiAblage() – dieselbe Schnittstelle über die Routen /api/brain…
    Die Regeln stehen EINMAL (ablageAus: rev prüfen und hochzählen, Verlauf anhängen und kürzen, Nutzung zählen, Stapel)
    und laufen je Ablage über einen atomaren Vorgang „lesen → rechnen → schreiben“ – so überschreibt ein veralteter Tab
@@ -8,7 +8,7 @@
    Nie Inhalte in Logs oder Adressen. Formen und Schnittstelle: BRAIN-BAUPLAN.md §2. */
 (function (wurzel, fabrik) {
   if (typeof module === "object" && module.exports) module.exports = fabrik();
-  else wurzel.GabiBrainSpeicher = fabrik();
+  else wurzel.PulsBrainSpeicher = fabrik();
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
@@ -37,7 +37,7 @@
     meta: "Ungültiger Schlüssel für die Brain-Einstellungen.",
     schema: "Die Schema-Nummer verwaltet der Speicher selbst.",
     leerenApi: "Das gemeinsame Brain lässt sich von diesem Gerät aus nicht leeren.",
-    fremd: "Dieses Brain wurde mit einer neueren Gabi angelegt. Bitte lade die Seite neu.",
+    fremd: "Dieses Brain wurde mit einer neueren Puls angelegt. Bitte lade die Seite neu.",
     gestoert: "Das Brain ließ sich gerade nicht öffnen.",
   };
 
@@ -117,8 +117,8 @@
 
   /** Speicherorte je Betrieb: Demo und echt haben eigene Datenbanken und Schlüssel – nichts vermischt sich. */
   function namen(demo) {
-    const vorsatz = demo ? "gabi.demo.brain." : "gabi.brain.";
-    return { db: demo ? "gabi-brain-demo" : "gabi-brain", vorsatz, kanal: demo ? "gabi-brain-demo" : "gabi-brain", marke: `${vorsatz}leeren-offen`, notfall: `${vorsatz}notfall` };
+    const vorsatz = demo ? "puls.demo.brain." : "puls.brain.";
+    return { db: demo ? "puls-brain-demo" : "puls-brain", vorsatz, kanal: demo ? "puls-brain-demo" : "puls-brain", marke: `${vorsatz}leeren-offen`, notfall: `${vorsatz}notfall` };
   }
 
   // ------------------------------------------------------------------
@@ -203,7 +203,7 @@
   // ------------------------------------------------------------------
   function ablageAus(kv, { art, verlaufMax = VERLAUF_MAX }) {
     const lies = (lesen, rechne) => kv.vorgang({ lesen, rechne, schreibend: false });
-    // Stand von einer neueren Gabi (schemaFremd): lesen ja, schreiben nein – alter Code soll neuere Daten nicht verbiegen
+    // Stand von einer neueren Puls (schemaFremd): lesen ja, schreiben nein – alter Code soll neuere Daten nicht verbiegen
     const schreib = (lesen, rechne) => {
       if (ablage.schemaFremd) return Promise.reject(fehler(TEXT.fremd, { schemaFremd: true }));
       if (!ablage.nurLesen) return kv.vorgang({ lesen, rechne, schreibend: true });
@@ -230,7 +230,7 @@
 
       /**
        * Öffnen mit Schreibprobe, dann Schema prüfen. Setzt ablage.schema, ggf. ablage.migriert, ablage.schemaFremd
-       * (Stand von einer neueren Gabi – nicht angefasst, Schreiben wird abgelehnt) bzw. ablage.nurLesen (IndexedDB mit
+       * (Stand von einer neueren Puls – nicht angefasst, Schreiben wird abgelehnt) bzw. ablage.nurLesen (IndexedDB mit
        * Brain, die gerade nicht schreiben lässt).
        */
       async bereit() {
@@ -292,7 +292,7 @@
       lueckenEntfernen: (ids) => entfernen("luecken", ids),
 
       /**
-       * „Von Gabi verwendet“: je Knoten anzahl + 1 und zuletzt = zeit – atomar (zwei Tabs gleichzeitig: beide gezählt).
+       * „Von Puls verwendet“: je Knoten anzahl + 1 und zuletzt = zeit – atomar (zwei Tabs gleichzeitig: beide gezählt).
        * Jede Kennung zählt je Aufruf einmal; Knoten, die es nicht (mehr) gibt, werden nicht gezählt.
        * Ergebnis: die neuen Zählerstände [{ id, anzahl, zuletzt }].
        */
@@ -682,7 +682,7 @@
         return a;
       } catch (e) {
         a.schliessen(); // keine halb geöffnete Verbindung liegen lassen
-        // Die Datenbank stammt von einer neueren Gabi: nicht in eine leere Ersatz-Ablage ausweichen (dort würde der Seed
+        // Die Datenbank stammt von einer neueren Puls: nicht in eine leere Ersatz-Ablage ausweichen (dort würde der Seed
         // ein zweites Brain anlegen) – nur dieser Tab, mit Kennzeichen; nach dem Neuladen passt es wieder.
         if (e && e.name === "VersionError") {
           const ersatz = speicherAblage();
@@ -702,7 +702,7 @@
 
   /**
    * Alles vom Gerät nehmen (Abmelden mit Häkchen, Demo zurücksetzen): Datenbank leeren – ohne sie neu anzulegen –,
-   * alle Schlüssel „gabi.brain.…“ bzw. „gabi.demo.brain.…“ in localStorage (Dokument, Positionen, Ansicht, Hinweise)
+   * alle Schlüssel „puls.brain.…“ bzw. „puls.demo.brain.…“ in localStorage (Dokument, Positionen, Ansicht, Hinweise)
    * und die Notfall-Kopie. Ließ sich IndexedDB gerade nicht leeren: Marke setzen (der nächste Start mit IndexedDB leert
    * zuerst, siehe oeffnen) und false melden. Offene Tabs arbeiten auf der geleerten Datenbank weiter; ein dort noch
    * bearbeiteter Knoten wird beim Speichern nicht wieder angelegt (knotenSchreiben mit erwartet → Konflikt).

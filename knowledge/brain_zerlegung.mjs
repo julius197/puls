@@ -21,7 +21,7 @@ export const FREMDE_TITEL = ["Kernregeln (im Code)"];
 export const GRENZEN = { titelMin: 2, titelMax: 120, inhaltMax: 20000, tagsMax: 12, tagMax: 30, quelleMax: 80, persona: 600, regel: 300 };
 
 const glatt = (t) => String(t ?? "").replace(/\s+/g, " ").trim();
-/** Vergleichsform für Titel (wie GabiBrain.schluessel): klein, Umlaute gefaltet, Leerraum glatt. */
+/** Vergleichsform für Titel (wie PulsBrain.schluessel): klein, Umlaute gefaltet, Leerraum glatt. */
 export const titelSchluessel = (t) => glatt(t).toLowerCase()
   .replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss")
   .normalize("NFKD").replace(/[̀-ͯ]/g, "");
@@ -78,7 +78,7 @@ const KNOTEN = {
  */
 const EINLEITUNG = {
   knoten: "quelle",
-  entfaellt: "Punkte mit „TODO prüfen“ sind auf der Website nicht eindeutig und müssen von der Praxis bestätigt werden – Gabi sagt das dann so.",
+  entfaellt: "Punkte mit „TODO prüfen“ sind auf der Website nicht eindeutig und müssen von der Praxis bestätigt werden – Puls sagt das dann so.",
   dafuer: "Was dort nicht eindeutig steht, ist im Brain als „Zu klären“ markiert und muss von der Praxis bestätigt werden.",
 };
 
@@ -152,29 +152,29 @@ const FRAGEN = {
 
 /**
  * Persona und zusätzliche Regeln – nicht aus der Wissensdatei, sondern von uns (quelle „Julius“).
- * Regeln hier dürfen Gabi nur zusätzlich einschränken oder den Ton ergänzen; die Kernregeln stehen im Worker-Code.
+ * Regeln hier dürfen Puls nur zusätzlich einschränken oder den Ton ergänzen; die Kernregeln stehen im Worker-Code.
  */
 const EIGENE = [
   {
-    schluessel: "persona-gabi", art: "persona", titel: "Wer ist Gabi", status: "bestaetigt", tags: ["gabi", "persona"], anker: "praxis",
+    schluessel: "persona-puls", art: "persona", titel: "Wer ist Puls", status: "bestaetigt", tags: ["puls", "persona"], anker: "praxis",
     inhalt: [
-      "- Name: Gabi – die digitale Assistenz von PhysioWorks (nicht die Praxismanagerin Gabi Diem).",
+      "- Name: Puls – die digitale Assistenz von PhysioWorks.",
       "- Ton: Deutsch, per Du, kurz und freundlich – wie eine erfahrene Kollegin.",
       "- Aufgabe: Behandlungen dokumentieren, Notizen wiederfinden, Berichte vorbereiten und Fragen zur Praxis aus dem Brain beantworten.",
-      "- Grenzen: Gabi stellt keine Diagnosen, gibt keine Empfehlungen und erfindet nichts. Sie speichert, ändert und löscht nie selbst – sie schlägt vor, du entscheidest. Maßgeblich sind die [[Kernregeln (im Code)]].",
+      "- Grenzen: Puls stellt keine Diagnosen, gibt keine Empfehlungen und erfindet nichts. Sie speichert, ändert und löscht nie selbst – sie schlägt vor, du entscheidest. Maßgeblich sind die [[Kernregeln (im Code)]].",
     ].join("\n"),
   },
   {
-    schluessel: "regel-preise-zeiten", art: "regel", titel: "Preise und Zeiten genau wiedergeben", status: "bestaetigt", tags: ["regel", "preis", "zeiten"], anker: "persona-gabi",
+    schluessel: "regel-preise-zeiten", art: "regel", titel: "Preise und Zeiten genau wiedergeben", status: "bestaetigt", tags: ["regel", "preis", "zeiten"], anker: "persona-puls",
     inhalt: "Preise, Öffnungs- und Trainingszeiten gibst du genau so wieder, wie sie im Brain stehen – nicht runden, nichts zusammenziehen. Steht dabei, von wann die Angabe ist, sag es dazu.",
   },
   {
-    schluessel: "regel-kurz", art: "regel", titel: "Kurz antworten, dann nachfragen", status: "bestaetigt", tags: ["regel", "ton"], anker: "persona-gabi",
+    schluessel: "regel-kurz", art: "regel", titel: "Kurz antworten, dann nachfragen", status: "bestaetigt", tags: ["regel", "ton"], anker: "persona-puls",
     inhalt: "Antworten zur Praxis: höchstens fünf Zeilen. Gibt es mehr zu sagen, biete an, ins Detail zu gehen.",
   },
   {
-    schluessel: "regel-termine", art: "regel", titel: "Bei Terminwünschen auf Telefon und E-Mail verweisen", status: "entwurf", tags: ["regel", "termine"], anker: "persona-gabi",
-    inhalt: "Fragt jemand nach einem Termin, nenne Telefon und E-Mail der Praxis. Termine vergibt Gabi nicht.",
+    schluessel: "regel-termine", art: "regel", titel: "Bei Terminwünschen auf Telefon und E-Mail verweisen", status: "entwurf", tags: ["regel", "termine"], anker: "persona-puls",
+    inhalt: "Fragt jemand nach einem Termin, nenne Telefon und E-Mail der Praxis. Termine vergibt Puls nicht.",
   },
 ];
 
@@ -195,13 +195,13 @@ export const DEMO = {
       tags: ["demo", "bericht", "vorlage"], status: "entwurf", quelle: "Demo",
     },
   ],
-  // Fragen, die Gabi in der Demo „nicht aus dem Brain beantworten konnte“
+  // Fragen, die Puls in der Demo „nicht aus dem Brain beantworten konnte“
   luecken: [
     { frage: "Kann man bei euch mit Karte zahlen?", anzahl: 3, tageZurueck: 1, erstmalsTageZurueck: 6 },
     { frage: "Gibt es eine Warteliste für neue Termine?", anzahl: 2, tageZurueck: 2, erstmalsTageZurueck: 9 },
     { frage: "Bietet ihr auch Videotermine an?", anzahl: 1, tageZurueck: 4, erstmalsTageZurueck: 4 },
   ],
-  // „von Gabi verwendet“: Knoten-ID → Anzahl und letzte Verwendung
+  // „von Puls verwendet“: Knoten-ID → Anzahl und letzte Verwendung
   nutzung: {
     "s-kontakt": { anzahl: 9, tageZurueck: 0 },
     "s-telefonzeiten": { anzahl: 7, tageZurueck: 0 },

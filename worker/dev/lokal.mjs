@@ -2,9 +2,9 @@
 //   npm run lokal                     → http://localhost:8788 (Zugangscode: test)
 // Optional:
 //   ANTHROPIC_API_KEY=…               → echte Strukturierung und echtes Gespräch mit Claude (sonst Demo-Assistent ohne KI)
-//   GABI_WHISPER_CMD="python3 dev/whisper_lokal.py"  → echte Spracherkennung lokal (sonst Demo-Text)
-//   GABI_AUDIO_ABLAGE=/pfad           → letzte Aufnahme dort als WAV ablegen (zum Prüfen)
-//   GABI_BRAIN=1                      → Brain-Prototyp AN (config.js meldet brain: true) – so startet `npm run brain` (Port 8790)
+//   PULS_WHISPER_CMD="python3 dev/whisper_lokal.py"  → echte Spracherkennung lokal (sonst Demo-Text)
+//   PULS_AUDIO_ABLAGE=/pfad           → letzte Aufnahme dort als WAV ablegen (zum Prüfen)
+//   PULS_BRAIN=1                      → Brain-Prototyp AN (config.js meldet brain: true) – so startet `npm run brain` (Port 8790)
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { readFile, writeFile, mkdtemp, rm } from "node:fs/promises";
@@ -25,7 +25,7 @@ const WURZEL = resolve(fileURLToPath(new URL("../..", import.meta.url)));
 const require = createRequire(import.meta.url);
 const DEMO = require("../../demo.js"); // Demo-Assistent für den Betrieb ohne KI-Schlüssel
 const PORT = Number(process.env.PORT || 8788);
-const BRAIN = process.env.GABI_BRAIN === "1"; // Brain-Prototyp: die Oberfläche lädt die Brain-Dateien und schickt brainKontext mit
+const BRAIN = process.env.PULS_BRAIN === "1"; // Brain-Prototyp: die Oberfläche lädt die Brain-Dateien und schickt brainKontext mit
 
 /** Brain-Bausteine aus dem Wurzelordner erst beim ersten Gebrauch laden – mit verständlicher Meldung, falls einer fehlt. */
 const brainDatei = {};
@@ -41,7 +41,7 @@ function brainBaustein(datei) {
   return brainDatei[datei];
 }
 const ENV = {
-  GABI_ZUGANGSCODE: process.env.GABI_ZUGANGSCODE || "test",
+  PULS_ZUGANGSCODE: process.env.PULS_ZUGANGSCODE || "test",
   ERLAUBTE_ORIGINS: `http://localhost:${PORT},http://127.0.0.1:${PORT}`,
   ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY || "",
   ANTHROPIC_MODELL: process.env.ANTHROPIC_MODELL || "claude-opus-5-5",
@@ -51,15 +51,15 @@ const ENV = {
 
 async function transkribieren(b64) {
   const wav = Buffer.from(b64, "base64");
-  if (process.env.GABI_AUDIO_ABLAGE) await writeFile(join(process.env.GABI_AUDIO_ABLAGE, "letzte-aufnahme.wav"), wav);
-  if (!process.env.GABI_WHISPER_CMD) {
+  if (process.env.PULS_AUDIO_ABLAGE) await writeFile(join(process.env.PULS_AUDIO_ABLAGE, "letzte-aufnahme.wav"), wav);
+  if (!process.env.PULS_WHISPER_CMD) {
     return `[Demo ohne Spracherkennung, ${(wav.length / 32000).toFixed(1)} s] Schulter rechts, Flexion bis 120 Grad. Schmerz am Anfang 6, am Ende 3. 20 Minuten manuelle Therapie. Zu Hause Pendelübungen dreimal täglich. Nächstes Mal Kraft testen.`;
   }
-  const ordner = await mkdtemp(join(tmpdir(), "gabi-"));
+  const ordner = await mkdtemp(join(tmpdir(), "puls-"));
   const datei = join(ordner, "aufnahme.wav");
   try {
     await writeFile(datei, wav);
-    const [cmd, ...args] = process.env.GABI_WHISPER_CMD.split(" ");
+    const [cmd, ...args] = process.env.PULS_WHISPER_CMD.split(" ");
     const ausgabe = await new Promise((ok, fehler) =>
       execFile(cmd, [...args, datei, WHISPER_PROMPT], { cwd: join(WURZEL, "worker"), maxBuffer: 4e6, env: { ...process.env, HF_HUB_OFFLINE: "1" } }, (e, out) => (e ? fehler(e) : ok(out))),
     );
@@ -97,8 +97,8 @@ const app = erstelleApp({
   }),
   berichten: ENV.ANTHROPIC_API_KEY ? claudeBericht(ENV) : async ({ notizen }) => DEMO.demoBerichtInhalt({ notizen }),
   // v2.6 Rezept per Foto: ohne Schlüssel liest der lokale Server kein Bild, sondern nimmt der Reihe nach die Beispiel-Rezepte
-  // der Demo (eindeutig, mehrdeutig, neu, ohne Geburtsdatum) – GABI_REZEPT_BEISPIEL=<id> legt eins fest
-  rezeptLesen: ENV.ANTHROPIC_API_KEY ? claudeRezeptLeser(ENV) : async () => DEMO.rezeptBeispiel(process.env.GABI_REZEPT_BEISPIEL || undefined),
+  // der Demo (eindeutig, mehrdeutig, neu, ohne Geburtsdatum) – PULS_REZEPT_BEISPIEL=<id> legt eins fest
+  rezeptLesen: ENV.ANTHROPIC_API_KEY ? claudeRezeptLeser(ENV) : async () => DEMO.rezeptBeispiel(process.env.PULS_REZEPT_BEISPIEL || undefined),
   // Brain-Interview: mit Schlüssel formuliert Claude den Vorschlag, ohne Schlüssel die einfache Fassung ohne KI
   brainVorschlagen: ENV.ANTHROPIC_API_KEY ? claudeBrainVorschlag(ENV) : async ({ knoten, antwort }) => brainBaustein("brain-interview.js").vorschlagOhneKi({ knoten, antwort }),
 });
@@ -131,7 +131,7 @@ createServer(async (req, res) => {
     }
     if (url.pathname === "/config.js") {
       res.writeHead(200, { "Content-Type": TYPEN[".js"], "Cache-Control": "no-store" });
-      res.end(`window.GABI_CONFIG = { apiUrl: ""${BRAIN ? ", brain: true" : ""} }; // lokaler Modus${BRAIN ? ", Brain AN" : ""}\n`);
+      res.end(`window.PULS_CONFIG = { apiUrl: ""${BRAIN ? ", brain: true" : ""} }; // lokaler Modus${BRAIN ? ", Brain AN" : ""}\n`);
       return;
     }
     const pfad = normalize(join(WURZEL, url.pathname === "/" ? "index.html" : decodeURIComponent(url.pathname)));
@@ -145,7 +145,7 @@ createServer(async (req, res) => {
     if (e.code !== "ENOENT") console.log(`Fehler: ${e.name}`);
   }
 }).listen(PORT, "127.0.0.1", () => {
-  console.log(`Gabi lokal: http://localhost:${PORT}  (Zugangscode: ${ENV.GABI_ZUGANGSCODE === "test" ? "test" : "aus GABI_ZUGANGSCODE"})`);
-  console.log(`Spracherkennung: ${process.env.GABI_WHISPER_CMD ? "lokal (Whisper)" : "Demo-Text"} · Strukturierung und Gespräch: ${ENV.ANTHROPIC_API_KEY ? `Claude (${ENV.ANTHROPIC_MODELL})` : "Demo-Assistent ohne KI"}`);
+  console.log(`Puls lokal: http://localhost:${PORT}  (Zugangscode: ${ENV.PULS_ZUGANGSCODE === "test" ? "test" : "aus PULS_ZUGANGSCODE"})`);
+  console.log(`Spracherkennung: ${process.env.PULS_WHISPER_CMD ? "lokal (Whisper)" : "Demo-Text"} · Strukturierung und Gespräch: ${ENV.ANTHROPIC_API_KEY ? `Claude (${ENV.ANTHROPIC_MODELL})` : "Demo-Assistent ohne KI"}`);
   if (BRAIN) console.log(`Brain: AN · Demo mit Brain: http://localhost:${PORT}/?demo=1#/brain`);
 });

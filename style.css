@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Gabi v2.3 – Oberfläche im PhysioWorks-Stil mit Glas · mobile first, Hell- und Dunkelmodus nach System
+   Puls v2.3 – Oberfläche im PhysioWorks-Stil mit Glas · mobile first, Hell- und Dunkelmodus nach System
    Bild: hell-bläulicher Grund (Verlauf #EDF4FA → #DFE7F2) mit drei großen weichen Lichtflächen (Akzentblau, helles
    Cyan), darüber Glas: halbtransparent, Unschärfe + Sättigung (backdrop-filter), feine helle Innenkante, flacher
    Schatten. Weiße Karten mit 10 px Ecken, runde Knöpfe/Pills, Red Hat Display 700 für Überschriften, DM Sans für
@@ -1259,7 +1259,7 @@ dialog.einstellungen { width: min(520px, calc(100% - 24px)); overflow-y: auto; o
 .rezept-datenschutz .symbol { flex: none; margin-top: 2px; }
 .rezept-beispiele { display: grid; gap: 8px; }
 .rezept-beispiele .chip { display: grid; gap: 1px; text-align: left; justify-items: start; height: auto; padding-block: 8px; }
-/* Lange Beispieltexte („Michael Maurer, Geburtsdatum unleserlich“) umbrechen: Chips sind sonst nowrap und drückten die
+/* Lange Beispieltexte („Michael Mustermann, Geburtsdatum unleserlich“) umbrechen: Chips sind sonst nowrap und drückten die
    Startkarte bei 320 px auf 315 px – die Seite stand 49 px seitlich über (v2.6, gemessen in Chromium und WebKit). */
 .rezept-beispiele .chip { white-space: normal; max-width: 100%; }
 .rezept-start > *, .rezept-beispiele > *, .rezept-beispiele .chip-gruppe { min-width: 0; }

@@ -1,10 +1,10 @@
-/* Gabi Brain – Interview und Chat-Befehle: reine Hilfen ohne Browser (auch in Node testbar).
-   Gabi stellt die „Zu klären“-Fragen nacheinander, formuliert aus der Antwort einen VORSCHLAG und speichert nie selbst –
+/* Puls Brain – Interview und Chat-Befehle: reine Hilfen ohne Browser (auch in Node testbar).
+   Puls stellt die „Zu klären“-Fragen nacheinander, formuliert aus der Antwort einen VORSCHLAG und speichert nie selbst –
    übernommen wird erst nach Tipp auf „Übernehmen“. Dazu: Brain-Befehle im Gespräch erkennen („Merke dir: …“,
    „Ändere …“, „Was weißt du über …?“, „Wie vollständig ist mein Brain?“) und Vorschläge ohne KI (Demo, lokal). */
 (function (wurzel, fabrik) {
   if (typeof module === "object" && module.exports) module.exports = fabrik();
-  else wurzel.GabiBrainInterview = fabrik();
+  else wurzel.PulsBrainInterview = fabrik();
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
@@ -36,16 +36,16 @@
   }
 
   // ---------- Befehle im Gespräch ----------
-  const MERKEN = /^\s*(?:gabi[,:]?\s+)?(?:bitte\s+)?merk(?:e)?\s+dir(?:\s+bitte)?\s*[:,–-]?\s*(?:dass\s+)?(\S[\s\S]{2,})$/i;
+  const MERKEN = /^\s*(?:puls[,:]?\s+)?(?:bitte\s+)?merk(?:e)?\s+dir(?:\s+bitte)?\s*[:,–-]?\s*(?:dass\s+)?(\S[\s\S]{2,})$/i;
   // „Kannst du dir merken, dass …?“ · „Schreib ins Brain: …“ · „Trag bitte ins Brain ein, dass …“
-  const MERKEN_FRAGE = /^\s*(?:gabi[,:]?\s+)?(?:kannst|könntest|koenntest|würdest|wuerdest)\s+du\s+dir\s+(?:bitte\s+)?merken\s*[:,–-]?\s*(?:dass\s+)?(\S[\s\S]{2,}?)\s*\??\s*$/i;
-  const MERKEN_BRAIN = /^\s*(?:gabi[,:]?\s+)?(?:bitte\s+)?(?:schreib(?:e)?|trag(?:e)?|nimm|speicher(?:e)?|notier(?:e)?)\s+(?:das\s+|dir\s+)?(?:bitte\s+)?(?:ins|in\s+das|im)\s+brain(?:\s+ein|\s+auf)?\s*[:,–-]?\s*(?:dass\s+)?(\S[\s\S]{2,})$/i;
-  const AENDERN = /^\s*(?:gabi[,:]?\s+)?(?:bitte\s+)?(?:änder(?:e|n)?|aender(?:e|n)?|korrigier(?:e|en)?|aktualisier(?:e|en)?|berichtig(?:e|en)?)\s+(\S[\s\S]{2,})$/i;
-  const WISSEN = /^\s*(?:gabi[,:]?\s+)?was\s+wei(?:ß|ss)t\s+du\s+(?:über|ueber|zum|zur|zu|von|vom)\s+(\S[\s\S]*?)\s*\??\s*$/i;
+  const MERKEN_FRAGE = /^\s*(?:puls[,:]?\s+)?(?:kannst|könntest|koenntest|würdest|wuerdest)\s+du\s+dir\s+(?:bitte\s+)?merken\s*[:,–-]?\s*(?:dass\s+)?(\S[\s\S]{2,}?)\s*\??\s*$/i;
+  const MERKEN_BRAIN = /^\s*(?:puls[,:]?\s+)?(?:bitte\s+)?(?:schreib(?:e)?|trag(?:e)?|nimm|speicher(?:e)?|notier(?:e)?)\s+(?:das\s+|dir\s+)?(?:bitte\s+)?(?:ins|in\s+das|im)\s+brain(?:\s+ein|\s+auf)?\s*[:,–-]?\s*(?:dass\s+)?(\S[\s\S]{2,})$/i;
+  const AENDERN = /^\s*(?:puls[,:]?\s+)?(?:bitte\s+)?(?:änder(?:e|n)?|aender(?:e|n)?|korrigier(?:e|en)?|aktualisier(?:e|en)?|berichtig(?:e|en)?)\s+(\S[\s\S]{2,})$/i;
+  const WISSEN = /^\s*(?:puls[,:]?\s+)?was\s+wei(?:ß|ss)t\s+du\s+(?:über|ueber|zum|zur|zu|von|vom)\s+(\S[\s\S]*?)\s*\??\s*$/i;
   const GESUNDHEIT = /wie\s+(?:vollständig|vollstaendig|gut|aktuell|gesund|voll)\s+ist\s+(?:mein|das|unser|dein)\s+brain|brain[- ]?(?:stand|status|gesundheit)\b|was\s+fehlt\s+(?:noch\s+)?im\s+brain|wie\s+steht\s+es\s+um\s+(?:mein|das|unser)\s+brain/i;
   // „Was ist noch offen?“ · „Welche Fragen sind noch offen?“ · „Offene Punkte“ – die Liste der „Zu klären“-Einträge
-  const OFFEN = /^\s*(?:gabi[,:]?\s+)?(?:was\s+ist\s+(?:denn\s+)?(?:noch\s+)?(?:alles\s+)?(?:offen|zu\s+kl(?:ä|ae)ren|ungekl(?:ä|ae)rt)|welche\s+(?:fragen|punkte)\s+sind\s+(?:denn\s+)?(?:noch\s+)?(?:offen|zu\s+kl(?:ä|ae)ren)|(?:zeig(?:e)?\s+(?:mir\s+)?)?(?:die\s+)?offenen?\s+(?:fragen|punkte))(?:\s+im\s+brain)?\s*[?.!]?\s*$/i;
-  const INTERVIEW = /^\s*(?:gabi[,:]?\s+)?(?:brain\s+f(?:ü|ue)llen|interview\s+(?:starten|beginnen)|frag\s+mich\s+(?:die\s+)?(?:offenen\s+)?(?:fragen|punkte)(?:\s+ab)?|stell\s+mir\s+die\s+offenen\s+fragen)\s*[.!]?\s*$/i;
+  const OFFEN = /^\s*(?:puls[,:]?\s+)?(?:was\s+ist\s+(?:denn\s+)?(?:noch\s+)?(?:alles\s+)?(?:offen|zu\s+kl(?:ä|ae)ren|ungekl(?:ä|ae)rt)|welche\s+(?:fragen|punkte)\s+sind\s+(?:denn\s+)?(?:noch\s+)?(?:offen|zu\s+kl(?:ä|ae)ren)|(?:zeig(?:e)?\s+(?:mir\s+)?)?(?:die\s+)?offenen?\s+(?:fragen|punkte))(?:\s+im\s+brain)?\s*[?.!]?\s*$/i;
+  const INTERVIEW = /^\s*(?:puls[,:]?\s+)?(?:brain\s+f(?:ü|ue)llen|interview\s+(?:starten|beginnen)|frag\s+mich\s+(?:die\s+)?(?:offenen\s+)?(?:fragen|punkte)(?:\s+ab)?|stell\s+mir\s+die\s+offenen\s+fragen)\s*[.!]?\s*$/i;
 
   /**
    * Erkennt Brain-Befehle im Gespräch. Ergebnis: { art: "merken" | "aendern" | "wissen" | "gesundheit" | "offen" | "interview", text }
@@ -146,7 +146,7 @@
       .map((k) => k.id);
   }
 
-  /** Was Gabi zu einer offenen Frage sagt: ein Punkt pro Nachricht. */
+  /** Was Puls zu einer offenen Frage sagt: ein Punkt pro Nachricht. */
   function frageText(knoten, nr, gesamt) {
     const k = knoten || {};
     const bisher = String(k.inhalt || "").split("\n").map((z) => z.trim()).filter((z) => z && !/^\s*(?:betrifft|siehe(?: auch)?|gehört zu)\s*:/i.test(z));

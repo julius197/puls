@@ -1,4 +1,4 @@
--- Gabi – Testversion: Datenbank-Schema für Supabase (Region EU / Frankfurt)
+-- Puls – Testversion: Datenbank-Schema für Supabase (Region EU / Frankfurt)
 -- Einmal im Supabase-Dashboard unter „SQL Editor“ ausführen. Kann mehrfach laufen (idempotent).
 -- NUR TESTDATEN: Kürzel/Pseudonyme, keine Klarnamen, keine echten Patientendaten.
 

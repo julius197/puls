@@ -1,4 +1,4 @@
-/* Gabi – Demo-Modus: die App läuft komplett im Browser mit erfundenen Testdaten. Nichts wird an einen Server gesendet.
+/* Puls – Demo-Modus: die App läuft komplett im Browser mit erfundenen Testdaten. Nichts wird an einen Server gesendet.
    Aktiv mit ?demo=1 oder automatisch, wenn kein Backend erreichbar oder eingerichtet ist.
    Enthält auch einen Demo-Assistenten (ohne KI): erkennt einfache Absichten, nutzt dieselben Werkzeuge wie der Worker
    und antwortet live – im Browser und im lokalen Server ohne KI-Schlüssel (worker/dev/lokal.mjs).
@@ -7,15 +7,15 @@
 (function (wurzel, fabrik) {
   const modul = fabrik();
   if (typeof module === "object" && module.exports) module.exports = modul;
-  else wurzel.GabiDemo = modul;
+  else wurzel.PulsDemo = modul;
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   "use strict";
 
   const TAG_MS = 86400000;
   // v2.5: Prüfliste und Änderungsvorschlag – dieselbe Logik wie Oberfläche und Worker (notizlogik.js)
-  const NL = typeof module === "object" && module.exports ? require("./notizlogik.js") : globalThis.GabiNotizLogik;
-  const MARKE = typeof module === "object" && module.exports ? require("./marke.js") : globalThis.GabiMarke; // v2.6: Name an einer Stelle
-  const PL = typeof module === "object" && module.exports ? require("./praxislogik.js") : globalThis.GabiPraxisLogik; // v2.6: Stammdaten, Rezept, Zuordnung, Verlauf, Bericht
+  const NL = typeof module === "object" && module.exports ? require("./notizlogik.js") : globalThis.PulsNotizLogik;
+  const MARKE = typeof module === "object" && module.exports ? require("./marke.js") : globalThis.PulsMarke; // v2.6: Name an einer Stelle
+  const PL = typeof module === "object" && module.exports ? require("./praxislogik.js") : globalThis.PulsPraxisLogik; // v2.6: Stammdaten, Rezept, Zuordnung, Verlauf, Bericht
   const ABSCHNITTE = ["befund", "massnahmen", "verlauf", "hausaufgaben"];
   const MAX_ROHTEXT = 50000;
   const DEMO_HINWEIS = "Demo-Modus: Beispiel-Zuordnung ohne KI – bitte prüfen";
@@ -98,13 +98,13 @@
     },
   ];
 
-  // v2.6: erfundene Patienten MIT Stammdaten (Pflichtfelder) – drei heißen „Michael Maurer“, zwei davon haben sogar dasselbe
+  // v2.6: erfundene Patienten MIT Stammdaten (Pflichtfelder) – drei heißen „Michael Mustermann“, zwei davon haben sogar dasselbe
   // Geburtsdatum: So wird beim Rezept-Foto sichtbar, dass nur Name + Geburtsdatum (+ Adresse) zuordnen und nie still.
   // Straßen und Telefonnummern sind erfunden (Telefon mit 0 nach der Vorwahl gibt es nicht).
   const PATIENTEN_V26 = [
-    { id: "7e3c1a52-0004-4000-8000-000000000004", kuerzel: "TP-04", pseudonym: "", vorname: "Michael", nachname: "Maurer", geburtsdatum: "1961-04-03", strasse: "Musterweg 12", plz: "90402", ort: "Nürnberg", telefon: "0911 000 0104" },
-    { id: "7e3c1a52-0005-4000-8000-000000000005", kuerzel: "TP-05", pseudonym: "", vorname: "Michael", nachname: "Maurer", geburtsdatum: "1985-09-17", strasse: "Beispielstraße 88", plz: "90429", ort: "Nürnberg", telefon: "0911 000 0105" },
-    { id: "7e3c1a52-0006-4000-8000-000000000006", kuerzel: "TP-06", pseudonym: "", vorname: "Michael", nachname: "Maurer", geburtsdatum: "1961-04-03", strasse: "Testgasse 5", plz: "90461", ort: "Nürnberg", telefon: "0911 000 0106" },
+    { id: "7e3c1a52-0004-4000-8000-000000000004", kuerzel: "TP-04", pseudonym: "", vorname: "Michael", nachname: "Mustermann", geburtsdatum: "1961-04-03", strasse: "Musterweg 12", plz: "90402", ort: "Nürnberg", telefon: "0911 000 0104" },
+    { id: "7e3c1a52-0005-4000-8000-000000000005", kuerzel: "TP-05", pseudonym: "", vorname: "Michael", nachname: "Mustermann", geburtsdatum: "1985-09-17", strasse: "Beispielstraße 88", plz: "90429", ort: "Nürnberg", telefon: "0911 000 0105" },
+    { id: "7e3c1a52-0006-4000-8000-000000000006", kuerzel: "TP-06", pseudonym: "", vorname: "Michael", nachname: "Mustermann", geburtsdatum: "1961-04-03", strasse: "Testgasse 5", plz: "90461", ort: "Nürnberg", telefon: "0911 000 0106" },
   ];
   const ARZT = "Dr. med. Erika Beispiel (erfunden)";
   const VERORDNUNGEN_V26 = [
@@ -153,14 +153,14 @@
    * unleserlich), neu (mit fehlendem Rezeptdatum) und Geburtsdatum unleserlich. tage = Rezeptdatum vor so vielen Tagen.
    */
   const REZEPT_BEISPIELE = [
-    { id: "eindeutig", titel: "Michael Maurer, geb. 17.09.1985", text: "eindeutig zuzuordnen",
-      roh: { lesbar: true, vorname: "Michael", nachname: "Maurer", geburtsdatum: "1985-09-17", strasse: "Beispielstraße 88", plz: "90429", ort: "Nürnberg", tage: 2, diagnose: "Gonarthrose rechts", icd10: ["M17.1"], diagnosegruppe: "EX", leitsymptomatik: "a", heilmittel: "KG", anzahl: 6, frequenz: "1-2x wöchentlich", arzt: ARZT, dringlich: false, hausbesuch: false, therapiebericht: true, unsicher: [] } },
-    { id: "mehrdeutig", titel: "Michael Maurer, geb. 03.04.1961", text: "zwei mit gleichem Namen und Geburtsdatum",
-      roh: { lesbar: true, vorname: "Michael", nachname: "Maurer", geburtsdatum: "1961-04-03", strasse: null, plz: null, ort: null, tage: 4, diagnose: "Bandscheibenvorfall L4/L5", icd10: ["M51.2"], diagnosegruppe: "WS", leitsymptomatik: "b", heilmittel: "KG", anzahl: 6, frequenz: "2x wöchentlich", arzt: ARZT, dringlich: false, hausbesuch: false, therapiebericht: false, unsicher: ["strasse", "plz", "ort"] } },
+    { id: "eindeutig", titel: "Michael Mustermann, geb. 17.09.1985", text: "eindeutig zuzuordnen",
+      roh: { lesbar: true, vorname: "Michael", nachname: "Mustermann", geburtsdatum: "1985-09-17", strasse: "Beispielstraße 88", plz: "90429", ort: "Nürnberg", tage: 2, diagnose: "Gonarthrose rechts", icd10: ["M17.1"], diagnosegruppe: "EX", leitsymptomatik: "a", heilmittel: "KG", anzahl: 6, frequenz: "1-2x wöchentlich", arzt: ARZT, dringlich: false, hausbesuch: false, therapiebericht: true, unsicher: [] } },
+    { id: "mehrdeutig", titel: "Michael Mustermann, geb. 03.04.1961", text: "zwei mit gleichem Namen und Geburtsdatum",
+      roh: { lesbar: true, vorname: "Michael", nachname: "Mustermann", geburtsdatum: "1961-04-03", strasse: null, plz: null, ort: null, tage: 4, diagnose: "Bandscheibenvorfall L4/L5", icd10: ["M51.2"], diagnosegruppe: "WS", leitsymptomatik: "b", heilmittel: "KG", anzahl: 6, frequenz: "2x wöchentlich", arzt: ARZT, dringlich: false, hausbesuch: false, therapiebericht: false, unsicher: ["strasse", "plz", "ort"] } },
     { id: "neu", titel: "Erika Musterfrau, geb. 12.06.1978", text: "neue Patientin, Rezeptdatum unleserlich",
       roh: { lesbar: true, vorname: "Erika", nachname: "Musterfrau", geburtsdatum: "1978-06-12", strasse: "Lindenweg 3", plz: "90491", ort: "Nürnberg", tage: null, diagnose: "LWS-Syndrom", icd10: ["M54.5"], diagnosegruppe: "WS", leitsymptomatik: "a", heilmittel: "KG", anzahl: 6, frequenz: "2x wöchentlich", arzt: ARZT, dringlich: false, hausbesuch: false, therapiebericht: false, unsicher: ["rezeptdatum"] } },
-    { id: "ohne-geburtsdatum", titel: "Michael Maurer, Geburtsdatum unleserlich", text: "ohne Geburtsdatum keine Zuordnung",
-      roh: { lesbar: true, vorname: "Michael", nachname: "Maurer", geburtsdatum: null, strasse: null, plz: null, ort: null, tage: 1, diagnose: "Impingement-Syndrom Schulter rechts", icd10: ["M75.4"], diagnosegruppe: "EX", leitsymptomatik: "a", heilmittel: "MT", anzahl: 6, frequenz: "2x wöchentlich", arzt: ARZT, dringlich: false, hausbesuch: false, therapiebericht: false, unsicher: ["geburtsdatum", "strasse", "plz", "ort"] } },
+    { id: "ohne-geburtsdatum", titel: "Michael Mustermann, Geburtsdatum unleserlich", text: "ohne Geburtsdatum keine Zuordnung",
+      roh: { lesbar: true, vorname: "Michael", nachname: "Mustermann", geburtsdatum: null, strasse: null, plz: null, ort: null, tage: 1, diagnose: "Impingement-Syndrom Schulter rechts", icd10: ["M75.4"], diagnosegruppe: "EX", leitsymptomatik: "a", heilmittel: "MT", anzahl: 6, frequenz: "2x wöchentlich", arzt: ARZT, dringlich: false, hausbesuch: false, therapiebericht: false, unsicher: ["geburtsdatum", "strasse", "plz", "ort"] } },
   ];
   /** Beispiel-Rezept wie von der KI gelesen (Rezeptdatum relativ zu heute). Ohne passende id: der Reihe nach. */
   let beispielZaehler = 0;
@@ -233,7 +233,7 @@
     "Wo sind die beiden Standorte der Praxis?",
   ];
 
-  // Fragen zur Bedienung – dieselben Fakten wie im Prompt-Abschnitt BEDIENUNG der echten Gabi
+  // Fragen zur Bedienung – dieselben Fakten wie im Prompt-Abschnitt BEDIENUNG der echten Puls
   const BEDIENUNG = [
     { muster: /(verwerf|lösch|wegwerf).*(aufnahme|diktat)|(aufnahme|diktat).*(verwerf|lösch|abbrech)/, text: "Beim Halten des Mikrofons den Finger nach links oder oben wegziehen und loslassen – danach kannst du noch „Rückgängig“ tippen." },
     { muster: /(verwerf|lösch).*entwurf|entwurf.*(verwerf|lösch)/, text: "Einen Entwurf verwirfst du mit dem Mülleimer oben rechts auf der Karte – gespeichert wird nur, was du mit „Speichern“ bestätigst." },
@@ -557,7 +557,9 @@
     return null;
   }
 
-  const FUELLWOERTER = /\b(such(e|en|st)?|finde?n?|zeig(e|en)?|mir|notiz(en)?|meinen?|meiner|in|mit|nach|wo|steht|stand|den|der|die|das|dem|bitte|gabi|alle|über|zu|zum|zur|von|was|gibt|es|ich|du|hast|habe|eine?n?)\b/g;
+  // v2.7: „Puls“ ist auch ein Fachwort (Herzfrequenz) – kein Füllwort; nur die Anrede am Anfang („Puls, such …“) fällt weg
+  const ANREDE = /^\s*(?:(?:hallo|hi|hey)\s+)?puls(?![a-zäöüß])\s*[,:!]+\s*/;
+  const FUELLWOERTER = /\b(such(e|en|st)?|finde?n?|zeig(e|en)?|mir|notiz(en)?|meinen?|meiner|in|mit|nach|wo|steht|stand|den|der|die|das|dem|bitte|alle|über|zu|zum|zur|von|was|gibt|es|ich|du|hast|habe|eine?n?)\b/g;
 
   /** Einfache Absichtserkennung für den Demo-Modus (ohne KI). */
   // ---------- v2.5: Notiz per Gespräch ändern (Demo: vorbereitete Antworten ohne KI) ----------
@@ -634,8 +636,8 @@
     if (kurz && hat(/wie geht('?s| es) (dir|ihnen)|wie läuft('?s| es) bei dir/)) return { art: "befinden" };
     const bedienung = BEDIENUNG.find((x) => x.muster.test(t));
     if (bedienung) return { art: "praxis", text: bedienung.text };
-    if (hat(/wer bist du|wer ist gabi(?!\s*diem)|was kannst du|wie funktionierst|\bhilfe\b/)) return { art: "hilfe" };
-    const woerter = suchwoerter(t.replace(FUELLWOERTER, " "));
+    if (hat(/wer bist du|wer ist puls\b|was kannst du|wie funktionierst|\bhilfe\b/)) return { art: "hilfe" };
+    const woerter = suchwoerter(t.replace(ANREDE, "").replace(FUELLWOERTER, " "));
     if (woerter.length) {
       // für die Antwort so geschrieben, wie getippt (Suche selbst ist unabhängig von Groß-/Kleinschreibung)
       const roh = String(text || "");
@@ -720,7 +722,7 @@
   // Der Name der Praxis steht in fast keinem Eintrag – eine Antwort muss ihn nicht enthalten („Seit wann gibt es PhysioWorks?“)
   const BRAIN_NEBENSACHE = ["PhysioWorks", "Physio Works"];
   // Gruß, Dank und Anrede am Anfang gehören nicht zur Frage: „Hi, wo ist die Praxis?“, „Super, danke! Und wie sind die Telefonzeiten?“
-  const BRAIN_GRUSS = /^\s*(?:(?:hallo|hi|hey|servus|moin|grü(?:ß|ss)\s+(?:gott|dich)|guten\s+(?:morgen|tag|abend)|super|prima|klasse|perfekt|top|ok(?:ay)?|alles\s+klar|danke(?:schön)?|vielen\s+dank|merci)(?![a-zäöüß])[\s,!.–-]*)+(?:(?:gabi|dir)(?![a-zäöüß])[\s,!.:–-]*)?(?:und\s+)?/i;
+  const BRAIN_GRUSS = /^\s*(?:(?:hallo|hi|hey|servus|moin|grü(?:ß|ss)\s+(?:gott|dich)|guten\s+(?:morgen|tag|abend)|super|prima|klasse|perfekt|top|ok(?:ay)?|alles\s+klar|danke(?:schön)?|vielen\s+dank|merci)(?![a-zäöüß])[\s,!.–-]*)+(?:(?:puls|dir)(?![a-zäöüß])[\s,!.:–-]*)?(?:und\s+)?/i;
   const ECHTER_GRUSS = /^\s*(?:hallo|hi|hey|servus|moin|grü(?:ß|ss)|guten\s+(?:morgen|tag|abend))(?![a-zäöüß])/i;
   // Fragen nach Patienten ohne Kürzel („Wer hatte Schulterschmerzen?“) meinen die Notizen – nie das Brain, nie eine Lücke
   const BRAIN_NOTIZFRAGE = /\bnotiz|\bwer hat(?:te)?\b|\bbei wem\b|\bwelche[rmn]? patient|\bwelche patientin/i;
@@ -820,11 +822,11 @@
     const brainBefehl = /^\s*(?:bitte\s+)?(?:änder|aender)\p{L}*\s+[^:]{1,80}:/iu.test(String(letzte || ""));
     if (a.art === "aenderung_vage" ? !brain : a.art === "aenderung" && (!brain || (a.kuerzel && !brainBefehl))) return aenderungImGespraech(a, { sag, nutze, warte });
 
-    const suche = brain ? brainModul("GabiBrainSuche", "./brain-suche.js") : null;
+    const suche = brain ? brainModul("PulsBrainSuche", "./brain-suche.js") : null;
     const antworten = brain ? brainAntwort || (suche && suche.antwortAusKontext) : null;
     let brainLuecke = null; // Stichwort-Frage ohne Treffer im Brain: erst die Notizen, dann (wenn auch dort nichts steht) die Lücke
     if (brain && antworten) {
-      const hilfen = brainHilfen || brainModul("GabiBrainInterview", "./brain-interview.js");
+      const hilfen = brainHilfen || brainModul("PulsBrainInterview", "./brain-interview.js");
       const knoten = Array.isArray(brain.knoten) ? brain.knoten : [];
       // Befehle zuerst: „Merke dir: Wir empfehlen, zehn Minuten früher da zu sein“ ist Praxiswissen, keine Bitte um Rat
       const befehl = hilfen ? hilfen.befehlErkennen(letzte) : null;
@@ -845,7 +847,7 @@
         senden({ t: "brain_vorschlag", vorschlag: hilfen.aendernOhneKi({ knoten: ziel, wunsch: befehl.text }) });
         return sag(`Ich habe eine Änderung für **${ziel.titel}** vorbereitet. ${BRAIN_VORSCHLAG_TEXT}`);
       }
-      // Gruß und Dank am Anfang abtrennen – der Rest ist die Frage („Hey Gabi, habt ihr Parkplätze?“)
+      // Gruß und Dank am Anfang abtrennen – der Rest ist die Frage („Hey Puls, habt ihr Parkplätze?“)
       const ganz = String(letzte || "").trim();
       const ohneGruss = ganz.replace(BRAIN_GRUSS, "").trim();
       const frage = ohneGruss.length >= 3 ? ohneGruss : ganz;
@@ -866,7 +868,7 @@
         || (a.art === "bericht" && PRAXISFORM.test(frage) && !/\b(?:schreib|erstell|mach|fass)\w*/i.test(frage)));
       if (praxis) {
         // Kernregel vor Brain: Einträge, die selbst einen medizinischen Rat enthalten (Medikament, Dosis, Diagnose, Empfehlung
-        // zu einer Beschwerde), gibt Gabi nicht weiter. Der Rest des Brains antwortet wie sonst.
+        // zu einer Beschwerde), gibt Puls nicht weiter. Der Rest des Brains antwortet wie sonst.
         const istRat = (k) => RAT_IN_ANTWORT.test(`${(k && k.titel) || ""}\n${(k && k.inhalt) || ""}`);
         const erlaubt = knoten.filter((k) => !istRat(k));
         const r = antworten(frage, erlaubt, { nebensache: BRAIN_NEBENSACHE });
@@ -999,7 +1001,7 @@
     return d;
   }
 
-  function browserAblage(schluessel = "gabi.demo.v1") {
+  function browserAblage(schluessel = "puls.demo.v1") {
     let fluechtig = null; // falls localStorage gesperrt ist (privates Fenster)
     return {
       lesen() {
@@ -1287,7 +1289,7 @@
           await textStroemen(berichtText(patient.kuerzel, r.ergebnis.sitzungen, r.ergebnis.fehlt || []), sicher, pause);
         } else if (aktion && aktion.typ === "brain_antwort") {
           // Brain-Interview: aus der Antwort wird ein Vorschlag (ohne KI nur geglättet) – gespeichert wird erst per Knopf
-          const hilfen = brainModul("GabiBrainInterview", "./brain-interview.js");
+          const hilfen = brainModul("PulsBrainInterview", "./brain-interview.js");
           if (!hilfen) throw new DemoFehler(503, "Das Brain ist nicht geladen.");
           await pause(500);
           sicher({ t: "brain_vorschlag", vorschlag: { ...hilfen.vorschlagOhneKi({ knoten: aktion.knoten, antwort: String(aktion.antwort || "").trim() || letzte }), ohneKi: true } });

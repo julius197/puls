@@ -1,5 +1,5 @@
 // Brain-Interview: aus einer Antwort der Praxis einen Vorschlag für einen Brain-Eintrag formulieren (Claude, JSON-Schema).
-// Gabi speichert nie selbst – der Vorschlag geht als Karte an die Oberfläche, gespeichert wird erst nach „Übernehmen“.
+// Puls speichert nie selbst – der Vorschlag geht als Karte an die Oberfläche, gespeichert wird erst nach „Übernehmen“.
 // Eigene Datei, damit brain.js von keiner anderen Worker-Datei abhängt (chat.js baut auf brain.js auf).
 import Anthropic from "@anthropic-ai/sdk";
 import { BRAIN_VORSCHLAG_PROMPT, BRAIN_VORSCHLAG_SCHEMA, brainVorschlagInhalt, brainVorschlagNachricht } from "./brain.js";

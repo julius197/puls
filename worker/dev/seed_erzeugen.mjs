@@ -48,7 +48,7 @@ function einfuegen() {
 export function seedSql() {
   return [
     "-- NUR TESTDATEN – alle Patienten, Kürzel und Notizen sind erfunden. Keine echten Patientendaten.",
-    "-- Gabi (PhysioWorks) – Beispieldaten für Supabase: 3 Test-Patienten mit je 2 Notizen.",
+    "-- Puls (PhysioWorks) – Beispieldaten für Supabase: 3 Test-Patienten mit je 2 Notizen.",
     "-- Ausführen NACH schema.sql im Supabase-Dashboard unter „SQL Editor“. Kann mehrfach laufen (idempotent).",
     "-- Erzeugt mit: cd worker && node dev/seed_erzeugen.mjs (Quelle: demo.js) – bitte nicht von Hand ändern.",
     "",
@@ -61,14 +61,14 @@ export function seedSql() {
 }
 
 /**
- * v2.6: erfundene Patienten MIT Stammdaten (TP-04 … TP-06, drei „Michael Maurer“), ihre Rezepte und der lange Verlauf von
+ * v2.6: erfundene Patienten MIT Stammdaten (TP-04 … TP-06, drei „Michael Mustermann“), ihre Rezepte und der lange Verlauf von
  * TP-04 (24 Sitzungen) – braucht die Migration 20261209_v26_stammdaten_rezepte_befunde.sql. Idempotent.
  */
 export function seedV26Sql() {
   const datum = (tage) => `(now() at time zone 'Europe/Berlin')::date - ${Number(tage)}`;
   const zeilen = [
     "-- NUR TESTDATEN – alle Personen, Adressen, Telefonnummern und Rezepte sind erfunden. Keine echten Patientendaten.",
-    "-- Gabi v2.6 – Beispieldaten mit Stammdaten: TP-04 … TP-06 (drei heißen „Michael Maurer“, zwei mit gleichem Geburtsdatum),",
+    "-- Puls v2.6 – Beispieldaten mit Stammdaten: TP-04 … TP-06 (drei heißen „Michael Mustermann“, zwei mit gleichem Geburtsdatum),",
     "-- ihre Rezepte und der Verlauf von TP-04 (24 Sitzungen). Erst NACH der Migration 20261209_v26_stammdaten_rezepte_befunde.sql",
     "-- im Supabase-Dashboard („SQL Editor“) ausführen. Kann mehrfach laufen (idempotent).",
     "-- Erzeugt mit: cd worker && node dev/seed_erzeugen.mjs (Quelle: demo.js) – bitte nicht von Hand ändern.",
@@ -114,7 +114,7 @@ export function resetSql() {
     warnung,
     warnung,
     "-- ==========================================================================================",
-    "-- Gabi (PhysioWorks) – Testdaten zurücksetzen:",
+    "-- Puls (PhysioWorks) – Testdaten zurücksetzen:",
     "--   1. löscht ALLE Notizen (public.notes) und ALLE Test-Patienten (public.patients_test),",
     "--   2. legt danach die 3 Seed-Patienten TP-01, TP-02, TP-03 mit je 2 Beispielnotizen neu an –",
     "--      genau der Stand von seed_test.sql.",

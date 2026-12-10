@@ -1,8 +1,8 @@
-/* Gabi – Kern: reine Hilfsfunktionen ohne Browser-Abhängigkeit (auch in Node testbar).
+/* Puls – Kern: reine Hilfsfunktionen ohne Browser-Abhängigkeit (auch in Node testbar).
    Sicher formatierter Text, NDJSON-Strom lesen, Gesprächsverlauf für den Server, Datumsangaben. */
 (function (wurzel, fabrik) {
   if (typeof module === "object" && module.exports) module.exports = fabrik();
-  else wurzel.GabiKern = fabrik();
+  else wurzel.PulsKern = fabrik();
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
@@ -28,7 +28,7 @@
     return mitUnklar(text).replace(/\*\*([^*\n]+?)\*\*/g, "<strong>$1</strong>");
   }
 
-  /** Kleiner, sicherer Markdown-Ersatz für Gabis Antworten: Absätze, Listen, **fett**. */
+  /** Kleiner, sicherer Markdown-Ersatz für Puls’ Antworten: Absätze, Listen, **fett**. */
   function formatierterText(text) {
     const zeilen = String(text == null ? "" : text).replace(/\r\n?/g, "\n").split("\n");
     const bloecke = [];
@@ -109,7 +109,7 @@
     return Array.isArray(liste) ? liste.filter((p) => typeof p === "string" && p.trim()) : [];
   }
 
-  /** Karten (Entwurf, Bericht) kurz als Text – damit Gabi im weiteren Gespräch weiß, was angezeigt wurde. */
+  /** Karten (Entwurf, Bericht) kurz als Text – damit Puls im weiteren Gespräch weiß, was angezeigt wurde. */
   function karteAlsText(karte) {
     if (!karte || typeof karte !== "object") return "";
     if (karte.typ === "entwurf") {
@@ -143,14 +143,14 @@
     for (const n of nachrichten || []) {
       if (!n || n.lokal) continue;
       // Kam vor dem Fehler/Abbruch schon ein Entwurf oder Bericht an, gilt der Wortwechsel: die Karte steht im Gespräch
-      // (gespeichert oder nicht) und Gabi soll sie bei Folgefragen kennen
+      // (gespeichert oder nicht) und Puls soll sie bei Folgefragen kennen
       const mitKarte = (n.karten || []).some((k) => k && (k.typ === "entwurf" || k.typ === "bericht" || k.typ === "aenderung"));
       if ((n.fehler || n.abgebrochen) && !mitKarte) {
         // gescheiterter Wortwechsel: auch die Frage dazu weglassen (sonst wandert z. B. ein altes Diktat in die nächste Notiz)
-        if (n.rolle === "gabi" && liste.length && liste[liste.length - 1].rolle === "nutzer") liste.pop();
+        if (n.rolle === "puls" && liste.length && liste[liste.length - 1].rolle === "nutzer") liste.pop();
         continue;
       }
-      if (n.rolle !== "nutzer" && n.rolle !== "gabi") continue;
+      if (n.rolle !== "nutzer" && n.rolle !== "puls") continue;
       let text = String(n.senden != null ? n.senden : n.text || "");
       const karten = (n.karten || []).map(karteAlsText).filter(Boolean);
       if (karten.length) text = `${text}${text ? "\n\n" : ""}${karten.join("\n")}`;

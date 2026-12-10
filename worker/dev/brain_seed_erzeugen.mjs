@@ -69,18 +69,18 @@ export function seedDaten({ wissen = readFileSync(QUELLE, "utf8"), roadmap = rea
   return { version, ...daten };
 }
 
-/** Inhalt von brain-seed.js (UMD wie kern.js: im Browser self.GabiBrainSeed, in Node module.exports). */
+/** Inhalt von brain-seed.js (UMD wie kern.js: im Browser self.PulsBrainSeed, in Node module.exports). */
 export function seedJs(optionen) {
   const daten = seedDaten(optionen);
   return [
-    "/* Gabi Brain – Seed. ERZEUGT – nicht von Hand ändern.",
+    "/* Puls Brain – Seed. ERZEUGT – nicht von Hand ändern.",
     "   Quellen: knowledge/physioworks.md (Plan: knowledge/brain_zerlegung.mjs), worker/src/kernregeln.js,",
     "   worker/src/faehigkeiten.js, ASSISTENT-ROADMAP.md. Neu erzeugen: cd worker && node dev/brain_seed_erzeugen.mjs",
     "   knoten/kanten: Praxiswissen als Startbestand · kernregeln: nur zum Anzeigen (gelten im Worker-Code) ·",
     "   faehigkeiten/stufen/phasen: für die Ansicht „Fähigkeiten“ · demo: erfundene Zusätze, nur im Demo-Modus. */",
     "(function (wurzel, fabrik) {",
     '  if (typeof module === "object" && module.exports) module.exports = fabrik();',
-    "  else wurzel.GabiBrainSeed = fabrik();",
+    "  else wurzel.PulsBrainSeed = fabrik();",
     '})(typeof self !== "undefined" ? self : this, function () {',
     '  "use strict";',
     `  return ${JSON.stringify(daten, null, 2).replace(/\n/g, "\n  ")};`,

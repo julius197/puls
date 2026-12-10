@@ -1,5 +1,5 @@
-/* Gabi – Aufnahme (Push-to-Talk): MediaRecorder → 16-kHz-Mono-WAV → Base64 für die Spracherkennung.
-   Übernommen aus Gabi v1 (bewährt auf iPhone, Android, Mac): Formatwahl je Browser, Mikrofon-Hilfe je Gerät,
+/* Puls – Aufnahme (Push-to-Talk): MediaRecorder → 16-kHz-Mono-WAV → Base64 für die Spracherkennung.
+   Übernommen aus Puls v1 (bewährt auf iPhone, Android, Mac): Formatwahl je Browser, Mikrofon-Hilfe je Gerät,
    Bildschirm wach halten, Wächter gegen hängende Aufnahmen. Keine Inhalte verlassen das Gerät ohne „senden“. */
 (function (wurzel) {
   "use strict";
@@ -13,7 +13,7 @@
   const FORMATE = IOS || MAC_SAFARI
     ? ["audio/mp4;codecs=mp4a.40.2", "audio/mp4", "audio/aac", "audio/webm;codecs=opus", "audio/webm"]
     : ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus", "audio/mp4"];
-  const FORMAT_GESPERRT = "gabi.format.gesperrt";
+  const FORMAT_GESPERRT = "puls.format.gesperrt";
   const MIN_DAUER_MS = 700;
   const MAX_DAUER_S = 300;
   const WARNUNG_AB_S = MAX_DAUER_S - 30;
@@ -61,7 +61,7 @@
 
   /** Geht Aufnehmen hier überhaupt? null = ja, sonst eine Erklärung. */
   function moeglich() {
-    if (!window.isSecureContext) return { titel: "Sichere Verbindung nötig", text: "Aufnehmen geht nur über https. Bitte https://gabi.automatilabs.de öffnen.", schritte: [] };
+    if (!window.isSecureContext) return { titel: "Sichere Verbindung nötig", text: "Aufnehmen geht nur über https. Bitte https://puls.automatilabs.de öffnen.", schritte: [] };
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
       return IN_APP
         ? { titel: "Bitte im Browser öffnen", text: "In dieser App kann ich nicht aufnehmen. Öffne den Link bitte in Safari (iPhone) oder Chrome (Android).", schritte: [] }
@@ -425,5 +425,5 @@
     }
   }
 
-  wurzel.GabiAufnahme = { moeglich, rechtBeobachten, erstelle, HILFE_SCHRITTE, BLOCKIERT, IOS, ANDROID, MAX_DAUER_S, WARNUNG_AB_S };
+  wurzel.PulsAufnahme = { moeglich, rechtBeobachten, erstelle, HILFE_SCHRITTE, BLOCKIERT, IOS, ANDROID, MAX_DAUER_S, WARNUNG_AB_S };
 })(window);

@@ -1,17 +1,17 @@
-/* Gabi – PDFs (jsPDF, im Browser – nichts verlässt dafür das Gerät): Behandlungsnotiz und Bericht.
+/* Puls – PDFs (jsPDF, im Browser – nichts verlässt dafür das Gerät): Behandlungsnotiz und Bericht.
    Kopf: PhysioWorks, Art, Testversion · Infobox (Kürzel, Datum …) · Abschnitte · „Bitte prüfen“ ·
    Fuß auf jeder Seite: „Testversion – Testdaten“, Seitenzahl. Läuft auch in Node (worker/test/oberflaeche.test.js). */
 (function (wurzel, fabrik) {
   const modul = fabrik();
   if (typeof module === "object" && module.exports) module.exports = modul;
-  else wurzel.GabiPdf = modul;
+  else wurzel.PulsPdf = modul;
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   "use strict";
 
   const ABSCHNITTE = [["befund", "Befund"], ["massnahmen", "Maßnahmen"], ["verlauf", "Verlauf"], ["hausaufgaben", "Hausaufgaben"]];
   // v2.5: erledigte Prüfpunkte im PDF kennzeichnen (dieselbe Logik wie in der App)
-  const NL = typeof module === "object" && module.exports ? require("./notizlogik.js") : globalThis.GabiNotizLogik;
-  const MARKE = typeof module === "object" && module.exports ? require("./marke.js") : globalThis.GabiMarke; // v2.6: Name an einer Stelle
+  const NL = typeof module === "object" && module.exports ? require("./notizlogik.js") : globalThis.PulsNotizLogik;
+  const MARKE = typeof module === "object" && module.exports ? require("./marke.js") : globalThis.PulsMarke; // v2.6: Name an einer Stelle
   const FUSS = "Testversion – Testdaten";
   const SEITE = { b: 210, h: 297, rand: 20, oben: 20, unten: 297 - 26 };
   // v2.3: PhysioWorks-Farben wie in style.css (Abschnitt 1) – Streifen Cyan → #3391F0 → #1A6FD0, Pill und Datum in

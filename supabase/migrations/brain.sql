@@ -2,12 +2,12 @@
 -- ⚠️  NICHT AUSFÜHREN OHNE FREIGABE VON JULIUS.
 -- ⚠️  ENTWURF. Die Live-Version (v2.1.2) braucht diese Tabellen nicht. Nie automatisch ausführen.
 -- ════════════════════════════════════════════════════════════════════════════════════════════════
--- Gabi Brain – Tabellen für das GEMEINSAME Brain der Praxis in Supabase (Region EU / Frankfurt).
+-- Puls Brain – Tabellen für das GEMEINSAME Brain der Praxis in Supabase (Region EU / Frankfurt).
 --
 -- Wozu: Heute liegt das Brain nur im Browser des Geräts (IndexedDB). Diese Tabellen sind die Vorbereitung dafür,
 -- dass mehrere Geräte und Personen dasselbe Brain sehen. Der Worker nutzt sie erst mit den Schaltern
 --   BRAIN_SPEICHER = "supabase"   (Routen /api/brain…, worker/src/brain_abruf.js)
---   BRAIN_QUELLE   = "supabase"   (Gabi holt den Kontext selbst aus brain_nodes)
+--   BRAIN_QUELLE   = "supabase"   (Puls holt den Kontext selbst aus brain_nodes)
 -- Beide stehen im Code auf AUS.
 --
 -- Was diese Datei tut: legt NUR NEUE Tabellen an (brain_nodes, brain_edges, brain_versions, brain_gaps, brain_meta)
@@ -16,7 +16,7 @@
 -- KEINE Patientendaten: Im Brain steht nur Praxiswissen. Test-Patienten, Notizen und Berichte erscheinen im Brain nur
 -- als abgeleitete Knoten der Oberfläche und werden hier NIE gespeichert (der Worker lehnt sie ab).
 --
--- Vor dem echten Einsatz nötig (siehe README und GABI-BRAIN-LOG.md): Benutzerkonten und Rollen. Mit EINEM gemeinsamen
+-- Vor dem echten Einsatz nötig (siehe README und PULS-BRAIN-LOG.md): Benutzerkonten und Rollen. Mit EINEM gemeinsamen
 -- Zugangscode könnte jede Person mit dem Code das gemeinsame Brain ändern – die Vorlage dafür steht unten, auskommentiert.
 --
 -- Spalten wie in BRAIN-BAUPLAN.md §2, deutsch benannt wie im bestehenden Schema:
@@ -37,7 +37,7 @@ create table if not exists public.brain_nodes (
   rev             integer not null default 1 check (rev >= 1), -- zählt bei jedem Schreiben hoch (Schutz bei zwei Geräten)
   geloescht_am    timestamptz,                                 -- Papierkorb (30 Tage); null = aktiv
   seed            text check (seed is null or seed ~ '^[A-Za-z0-9_-]{1,80}$'),  -- stabiler Schlüssel der Seed-Knoten
-  nutzung_anzahl  integer not null default 0 check (nutzung_anzahl >= 0),       -- „von Gabi verwendet“
+  nutzung_anzahl  integer not null default 0 check (nutzung_anzahl >= 0),       -- „von Puls verwendet“
   nutzung_zuletzt timestamptz
 );
 
@@ -74,7 +74,7 @@ create table if not exists public.brain_versions (
   primary key (knoten_id, nr)
 );
 
--- ── Wissenslücken: Fragen, die Gabi nicht aus dem Brain beantworten konnte ──────────────────────
+-- ── Wissenslücken: Fragen, die Puls nicht aus dem Brain beantworten konnte ──────────────────────
 create table if not exists public.brain_gaps (
   id         text primary key check (id ~ '^[A-Za-z0-9_-]{1,80}$'),
   frage      text not null check (char_length(frage) between 1 and 300),
@@ -94,7 +94,7 @@ create table if not exists public.brain_meta (
   geaendert_am timestamptz not null default now()
 );
 
--- ── „Von Gabi verwendet“ zählen: ein UPDATE, damit zwei Geräte gleichzeitig beide gezählt werden ─
+-- ── „Von Puls verwendet“ zählen: ein UPDATE, damit zwei Geräte gleichzeitig beide gezählt werden ─
 create or replace function public.brain_nutzung_zaehlen(p_ids text[], p_zeit timestamptz default now())
 returns table (id text, nutzung_anzahl integer, nutzung_zuletzt timestamptz)
 language sql

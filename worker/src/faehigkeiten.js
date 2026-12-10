@@ -1,5 +1,4 @@
-import MARKE from "../../marke.js"; // v2.6: Name der Assistenz nur in marke.js (Texte hier: Platzhalter „Gabi“)
-// Fähigkeiten-Register: EINE Liste, was Gabi kann, was sie dabei darf und was dafür nötig ist.
+// Fähigkeiten-Register: EINE Liste, was Puls kann, was sie dabei darf und was dafür nötig ist.
 // Jedes Werkzeug (chat.js: WERKZEUGE, brain.js: BRAIN_WERKZEUGE), jede feste Aktion (/api/chat: aktion.typ) und jeder
 // lokale Befehl der Oberfläche gehört zu genau einer Fähigkeit – ein Test prüft das (test/faehigkeiten.test.js) und
 // führt jedes Werkzeug mit einem Spion-Speicher aus: keines speichert, ändert oder löscht.
@@ -9,11 +8,11 @@ import MARKE from "../../marke.js"; // v2.6: Name der Assistenz nur in marke.js 
 /** Berechtigungsstufen – von harmlos nach heikel. */
 export const STUFEN = ["lesen", "vorschlagen", "mit_bestaetigung_ausfuehren"];
 const STUFEN_ROH = {
-  lesen: "Gabi liest nur.",
-  vorschlagen: "Gabi schlägt vor – gespeichert wird erst, wenn du auf den Knopf tippst.",
-  mit_bestaetigung_ausfuehren: "Gabi führt etwas aus – aber erst nach deinem Tipp auf den Knopf.",
+  lesen: "Puls liest nur.",
+  vorschlagen: "Puls schlägt vor – gespeichert wird erst, wenn du auf den Knopf tippst.",
+  mit_bestaetigung_ausfuehren: "Puls führt etwas aus – aber erst nach deinem Tipp auf den Knopf.",
 };
-export const STUFEN_TEXT = Object.fromEntries(Object.entries(STUFEN_ROH).map(([k, v]) => [k, MARKE.einsetzen(v)]));
+export const STUFEN_TEXT = STUFEN_ROH;
 /** aktiv = live in Gebrauch · entwurf = gebaut, hinter einem Schalter (Brain-Prototyp) · geplant = noch nicht gebaut. */
 export const STATUS_WERTE = ["aktiv", "entwurf", "geplant"];
 
@@ -47,8 +46,8 @@ const FAEHIGKEITEN_ROH = [
   {
     id: "diktat-entwurf",
     name: "Behandlung diktieren",
-    beschreibung: "Aus deinem Diktat macht Gabi einen Notiz-Entwurf: Befund, Maßnahmen, Verlauf, Hausaufgaben.",
-    darf: "Gabi schreibt den Entwurf und markiert Unklares. Gespeichert wird die Notiz erst, wenn du auf „Speichern“ tippst.",
+    beschreibung: "Aus deinem Diktat macht Puls einen Notiz-Entwurf: Befund, Maßnahmen, Verlauf, Hausaufgaben.",
+    darf: "Puls schreibt den Entwurf und markiert Unklares. Gespeichert wird die Notiz erst, wenn du auf „Speichern“ tippst.",
     stufe: "vorschlagen",
     status: "aktiv",
     daten: ["Diktat (Text aus der Spracherkennung – die Aufnahme wird nicht gespeichert)", TESTDATEN],
@@ -63,8 +62,8 @@ const FAEHIGKEITEN_ROH = [
   {
     id: "notizen-suchen",
     name: "Notizen durchsuchen und lesen",
-    beschreibung: "Gabi findet gespeicherte Notizen – nach Kürzel oder Stichwort – und beantwortet Fragen daraus.",
-    darf: "Gabi liest Notizen und nennt das Datum dazu. Geändert wird dabei nichts.",
+    beschreibung: "Puls findet gespeicherte Notizen – nach Kürzel oder Stichwort – und beantwortet Fragen daraus.",
+    darf: "Puls liest Notizen und nennt das Datum dazu. Geändert wird dabei nichts.",
     stufe: "lesen",
     status: "aktiv",
     daten: [TESTDATEN],
@@ -78,8 +77,8 @@ const FAEHIGKEITEN_ROH = [
   {
     id: "notiz-per-gespraech-aendern",
     name: "Notiz per Gespräch ändern",
-    beschreibung: "„Ändere bei TP-01 die Flexion auf 110 Grad“ – Gabi bereitet die Änderung vor und zeigt sie mit Vorher und Nachher.",
-    darf: "Gabi schlägt nur vor und ändert nur, was du gesagt hast. Gespeichert wird erst, wenn du auf „Übernehmen“ tippst. Das Original-Diktat bleibt, wie es ist.",
+    beschreibung: "„Ändere bei TP-01 die Flexion auf 110 Grad“ – Puls bereitet die Änderung vor und zeigt sie mit Vorher und Nachher.",
+    darf: "Puls schlägt nur vor und ändert nur, was du gesagt hast. Gespeichert wird erst, wenn du auf „Übernehmen“ tippst. Das Original-Diktat bleibt, wie es ist.",
     stufe: "vorschlagen",
     status: "aktiv",
     daten: [TESTDATEN],
@@ -90,13 +89,13 @@ const FAEHIGKEITEN_ROH = [
     bestaetigung: "Knopf „Übernehmen“ auf der Änderungskarte",
     phase: 2,
     // v2.5: gebaut (vorher „geplant“, Phase 4). Benutzerkonten, Änderungsprotokoll und „Rückgängig“ gibt es noch nicht –
-    // siehe GABI-V2-LOG.md „v2.5“.
+    // siehe PULS-LOG.md „v2.5“.
   },
   {
     id: "patienten-liste",
     name: "Test-Patienten auflisten",
-    beschreibung: "Gabi kennt die Liste der Test-Patienten: Kürzel, kurze Beschreibung, Anzahl der Notizen.",
-    darf: "Gabi liest die Liste. Neue Test-Patienten legst nur du im Notizordner an.",
+    beschreibung: "Puls kennt die Liste der Test-Patienten: Kürzel, kurze Beschreibung, Anzahl der Notizen.",
+    darf: "Puls liest die Liste. Neue Test-Patienten legst nur du im Notizordner an.",
     stufe: "lesen",
     status: "aktiv",
     daten: ["Liste der Test-Patienten (Kürzel und fiktive Beschreibung)"],
@@ -111,7 +110,7 @@ const FAEHIGKEITEN_ROH = [
     id: "heute-ueberblick",
     name: "Was steht heute an?",
     beschreibung: "Überblick über die heutigen Notizen und die unklaren Stellen der letzten 7 Tage – noch ohne Kalender.",
-    darf: "Gabi liest Notizen und fasst zusammen. Termine kennt sie noch nicht.",
+    darf: "Puls liest Notizen und fasst zusammen. Termine kennt sie noch nicht.",
     stufe: "lesen",
     status: "aktiv",
     daten: [TESTDATEN],
@@ -126,7 +125,7 @@ const FAEHIGKEITEN_ROH = [
     id: "bericht",
     name: "Bericht erstellen",
     beschreibung: "Ein Therapiebericht für alle Krankheitsbilder aus allen Sitzungen eines Kürzels – mit Diagnose und Rezeptdatum aus dem Rezept, jeder Punkt mit seinen Quellen (Sitzungen). Als Karte und PDF.",
-    darf: "Gabi stellt den Bericht aus den Notizen zusammen; lange Verläufe verdichtet sie. Er wird nicht gespeichert; du lädst ihn als PDF oder kopierst den Text.",
+    darf: "Puls stellt den Bericht aus den Notizen zusammen; lange Verläufe verdichtet sie. Er wird nicht gespeichert; du lädst ihn als PDF oder kopierst den Text.",
     stufe: "vorschlagen",
     status: "aktiv",
     daten: [TESTDATEN],
@@ -140,8 +139,8 @@ const FAEHIGKEITEN_ROH = [
   {
     id: "patient-verlauf",
     name: "Patientenverlauf über viele Termine",
-    beschreibung: "Gabi kennt die Historie aller Sitzungen eines Kürzels (auch 20 bis 100 Termine) und nennt bei Antworten Sitzung und Datum.",
-    darf: "Gabi liest die Notizen, erste und letzte Sitzungen vollständig, die mittleren verdichtet. Geändert wird nichts.",
+    beschreibung: "Puls kennt die Historie aller Sitzungen eines Kürzels (auch 20 bis 100 Termine) und nennt bei Antworten Sitzung und Datum.",
+    darf: "Puls liest die Notizen, erste und letzte Sitzungen vollständig, die mittleren verdichtet. Geändert wird nichts.",
     stufe: "lesen",
     status: "aktiv",
     daten: [TESTDATEN, "Diagnose und Datum des aktuellen Rezepts (ohne Namen)"],
@@ -156,8 +155,8 @@ const FAEHIGKEITEN_ROH = [
   {
     id: "rezept-foto",
     name: "Rezept fotografieren",
-    beschreibung: "Gabi liest ein fotografiertes Rezept (Name, Geburtsdatum, Adresse, Rezeptdatum, Diagnose, Heilmittel, Arzt) und schlägt vor, den Patienten anzulegen oder einem bestehenden zuzuordnen.",
-    darf: "Gabi liest nur ab und rät nicht – Unleserliches bleibt leer und ist markiert. Zugeordnet wird nur über Name und Geburtsdatum, nie still: bei mehreren Treffern wählst du. Gespeichert wird erst nach deinem Tipp; das Foto wird nirgends gespeichert.",
+    beschreibung: "Puls liest ein fotografiertes Rezept (Name, Geburtsdatum, Adresse, Rezeptdatum, Diagnose, Heilmittel, Arzt) und schlägt vor, den Patienten anzulegen oder einem bestehenden zuzuordnen.",
+    darf: "Puls liest nur ab und rät nicht – Unleserliches bleibt leer und ist markiert. Zugeordnet wird nur über Name und Geburtsdatum, nie still: bei mehreren Treffern wählst du. Gespeichert wird erst nach deinem Tipp; das Foto wird nirgends gespeichert.",
     stufe: "vorschlagen",
     status: "aktiv",
     daten: ["Foto des Rezepts (geht zum Lesen an Anthropic, wird nicht gespeichert; Versicherten-, Kassen- und Arztnummern werden nicht ausgelesen)", "Stammdaten und Rezept des Patienten (in der Testversion nur erfunden)"],
@@ -173,8 +172,8 @@ const FAEHIGKEITEN_ROH = [
   {
     id: "praxisfragen",
     name: "Praxisfragen aus dem Brain",
-    beschreibung: "Fragen zur Praxis beantwortet Gabi nur aus dem Brain – mit Quellen. Fehlt etwas, sagt sie es und merkt die Lücke vor.",
-    darf: "Gabi liest die passenden Einträge aus dem Brain und nennt, woraus die Antwort stammt. Dazuerfunden wird nichts.",
+    beschreibung: "Fragen zur Praxis beantwortet Puls nur aus dem Brain – mit Quellen. Fehlt etwas, sagt sie es und merkt die Lücke vor.",
+    darf: "Puls liest die passenden Einträge aus dem Brain und nennt, woraus die Antwort stammt. Dazuerfunden wird nichts.",
     stufe: "lesen",
     status: "entwurf",
     daten: [BRAIN_DATEN],
@@ -188,8 +187,8 @@ const FAEHIGKEITEN_ROH = [
   {
     id: "brain-merken",
     name: "„Merke dir: …“",
-    beschreibung: "Du sagst Gabi etwas über die Praxis – sie macht daraus einen Vorschlag für einen neuen Brain-Eintrag.",
-    darf: "Gabi formuliert den Eintrag als Karte. Ins Brain kommt er erst mit „Übernehmen“.",
+    beschreibung: "Du sagst Puls etwas über die Praxis – sie macht daraus einen Vorschlag für einen neuen Brain-Eintrag.",
+    darf: "Puls formuliert den Eintrag als Karte. Ins Brain kommt er erst mit „Übernehmen“.",
     stufe: "vorschlagen",
     status: "entwurf",
     daten: [BRAIN_DATEN, "deine Nachricht im Gespräch", KUERZEL_ABGLEICH],
@@ -203,8 +202,8 @@ const FAEHIGKEITEN_ROH = [
   {
     id: "brain-aendern",
     name: "Brain-Eintrag ändern lassen",
-    beschreibung: "„Ändere die Öffnungszeiten …“ – Gabi zeigt, wie der Eintrag danach aussähe (vorher und nachher).",
-    darf: "Gabi schlägt die Änderung vor. Geändert wird erst mit „Übernehmen“; der alte Stand bleibt im Verlauf.",
+    beschreibung: "„Ändere die Öffnungszeiten …“ – Puls zeigt, wie der Eintrag danach aussähe (vorher und nachher).",
+    darf: "Puls schlägt die Änderung vor. Geändert wird erst mit „Übernehmen“; der alte Stand bleibt im Verlauf.",
     stufe: "vorschlagen",
     status: "entwurf",
     daten: [BRAIN_DATEN, "deine Nachricht im Gespräch", KUERZEL_ABGLEICH],
@@ -218,8 +217,8 @@ const FAEHIGKEITEN_ROH = [
   {
     id: "brain-interview",
     name: "Brain füllen (Interview)",
-    beschreibung: "Gabi stellt die offenen Fragen nacheinander. Aus deiner Antwort – gesprochen oder getippt – macht sie einen Vorschlag.",
-    darf: "Gabi fragt und formuliert. Ins Brain kommt jeder Punkt erst mit „Übernehmen“; „Überspringen“ und „Später“ gehen immer.",
+    beschreibung: "Puls stellt die offenen Fragen nacheinander. Aus deiner Antwort – gesprochen oder getippt – macht sie einen Vorschlag.",
+    darf: "Puls fragt und formuliert. Ins Brain kommt jeder Punkt erst mit „Übernehmen“; „Überspringen“ und „Später“ gehen immer.",
     stufe: "vorschlagen",
     status: "entwurf",
     daten: [BRAIN_DATEN, "deine Antworten im Gespräch", KUERZEL_ABGLEICH],
@@ -233,8 +232,8 @@ const FAEHIGKEITEN_ROH = [
   {
     id: "brain-suche",
     name: "„Was weißt du über …?“",
-    beschreibung: "Gabi zeigt, was im Brain zu einem Thema steht – mit Sprung zum Eintrag.",
-    darf: "Gabi sucht auf diesem Gerät im Brain. Es wird nichts geändert.",
+    beschreibung: "Puls zeigt, was im Brain zu einem Thema steht – mit Sprung zum Eintrag.",
+    darf: "Puls sucht auf diesem Gerät im Brain. Es wird nichts geändert.",
     stufe: "lesen",
     status: "entwurf",
     daten: [BRAIN_DATEN],
@@ -249,7 +248,7 @@ const FAEHIGKEITEN_ROH = [
     id: "brain-gesundheit",
     name: "„Wie vollständig ist mein Brain?“",
     beschreibung: "Zahlen zum Brain: bestätigt, zu klären, veraltet, nie verwendet, offene Wissenslücken.",
-    darf: "Gabi zählt auf diesem Gerät. Es wird nichts geändert.",
+    darf: "Puls zählt auf diesem Gerät. Es wird nichts geändert.",
     stufe: "lesen",
     status: "entwurf",
     daten: ["Zahlen zum Brain (keine Inhalte)"],
@@ -265,7 +264,7 @@ const FAEHIGKEITEN_ROH = [
     id: "bitte-pruefen-erledigen",
     name: "„Bitte prüfen“ erledigen",
     beschreibung: "Geklärte Prüfpunkte einer Notiz im Gespräch abhaken, statt die Notiz von Hand zu bearbeiten.",
-    darf: "Gabi würde die Notiz erst ändern, nachdem du die Karte mit vorher und nachher bestätigt hast.",
+    darf: "Puls würde die Notiz erst ändern, nachdem du die Karte mit vorher und nachher bestätigt hast.",
     stufe: "mit_bestaetigung_ausfuehren",
     status: "geplant",
     daten: [TESTDATEN],
@@ -280,7 +279,7 @@ const FAEHIGKEITEN_ROH = [
     id: "praxis-interlink",
     name: "Praxis-Interlink: Praxissoftware und Kalender",
     beschreibung: "Termine und Stammdaten aus der Praxissoftware lesen – „Was steht heute an?“ mit echtem Kalender.",
-    darf: "Gabi würde zunächst nur lesen. Schreiben in die Praxissoftware wäre ein eigener, späterer Schritt.",
+    darf: "Puls würde zunächst nur lesen. Schreiben in die Praxissoftware wäre ein eigener, späterer Schritt.",
     stufe: "lesen",
     status: "geplant",
     daten: ["Termine und Stammdaten aus der Praxissoftware (echte Patientendaten)"],
@@ -295,7 +294,7 @@ const FAEHIGKEITEN_ROH = [
     id: "patientenportal",
     name: "Patientenportal",
     beschreibung: "Hausaufgaben und Hinweise für Patientinnen und Patienten bereitstellen – nach Freigabe durch die Praxis.",
-    darf: "Gabi würde Texte vorschlagen. Hinaus geht nur, was eine Therapeutin oder ein Therapeut freigegeben hat.",
+    darf: "Puls würde Texte vorschlagen. Hinaus geht nur, was eine Therapeutin oder ein Therapeut freigegeben hat.",
     stufe: "vorschlagen",
     status: "geplant",
     daten: ["Hausaufgaben und Hinweise aus Notizen (echte Patientendaten)"],
@@ -310,7 +309,7 @@ const FAEHIGKEITEN_ROH = [
     id: "telefon-rezeptionistin",
     name: "Telefon-Rezeptionistin",
     beschreibung: "Anrufe annehmen, Fragen zur Praxis aus dem Brain beantworten, Terminwünsche aufnehmen.",
-    darf: "Gabi würde am Telefon nur aus dem Brain antworten und Wünsche notieren. Termine vergibt sie erst nach Bestätigung durch die Praxis.",
+    darf: "Puls würde am Telefon nur aus dem Brain antworten und Wünsche notieren. Termine vergibt sie erst nach Bestätigung durch die Praxis.",
     stufe: "mit_bestaetigung_ausfuehren",
     status: "geplant",
     daten: [BRAIN_DATEN, "Anrufdaten und Terminwünsche (personenbezogen)"],
@@ -325,7 +324,7 @@ const FAEHIGKEITEN_ROH = [
     id: "automationen",
     name: "Automationen",
     beschreibung: "Wiederkehrendes von selbst vorbereiten: Erinnerungen, Berichte zum Stichtag, Hinweise auf veraltete Brain-Einträge.",
-    darf: "Gabi würde vorbereiten und vorlegen. Jede Automation wird einzeln freigegeben und lässt sich jederzeit abschalten.",
+    darf: "Puls würde vorbereiten und vorlegen. Jede Automation wird einzeln freigegeben und lässt sich jederzeit abschalten.",
     stufe: "mit_bestaetigung_ausfuehren",
     status: "geplant",
     daten: ["je nach Automation – wird pro Automation festgelegt"],
@@ -338,7 +337,7 @@ const FAEHIGKEITEN_ROH = [
   },
 ];
 
-export const FAEHIGKEITEN = FAEHIGKEITEN_ROH.map((f) => Object.fromEntries(Object.entries(f).map(([k, v]) => [k, typeof v === "string" ? MARKE.einsetzen(v) : v])));
+export const FAEHIGKEITEN = FAEHIGKEITEN_ROH;
 
 /** Die Fähigkeit, zu der ein Werkzeug, eine feste Aktion oder ein lokaler Befehl gehört – oder null. */
 export function faehigkeitZu(name) {

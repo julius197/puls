@@ -1,4 +1,4 @@
-/* Gabi – Brain-Graph: der Wissensgraph als eigene Umsetzung (keine Bibliothek, läuft unter der strengen CSP).
+/* Puls – Brain-Graph: der Wissensgraph als eigene Umsetzung (keine Bibliothek, läuft unter der strengen CSP).
    1 Rechnen (rein, auch in Node testbar): Hash, Barnes-Hut, Kraft-Layout, Kamera, Label-Auswahl, Pfeiltasten-Richtung, Testdaten
    2 Web Worker: dieselbe Datei rechnet dort nur das Layout – mit Rückstau-Schutz (erst nach „ack“ geht es weiter)
    3 Browser: Canvas-Zeichner, Bedienung (Maus, Finger, Tastatur), Minimap, Messwerte
@@ -6,7 +6,7 @@
 (function (wurzel, fabrik) {
   const g = fabrik();
   if (typeof module === "object" && module.exports) module.exports = g;
-  else wurzel.GabiBrainGraph = g;
+  else wurzel.PulsBrainGraph = g;
   // als Web Worker geladen (kein Dokument, aber importScripts): nur das Layout rechnen
   if (typeof document === "undefined" && typeof importScripts === "function" && typeof wurzel.postMessage === "function") g.workerStarten(wurzel);
 })(typeof self !== "undefined" ? self : this, function () {
@@ -1907,7 +1907,7 @@
       const rand = 40;
       const imBild = (i) => hatLage[i] && deck[i] > 0.012 && bx[i] > -rand && bx[i] < b + rand && by[i] > -rand && by[i] < h + rand;
 
-      // 1 Schein (Gabi-Spur): weich, ohne Kante – liegt unter allem
+      // 1 Schein (Puls-Spur): weich, ohne Kante – liegt unter allem
       if (hervor.size) {
         for (const [i, s] of [...hervor]) {
           const alter = zeit - s.start;
@@ -2075,7 +2075,7 @@
           ctx.arc(x, y, r + 3 + aussen, 0, ZWEI_PI);
           ctx.stroke();
         }
-        if (hervor.has(i) && ruhig) { // Gabi-Spur ohne Bewegung: stiller Ring
+        if (hervor.has(i) && ruhig) { // Puls-Spur ohne Bewegung: stiller Ring
           ctx.globalAlpha = a;
           ctx.strokeStyle = f.akzent;
           ctx.lineWidth = 2;
@@ -2686,7 +2686,7 @@
         else if (i >= 0 && neu) sichtbarMachen(i, true);
       },
       zentrieren,
-      /** Gabi-Spur: diese Knoten leuchten kurz auf (mit „Bewegung reduzieren“: stiller Ring für dieselbe Zeit). */
+      /** Puls-Spur: diese Knoten leuchten kurz auf (mit „Bewegung reduzieren“: stiller Ring für dieselbe Zeit). */
       hervorheben(ids, { dauer = SCHEIN_MS } = {}) {
         const start = jetztMs();
         for (const id of ids || []) if (nIndex.has(id)) hervor.set(nIndex.get(id), { start, dauer });

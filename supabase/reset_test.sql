@@ -1,7 +1,7 @@
 -- ⚠️ ACHTUNG: löscht ALLE Daten. Nur für Testumgebung. Vor Ausführen Bestätigung durch Julius.
 -- ⚠️ ACHTUNG: löscht ALLE Daten. Nur für Testumgebung. Vor Ausführen Bestätigung durch Julius.
 -- ==========================================================================================
--- Gabi (PhysioWorks) – Testdaten zurücksetzen:
+-- Puls (PhysioWorks) – Testdaten zurücksetzen:
 --   1. löscht ALLE Notizen (public.notes) und ALLE Test-Patienten (public.patients_test),
 --   2. legt danach die 3 Seed-Patienten TP-01, TP-02, TP-03 mit je 2 Beispielnotizen neu an –
 --      genau der Stand von seed_test.sql.

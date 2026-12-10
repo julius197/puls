@@ -1,19 +1,19 @@
-/* Gabi Brain – Brücke zum Gespräch: Gabi bekommt für jede freie Frage den passenden Kontext aus dem Brain, zeigt die
-   Quellen als Chips, sammelt Lücken und stellt im Interview die offenen Fragen. Gabi schreibt NIE selbst ins Brain:
+/* Puls Brain – Brücke zum Gespräch: Puls bekommt für jede freie Frage den passenden Kontext aus dem Brain, zeigt die
+   Quellen als Chips, sammelt Lücken und stellt im Interview die offenen Fragen. Puls schreibt NIE selbst ins Brain:
    Vorschläge sind Karten, gespeichert wird erst nach Tipp auf „Übernehmen“. Wird nur mit aktivem Brain-Schalter geladen.
    Reine Hilfen (Befehle erkennen, Vorschläge ohne KI): brain-interview.js. */
 (function (wurzel, fabrik) {
-  wurzel.GabiBrainGespraech = fabrik(wurzel);
+  wurzel.PulsBrainGespraech = fabrik(wurzel);
 })(typeof self !== "undefined" ? self : this, function (W) {
   "use strict";
 
   const HAKEN = '<span class="haken"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>';
 
   function erstelle(app, ansicht) {
-    const IV = W.GabiBrainInterview;
+    const IV = W.PulsBrainInterview;
     const { esc, symbol, toast, chat } = app;
     const brain = () => ansicht.brain;
-    const artName = (id) => (W.GabiBrain.ARTEN.find((a) => a.id === id) || { name: id }).name;
+    const artName = (id) => (W.PulsBrain.ARTEN.find((a) => a.id === id) || { name: id }).name;
     const audit = (faehigkeit) => { const b = brain(); if (b) b.auditSchreiben(faehigkeit); };
     let alterServerGesagt = false;
     // Was der Server von einem Eintrag zu sehen bekam (Kontext der letzten Frage oder die laufende Interview-Frage). Ein
@@ -49,29 +49,29 @@
     /**
      * Folgefrage? Eine Nachricht mit höchstens einem Inhaltswort („Und am Samstag?“, „Was kostet das?“, „Und Akupunktur?“)
      * steht nicht für sich: Dann sucht die vorige Frage mit, und die Einträge der vorigen Antwort gehen noch einmal mit –
-     * sonst bekäme Gabi (mit KI) einen leeren oder unpassenden Kontext und hielte das für „steht nicht im Brain“.
+     * sonst bekäme Puls (mit KI) einen leeren oder unpassenden Kontext und hielte das für „steht nicht im Brain“.
      * Ergebnis: { frage, quellen } oder null.
      */
     function vorfrage(g, text) {
       const liste = g && Array.isArray(g.nachrichten) ? g.nachrichten : [];
-      const SU = W.GabiBrainSuche;
+      const SU = W.PulsBrainSuche;
       if (!SU || liste.length < 3 || SU.frageWoerter(text).such.length > 1) return null;
       // von hinten: [… vorige Frage, vorige Antwort, diese Frage, (Platz für die Antwort)]
       let i = liste.length - 1;
       while (i >= 0 && !(liste[i].rolle === "nutzer" && String(liste[i].text || "").trim() === String(text).trim())) i -= 1;
       const antwort = i > 0 ? liste[i - 1] : null;
       const frage = i > 1 ? liste[i - 2] : null;
-      if (!antwort || antwort.rolle !== "gabi" || !frage || frage.rolle !== "nutzer") return null;
+      if (!antwort || antwort.rolle !== "puls" || !frage || frage.rolle !== "nutzer") return null;
       const quellen = (antwort.brainQuellen || []).map((q) => q.id).slice(0, 3);
       // nur nach einer Antwort aus dem Brain (oder einer gemerkten Lücke): Notiz-Fragen und Befehle ziehen nichts nach
       if (!quellen.length && !antwort.luecke) return null;
       return { frage: String(frage.text || "").replace(/\s+/g, " ").trim().slice(0, 300), quellen };
     }
 
-    /** Was Gabi für diese Frage aus dem Brain mitbekommt – oder null (Brain nicht bereit, Server kennt es nicht). */
+    /** Was Puls für diese Frage aus dem Brain mitbekommt – oder null (Brain nicht bereit, Server kennt es nicht). */
     async function kontext(text, g = chat.gespraech) {
       if (!app.serverKannBrain()) {
-        if (!alterServerGesagt) { alterServerGesagt = true; toast("Dieser Server kennt das Brain noch nicht – Gabi antwortet aus dem eingebauten Wissen.", { art: "warn", dauer: 7000 }); }
+        if (!alterServerGesagt) { alterServerGesagt = true; toast("Dieser Server kennt das Brain noch nicht – Puls antwortet aus dem eingebauten Wissen.", { art: "warn", dauer: 7000 }); }
         return null;
       }
       try { await ansicht.bereit(); } catch { return null; }
@@ -102,12 +102,12 @@
     const patientText = (kuerzel) => `Das gehört in eine Notiz, nicht ins Brain: Es geht um **${kuerzel}**. Ins Brain kommt nur, was für die ganze Praxis gilt – nichts über einzelne Test-Patienten.`;
 
     /** quellen (mit Knoten), luecke, brain_vorschlag. true = verarbeitet (die Nachricht wird neu gezeichnet). */
-    function ereignis(gabi, e, g) {
+    function ereignis(puls, e, g) {
       const b = brain();
-      if (e.t === "text" && absage.has(gabi) && gabi.text === absage.get(gabi)) return true;
+      if (e.t === "text" && absage.has(puls) && puls.text === absage.get(puls)) return true;
       if (e.t === "quellen" && Array.isArray(e.knoten)) {
         if (!b) return true;
-        const da = new Set((gabi.brainQuellen || []).map((q) => q.id));
+        const da = new Set((puls.brainQuellen || []).map((q) => q.id));
         const neu = [];
         for (const id of e.knoten.slice(0, 12)) {
           const k = typeof id === "string" ? b.hol(id) : null;
@@ -116,7 +116,7 @@
           neu.push({ id: k.id, titel: k.titel, art: k.art });
         }
         if (neu.length) {
-          gabi.brainQuellen = [...(gabi.brainQuellen || []), ...neu];
+          puls.brainQuellen = [...(puls.brainQuellen || []), ...neu];
           b.nutzungZaehlen(neu.map((q) => q.id));
           ansicht.aufleuchten(neu.map((q) => q.id));
           audit("praxisfragen");
@@ -125,32 +125,32 @@
       }
       if (e.t === "luecke") {
         const frage = String(e.frage || "").replace(/\s+/g, " ").trim().slice(0, 200);
-        if (!b || !frage || gabi.luecke) return true;
+        if (!b || !frage || puls.luecke) return true;
         audit("praxisfragen");
         // Fragen zu einem Test-Patienten gehören nicht ins Brain – dann auch kein Hinweis. Dafür braucht das Brain die Kürzel:
         // die Patientenliste des Gesprächs (lädt notfalls nach – nur sie, keine Notizen). Ohne Liste lieber keine Lücke.
         const bekannt = kuerzelMelden();
         if (bekannt && b.nenntPatienten(frage)) return true;
-        gabi.luecke = { frage };
+        puls.luecke = { frage };
         (bekannt ? Promise.resolve(true) : app.patienten().then(kuerzelMelden, () => false)).then((ok) => (ok ? b.lueckeMelden(frage) : null)).then((l) => {
-          if (!l) delete gabi.luecke; else gabi.luecke.id = l.id;
-          app.nachrichtNeuZeichnen(gabi);
+          if (!l) delete puls.luecke; else puls.luecke.id = l.id;
+          app.nachrichtNeuZeichnen(puls);
           app.gespraechMerken(g);
         });
         return true;
       }
       if (e.t === "brain_vorschlag" && e.vorschlag && typeof e.vorschlag === "object") {
         const v = e.vorschlag;
-        // Was einen bestimmten Test-Patienten betrifft, gehört in eine Notiz: Daraus wird keine Karte – Gabi sagt es stattdessen.
+        // Was einen bestimmten Test-Patienten betrifft, gehört in eine Notiz: Daraus wird keine Karte – Puls sagt es stattdessen.
         kuerzelMelden();
         const patient = b ? b.nenntPatienten(`${v.titel || ""}\n${v.inhalt || ""}`) : "";
-        if (patient) { gabi.text = patientText(patient); gabi.wartet = false; absage.set(gabi, gabi.text); return true; }
+        if (patient) { puls.text = patientText(patient); puls.wartet = false; absage.set(puls, puls.text); return true; }
         const typ = v.typ === "aendern" ? "aendern" : "neu";
         const alt = typ === "aendern" && b ? b.hol(String(v.id || "")) : null;
         if (typ === "aendern" && (!alt || alt.geschuetzt)) return true; // Ziel gibt es nicht (mehr) oder ist geschützt: kein Vorschlag
-        if (typ === "aendern" && !ganzGesehen(alt)) { gabi.brainZuLang = { id: alt.id, titel: alt.titel }; return true; } // sonst schnitte „Übernehmen“ den Rest ab
+        if (typ === "aendern" && !ganzGesehen(alt)) { puls.brainZuLang = { id: alt.id, titel: alt.titel }; return true; } // sonst schnitte „Übernehmen“ den Rest ab
         const m = g === chat.gespraech && chat.modus && chat.modus.typ === "interview" ? chat.modus : null;
-        gabi.karten.push({
+        puls.karten.push({
           typ: "brain-vorschlag", id: app.neueId(), art: typ, knoten: alt ? alt.id : "",
           titel: String(v.titel || (alt ? alt.titel : "")).slice(0, 120), inhalt: String(v.inhalt || "").slice(0, 20000),
           vorher: alt ? { titel: alt.titel, inhalt: alt.inhalt, status: alt.status } : null,
@@ -160,7 +160,7 @@
           // die Antwort auf einen offenen Punkt – auch außerhalb des Interviews („Ändere die Öffnungszeiten: …“)
           klaert: Boolean(alt && alt.status === "zu_klaeren"),
         });
-        gabi.wartet = true;
+        puls.wartet = true;
         return true;
       }
       return false;
@@ -169,7 +169,7 @@
     // ==========================================================
     // 3 Darstellung im Gespräch
     // ==========================================================
-    /** Unter Gabis Antwort: Quellen aus dem Brain und ein Hinweis auf die Lücke. */
+    /** Unter Puls’ Antwort: Quellen aus dem Brain und ein Hinweis auf die Lücke. */
     function nachrichtZusatz(n) {
       const teile = [];
       const q = n.brainQuellen || [];
@@ -178,12 +178,12 @@
         teile.push(`<div class="quellen brain-quellen"><span class="augenbraue">Aus dem Brain</span>${q.slice(0, 8).map((x) => `<a class="quelle brain-quelle" href="#/brain/${esc(x.id)}" data-brain-quellen="${esc(alle)}"><span class="brain-punkt" data-art="${esc(x.art)}"></span>${esc(x.titel)}</a>`).join("")}</div>`);
       }
       if (n.brainZuLang && !n.laeuft) {
-        teile.push(`<div class="brain-luecke-hinweis">${symbol("info")}<span>Kein Vorschlag: „${esc(n.brainZuLang.titel)}“ ist länger als das, was Gabi im Gespräch sieht – beim Übernehmen ginge der Rest verloren.</span><a class="knopf sekundaer klein" href="#/brain/${esc(n.brainZuLang.id)}">${symbol("graph")}Im Brain ändern</a></div>`);
+        teile.push(`<div class="brain-luecke-hinweis">${symbol("info")}<span>Kein Vorschlag: „${esc(n.brainZuLang.titel)}“ ist länger als das, was Puls im Gespräch sieht – beim Übernehmen ginge der Rest verloren.</span><a class="knopf sekundaer klein" href="#/brain/${esc(n.brainZuLang.id)}">${symbol("graph")}Im Brain ändern</a></div>`);
       }
       if (n.luecke && !n.laeuft) {
         teile.push(n.luecke.eingetragen
           ? `<div class="karte-zustand ok">${HAKEN}<span>Als „zu klären“ ins Brain eingetragen.</span> <a class="knopf geist klein" href="#/brain/${esc(n.luecke.eingetragen)}">Ansehen</a></div>`
-          : `<div class="brain-luecke-hinweis">${symbol("frage")}<span>Das steht noch nicht im Brain. Gabi hat sich die Frage als Lücke gemerkt.</span><button class="knopf sekundaer klein" type="button" data-aktion="brain-luecke-eintragen">${symbol("plus")}Ins Brain eintragen</button></div>`);
+          : `<div class="brain-luecke-hinweis">${symbol("frage")}<span>Das steht noch nicht im Brain. Puls hat sich die Frage als Lücke gemerkt.</span><button class="knopf sekundaer klein" type="button" data-aktion="brain-luecke-eintragen">${symbol("plus")}Ins Brain eintragen</button></div>`);
       }
       return teile.join("");
     }
@@ -282,7 +282,7 @@
         else {
           const alt = b.hol(k.knoten);
           // Interview oder Änderung an einem offenen Punkt: er ist damit geklärt – aus der Frage wird bestätigtes
-          // Praxiswissen (sonst antwortete Gabi weiter „das ist im Brain noch offen“, obwohl die Antwort jetzt dasteht)
+          // Praxiswissen (sonst antwortete Puls weiter „das ist im Brain noch offen“, obwohl die Antwort jetzt dasteht)
           const klaert = k.interview || (k.klaert && alt && alt.status === "zu_klaeren");
           const felder = klaert ? { inhalt, status: "bestaetigt", art: alt && alt.art === "frage" ? "praxiswissen" : alt ? alt.art : "praxiswissen", quelle: k.interview ? "Interview" : "Gespräch" } : { inhalt };
           // nur auf dem Stand, den der Vorschlag kannte: wurde der Eintrag inzwischen geändert (im Brain, in einem anderen
@@ -364,7 +364,7 @@
     // 5 Brain-Interview: eine offene Frage pro Nachricht
     // ==========================================================
     async function interviewStarten() {
-      if (chat.laeuft) { toast("Einen Moment – Gabi ist noch beschäftigt."); return; }
+      if (chat.laeuft) { toast("Einen Moment – Puls ist noch beschäftigt."); return; }
       app.zumGespraech();
       try { await ansicht.bereit(); } catch { toast("Das Brain ließ sich nicht laden.", { art: "warn" }); return; }
       const b = brain();
@@ -430,10 +430,10 @@
         const g = chat.gespraech;
         app.nutzerNachricht(text, art);
         const v = IV.vorschlagOhneKi({ knoten: { id: k.id, titel: k.titel, inhalt: k.inhalt }, antwort: text });
-        const gabi = app.lokaleAntwort("Passt das so? Gespeichert wird erst, wenn du auf „Übernehmen“ tippst.", [], g);
-        ereignis(gabi, { t: "brain_vorschlag", vorschlag: { ...v, ohneKi: true } }, g);
-        gabi.wartet = false;
-        app.nachrichtNeuZeichnen(gabi);
+        const puls = app.lokaleAntwort("Passt das so? Gespeichert wird erst, wenn du auf „Übernehmen“ tippst.", [], g);
+        ereignis(puls, { t: "brain_vorschlag", vorschlag: { ...v, ohneKi: true } }, g);
+        puls.wartet = false;
+        app.nachrichtNeuZeichnen(puls);
         app.gespraechMerken(g);
         return;
       }
@@ -473,8 +473,8 @@
         const treffer = b.suchen(befehl.text, { limit: 6, praefix: false }).filter((t) => { const k = b.hol(t.id); return k && !["patient", "notiz", "bericht"].includes(k.art); });
         app.nutzerNachricht(text, art);
         if (!treffer.length) {
-          const gabi = app.lokaleAntwort("Dazu steht noch nichts im Brain.", [], chat.gespraech, { brain: true });
-          ereignis(gabi, { t: "luecke", frage: text }, chat.gespraech);
+          const puls = app.lokaleAntwort("Dazu steht noch nichts im Brain.", [], chat.gespraech, { brain: true });
+          ereignis(puls, { t: "luecke", frage: text }, chat.gespraech);
         } else {
           app.lokaleAntwort(`Dazu ${treffer.length === 1 ? "steht ein Eintrag" : `stehen ${treffer.length} Einträge`} im Brain:`, [{ typ: "brain-treffer", id: app.neueId(), treffer: treffer.map((t) => ({ id: t.id })) }], chat.gespraech, { brain: true });
           ansicht.aufleuchten(treffer.map((t) => t.id));
@@ -483,7 +483,7 @@
         return true;
       }
       if (befehl.art === "aendern" && app.serverKannBrain()) {
-        // Ziel ist der beste Treffer zur Bitte. Sieht Gabi davon nur den gekürzten Anfang, gibt es keinen Vorschlag.
+        // Ziel ist der beste Treffer zur Bitte. Sieht Puls davon nur den gekürzten Anfang, gibt es keinen Vorschlag.
         const erster = kontextMitZiel(b, text).knoten[0];
         const ziel = erster ? b.hol(erster.id) : null;
         if (ziel && String(ziel.inhalt || "").trim() !== erster.inhalt) {
@@ -493,13 +493,13 @@
           return true;
         }
       }
-      return false; // „Merke dir“ und „Ändere“ gehen an Gabi – sie antwortet mit einer Vorschlagskarte
+      return false; // „Merke dir“ und „Ändere“ gehen an Puls – sie antwortet mit einer Vorschlagskarte
     }
 
     // ==========================================================
     // 7 Start: Chip „Brain füllen“ und der Hinweis fürs erste Mal
     // ==========================================================
-    const MERKER = () => (app.demo() ? "gabi.demo.brain.hinweis" : "gabi.brain.hinweis");
+    const MERKER = () => (app.demo() ? "puls.demo.brain.hinweis" : "puls.brain.hinweis");
     const hinweisWeg = () => { try { return localStorage.getItem(MERKER()) === "1"; } catch { return false; } };
     function startZeichnen() {
       // Chip in der Leiste über dem Eingabefeld (einmal anlegen)
@@ -523,7 +523,7 @@
       app.ersetzen(ort, offen && !hinweisWeg() ? `
         <div class="brain-start-hinweis" role="note">
           <span class="kachel">${symbol("graph")}</span>
-          <div class="brain-start-hinweis-text"><strong>So lernt Gabi deine Praxis kennen</strong><span>${offen === 1 ? "Eine Frage ist" : `${offen} Fragen sind`} im Brain noch offen – beantworte sie per Sprache oder Text.</span></div>
+          <div class="brain-start-hinweis-text"><strong>So lernt Puls deine Praxis kennen</strong><span>${offen === 1 ? "Eine Frage ist" : `${offen} Fragen sind`} im Brain noch offen – beantworte sie per Sprache oder Text.</span></div>
           <button class="knopf sekundaer klein" type="button" data-brain-start="interview">${symbol("funke")}Brain füllen</button>
           <button class="rund-knopf klein" type="button" data-brain-start="zu" aria-label="Hinweis ausblenden">${symbol("x", "klein")}</button>
         </div>` : "");

@@ -1,5 +1,5 @@
-// Gabi als Assistent: Gespräch mit Werkzeugen über die Anthropic API (Claude), Antwort live als NDJSON-Strom.
-// Gabi liest Notizen und Praxiswissen und schlägt Entwürfe und Berichte vor – speichern tut nur die Therapeutin
+// Puls als Assistent: Gespräch mit Werkzeugen über die Anthropic API (Claude), Antwort live als NDJSON-Strom.
+// Puls liest Notizen und Praxiswissen und schlägt Entwürfe und Berichte vor – speichern tut nur die Therapeutin
 // in der App (Knopf „Speichern“). Logs: nie Inhalte, Kürzel, Codes oder Schlüssel – höchstens die Art eines Fehlers.
 import Anthropic from "@anthropic-ai/sdk";
 import { ABSCHNITTE, MAX_ROHTEXT, NL, UNKLAR, istLeer, kuerzelPruefen, normalisieren, stichpunkte, suchwoerter } from "./notiz.js";
@@ -127,13 +127,13 @@ BEDIENUNG (nur das gibt es in der App)
 
 PRAXISWISSEN (von der Website physio-works.de)
 <praxiswissen>
-${MARKE.einsetzen(WISSEN)}
+${WISSEN}
 </praxiswissen>`;
 
 /**
  * Systemprompt im Brain-Modus (die Oberfläche schickt brainKontext mit): derselbe Text, nur Regel 2, Regel 9 und der
  * Block PRAXISWISSEN sind ersetzt – das eingebaute Praxiswissen steht dann NICHT im Prompt, Praxisfragen beantwortet
- * Gabi nur aus dem mitgeschickten Kontext (siehe brain.js). CHAT_PROMPT oben bleibt unverändert der Prompt ohne Brain.
+ * Puls nur aus dem mitgeschickten Kontext (siehe brain.js). CHAT_PROMPT oben bleibt unverändert der Prompt ohne Brain.
  */
 export const BRAIN_PROMPT = brainPromptAus(CHAT_PROMPT);
 

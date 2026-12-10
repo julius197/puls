@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Gabi Brain – Stile (werden nur bei aktivem Brain-Schalter geladen)
+   Puls Brain – Stile (werden nur bei aktivem Brain-Schalter geladen)
    Gleiche Sprache wie style.css (v2.4: PhysioWorks-Stil mit Glas): Farben aus den Tokens von style.css, Leisten und
    Panels über dem Graphen aus Glas, Karten mit 10 px Ecken, Red Hat Display/DM Sans, ruhige Bewegung. Mobile first,
    Hell und Dunkel über data-thema am <html> (darstellung.js). Alle Klassen beginnen mit „brain-“.

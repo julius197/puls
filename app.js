@@ -1,12 +1,12 @@
-/* Gabi v2 – Oberfläche: Gespräch mit Gabi (Diktat + Assistent) und Notizordner.
-   Kein Schlüssel im Browser: alles läuft über den Gabi-Worker (Zugangscode im Kopf X-Gabi-Zugang) oder im Demo-Modus
+/* Puls v2 – Oberfläche: Gespräch mit Puls (Diktat + Assistent) und Notizordner.
+   Kein Schlüssel im Browser: alles läuft über den Puls-Worker (Zugangscode im Kopf X-Puls-Zugang) oder im Demo-Modus
    komplett im Browser. Gliederung: 1 Grundlagen · 2 API · 3 Start/Zugang · 4 Navigation · 5 Gespräch · 6 Karten
    7 Eingabe und Aufnahme · 8 Notizen · 9 Kleinigkeiten (Vorlesen, Kopieren, Schutz vor Datenverlust) */
 (() => {
   "use strict";
-  // v2.6: Name der Assistenz nur in marke.js. Fehlt die Datei (alte Seite im Cache), sagen die Notfall-Texte unten
+  // Name der Assistenz nur in marke.js. Fehlt die Datei (alte Seite im Cache), sagen die Notfall-Texte unten
   // neutral „Die Assistenz“ – der Versionsschutz lädt dann ohnehin neu.
-  const MARKE = window.GabiMarke || { NAME: "Die Assistenz", GENITIV: "Der Assistenz", einsetzen: (t) => String(t), namenEinsetzen() {} };
+  const MARKE = window.PulsMarke || { NAME: "Die Assistenz", ZEICHEN: "P" };
 
   // In einer fremden Seite eingebettet (GitHub Pages kann kein frame-ancestors setzen): nicht starten
   if (window.top !== window.self) {
@@ -23,11 +23,11 @@
   // Seite und Skript aus verschiedenen Versionen (Browser-Cache: alte index.html, neue Dateien – oder v1 → v2):
   // einmal je Version frisch laden; hilft das nicht, ein Hinweis mit Knopf statt einer leeren Seite.
   // VERSION muss zum ?v= in index.html passen (ein Test prüft das).
-  const VERSION = "2.6.0";
-  const MERKER = `gabi.frisch-geladen.${VERSION}`;
+  const VERSION = "2.7.0";
+  const MERKER = `puls.frisch-geladen.${VERSION}`;
   let geladenAls = null;
   try { geladenAls = new URL(document.currentScript.src).searchParams.get("v"); } catch { geladenAls = null; }
-  if (geladenAls !== VERSION || !document.getElementById("schublade") || !window.GabiKern || !window.GabiGespraeche || !window.GabiMarke || !window.GabiPraxisLogik) {
+  if (geladenAls !== VERSION || !document.getElementById("schublade") || !window.PulsKern || !window.PulsGespraeche || !window.PulsMarke || !window.PulsPraxisLogik) {
     let neuLaden = false;
     try { if (!sessionStorage.getItem(MERKER)) { sessionStorage.setItem(MERKER, "1"); neuLaden = true; } } catch { /* Speicher gesperrt */ }
     if (neuLaden) { location.reload(); return; }
@@ -45,28 +45,27 @@
     return;
   }
   try { sessionStorage.removeItem(MERKER); } catch { /* egal */ } // geklappt: beim nächsten Versionswechsel wieder erlaubt
-  MARKE.namenEinsetzen(document); // feste Texte aus index.html auf den eingestellten Namen (bei „Gabi“: nichts zu tun)
 
-  const K = window.GabiKern;
-  const NL = window.GabiNotizLogik; // v2.5: Prüfliste („Bitte prüfen“ erledigbar) und Änderungsvorschläge
-  const PRAXIS = window.GabiPraxisLogik; // v2.6: Stammdaten, Pflichtfelder, Rezept, Zuordnung, Verlauf, Bericht
-  const PDF = window.GabiPdf;
-  const DEMO = window.GabiDemo;
-  const AUFNAHME = window.GabiAufnahme;
-  const VERLAUF = window.GabiGespraeche;
+  const K = window.PulsKern;
+  const NL = window.PulsNotizLogik; // v2.5: Prüfliste („Bitte prüfen“ erledigbar) und Änderungsvorschläge
+  const PRAXIS = window.PulsPraxisLogik; // v2.6: Stammdaten, Pflichtfelder, Rezept, Zuordnung, Verlauf, Bericht
+  const PDF = window.PulsPdf;
+  const DEMO = window.PulsDemo;
+  const AUFNAHME = window.PulsAufnahme;
+  const VERLAUF = window.PulsGespraeche;
 
   // ==========================================================
   // 1 Grundlagen
   // ==========================================================
-  const API = (window.GABI_CONFIG && window.GABI_CONFIG.apiUrl ? window.GABI_CONFIG.apiUrl : "").replace(/\/+$/, "");
+  const API = (window.PULS_CONFIG && window.PULS_CONFIG.apiUrl ? window.PULS_CONFIG.apiUrl : "").replace(/\/+$/, "");
   const DEMO_PARAM = new URLSearchParams(location.search).get("demo") === "1";
-  const PRODUKTION = location.hostname === "gabi.automatilabs.de";
+  const PRODUKTION = location.hostname === "puls.automatilabs.de";
   const modus = { demo: false, grund: "" };
   let demoApi = null;
   // Brain (Gedächtnis der Praxis, #/brain): im Code AUS. AN über config.js (brain: true) oder ?brain=1 – erst dann werden
   // die Brain-Dateien nachgeladen. Ohne Schalter lädt die App keine davon und verhält sich wie bisher (BRAIN bleibt null).
   const BRAIN_PARAM = new URLSearchParams(location.search).get("brain");
-  const BRAIN_AN = BRAIN_PARAM === "1" || (BRAIN_PARAM !== "0" && Boolean(window.GABI_CONFIG && window.GABI_CONFIG.brain));
+  const BRAIN_AN = BRAIN_PARAM === "1" || (BRAIN_PARAM !== "0" && Boolean(window.PULS_CONFIG && window.PULS_CONFIG.brain));
   const BRAIN_DATEIEN = ["brain.css", "brain-suche.js", "brain.js", "brain-speicher.js", "brain-seed.js", "brain-graph.js", "brain-interview.js", "brain-ansicht.js", "brain-gespraech.js"];
   let BRAIN = null; // die Brain-Ansicht (brain-ansicht.js) mit BRAIN.gespraech (brain-gespraech.js)
   let serverFunktionen = []; // aus /api/status – „brain“ heißt: der Server versteht den Brain-Kontext
@@ -102,7 +101,7 @@
     loeschen(ort, k) { try { (ort === "lokal" ? localStorage : sessionStorage).removeItem(k); } catch { /* egal */ } },
   };
   /** Demo und echter Betrieb nutzen getrennte Schlüssel – nichts vermischt sich. */
-  const schluessel = (name) => (modus.demo ? `gabi.demo.${name}` : `gabi.${name}`);
+  const schluessel = (name) => (modus.demo ? `puls.demo.${name}` : `puls.${name}`);
   const esc = K.esc;
   const symbol = (name, klasse = "") => `<svg class="symbol ${klasse}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
   const neueId = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`);
@@ -242,7 +241,7 @@
   // ==========================================================
   // 2 API – Worker oder Demo
   // ==========================================================
-  let zugang = speicher.lesen("lokal", "gabi.zugang") || "";
+  let zugang = speicher.lesen("lokal", "puls.zugang") || "";
   let abmeldenLaeuft = false; // Abmelden wartet gerade auf Laufendes (siehe abmelden)
   class Abbruch extends Error {}
   // Grundregel: nie eine Worker-Anfrage ohne Code (außer /api/status und der Anmeldung mit eigenem Code). Der Worker
@@ -263,7 +262,7 @@
       catch (e) { const f = new Error((e && e.message) || "Fehler im Demo-Modus."); f.status = e && e.status; throw f; }
     }
     if (!code) throw ohneZugang(); // z. B. eine Folgeanfrage, die erst nach dem Abmelden losgehen würde
-    const headers = { "X-Gabi-Zugang": code };
+    const headers = { "X-Puls-Zugang": code };
     let inhalt;
     if (text !== undefined) { headers["Content-Type"] = "text/plain"; inhalt = text; }
     else if (datei !== undefined) { headers["Content-Type"] = datei.type || "application/octet-stream"; headers["X-Datei-Name"] = encodeURIComponent(dateiName); inhalt = datei; } // v2.6 Befunde
@@ -313,7 +312,7 @@
     let r;
     try {
       r = await fetch(`${API}/api/chat`, {
-        method: "POST", headers: { "X-Gabi-Zugang": code, "Content-Type": "application/json" },
+        method: "POST", headers: { "X-Puls-Zugang": code, "Content-Type": "application/json" },
         body: JSON.stringify(body), cache: "no-store", signal: abbruch.signal,
       });
     } catch {
@@ -401,7 +400,7 @@
 
   function zugangVergessen() {
     zugang = "";
-    speicher.loeschen("lokal", "gabi.zugang");
+    speicher.loeschen("lokal", "puls.zugang");
   }
 
   function zugangZeigen(meldung = "") {
@@ -436,7 +435,7 @@
     try {
       await api("/api/pruefen", { code });
       zugang = code;
-      speicher.schreiben("lokal", "gabi.zugang", code);
+      speicher.schreiben("lokal", "puls.zugang", code);
       el.zugangCode.value = "";
       starten();
     } catch (f) {
@@ -527,7 +526,7 @@
     });
   }
   let brainLaedt = null;
-  /** Brain-Dateien einmal laden und die Ansicht anlegen. Ohne Schalter: nichts. Scheitert es, läuft Gabi ohne Brain weiter. */
+  /** Brain-Dateien einmal laden und die Ansicht anlegen. Ohne Schalter: nichts. Scheitert es, läuft Puls ohne Brain weiter. */
   function brainLaden() {
     if (!BRAIN_AN) return Promise.resolve(null);
     if (!brainLaedt) {
@@ -549,8 +548,8 @@
           zumGespraech: () => { if (jetzigerHash() !== chatHash()) location.hash = chatHash(); },
           eingabeFokus: () => { if (!GROB) el.text.focus(); },
         };
-        BRAIN = window.GabiBrainAnsicht.erstelle(app);
-        BRAIN.gespraech = window.GabiBrainGespraech.erstelle(app, BRAIN);
+        BRAIN = window.PulsBrainAnsicht.erstelle(app);
+        BRAIN.gespraech = window.PulsBrainGespraech.erstelle(app, BRAIN);
         if (el.naviBrain) el.naviBrain.hidden = false;
         if (el.schubladeBrain) el.schubladeBrain.hidden = false;
         if (el.infoBrain) el.infoBrain.hidden = false;
@@ -596,8 +595,16 @@
     return startLaeuft;
   }
 
+  /** v2.7: Kam dieser Browser über die alte Adresse (Umzug, umzug.js), einmal sagen, wo Puls jetzt wohnt. */
+  function umzugHinweis() {
+    if (!speicher.lesen("lokal", "puls.umzug-hinweis")) return;
+    speicher.loeschen("lokal", "puls.umzug-hinweis");
+    toast(`${MARKE.NAME} hat eine neue Adresse: ${location.host}. Deine Gespräche und Einstellungen sind mitgekommen.`, { dauer: 9000 });
+  }
+
   async function start() {
     ansichtZeigen("laden");
+    umzugHinweis();
     if (DEMO_PARAM) return demoStarten("param");
     const grund = await backendPruefen();
     // Auf der echten Adresse nie still in die Demo (die Offline-Seite bietet „Demo ansehen“ an); lokal und in Tests schon
@@ -667,7 +674,7 @@
   // ---------- Einstellungen (v2.4): Darstellung, Transparenz, Konto und Gerät ----------
   // Nur Bestehendes erreichbar machen: Hell/Dunkel/System und Glas über darstellung.js (gespeichert nur im Browser), „Alle
   // Gespräche löschen“ und „Abmelden“ mit denselben Rückfragen wie in der Gesprächsliste bzw. im Info-Dialog.
-  const DARSTELLUNG = window.GabiDarstellung || null;
+  const DARSTELLUNG = window.PulsDarstellung || null;
   const SYSTEM_DECKEND = window.matchMedia("(prefers-reduced-transparency: reduce), (prefers-reduced-motion: reduce)");
   let einstellungenOeffner = null;
   function einstellungenFuellen() {
@@ -696,7 +703,7 @@
     if (f.dataset.einstellung === "thema" && f.checked) DARSTELLUNG.setzen({ thema: f.value });
     if (f.dataset.einstellung === "glas") DARSTELLUNG.setzen({ glas: f.checked });
   });
-  window.addEventListener("gabi:darstellung", () => { if (el.einstellungen.open) einstellungenFuellen(); }); // anderer Tab, System
+  window.addEventListener("puls:darstellung", () => { if (el.einstellungen.open) einstellungenFuellen(); }); // anderer Tab, System
   if (SYSTEM_DECKEND.addEventListener) SYSTEM_DECKEND.addEventListener("change", () => { el.einstellungenGlasSystem.hidden = !SYSTEM_DECKEND.matches; });
   el.einstellungenAlleLoeschen.addEventListener("click", () => { ausEinstellungen(); alleGespraecheLoeschenFragen(einstellungenOeffner); });
   el.einstellungenAbmelden.addEventListener("click", async () => { ausEinstellungen(); await abmeldenFragen(); });
@@ -746,7 +753,7 @@
   async function abmelden({ loeschen = false, brainLoeschen = false } = {}) {
     if (abmeldenLaeuft) return;
     abmeldenLaeuft = true;
-    speicher.loeschen("lokal", "gabi.zugang"); // laufende Anfragen behalten den Code (zugang) bis Schritt 7
+    speicher.loeschen("lokal", "puls.zugang"); // laufende Anfragen behalten den Code (zugang) bis Schritt 7
     gestartet = false;
     el.app.inert = true;
     for (const t of [...el.toasts.children]) if (!t.classList.contains("fehler")) t.remove(); // z. B. „Aufnahme verworfen. Rückgängig“
@@ -765,9 +772,9 @@
         await gespraecheLeeren();
         // „auf diesem Gerät“ heißt alle: auch die getrennt gespeicherten Demo-Gespräche (die Demo-Beispieldaten bleiben)
         await VERLAUF.resteLoeschen({ demo: true });
-        for (const k of ["gabi.demo.gespraech.v2", "gabi.demo.gespraeche.notfall", "gabi.entwurf.demo"]) speicher.loeschen("sitzung", k);
-        speicher.schreiben("lokal", "gabi.demo.gespraeche.geleert-am", String(Date.now()));
-        const demoKanal = VERLAUF.kanal("gabi-demo-gespraeche", () => {}); // offene Demo-Tabs: alles gelöscht
+        for (const k of ["puls.demo.gespraech.v2", "puls.demo.gespraeche.notfall", "puls.entwurf.demo"]) speicher.loeschen("sitzung", k);
+        speicher.schreiben("lokal", "puls.demo.gespraeche.geleert-am", String(Date.now()));
+        const demoKanal = VERLAUF.kanal("puls-demo-gespraeche", () => {}); // offene Demo-Tabs: alles gelöscht
         demoKanal.senden({ art: "geleert" });
         setTimeout(() => demoKanal.schliessen(), 500);
       }
@@ -949,7 +956,7 @@
     try { verlauf.eintraege = (await verlauf.ablage.liste()) || []; } catch { verlauf.eintraege = []; }
     verlauf.inhalte.clear();
     verlauf.geloescht.clear();
-    verlauf.kanal = VERLAUF.kanal(modus.demo ? "gabi-demo-gespraeche" : "gabi-gespraeche", fremdeAenderung);
+    verlauf.kanal = VERLAUF.kanal(modus.demo ? "puls-demo-gespraeche" : "puls-gespraeche", fremdeAenderung);
     chat.gespraech = gespraechAnlegen();
     chat.modus = null;
     gezeigtesGespraech = null;
@@ -1052,7 +1059,7 @@
     // zusammenführen: hier Laufendes und Bearbeitetes bleibt, Änderungen und neue Nachrichten des anderen Tabs kommen dazu
     // (antwortet der andere noch, folgt nach seinem Ende eine weitere Meldung; einen dort vorläufigen Netzfehler übernimmt
     // zusammenfuehren gleich – sonst schriebe dieser Tab ihn beim nächsten Speichern aus der Ablage)
-    const laufendeAntwort = chat.laeuft && chat.laeuft.gabi;
+    const laufendeAntwort = chat.laeuft && chat.laeuft.puls;
     const bearbeitet = entwuerfeVon(g, { nurBearbeitet: true });
     const r = VERLAUF.zusammenfuehren(g.nachrichten, VERLAUF.vorbereiten(fremd, { fremd: true }), {
       inArbeit: (n) => n === laufendeAntwort || (n.karten || []).some((k) => k.bearbeiten || k.speichert || k.sendet || aufnahmen.has(k.id)),
@@ -1159,21 +1166,21 @@
   const NETZ_FRIST = 5000;
   let seiteGeht = false;
   const netzVorlaeufig = new Map(); // Antwort → { g, uhr }
-  function netzfehlerBestaetigen(gabi) {
-    const v = netzVorlaeufig.get(gabi);
+  function netzfehlerBestaetigen(puls) {
+    const v = netzVorlaeufig.get(puls);
     if (!v || seiteGeht) return;
-    netzVorlaeufig.delete(gabi);
+    netzVorlaeufig.delete(puls);
     clearTimeout(v.uhr);
-    delete gabi.unterwegs;
+    delete puls.unterwegs;
     if (v.g === chat.gespraech || verlauf.inhalte.get(v.g.id) === v.g) gespraechMerken(v.g); // nie eine veraltete Kopie schreiben
   }
-  function netzfehlerVergessen(gabi) {
-    const v = netzVorlaeufig.get(gabi);
-    if (v) { clearTimeout(v.uhr); netzVorlaeufig.delete(gabi); }
+  function netzfehlerVergessen(puls) {
+    const v = netzVorlaeufig.get(puls);
+    if (v) { clearTimeout(v.uhr); netzVorlaeufig.delete(puls); }
   }
   window.addEventListener("pagehide", () => { seiteGeht = true; });
   window.addEventListener("pageshow", () => { seiteGeht = false; });
-  document.addEventListener("visibilitychange", () => { if (document.hidden && !seiteGeht) for (const gabi of [...netzVorlaeufig.keys()]) netzfehlerBestaetigen(gabi); });
+  document.addEventListener("visibilitychange", () => { if (document.hidden && !seiteGeht) for (const puls of [...netzVorlaeufig.keys()]) netzfehlerBestaetigen(puls); });
 
   /** Beim Start: abgebrochene Schreibvorgänge der letzten Seite nachtragen (nie Neueres überschreiben). */
   // dauerhaft (localStorage): gelöschte IDs und Zeitpunkt von „Alle löschen“ – damit eine Notfall-Kopie nichts zurückbringt,
@@ -1309,7 +1316,7 @@
    */
   function gespraechAktivieren(g) {
     if (!g || g === chat.gespraech) return;
-    for (const gabi of [...netzVorlaeufig.keys()]) netzfehlerBestaetigen(gabi); // Wechsel (auch Abmelden): die Seite bleibt – Netzfehler gelten
+    for (const puls of [...netzVorlaeufig.keys()]) netzfehlerBestaetigen(puls); // Wechsel (auch Abmelden): die Seite bleibt – Netzfehler gelten
     if (chat.laeuft) { chat.laeuft.abbruch.abort(); chat.laeuft = null; }
     sprechenStoppen();
     sofortSichern();
@@ -1377,7 +1384,7 @@
     // und was sonst noch im Tab liegt: v2.0-Gespräch, Notfall-Kopie, offener v1-Entwurf
     speicher.loeschen("sitzung", schluessel("gespraech.v2"));
     speicher.loeschen("sitzung", NOTFALL());
-    speicher.loeschen("sitzung", modus.demo ? "gabi.entwurf.demo" : "gabi.entwurf");
+    speicher.loeschen("sitzung", modus.demo ? "puls.entwurf.demo" : "puls.entwurf");
     gespraecheZeigen(anker);
   }
 
@@ -1610,9 +1617,9 @@
   });
   LAPTOP.addEventListener("change", () => { if (LAPTOP.matches) schubladeSchliessen(true); });
 
-  /** Noch nicht gespeicherter Entwurf aus v1 (sessionStorage „gabi.entwurf“, Demo „gabi.entwurf.demo“) → Karte im Gespräch. */
+  /** Noch nicht gespeicherter Entwurf aus v1 (sessionStorage „puls.entwurf“, Demo „puls.entwurf.demo“) → Karte im Gespräch. */
   function v1EntwurfUebernehmen() {
-    const schl = modus.demo ? "gabi.entwurf.demo" : "gabi.entwurf";
+    const schl = modus.demo ? "puls.entwurf.demo" : "puls.entwurf";
     let alt = null;
     try { alt = JSON.parse(speicher.lesen("sitzung", schl) || "null"); } catch { alt = null; }
     if (!alt || typeof alt !== "object") return;
@@ -1681,7 +1688,7 @@
     const knoten = document.createElement("div");
     knoten.className = `nachricht von-${n.rolle}`;
     knoten.dataset.id = n.id;
-    knoten.innerHTML = n.rolle === "nutzer" ? nutzerHtml(n) : gabiHtml(n);
+    knoten.innerHTML = n.rolle === "nutzer" ? nutzerHtml(n) : pulsHtml(n);
     nachrichtKnoten.set(n.id, knoten);
     return knoten;
   }
@@ -1731,7 +1738,7 @@
   }
 
   const statusGezeigt = new WeakMap(); // Nachricht → zuletzt gezeigter Status
-  function gabiHtml(n) {
+  function pulsHtml(n) {
     const teile = [];
     if (n.text) teile.push(`<div class="nachricht-text${n.laeuft ? " laeuft" : ""}">${K.formatierterText(n.text)}</div>`);
     for (const k of n.karten || []) teile.push(karteHtml(n, k));
@@ -1740,9 +1747,9 @@
     }
     if (BRAIN) { const zusatz = BRAIN.gespraech.nachrichtZusatz(n); if (zusatz) teile.push(zusatz); }
     if (n.fehler) {
-      // Kam schon ein Entwurf/Bericht an, fehlt nur Gabis Text dazu: kein „Nochmal versuchen“ (siehe wiederholen)
+      // Kam schon ein Entwurf/Bericht an, fehlt nur Puls’ Text dazu: kein „Nochmal versuchen“ (siehe wiederholen)
       const karte = karteDerAntwort(n);
-      const text = karte ? `${MARKE.GENITIV} Antwort ist danach abgebrochen. Der ${karte} ist vollständig angekommen – fehlt noch etwas, frag einfach nochmal.` : n.fehlerText || "Da ist etwas schiefgegangen.";
+      const text = karte ? `Die Antwort von ${MARKE.NAME} ist danach abgebrochen. Der ${karte} ist vollständig angekommen – fehlt noch etwas, frag einfach nochmal.` : n.fehlerText || "Da ist etwas schiefgegangen.";
       teile.push(`<div class="hinweis-box${karte ? " neutral" : ""}"><div class="hinweis-box-kopf">${symbol(karte ? "info" : "warn")}<span>${esc(text)}</span></div>${n.wiederholbar && !karte ? `<div><button class="knopf sekundaer klein" type="button" data-aktion="wiederholen">${symbol("zuruecksetzen")}Nochmal versuchen</button></div>` : ""}</div>`);
     }
     if (n.laeuft && n.wartet !== false) {
@@ -1757,7 +1764,7 @@
         ${SPRACHE ? `<button class="rund-knopf" type="button" data-aktion="vorlesen" aria-pressed="${liest}" aria-label="${liest ? "Vorlesen stoppen" : "Antwort vorlesen"}" title="${liest ? "Stopp" : "Vorlesen"}">${symbol(liest ? "stopp" : "vorlesen")}</button>` : ""}
       </div>`);
     }
-    return `<div class="avatar" aria-hidden="true">G</div><div class="nachricht-inhalt">${teile.join("")}</div>`;
+    return `<div class="avatar" aria-hidden="true">${MARKE.ZEICHEN}</div><div class="nachricht-inhalt">${teile.join("")}</div>`;
   }
 
   // ---------- Live-Aktualisierung während des Stroms (höchstens einmal pro Bild) ----------
@@ -1809,125 +1816,125 @@
     return n;
   }
 
-  /** Antwort von Gabi ohne Server (Rückfragen bei den Schnellaktionen). */
+  /** Antwort von Puls ohne Server (Rückfragen bei den Schnellaktionen). */
   function lokaleAntwort(text, karten = [], g = chat.gespraech, extra = {}) {
-    return nachrichtHinzufuegen({ id: neueId(), rolle: "gabi", text, karten, lokal: true, ...extra }, g);
+    return nachrichtHinzufuegen({ id: neueId(), rolle: "puls", text, karten, lokal: true, ...extra }, g);
   }
 
   // ---------- Senden ----------
   /**
-   * Eine Nachricht an Gabi schicken.
-   * text: was die Nutzerin sieht · senden: was Gabi bekommt (z. B. mit „Suche in meinen Notizen:“) ·
+   * Eine Nachricht an Puls schicken.
+   * text: was die Nutzerin sieht · senden: was Puls bekommt (z. B. mit „Suche in meinen Notizen:“) ·
    * aktion: feste Abläufe (Diktat, Bericht) · art/kuerzel/beispiel: nur für die Anzeige
    */
-  async function senden({ text, senden: anGabi, aktion = null, art = "", kuerzel = "", beispiel = false }) {
+  async function senden({ text, senden: anPuls, aktion = null, art = "", kuerzel = "", beispiel = false }) {
     if (chat.laeuft || abmeldenLaeuft || !String(text || "").trim()) return;
     const g = chat.gespraech; // die Antwort gehört fest zu diesem Gespräch
-    const nutzer = nachrichtHinzufuegen({ id: neueId(), rolle: "nutzer", text: text.trim(), ...(anGabi ? { senden: anGabi } : {}), art, kuerzel, beispiel }, g);
-    const gabi = nachrichtHinzufuegen({ id: neueId(), rolle: "gabi", text: "", karten: [], quellen: [], laeuft: true, wartet: true, status: "" }, g);
-    const fuerServer = K.verlaufFuerServer(g.nachrichten.filter((n) => n !== gabi));
+    const nutzer = nachrichtHinzufuegen({ id: neueId(), rolle: "nutzer", text: text.trim(), ...(anPuls ? { senden: anPuls } : {}), art, kuerzel, beispiel }, g);
+    const puls = nachrichtHinzufuegen({ id: neueId(), rolle: "puls", text: "", karten: [], quellen: [], laeuft: true, wartet: true, status: "" }, g);
+    const fuerServer = K.verlaufFuerServer(g.nachrichten.filter((n) => n !== puls));
     if (aktion && fuerServer.length) fuerServer[fuerServer.length - 1] = { rolle: "nutzer", text: nutzer.text }; // Diktat pur, ohne Vorsatz
     // freie Fragen bekommen den passenden Kontext aus dem Brain mit (nie Diktat oder Bericht)
-    await abwarten(antwortHolen(gabi, { nachrichten: fuerServer, ...(aktion ? { aktion } : {}) }, g, { brainFrage: BRAIN && !aktion ? nutzer.text : "" }));
+    await abwarten(antwortHolen(puls, { nachrichten: fuerServer, ...(aktion ? { aktion } : {}) }, g, { brainFrage: BRAIN && !aktion ? nutzer.text : "" }));
   }
 
-  async function antwortHolen(gabi, body, g = chat.gespraech, { brainFrage = "" } = {}) {
+  async function antwortHolen(puls, body, g = chat.gespraech, { brainFrage = "" } = {}) {
     const abbruch = new AbortController();
-    chat.laeuft = { abbruch, gabi, gespraech: g };
-    netzfehlerVergessen(gabi); // „Nochmal versuchen“, während ein Netzfehler noch vorläufig war
+    chat.laeuft = { abbruch, puls, gespraech: g };
+    netzfehlerVergessen(puls); // „Nochmal versuchen“, während ein Netzfehler noch vorläufig war
     // falls die Seite mitten in der Antwort neu lädt: erkennbar unterbrochen, mit „Nochmal versuchen“
-    gabi.unterwegs = true;
-    gabi.body = body;
+    puls.unterwegs = true;
+    puls.body = body;
     gespraechMerken(g);
     eingabeAktualisieren();
     let netz = false;
     try {
       if (BRAIN && brainFrage) {
         const brainKontext = await BRAIN.gespraech.kontext(brainFrage, g);
-        if (brainKontext) { body = { ...body, brainKontext }; gabi.body = body; }
+        if (brainKontext) { body = { ...body, brainKontext }; puls.body = body; }
       }
-      await chatStrom(body, (e) => ereignis(gabi, e, g), abbruch.signal);
+      await chatStrom(body, (e) => ereignis(puls, e, g), abbruch.signal);
     } catch (e) {
       if (e instanceof Abbruch) {
-        gabi.abgebrochen = true;
-        if (!gabi.text && !gabi.karten.length) gabi.text = "Abgebrochen.";
+        puls.abgebrochen = true;
+        if (!puls.text && !puls.karten.length) puls.text = "Abgebrochen.";
       } else {
-        gabi.fehler = true;
-        gabi.fehlerText = e.message;
-        gabi.wiederholbar = true;
-        gabi.body = body;
+        puls.fehler = true;
+        puls.fehlerText = e.message;
+        puls.wiederholbar = true;
+        puls.body = body;
         netz = Boolean(e.netz);
       }
     } finally {
       // Netzfehler: bleibt vorläufig „unterwegs“ gespeichert, bis klar ist, dass die Seite bleibt (siehe netzfehlerBestaetigen)
-      if (netz) netzVorlaeufig.set(gabi, { g, uhr: setTimeout(() => netzfehlerBestaetigen(gabi), NETZ_FRIST) });
-      else delete gabi.unterwegs;
-      if (gabi.fehler && karteDerAntwort(gabi)) gabi.wiederholbar = false; // Karte ist da: nicht wiederholen
-      if (gabi.fehler && gabi.wiederholbar) gabi.body = body; // damit „Nochmal versuchen“ auch bei Fehlern mitten im Strom geht
-      else delete gabi.body;
-      gabi.laeuft = false;
-      gabi.status = "";
+      if (netz) netzVorlaeufig.set(puls, { g, uhr: setTimeout(() => netzfehlerBestaetigen(puls), NETZ_FRIST) });
+      else delete puls.unterwegs;
+      if (puls.fehler && karteDerAntwort(puls)) puls.wiederholbar = false; // Karte ist da: nicht wiederholen
+      if (puls.fehler && puls.wiederholbar) puls.body = body; // damit „Nochmal versuchen“ auch bei Fehlern mitten im Strom geht
+      else delete puls.body;
+      puls.laeuft = false;
+      puls.status = "";
       if (chat.laeuft && chat.laeuft.abbruch === abbruch) chat.laeuft = null; // nie eine neuere Antwort freigeben
       g.geaendert = Date.now();
-      nachrichtNeuZeichnen(gabi);
+      nachrichtNeuZeichnen(puls);
       eingabeAktualisieren();
       gespraechMerken(g);
       if (g === chat.gespraech && !el.chat.hidden && nahUnten()) nachUntenRollen();
     }
   }
 
-  function ereignis(gabi, e, g = chat.gespraech) {
+  function ereignis(puls, e, g = chat.gespraech) {
     // Brain: Quellen (Knoten), Lücke, Vorschlagskarte
-    if (BRAIN && BRAIN.gespraech.ereignis(gabi, e, g)) {
+    if (BRAIN && BRAIN.gespraech.ereignis(puls, e, g)) {
       if (e.t === "brain_vorschlag") gespraechMerken(g);
-      spaeterZeichnen(gabi);
+      spaeterZeichnen(puls);
       return;
     }
     switch (e.t) {
       case "text":
-        gabi.text += String(e.d || "");
-        gabi.wartet = false;
+        puls.text += String(e.d || "");
+        puls.wartet = false;
         break;
       case "status":
-        gabi.status = String(e.text || "");
-        gabi.wartet = true;
+        puls.status = String(e.text || "");
+        puls.wartet = true;
         break;
       case "quellen": {
-        const da = new Set(gabi.quellen.map((q) => q.id));
-        for (const q of e.notizen || []) if (q && q.id && !da.has(q.id)) { da.add(q.id); gabi.quellen.push({ id: q.id, kuerzel: q.kuerzel, erstellt_am: q.erstellt_am }); }
+        const da = new Set(puls.quellen.map((q) => q.id));
+        for (const q of e.notizen || []) if (q && q.id && !da.has(q.id)) { da.add(q.id); puls.quellen.push({ id: q.id, kuerzel: q.kuerzel, erstellt_am: q.erstellt_am }); }
         break;
       }
       case "entwurf":
         // v2.5: die „(unklar)“-Stellen gleich ihren Prüfpunkten zuordnen – so erkennt die Prüfliste später Korrekturen
-        if (e.entwurf) gabi.karten.push({ typ: "entwurf", id: neueId(), ...e.entwurf, strukturiert: NL.mitStellen(e.entwurf.strukturiert || {}) });
-        gabi.wartet = true;
+        if (e.entwurf) puls.karten.push({ typ: "entwurf", id: neueId(), ...e.entwurf, strukturiert: NL.mitStellen(e.entwurf.strukturiert || {}) });
+        puls.wartet = true;
         if (g === chat.gespraech && chat.modus && chat.modus.typ === "diktat") modusSetzen(null); // ein Diktat = ein Entwurf; danach normale Fragen
         break;
       case "bericht":
-        if (e.bericht) gabi.karten.push({ typ: "bericht", id: neueId(), bericht: e.bericht });
-        gabi.wartet = true;
+        if (e.bericht) puls.karten.push({ typ: "bericht", id: neueId(), bericht: e.bericht });
+        puls.wartet = true;
         break;
       case "aenderung": {
         // v2.5: Änderungsvorschlag an einer gespeicherten Notiz – gespeichert wird erst mit „Übernehmen“
         const a = e.aenderung;
         if (a && a.notiz_id && Array.isArray(a.aenderungen) && a.aenderungen.length) {
-          gabi.karten.push({ typ: "aenderung", id: neueId(), notiz_id: a.notiz_id, patient_id: a.patient_id, kuerzel: a.kuerzel, erstellt_am: a.erstellt_am, stand: a.stand, abschnitte: a.abschnitte || {}, aenderungen: a.aenderungen });
+          puls.karten.push({ typ: "aenderung", id: neueId(), notiz_id: a.notiz_id, patient_id: a.patient_id, kuerzel: a.kuerzel, erstellt_am: a.erstellt_am, stand: a.stand, abschnitte: a.abschnitte || {}, aenderungen: a.aenderungen });
         }
-        gabi.wartet = true;
+        puls.wartet = true;
         break;
       }
       case "abgelehnt":
-        gabi.text = String(e.text || "");
-        gabi.wartet = false;
+        puls.text = String(e.text || "");
+        puls.wartet = false;
         break;
       case "fehler":
-        gabi.fehler = true;
-        gabi.fehlerText = String(e.text || "Da ist etwas schiefgegangen.");
-        gabi.wiederholbar = true;
-        gabi.wartet = false;
+        puls.fehler = true;
+        puls.fehlerText = String(e.text || "Da ist etwas schiefgegangen.");
+        puls.wiederholbar = true;
+        puls.wartet = false;
         break;
       case "fertig":
-        gabi.wartet = false;
+        puls.wartet = false;
         break;
       default:
         return;
@@ -1938,7 +1945,7 @@
       // die schon gezeigte Karte danach weg (gespeichert noch als „unterwegs“: nach dem Neuladen „unterbrochen“, Karte bleibt)
       gespraechMerken(g);
     }
-    spaeterZeichnen(gabi);
+    spaeterZeichnen(puls);
   }
 
   /**
@@ -1951,12 +1958,12 @@
     return k ? (k.typ === "bericht" ? "Bericht" : k.typ === "aenderung" ? "Änderungsvorschlag" : "Entwurf") : "";
   }
 
-  async function wiederholen(gabi) {
-    if (chat.laeuft || !gabi.body || karteDerAntwort(gabi)) return;
-    const body = gabi.body;
-    Object.assign(gabi, { text: "", karten: [], quellen: [], fehler: false, fehlerText: "", wiederholbar: false, laeuft: true, wartet: true, status: "", body: undefined });
-    nachrichtNeuZeichnen(gabi);
-    await abwarten(antwortHolen(gabi, body));
+  async function wiederholen(puls) {
+    if (chat.laeuft || !puls.body || karteDerAntwort(puls)) return;
+    const body = puls.body;
+    Object.assign(puls, { text: "", karten: [], quellen: [], fehler: false, fehlerText: "", wiederholbar: false, laeuft: true, wartet: true, status: "", body: undefined });
+    nachrichtNeuZeichnen(puls);
+    await abwarten(antwortHolen(puls, body));
   }
 
   // ---------- Schnellaktionen ----------
@@ -2800,7 +2807,7 @@
     if (!k) return;
     // eine aus einem anderen Tab übernommene vorläufige Antwort (dort Netzfehler, „unterwegs“) gilt hier, sobald an ihrer
     // Karte gearbeitet wird: sonst übergeht der andere Tab die Änderung, und sein nächstes Schreiben nimmt sie zurück
-    if (n.unterwegs && aktion.startsWith("entwurf-") && aktion !== "entwurf-pdf" && !netzVorlaeufig.has(n) && !(chat.laeuft && chat.laeuft.gabi === n)) delete n.unterwegs;
+    if (n.unterwegs && aktion.startsWith("entwurf-") && aktion !== "entwurf-pdf" && !netzVorlaeufig.has(n) && !(chat.laeuft && chat.laeuft.puls === n)) delete n.unterwegs;
 
     if (aktion.startsWith("rezept-")) return rezeptKlick(aktion, n, k, b); // v2.6
     if (aktion === "patienten-neu-laden") {
@@ -2950,7 +2957,7 @@
     knopf.innerHTML = '<span class="drehen"></span>Speichere …';
     // Dasselbe Gespräch in mehreren Tabs: Prüfen, Speichern und Ablegen auf dem Gerät nacheinander (Web Locks). Ein zweiter
     // Tab, der im selben Moment speichert, wartet und findet danach „gespeichert“ – sonst gäbe es zwei Notizen.
-    const nacheinander = g.gespeichert && verlauf.ablage && navigator.locks ? (f) => mitSperre(`gabi-entwurf-${k.id}`, f) : (f) => f();
+    const nacheinander = g.gespeichert && verlauf.ablage && navigator.locks ? (f) => mitSperre(`puls-entwurf-${k.id}`, f) : (f) => f();
     // das Gespräch ist inzwischen gelöscht (in einem anderen Tab, auch per „Abmelden + Gespräche löschen“): nicht senden,
     // nichts wieder anlegen – die Notiz kann dort schon gespeichert sein
     const gespraechWeg = () => {
@@ -3020,7 +3027,7 @@
     knopf.disabled = true;
     knopf.innerHTML = '<span class="drehen"></span>Übernehme …';
     const zurueck = () => { if (knopf.isConnected) { knopf.disabled = false; knopf.innerHTML = `${symbol("haken")}Übernehmen`; } };
-    const nacheinander = g.gespeichert && verlauf.ablage && navigator.locks ? (f) => mitSperre(`gabi-aenderung-${k.id}`, f) : (f) => f();
+    const nacheinander = g.gespeichert && verlauf.ablage && navigator.locks ? (f) => mitSperre(`puls-aenderung-${k.id}`, f) : (f) => f();
     const gespraechWeg = () => {
       if (!verwaist(g)) anderswoGeloescht(g, { still: true });
       zurueck();
@@ -3343,7 +3350,7 @@
       toast("Aufnahme verworfen.", { dauer: 9000, aktion: { text: "Rückgängig", tun: () => {
         if (verwaist(g) || abmeldenLaeuft) { aufnahmeVerwaist(null); return; } // beim Abmelden nichts mehr senden
         if (g === chat.gespraech && !erkennt && !chat.laeuft && aufnahme.phase === "bereit") return erkennen(holen, m);
-        // Gabi ist beschäftigt oder ein anderes Gespräch ist offen: nicht parallel/woanders schicken, sondern als Karte parken
+        // Puls ist beschäftigt oder ein anderes Gespräch ist offen: nicht parallel/woanders schicken, sondern als Karte parken
         const k = { typ: "aufnahme", id: neueId(), zurueck: true, erneut: true, fehlerText: "Zurückgeholte Aufnahme – noch nicht gesendet." };
         aufnahmen.set(k.id, { holen, modusBeiAufnahme: m });
         if (g === chat.gespraech) {
@@ -3576,7 +3583,7 @@
     offeneNotiz = null;
     ersetzen(el.notizen, "");
   }
-  const SORTIERUNG = "gabi.sortierung";
+  const SORTIERUNG = "puls.sortierung";
   const sortierung = () => (speicher.lesen("lokal", SORTIERUNG) === "alt" ? "alt" : "neu");
   const sortiert = (liste) => [...liste].sort((a, b) => (sortierung() === "alt" ? 1 : -1) * (a.erstellt_am < b.erstellt_am ? -1 : a.erstellt_am > b.erstellt_am ? 1 : 0));
 

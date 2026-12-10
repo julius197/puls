@@ -1,4 +1,4 @@
--- Gabi v2.6 (09.12.2026) – Stammdaten (Pflichtfelder), Rezepte (Verordnungen) und Befunde (Dateien). NUR TESTDATEN.
+-- Puls v2.6 (09.12.2026) – Stammdaten (Pflichtfelder), Rezepte (Verordnungen) und Befunde (Dateien). NUR TESTDATEN.
 -- NICHT automatisch ausführen. Livegang nur mit Julius' Freigabe, Reihenfolge:
 --   1. diese Migration im Supabase-Dashboard („SQL Editor“) ausführen (idempotent, kann mehrfach laufen),
 --   2. optional supabase/seed_v26_test.sql (erfundene Patienten TP-04 … TP-06 mit Rezepten und Verlauf),
@@ -17,7 +17,7 @@ alter table public.patients_test
   add column if not exists ort          text not null default '' check (char_length(ort) <= 60),
   add column if not exists telefon      text not null default '' check (char_length(telefon) <= 30),
   add column if not exists geaendert_am timestamptz;
--- Zuordnung Rezept → Patient läuft über Name + Geburtsdatum (17 × „Michael Maurer“)
+-- Zuordnung Rezept → Patient läuft über Name + Geburtsdatum (17 × „Michael Mustermann“)
 create index if not exists patients_test_name_geburt on public.patients_test (lower(nachname), lower(vorname), geburtsdatum);
 
 -- 2) Rezepte (Heilmittelverordnungen) – Diagnose und Rezeptdatum sind Pflicht für den Bericht und die Abrechnung

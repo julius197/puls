@@ -1,4 +1,4 @@
-/* Gabi – Notiz-Logik (v2.5): reine Funktionen ohne Browser-Abhängigkeit, dieselbe Datei für Oberfläche, Demo und Worker.
+/* Puls – Notiz-Logik (v2.5): reine Funktionen ohne Browser-Abhängigkeit, dieselbe Datei für Oberfläche, Demo und Worker.
    (A) „Bitte prüfen“ erledigbar: Status jedes Prüfpunkts (Häkchen von Hand, automatisch erledigt durch Korrektur im Text)
    (B) Notiz per Gespräch ändern: Änderungsvorschlag prüfen, anwenden, Vorher/Nachher für die Karte
 
@@ -15,7 +15,7 @@
 (function (wurzel, fabrik) {
   const modul = fabrik();
   if (typeof module === "object" && module.exports) module.exports = modul;
-  else wurzel.GabiNotizLogik = modul;
+  else wurzel.PulsNotizLogik = modul;
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   "use strict";
 

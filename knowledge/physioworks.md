@@ -1,8 +1,8 @@
-# PhysioWorks – Wissen für Gabi
+# PhysioWorks – Wissen für Puls
 
 Quelle: öffentliche Website https://physio-works.de (Startseite, Leistungen, Philosophie, Vor Ort,
 Philipp Engelhardt, Impressum), gelesen am 08.11.2026. Nur was dort steht. Punkte mit „TODO prüfen“
-sind auf der Website nicht eindeutig und müssen von der Praxis bestätigt werden – Gabi sagt das dann so.
+sind auf der Website nicht eindeutig und müssen von der Praxis bestätigt werden – Puls sagt das dann so.
 
 ## Praxis
 - Name: PhysioWorks – Privatpraxis für Physiotherapie in Nürnberg.

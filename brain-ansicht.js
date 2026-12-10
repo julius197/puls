@@ -1,9 +1,9 @@
-/* Gabi Brain – Ansicht: der Bereich „Brain“ (#/brain). Graph und gleichwertige Liste, Detail mit Editor, Suche und
+/* Puls Brain – Ansicht: der Bereich „Brain“ (#/brain). Graph und gleichwertige Liste, Detail mit Editor, Suche und
    Filter, Gesundheit, Wissenslücken, Fähigkeiten, Import/Export, Papierkorb, Befehlspalette. Wird nur geladen, wenn der
    Brain-Schalter an ist. Kein Inline-Stil (CSP), jeder Text geht durch esc(). Modell: brain.js · Graph: brain-graph.js ·
    Brücke zum Gespräch: brain-gespraech.js. Formen: BRAIN-BAUPLAN.md. */
 (function (wurzel, fabrik) {
-  wurzel.GabiBrainAnsicht = fabrik(wurzel);
+  wurzel.PulsBrainAnsicht = fabrik(wurzel);
 })(typeof self !== "undefined" ? self : this, function (W) {
   "use strict";
 
@@ -24,29 +24,29 @@
     <symbol id="i-graph" viewBox="0 0 24 24"><circle cx="6" cy="7" r="2.5"/><circle cx="18" cy="9" r="2.5"/><circle cx="10" cy="18" r="2.5"/><path d="M8.4 7.6l7.2 1M7 9.3l2.2 6.4M16.2 10.8l-4.6 5.6"/></symbol>`;
 
   const REITER = [["graph", "Graph", "graph"], ["liste", "Liste", "liste"], ["luecken", "Lücken", "frage"], ["faehigkeiten", "Fähigkeiten", "funke"]];
-  const SONDER = [["zuKlaeren", "Zu klären"], ["veraltet", "Veraltet (über 90 Tage)"], ["nieVerwendet", "Nie verwendet"], ["verwendet", "Von Gabi verwendet"]];
-  const SORTIERUNG = [["titel", "Titel A–Z"], ["geaendert", "Zuletzt geändert"], ["grad", "Meiste Verbindungen"], ["nutzung", "Von Gabi verwendet"]];
+  const SONDER = [["zuKlaeren", "Zu klären"], ["veraltet", "Veraltet (über 90 Tage)"], ["nieVerwendet", "Nie verwendet"], ["verwendet", "Von Puls verwendet"]];
+  const SORTIERUNG = [["titel", "Titel A–Z"], ["geaendert", "Zuletzt geändert"], ["grad", "Meiste Verbindungen"], ["nutzung", "Von Puls verwendet"]];
   const GRUPPIERUNG = [["art", "Nach Art"], ["status", "Nach Status"], ["keine", "Ohne Gruppen"]];
-  const GRUND = { bearbeitet: "Bearbeitet", status: "Status geändert", wiederhergestellt: "Wiederhergestellt", import: "Import", interview: "Brain-Interview", vorschlag: "Vorschlag von Gabi", seed: "Aus der Wissensdatei", umbenannt: "Verweis umbenannt", rueckgaengig: "Rückgängig gemacht", wiederholt: "Wiederholt", luecke: "Aus einer Lücke", neu: "Angelegt" };
+  const GRUND = { bearbeitet: "Bearbeitet", status: "Status geändert", wiederhergestellt: "Wiederhergestellt", import: "Import", interview: "Brain-Interview", vorschlag: "Vorschlag von Puls", seed: "Aus der Wissensdatei", umbenannt: "Verweis umbenannt", rueckgaengig: "Rückgängig gemacht", wiederholt: "Wiederholt", luecke: "Aus einer Lücke", neu: "Angelegt" };
   const STUFEN = {
-    lesen: ["Lesen", "Gabi liest nur – sie ändert nichts."],
-    vorschlagen: ["Vorschlagen", "Gabi schlägt etwas vor – du entscheidest per Knopf."],
-    mit_bestaetigung_ausfuehren: ["Ausführen nach Bestätigung", "Gabi führt etwas aus – aber erst, nachdem du es bestätigt hast."],
+    lesen: ["Lesen", "Puls liest nur – sie ändert nichts."],
+    vorschlagen: ["Vorschlagen", "Puls schlägt etwas vor – du entscheidest per Knopf."],
+    mit_bestaetigung_ausfuehren: ["Ausführen nach Bestätigung", "Puls führt etwas aus – aber erst, nachdem du es bestätigt hast."],
   };
   const KANTE_NAME = { verweis: "Verweis", gehoert_zu: "Gehört zu", notiz_von: "Notiz von", bericht_zu: "Bericht zu" };
 
   function erstelle(app) {
-    const B = W.GabiBrain;
-    const S = W.GabiBrainSuche;
-    const SP = W.GabiBrainSpeicher;
-    const G = W.GabiBrainGraph;
-    const SEED = W.GabiBrainSeed || null;
+    const B = W.PulsBrain;
+    const S = W.PulsBrainSuche;
+    const SP = W.PulsBrainSpeicher;
+    const G = W.PulsBrainGraph;
+    const SEED = W.PulsBrainSeed || null;
     const { K, esc, symbol, toast, frage, ersetzen } = app;
     const wurzel = app.el.ansicht;
     const artName = (id) => (B.ARTEN.find((a) => a.id === id) || { name: id }).name;
     const artMehrzahl = (id) => (B.ARTEN.find((a) => a.id === id) || { mehrzahl: id }).mehrzahl;
     const statusName = (id) => (B.STATUS.find((s) => s.id === id) || { name: id }).name;
-    const vorsatz = () => (z.demo ? "gabi.demo." : "gabi.");
+    const vorsatz = () => (z.demo ? "puls.demo." : "puls.");
     const schmal = window.matchMedia("(max-width: 479.98px)");
     const grob = window.matchMedia("(pointer: coarse)"); // Touch-Gerät: Fokus nie von selbst in ein Textfeld (klappte die Tastatur auf); Knoten im Graphen greift man mit dem Finger durch kurzes Halten
     const PROBE_KNOTEN = Math.min(5000, Math.max(0, Math.floor(Number(new URLSearchParams(location.search).get("brainknoten")) || 0)));
@@ -109,7 +109,7 @@
      * ohne Erklärung auf der geleerten Datenbank weiter („0 Einträge“), und ein hier angelegter Eintrag stünde danach allein
      * da. Deshalb: Bearbeitung beenden (samt Notfall-Kopie), offene Brain-Dialoge und Rückfragen schließen, das Brain
      * schließen (mit ihm die Rückgängig-Liste) und sagen, was passiert ist. Geladen wird erst wieder auf Tipp – dann beginnt
-     * das Brain mit dem Ausgangsstand; bis dahin antwortet Gabi ohne Brain.
+     * das Brain mit dem Ausgangsstand; bis dahin antwortet Puls ohne Brain.
      */
     function geleertAnderswo() {
       clearTimeout(externUhr);
@@ -162,14 +162,14 @@
       z.laedt = lauf;
       lauf.catch((e) => {
         if (z.laedt !== lauf) return;
-        // Kennt die Ablage den Grund (Stand von einer neueren Gabi, Verbindung zu …), steht ihr Satz da – sonst der allgemeine
+        // Kennt die Ablage den Grund (Stand von einer neueren Version, Verbindung zu …), steht ihr Satz da – sonst der allgemeine
         const vonAblage = Boolean(e && e.brain && typeof e.message === "string" && e.message);
         z.fehler = vonAblage ? e.message : "Das Brain ließ sich nicht laden.";
         // gestoert: Das Brain liegt in IndexedDB, sie antwortet gerade nicht – bewusst kein Ersatz-Brain (siehe brain-speicher.js)
-        z.fehlerText = e && e.gestoert ? "Dein Wissen liegt weiter auf diesem Gerät, es ist nichts verloren. Bis das Brain wieder geladen ist, antwortet Gabi aus dem eingebauten Wissen."
+        z.fehlerText = e && e.gestoert ? "Dein Wissen liegt weiter auf diesem Gerät, es ist nichts verloren. Bis das Brain wieder geladen ist, antwortet Puls aus dem eingebauten Wissen."
           : vonAblage ? "Deine Notizen und Gespräche sind davon nicht betroffen." : "";
-        // wer gerade nicht im Brain ist, sähe sonst nichts davon – Gabi antwortet ohne Brain aus dem eingebauten Wissen
-        if (wurzel.hidden) toast("Das Brain ließ sich nicht laden – Gabi antwortet solange aus dem eingebauten Wissen.", { art: "warn", dauer: 7000 });
+        // wer gerade nicht im Brain ist, sähe sonst nichts davon – Puls antwortet ohne Brain aus dem eingebauten Wissen
+        if (wurzel.hidden) toast("Das Brain ließ sich nicht laden – Puls antwortet solange aus dem eingebauten Wissen.", { art: "warn", dauer: 7000 });
         zeichnenBald();
       });
       return lauf;
@@ -247,7 +247,7 @@
           <header class="brain-kopf">
             <div class="brain-titel">
               <div class="brain-titel-zeile"><h1>Brain<span class="marke-punkt">.</span></h1><span class="badge" title="Nur erfundene Testdaten">Testdaten</span></div>
-              <p>Das Gedächtnis deiner Praxis – daraus antwortet Gabi.</p>
+              <p>Das Gedächtnis deiner Praxis – daraus antwortet Puls.</p>
             </div>
             <div class="brain-gesundheit" id="brain-gesundheit" role="group" aria-label="Brain-Gesundheit"></div>
           </header>
@@ -390,7 +390,7 @@
       // Hinweis, wenn die Ablage gerade nicht (dauerhaft) speichert – die Kennzeichen setzt brain-speicher.js
       const hinweis = $("#brain-hinweis");
       const a = z.ablage || {};
-      const text = a.schemaFremd ? "Dieses Brain wurde mit einer neueren Gabi angelegt – hier lässt es sich nur ansehen. Bitte lade die Seite neu."
+      const text = a.schemaFremd ? "Dieses Brain wurde mit einer neueren Puls angelegt – hier lässt es sich nur ansehen. Bitte lade die Seite neu."
         : a.nurLesen ? "Das Brain lässt sich gerade nur ansehen – dieser Browser speichert nichts mehr (Speicher voll?). Exportier dein Brain und schaff Platz auf dem Gerät."
           : a.art === "speicher" ? "Dieser Browser speichert das Brain gerade nicht dauerhaft (privates Fenster?). Exportiere wichtige Änderungen, bevor du das Fenster schließt." : "";
       hinweis.hidden = !text;
@@ -711,7 +711,7 @@
       const teile = [];
       if (k.geaendert) teile.push(tagWann(k.geaendert));
       teile.push(grad === 1 ? "1 Verbindung" : `${grad} Verbindungen`);
-      if (n.anzahl) teile.push(`${n.anzahl}× von Gabi verwendet`);
+      if (n.anzahl) teile.push(`${n.anzahl}× von Puls verwendet`);
       return `<li><a class="brain-zeile${k.id === z.auswahl ? " aktiv" : ""}" href="#/brain/${esc(k.id)}"${k.id === z.auswahl ? ' aria-current="true"' : ""}>
         <span class="brain-punkt" data-art="${esc(k.art)}" data-status="${esc(k.status)}"></span>
         <span class="brain-zeile-text"><strong>${esc(k.titel)}</strong><span class="stumm">${esc(teile.join(" · "))}${(k.tags || []).slice(0, 3).map((t) => ` <span class="brain-tag">#${esc(t)}</span>`).join("")}</span></span>
@@ -758,7 +758,7 @@
     function lueckenZeichnen() {
       const liste = z.brain.luecken();
       mitFokus($("#brain-luecken"), liste.length ? `
-        <div class="brain-abschnitt-kopf"><h2>Wissenslücken</h2><p>Fragen, die Gabi nicht aus dem Brain beantworten konnte. Sie liegen nur auf diesem Gerät.</p></div>
+        <div class="brain-abschnitt-kopf"><h2>Wissenslücken</h2><p>Fragen, die Puls nicht aus dem Brain beantworten konnte. Sie liegen nur auf diesem Gerät.</p></div>
         <ul class="brain-karten">${liste.map((l) => `
           <li class="karte brain-luecke" tabindex="-1">
             <div class="brain-luecke-text"><strong>${esc(l.frage)}</strong><span class="stumm">${l.anzahl === 1 ? "1× gefragt" : `${l.anzahl}× gefragt`} · zuletzt ${esc(tagWann(l.zuletzt))}</span></div>
@@ -767,7 +767,7 @@
               <button class="knopf leise klein" type="button" data-brain="luecke-verwerfen" data-id="${esc(l.id)}">Verwerfen</button>
             </div>
           </li>`).join("")}</ul>` : `
-        <div class="leer"><div class="kachel">${symbol("haken")}</div><h2>Keine offenen Lücken</h2><p>Kann Gabi eine Praxisfrage nicht aus dem Brain beantworten, landet die Frage hier – mit einem Tipp trägst du sie ein.</p></div>`);
+        <div class="leer"><div class="kachel">${symbol("haken")}</div><h2>Keine offenen Lücken</h2><p>Kann Puls eine Praxisfrage nicht aus dem Brain beantworten, landet die Frage hier – mit einem Tipp trägst du sie ein.</p></div>`);
     }
 
     // ==========================================================
@@ -783,7 +783,7 @@
         return `<li class="karte brain-faehigkeit" data-status="${esc(f.status)}">
           <div class="brain-faehigkeit-kopf"><h3>${esc(f.name)}</h3><span class="badge ${f.status === "aktiv" ? "akzent" : f.status === "entwurf" ? "warn" : ""}">${f.status === "aktiv" ? "Aktiv" : f.status === "entwurf" ? "Entwurf" : "Geplant"}</span></div>
           <p>${esc(f.beschreibung || "")}</p>
-          <div class="brain-faehigkeit-zeile"><span class="augenbraue">Was darf Gabi damit?</span><span>${esc(f.darf || erklaerung)}</span></div>
+          <div class="brain-faehigkeit-zeile"><span class="augenbraue">Was darf Puls damit?</span><span>${esc(f.darf || erklaerung)}</span></div>
           <div class="brain-faehigkeit-zeile"><span class="augenbraue">Stufe</span><span><strong>${esc(stufe)}</strong> – ${esc(erklaerung)}${f.bestaetigung ? ` (${esc(f.bestaetigung)})` : ""}</span></div>
           ${liste("Daten", f.daten)}${liste("Voraussetzungen", f.voraussetzungen)}
           ${f.phase ? `<div class="brain-faehigkeit-zeile"><span class="augenbraue">Roadmap</span><span>Phase ${esc(f.phase)}${phasen.get(Number(f.phase)) ? ` – ${esc(phasen.get(Number(f.phase)))}` : ""}</span></div>` : ""}
@@ -795,8 +795,8 @@
       };
       const spur = z.brain.audit().slice(0, 30);
       mitFokus($("#brain-faehigkeiten"), `
-        <div class="brain-abschnitt-kopf"><h2>Was Gabi kann – und was sie darf</h2><p>Drei Stufen: <strong>Lesen</strong>, <strong>Vorschlagen</strong>, <strong>Ausführen nach Bestätigung</strong>. Gabi speichert, ändert und löscht nie von selbst.</p></div>
-        ${alle.length ? gruppe("aktiv", "Aktiv", "Das kann Gabi heute.") + gruppe("entwurf", "Entwurf", "Gebaut, aber noch nicht freigegeben.") + gruppe("geplant", "Geplant", "Vorbereitet für später – noch nicht gebaut.") : `<div class="leer"><p>Das Fähigkeiten-Register ließ sich nicht laden.</p></div>`}
+        <div class="brain-abschnitt-kopf"><h2>Was Puls kann – und was sie darf</h2><p>Drei Stufen: <strong>Lesen</strong>, <strong>Vorschlagen</strong>, <strong>Ausführen nach Bestätigung</strong>. Puls speichert, ändert und löscht nie von selbst.</p></div>
+        ${alle.length ? gruppe("aktiv", "Aktiv", "Das kann Puls heute.") + gruppe("entwurf", "Entwurf", "Gebaut, aber noch nicht freigegeben.") + gruppe("geplant", "Geplant", "Vorbereitet für später – noch nicht gebaut.") : `<div class="leer"><p>Das Fähigkeiten-Register ließ sich nicht laden.</p></div>`}
         <section class="brain-gruppe">
           <div class="brain-abschnitt-kopf mit-knopf"><div><h2>Zuletzt genutzt</h2><p>Nur was und wann – nie Inhalte. Liegt nur auf diesem Gerät.</p></div>${spur.length ? `<button class="knopf leise klein" type="button" data-brain="audit-leeren">${symbol("muell")}Verlauf löschen</button>` : ""}</div>
           ${spur.length ? `<ul class="brain-spur">${spur.map((e) => `<li><span>${esc(nachName.get(e.faehigkeit) || e.faehigkeit)}</span><span class="stumm">${esc(tagWann(e.zeit))}</span></li>`).join("")}</ul>` : '<p class="stumm">Noch nichts genutzt.</p>'}
@@ -869,12 +869,12 @@
           </div>`;
         const inhalt = String(k.inhalt || "").trim()
           ? `<div class="brain-md nachricht-text">${B.markdownHtml(k.inhalt, { aufloesen: z.brain.aufloesen })}</div>`
-          : `<p class="brain-leer-text">${k.status === "zu_klaeren" ? "Noch keine Antwort. Trag sie über „Bearbeiten“ ein – oder lass dich von Gabi fragen („Brain füllen“)." : "Noch kein Inhalt."}</p>`;
+          : `<p class="brain-leer-text">${k.status === "zu_klaeren" ? "Noch keine Antwort. Trag sie über „Bearbeiten“ ein – oder lass dich von Puls fragen („Brain füllen“)." : "Noch kein Inhalt."}</p>`;
         const meta = `<dl class="brain-meta">
             ${(k.tags || []).length ? `<div><dt>Tags</dt><dd>${k.tags.map((t) => `<button class="brain-tag" type="button" data-brain="tag" data-wert="${esc(t)}">#${esc(t)}</button>`).join(" ")}</dd></div>` : ""}
             ${k.quelle ? `<div><dt>Quelle</dt><dd>${esc(k.quelle)}</dd></div>` : ""}
             ${k.geaendert ? `<div><dt>Zuletzt geändert</dt><dd>${esc(K.datumLang(k.geaendert))}${S.istVeraltet(k) ? ' <span class="badge warn">über 90 Tage</span>' : ""}</dd></div>` : ""}
-            ${S.KONTEXT_ARTEN.includes(k.art) ? `<div><dt>Gabi</dt><dd>${n.anzahl ? `${n.anzahl}× für Antworten verwendet, zuletzt ${esc(tagWann(n.zuletzt))}` : "noch nie für eine Antwort verwendet"}</dd></div>` : ""}
+            ${S.KONTEXT_ARTEN.includes(k.art) ? `<div><dt>Puls</dt><dd>${n.anzahl ? `${n.anzahl}× für Antworten verwendet, zuletzt ${esc(tagWann(n.zuletzt))}` : "noch nie für eine Antwort verwendet"}</dd></div>` : ""}
           </dl>`;
         const fehlt = aus.filter((v) => v.fehlt);
         const verweise = aus.length ? `<section class="brain-teil"><h3 class="augenbraue">Verweist auf</h3><div class="quellen">${aus.filter((v) => !v.fehlt).map((v) => chip(z.brain.hol(v.id))).join("")}${fehlt.map((v) => `<button class="quelle fehlt" type="button" data-brain="fehlend" data-wert="${esc(v.titel)}" title="Diesen Eintrag gibt es noch nicht – anlegen">${symbol("plus", "klein")}${esc(v.titel)}</button>`).join("")}</div>${fehlt.length ? '<p class="brain-klein stumm">Gestrichelt: fehlender Eintrag – antippen zum Anlegen.</p>' : ""}</section>` : "";
@@ -1057,7 +1057,7 @@
       // Der Eintrag liegt inzwischen im Papierkorb: sagen, wo er ist, und den Ausweg anbieten – das Getippte bleibt stehen
       if (b.imKorb) h.innerHTML = `<div class="hinweis-box warn"><div class="hinweis-box-kopf">${symbol("warn")}<span id="brain-korb-text">Dieser Eintrag wurde ${b.imKorb === "fenster" ? "in einem anderen Fenster" : "inzwischen"} gelöscht – er liegt im Papierkorb.</span></div><div class="knopf-reihe links"><button class="knopf sekundaer klein" type="button" data-brain="korb-meine" aria-describedby="brain-korb-text">Wiederherstellen und speichern</button></div><p class="brain-klein">Der Eintrag kommt aus dem Papierkorb zurück – mit deiner Fassung.</p></div>`;
       else if (b.konflikt) h.innerHTML = `<div class="hinweis-box warn"><div class="hinweis-box-kopf">${symbol("warn")}<span>Dieser Eintrag wurde inzwischen in einem anderen Fenster geändert.</span></div><div class="knopf-reihe links"><button class="knopf sekundaer klein" type="button" data-brain="konflikt-meine">Meine Fassung speichern</button><button class="knopf leise klein" type="button" data-brain="konflikt-andere">Verwerfen und neu laden</button></div><p class="brain-klein">Die andere Fassung bleibt im Versionsverlauf erhalten.</p></div>`;
-      else if (b.extern) h.innerHTML = `<div class="hinweis-box neutral"><div class="hinweis-box-kopf">${symbol("info")}<span>In einem anderen Fenster wurde dieser Eintrag gerade geändert. Beim Speichern fragt Gabi nach.</span></div></div>`;
+      else if (b.extern) h.innerHTML = `<div class="hinweis-box neutral"><div class="hinweis-box-kopf">${symbol("info")}<span>In einem anderen Fenster wurde dieser Eintrag gerade geändert. Beim Speichern fragt Puls nach.</span></div></div>`;
     }
 
     let notfallUhr = null;
@@ -1263,8 +1263,8 @@
     }
     function exportieren(art) {
       const datum = K.dateiDatum();
-      if (art === "zip") herunterladen(`gabi-brain-${datum}.zip`, B.zipSchreiben(z.brain.exportDateien()), "application/zip");
-      else herunterladen(`gabi-brain-${datum}.md`, z.brain.exportEineDatei(), "text/markdown;charset=utf-8");
+      if (art === "zip") herunterladen(`puls-brain-${datum}.zip`, B.zipSchreiben(z.brain.exportDateien()), "application/zip");
+      else herunterladen(`puls-brain-${datum}.md`, z.brain.exportEineDatei(), "text/markdown;charset=utf-8");
       toast("Export ist heruntergeladen.", { art: "erfolg", dauer: 3000 });
     }
 
@@ -1786,9 +1786,9 @@
     });
     if (schmal.addEventListener) schmal.addEventListener("change", () => zeichnenBald());
     // Hell/Dunkel (v2.4): darstellung.js setzt data-thema am <html> – bei „System“ und bei einer Wahl in den Einstellungen –
-    // und meldet jeden Wechsel mit „gabi:darstellung“. Der Graph liest seine Canvas-Farben dann sofort neu.
+    // und meldet jeden Wechsel mit „puls:darstellung“. Der Graph liest seine Canvas-Farben dann sofort neu.
     const farbwechsel = () => { if (z.graph) z.graph.farbenNeu(); };
-    window.addEventListener("gabi:darstellung", farbwechsel);
+    window.addEventListener("puls:darstellung", farbwechsel);
 
     // ==========================================================
     // 11 Für app.js: Adresse, Zeigen, Abmelden
@@ -1869,7 +1869,7 @@
         return { x: r.left + l.x, y: r.top + l.y, r: l.r, sichtbar: l.sichtbar };
       },
       get brain() { return z.brain; },
-      /** Gabi hat diese Knoten verwendet: beim nächsten Blick in den Graphen leuchten sie auf. */
+      /** Puls hat diese Knoten verwendet: beim nächsten Blick in den Graphen leuchten sie auf. */
       aufleuchten(ids) { z.leuchten = [...new Set([...(z.leuchten || []), ...(Array.isArray(ids) ? ids : [])])].slice(-12); },
       neuerEintrag(felder) { bearbeitenStarten(null, { felder, geaendert: true }); },
       abgeleitetAuffrischen,

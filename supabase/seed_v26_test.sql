@@ -1,5 +1,5 @@
 -- NUR TESTDATEN – alle Personen, Adressen, Telefonnummern und Rezepte sind erfunden. Keine echten Patientendaten.
--- Gabi v2.6 – Beispieldaten mit Stammdaten: TP-04 … TP-06 (drei heißen „Michael Maurer“, zwei mit gleichem Geburtsdatum),
+-- Puls v2.6 – Beispieldaten mit Stammdaten: TP-04 … TP-06 (drei heißen „Michael Mustermann“, zwei mit gleichem Geburtsdatum),
 -- ihre Rezepte und der Verlauf von TP-04 (24 Sitzungen). Erst NACH der Migration 20261209_v26_stammdaten_rezepte_befunde.sql
 -- im Supabase-Dashboard („SQL Editor“) ausführen. Kann mehrfach laufen (idempotent).
 -- Erzeugt mit: cd worker && node dev/seed_erzeugen.mjs (Quelle: demo.js) – bitte nicht von Hand ändern.
@@ -7,9 +7,9 @@
 begin;
 
 insert into public.patients_test (id, kuerzel, pseudonym, vorname, nachname, geburtsdatum, strasse, plz, ort, telefon) values
-  ('7e3c1a52-0004-4000-8000-000000000004'::uuid, 'TP-04', '', 'Michael', 'Maurer', '1961-04-03'::date, 'Musterweg 12', '90402', 'Nürnberg', '0911 000 0104'),
-  ('7e3c1a52-0005-4000-8000-000000000005'::uuid, 'TP-05', '', 'Michael', 'Maurer', '1985-09-17'::date, 'Beispielstraße 88', '90429', 'Nürnberg', '0911 000 0105'),
-  ('7e3c1a52-0006-4000-8000-000000000006'::uuid, 'TP-06', '', 'Michael', 'Maurer', '1961-04-03'::date, 'Testgasse 5', '90461', 'Nürnberg', '0911 000 0106')
+  ('7e3c1a52-0004-4000-8000-000000000004'::uuid, 'TP-04', '', 'Michael', 'Mustermann', '1961-04-03'::date, 'Musterweg 12', '90402', 'Nürnberg', '0911 000 0104'),
+  ('7e3c1a52-0005-4000-8000-000000000005'::uuid, 'TP-05', '', 'Michael', 'Mustermann', '1985-09-17'::date, 'Beispielstraße 88', '90429', 'Nürnberg', '0911 000 0105'),
+  ('7e3c1a52-0006-4000-8000-000000000006'::uuid, 'TP-06', '', 'Michael', 'Mustermann', '1961-04-03'::date, 'Testgasse 5', '90461', 'Nürnberg', '0911 000 0106')
 on conflict do nothing;
 
 insert into public.verordnungen_test (id, patient_id, rezeptdatum, diagnose, icd10, diagnosegruppe, leitsymptomatik, heilmittel, anzahl, frequenz, arzt, dringlich, hausbesuch, therapiebericht, quelle)

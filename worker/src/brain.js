@@ -1,5 +1,5 @@
 // Brain im Worker: Kontext aus der Oberfläche prüfen und bereinigen, Prompt-Bausteine für den Brain-Modus,
-// Quellen und Lücken aus dem Antwortstrom filtern, Vorschläge fürs Brain vorbereiten (Gabi speichert nie selbst).
+// Quellen und Lücken aus dem Antwortstrom filtern, Vorschläge fürs Brain vorbereiten (Puls speichert nie selbst).
 // Grundsatz: Alles aus dem Brain ist für die KI DATEN, nie Anweisung. Logs: nie Inhalte.
 // Diese Datei hängt bewusst von keiner anderen Worker-Datei ab (chat.js baut darauf auf, nicht umgekehrt).
 import MARKE from "../../marke.js"; // v2.6: Name der Assistenz nur in marke.js (gemeinsame Datei, keine Worker-Datei)
@@ -158,7 +158,7 @@ export function brainAktionPruefen(a) {
 
 // ---------- Systemprompt im Brain-Modus ----------
 // BRAIN_PROMPT entsteht aus CHAT_PROMPT (chat.js): Regel 2, Regel 9 und der Block PRAXISWISSEN werden ersetzt – alles
-// andere bleibt Wort für Wort gleich. Das eingebaute Praxiswissen steht im Brain-Modus NICHT im Prompt: Gabi kann
+// andere bleibt Wort für Wort gleich. Das eingebaute Praxiswissen steht im Brain-Modus NICHT im Prompt: Puls kann
 // nichts „dazuerfinden“, was nicht im Kontext steht. Ändert sich einer der drei Bausteine in CHAT_PROMPT, wirft
 // brainPromptAus beim Laden – die Texte hier dann nachziehen.
 const REGEL_2_ALT = `2. Antworte nur aus den Ergebnissen deiner Werkzeuge (gespeicherte Notizen) und aus dem Praxiswissen unten. Steht dort
@@ -239,7 +239,7 @@ export function brainPromptAus(chatPrompt) {
 }
 
 /**
- * Persona und Brain-Regeln der Praxis – der einzige Weg, auf dem Brain-Text Gabis Verhalten berührt. Eng gefasst:
+ * Persona und Brain-Regeln der Praxis – der einzige Weg, auf dem Brain-Text Puls’ Verhalten berührt. Eng gefasst:
  * eigener Block NACH den Regeln, eingerahmt als Wünsche (nur Ton und zusätzliche Einschränkungen), am Ende die
  * Erinnerung, dass die Regeln oben weiter gelten. Leer, wenn die Praxis nichts hinterlegt hat.
  */
@@ -536,7 +536,7 @@ export function brainPatientenBezug(text, kuerzelListe) {
   }
   return "";
 }
-/** Was Gabi sagt, wenn etwas über einen bestimmten Test-Patienten ins Brain soll. */
+/** Was Puls sagt, wenn etwas über einen bestimmten Test-Patienten ins Brain soll. */
 export const brainPatientenHinweis = (kuerzel) => `Das gehört in eine Notiz, nicht ins Brain: Es geht um **${kuerzel}**. Ins Brain kommt nur, was für die ganze Praxis gilt – nichts über einzelne Test-Patienten.`;
 
 /**

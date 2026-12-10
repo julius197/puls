@@ -1,9 +1,9 @@
-/* Gabi – Gesprächsverlauf (v2.1): mehrere Gespräche, NUR im Browser dieses Geräts (IndexedDB, sonst localStorage).
+/* Puls – Gesprächsverlauf (v2.1): mehrere Gespräche, NUR im Browser dieses Geräts (IndexedDB, sonst localStorage).
    Nie auf dem Server, nie in der Adresse (dort nur die ID), nie im Seitentitel. Demo und echter Betrieb haben
    getrennte Ablagen. Reine Hilfen (Titel, Gruppen, Limit, Aufbereiten) sind ohne Browser testbar. */
 (function (wurzel, fabrik) {
   if (typeof module === "object" && module.exports) module.exports = fabrik();
-  else wurzel.GabiGespraeche = fabrik();
+  else wurzel.PulsGespraeche = fabrik();
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
@@ -101,11 +101,11 @@
    */
   function vorbereiten(nachrichten, { fremd = false } = {}) {
     const liste = (Array.isArray(nachrichten) ? nachrichten : [])
-      .filter((n) => n && typeof n === "object" && n.id && (n.rolle === "nutzer" || n.rolle === "gabi"));
+      .filter((n) => n && typeof n === "object" && n.id && (n.rolle === "nutzer" || n.rolle === "puls"));
     if (fremd) { for (const n of liste) if (!Array.isArray(n.karten)) n.karten = []; return liste; } // Stand eines anderen Tabs
     for (const n of liste) {
       if (!Array.isArray(n.karten)) n.karten = [];
-      if (n.rolle !== "gabi" || n.lokal) continue;
+      if (n.rolle !== "puls" || n.lokal) continue;
       if (n.unterwegs) {
         delete n.unterwegs;
         Object.assign(n, { fehler: true, fehlerText: "Die Antwort wurde unterbrochen, weil die Seite neu geladen wurde.", wiederholbar: Boolean(n.body) });
@@ -123,7 +123,7 @@
   }
 
   /**
-   * v2.0 hatte ein einziges Gespräch pro Tab (sessionStorage „gabi.gespraech.v2“) – daraus wird der erste Eintrag.
+   * v2.0 hatte ein einziges Gespräch pro Tab (sessionStorage „puls.gespraech.v2“) – daraus wird der erste Eintrag.
    * Ein dort aus v1 übernommenes, nie gespeichertes Diktat („Aus der Vorversion …“) ist die einzige Kopie: bewahren.
    */
   function ausVersion20(json) {
@@ -131,7 +131,7 @@
     try { d = JSON.parse(json || "null"); } catch { return null; }
     const nachrichten = d && Array.isArray(d.nachrichten) ? d.nachrichten : null;
     if (!nachrichten) return null;
-    for (const n of nachrichten) if (n && n.rolle === "gabi" && /^Aus der Vorversion\b/.test(String(n.text || ""))) n.bewahren = true;
+    for (const n of nachrichten) if (n && n.rolle === "puls" && /^Aus der Vorversion\b/.test(String(n.text || ""))) n.bewahren = true;
     return !istLeer(nachrichten) ? nachrichten : null;
   }
 
@@ -391,18 +391,18 @@
     };
   }
 
-  /** Beste verfügbare Ablage. Demo: eigene Datenbank „gabi-demo“ bzw. Schlüssel „gabi.demo.…“ – nie gemischt. */
+  /** Beste verfügbare Ablage. Demo: eigene Datenbank „puls-demo“ bzw. Schlüssel „puls.demo.…“ – nie gemischt. */
   async function ablageOeffnen({ demo = false, umgebung = typeof self !== "undefined" ? self : globalThis } = {}) {
     const versuche = [];
-    try { if (umgebung.indexedDB) versuche.push(() => idbAblage(demo ? "gabi-demo" : "gabi", umgebung.indexedDB)); } catch { /* gesperrt */ }
-    try { if (umgebung.localStorage) versuche.push(() => lsAblage(demo ? "gabi.demo." : "gabi.", umgebung.localStorage)); } catch { /* gesperrt */ }
+    try { if (umgebung.indexedDB) versuche.push(() => idbAblage(demo ? "puls-demo" : "puls", umgebung.indexedDB)); } catch { /* gesperrt */ }
+    try { if (umgebung.localStorage) versuche.push(() => lsAblage(demo ? "puls.demo." : "puls.", umgebung.localStorage)); } catch { /* gesperrt */ }
     for (const neu of versuche) {
       try {
         const a = neu();
         await a.bereit();
         // offenes Löschen von einem früheren Abmelden (IndexedDB hing damals): jetzt zuerst nachholen
         if (a.art === "indexeddb") {
-          const marke = `${demo ? "gabi.demo." : "gabi."}gespraeche.leeren-offen`;
+          const marke = `${demo ? "puls.demo." : "puls."}gespraeche.leeren-offen`;
           let offen = false;
           try { offen = umgebung.localStorage.getItem(marke) === "1"; } catch { offen = false; }
           if (offen) { await a.leeren(); try { umgebung.localStorage.removeItem(marke); } catch { /* egal */ } a.nachgeholt = true; }
@@ -419,7 +419,7 @@
    * leert ihr eigenes leeren(); hier nur die übrigen. Legt keine Datenbank neu an.
    */
   async function resteLoeschen({ demo = false, art = "", umgebung = typeof self !== "undefined" ? self : globalThis } = {}) {
-    const vorsatz = demo ? "gabi.demo." : "gabi.";
+    const vorsatz = demo ? "puls.demo." : "puls.";
     const marke = `${vorsatz}gespraeche.leeren-offen`;
     let idbGeleert = true;
     if (art !== "localstorage") {
@@ -436,7 +436,7 @@
     if (art !== "indexeddb") {
       idbGeleert = await new Promise((ok) => {
         let r;
-        try { r = umgebung.indexedDB && umgebung.indexedDB.open(demo ? "gabi-demo" : "gabi", 1); } catch { r = null; }
+        try { r = umgebung.indexedDB && umgebung.indexedDB.open(demo ? "puls-demo" : "puls", 1); } catch { r = null; }
         if (!r) { ok(!umgebung.indexedDB); return; } // ohne IndexedDB liegt dort auch nichts
         const uhr = setTimeout(() => ok(false), 3000); // hängt: nicht sicher geleert
         r.onupgradeneeded = () => { try { r.transaction.abort(); } catch { /* egal */ } }; // gab es nicht: nicht anlegen
@@ -461,7 +461,7 @@
 
   /** Löschen nachholen lassen: der nächste Start mit IndexedDB leert zuerst (siehe ablageOeffnen). */
   function leerenNachholen({ demo = false, umgebung = typeof self !== "undefined" ? self : globalThis } = {}) {
-    try { umgebung.localStorage.setItem(`${demo ? "gabi.demo." : "gabi."}gespraeche.leeren-offen`, "1"); return true; } catch { return false; }
+    try { umgebung.localStorage.setItem(`${demo ? "puls.demo." : "puls."}gespraeche.leeren-offen`, "1"); return true; } catch { return false; }
   }
 
   /** Andere Tabs desselben Browsers benachrichtigen (Liste aktuell halten, Gelöschtes nicht wieder anlegen). */

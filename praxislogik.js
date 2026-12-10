@@ -1,10 +1,10 @@
-/* Gabi – Praxis-Logik (v2.6): reine Funktionen ohne Browser-Abhängigkeit, dieselbe Datei für Oberfläche, Demo und Worker
+/* Puls – Praxis-Logik (v2.6): reine Funktionen ohne Browser-Abhängigkeit, dieselbe Datei für Oberfläche, Demo und Worker
    (wie notizlogik.js). Aus dem Feedback-Call mit Philipp (PhysioWorks, 09.12.2026):
    (1) Stammdaten und Pflichtfelder der Patientenanlage: Vorname, Nachname, Adresse, Geburtsdatum, Diagnose,
        Rezeptdatum, Telefonnummer. Das Rezeptdatum entscheidet über die Abrechnung (sonst zahlt die Kasse nicht).
    (2) Rezept (Heilmittelverordnung): gelesene Felder säubern und prüfen – Rezeptdatum nicht in der Zukunft, Hinweis bei
        mehr als 28 Tagen (dringlich: 14 Tagen) bis zum ersten Termin.
-   (3) Sichere Zuordnung Rezept → Patient: 17 Patienten heißen „Michael Maurer“. Zugeordnet wird NUR über Name +
+   (3) Sichere Zuordnung Rezept → Patient: 17 Patienten heißen „Michael Mustermann“. Zugeordnet wird NUR über Name +
        Geburtsdatum (+ Adresse); nie still. Das Ergebnis ist immer ein Vorschlag, den ein Mensch bestätigt.
    (4) Patientenhistorie für Berichte und Fragen: 20 bis 100 Sitzungen pro Patient, ohne Token-Explosion. Die ersten und
        die letzten Sitzungen gehen vollständig mit, die mittleren als Kernzeile (Messwerte, erste Maßnahme) – jede mit
@@ -13,7 +13,7 @@
 (function (wurzel, fabrik) {
   const modul = fabrik();
   if (typeof module === "object" && module.exports) module.exports = modul;
-  else wurzel.GabiPraxisLogik = modul;
+  else wurzel.PulsPraxisLogik = modul;
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   "use strict";
 
@@ -124,13 +124,13 @@
     return PFLICHT.filter(([k]) => !da[k]).map(([, titel]) => titel);
   }
 
-  /** „Maurer, Michael“ – ohne Stammdaten das Kürzel. */
+  /** „Mustermann, Michael“ – ohne Stammdaten das Kürzel. */
   function anzeigeName(p) {
     if (!p) return "";
     const n = [glatt(p.nachname), glatt(p.vorname)].filter(Boolean).join(", ");
     return n || glatt(p.kuerzel);
   }
-  /** „Michael Maurer · geb. 03.04.1961“ – für Auswahlkarten (bei 17 gleichen Namen unverzichtbar). */
+  /** „Michael Mustermann · geb. 03.04.1961“ – für Auswahlkarten (bei 17 gleichen Namen unverzichtbar). */
   function kennung(p) {
     if (!hatStammdaten(p)) return glatt(p && p.pseudonym) || glatt(p && p.kuerzel);
     const name = [glatt(p.vorname), glatt(p.nachname)].filter(Boolean).join(" ");

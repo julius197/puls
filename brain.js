@@ -1,11 +1,11 @@
-/* Gabi Brain – Modell: das Gedächtnis der Praxis als Wissensgraph. Reine Logik ohne Browser (auch in Node testbar).
+/* Puls Brain – Modell: das Gedächtnis der Praxis als Wissensgraph. Reine Logik ohne Browser (auch in Node testbar).
    Knoten (Praxiswissen, Regeln, Persona, Fragen, Vorlagen) mit [[Verweisen]], Versionen, Papierkorb, Rückgängig,
-   Prüfung aller Eingaben, sicheres Markdown, Import/Export, Wissenslücken, Nutzung durch Gabi, Gesundheit.
+   Prüfung aller Eingaben, sicheres Markdown, Import/Export, Wissenslücken, Nutzung durch Puls, Gesundheit.
    Test-Patienten, Notizen, Berichte und die Kernregeln erscheinen als abgeleitete, schreibgeschützte Knoten.
    Formen und Schnittstellen: BRAIN-BAUPLAN.md. Braucht brain-suche.js (Normalisierung, Kontext-Auswahl). */
 (function (wurzel, fabrik) {
   if (typeof module === "object" && module.exports) module.exports = fabrik(require("./brain-suche.js"));
-  else wurzel.GabiBrain = fabrik(wurzel.GabiBrainSuche);
+  else wurzel.PulsBrain = fabrik(wurzel.PulsBrainSuche);
 })(typeof self !== "undefined" ? self : this, function (SUCHE) {
   "use strict";
 
@@ -37,7 +37,7 @@
   const ID_MUSTER = /^[A-Za-z0-9_-]{4,40}$/;
   const KERNREGELN_ID = "kernregeln";
   const KERNREGELN_TITEL = "Kernregeln (im Code)";
-  const TRENNER = "%%% gabi-brain %%%"; // zwischen den Einträgen einer zusammengeführten Export-Datei
+  const TRENNER = "%%% puls-brain %%%"; // zwischen den Einträgen einer zusammengeführten Export-Datei
 
   const esc = (text) => String(text == null ? "" : text).replace(/[&<>"']/g, (z) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[z]);
 
@@ -616,7 +616,7 @@
   const stand = (k) => ({ art: k.art, titel: k.titel, inhalt: k.inhalt, tags: [...(k.tags || [])], status: k.status, quelle: k.quelle });
   const SPEICHER_FEHLER = "Speichern hat nicht geklappt. Bitte noch einmal versuchen.";
   /**
-   * Schreiben ist gescheitert: Kennt die Ablage den Grund (Speicher voll, nur lesen, Stand von einer neueren Gabi, Verbindung
+   * Schreiben ist gescheitert: Kennt die Ablage den Grund (Speicher voll, nur lesen, Stand von einer neueren Puls, Verbindung
    * geschlossen – Fehler mit Kennzeichen „brain“ aus brain-speicher.js), kommt IHR Satz an die Oberfläche. „Noch einmal
    * versuchen“ hülfe dort nie. Alles andere bleibt beim allgemeinen Satz.
    */
@@ -624,7 +624,7 @@
 
   /**
    * Erzeugt ein Brain über einer Ablage (siehe brain-speicher.js).
-   *   ablage  – Ablage mit laden/knotenSchreiben/… · seed – GabiBrainSeed (oder null) · demo – Demo-Zusätze einspielen
+   *   ablage  – Ablage mit laden/knotenSchreiben/… · seed – PulsBrainSeed (oder null) · demo – Demo-Zusätze einspielen
    *   jetzt   – () → ms · kanal – { senden(d) } für andere Tabs
    * Alle Aktionen sind asynchron und liefern { ok: true, … } oder { fehler: { feld | allgemein: Satz } } bzw. { konflikt }.
    * Die zurückgegebenen Knoten-Objekte gehören dem Brain – nicht verändern.
@@ -700,7 +700,7 @@
       if (regeln.length) {
         knoten.push({
           id: KERNREGELN_ID, art: "regel", titel: KERNREGELN_TITEL, status: "bestaetigt", quelle: "Code", tags: ["kernregeln"],
-          inhalt: `Diese Regeln stehen fest im Code. Über das Brain lassen sie sich nicht ändern – Regeln im Brain können Gabi nur zusätzlich einschränken oder ihren Ton ergänzen.\n\n${regeln.map((r) => `- **${r.titel}:** ${r.text}`).join("\n")}`,
+          inhalt: `Diese Regeln stehen fest im Code. Über das Brain lassen sie sich nicht ändern – Regeln im Brain können Puls nur zusätzlich einschränken oder ihren Ton ergänzen.\n\n${regeln.map((r) => `- **${r.titel}:** ${r.text}`).join("\n")}`,
           erstellt: 0, geaendert: 0, geschuetzt: true, abgeleitet: true, rev: 0, geloescht: 0,
         });
         // eigene Regeln und die Persona hängen sichtbar an den Kernregeln
@@ -822,7 +822,7 @@
 
     /**
      * Aufräumen und Nachziehen beim Start schreiben. Lässt die Ablage gerade nicht schreiben (Speicher voll, nur lesen, Stand
-     * von einer neueren Gabi), bleibt das Brain trotzdem lesbar und exportierbar – der nächste Start holt es nach. Nur Fehler
+     * von einer neueren Puls), bleibt das Brain trotzdem lesbar und exportierbar – der nächste Start holt es nach. Nur Fehler
      * der Ablage werden hier geschluckt (Kennzeichen „brain“), alles andere ist ein echter Fehler.
      */
     async function beimStart(tun) {
@@ -1112,7 +1112,7 @@
       const k = l.knoten ? z.knoten.get(l.knoten) : null;
       return k && !k.geloescht ? l : { ...l, status: "offen", knoten: "" };
     }
-    /** Frage, die Gabi nicht aus dem Brain beantworten konnte. Fragen mit Patienten-Kürzel gehören nicht ins Brain. */
+    /** Frage, die Puls nicht aus dem Brain beantworten konnte. Fragen mit Patienten-Kürzel gehören nicht ins Brain. */
     async function lueckeMelden(frage) {
       const text = einzeilig(frage).slice(0, 200);
       const s = schluessel(text);
@@ -1164,7 +1164,7 @@
     const luecken = ({ alle = false } = {}) => [...z.luecken.values()].map(lueckeStand).filter((l) => alle || l.status === "offen").sort((a, b) => b.anzahl - a.anzahl || b.zuletzt - a.zuletzt);
 
     // ---- Nutzung, Audit ----
-    /** Gabi hat diese Knoten für eine Antwort verwendet (kein Inhalt, nur Zähler und Zeit). */
+    /** Puls hat diese Knoten für eine Antwort verwendet (kein Inhalt, nur Zähler und Zeit). */
     async function nutzungZaehlen(ids) {
       const gueltig = [...new Set(Array.isArray(ids) ? ids : [])].filter((id) => z.knoten.has(id) && !z.knoten.get(id).geloescht);
       if (!gueltig.length) return;
@@ -1190,7 +1190,7 @@
       return { ok: true };
     }
 
-    // ---- Kontext für Gabi ----
+    // ---- Kontext für Puls ----
     function personaText() {
       const p = rechnen().eigene.filter((k) => k.art === "persona" && k.status === "bestaetigt").sort((a, b) => a.erstellt - b.erstellt)[0];
       return p ? SUCHE.kuerzen(SUCHE.ohneVerweise(p.inhalt), 800) : "";
@@ -1198,7 +1198,7 @@
     const regelTexte = () => rechnen().eigene.filter((k) => k.art === "regel" && k.status === "bestaetigt").sort((a, b) => String(a.titel).localeCompare(String(b.titel), "de")).slice(0, 6)
       .map((k) => SUCHE.kuerzen(`${k.titel}: ${SUCHE.ohneVerweise(k.inhalt).replace(/\s+/g, " ")}`, 400));
     const gesund = () => gesundheit({ knoten: rechnen().eigene, luecken: [...z.luecken.values()].map(lueckeStand), nutzung: z.nutzung, jetzt: jetzt() });
-    /** Was Gabi für eine Frage mitbekommt (Form: Bauplan §5.1). Nie Patienten, Notizen, Berichte. */
+    /** Was Puls für eine Frage mitbekommt (Form: Bauplan §5.1). Nie Patienten, Notizen, Berichte. */
     function kontextFuer(frage, { dazu = [] } = {}) {
       const c = rechnen();
       if (!c.kontextIndex) {

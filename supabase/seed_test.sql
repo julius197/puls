@@ -1,5 +1,5 @@
 -- NUR TESTDATEN – alle Patienten, Kürzel und Notizen sind erfunden. Keine echten Patientendaten.
--- Gabi (PhysioWorks) – Beispieldaten für Supabase: 3 Test-Patienten mit je 2 Notizen.
+-- Puls (PhysioWorks) – Beispieldaten für Supabase: 3 Test-Patienten mit je 2 Notizen.
 -- Ausführen NACH schema.sql im Supabase-Dashboard unter „SQL Editor“. Kann mehrfach laufen (idempotent).
 -- Erzeugt mit: cd worker && node dev/seed_erzeugen.mjs (Quelle: demo.js) – bitte nicht von Hand ändern.
 

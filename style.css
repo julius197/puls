@@ -384,6 +384,9 @@ img { display: block; max-width: 100%; }
 .chip.gewaehlt:disabled { opacity: 1; }
 .chip.gewaehlt .stumm { color: inherit; opacity: 0.9; }
 .chip-gruppe { display: flex; flex-wrap: wrap; gap: 8px; }
+/* Patienten-Auswahl (Diktat, Bericht): lange Namen umbrechen statt die Seite zu verbreitern. v2.7: „TP-04 Michael
+   Mustermann · 03.04.1961“ stand bei 320 px 13 px über den Rand (Chromium + WebKit); echte Namen können länger sein. */
+.auswahl-karte .chip { white-space: normal; max-width: 100%; min-width: 0; text-align: left; padding-block: 7px; }
 
 /* Karten: weiß (--pw-karte), schweben flach auf dem Grund; Glas-Karten siehe 5, 6 und 8 */
 .karte {

@@ -40,7 +40,8 @@
 
   var DIEM = "\u0000DIEM\u0000";
   function textUmbenennen(s) {
-    return s.replace(/Gabi Diem/g, DIEM).replace(/\bGabis\b/g, "Puls\u2019")
+    // Brain-Persona: seit v2.7 namensneutral „s-persona“ / „sk-persona“ / Seed „persona“ (vorher mit dem alten Namen)
+    return s.replace(/persona-gabi\b/g, "persona").replace(/Gabi Diem/g, DIEM).replace(/\bGabis\b/g, "Puls\u2019")
       .replace(/GABI/g, "PULS").replace(/Gabi/g, "Puls").replace(/gabi/g, "puls").split(DIEM).join("Gabi Diem");
   }
   /** Gespeicherte Daten tief umbenennen: Texte und Objekt-Schlüssel; Dateien, Daten (Date) und Binäres bleiben. */

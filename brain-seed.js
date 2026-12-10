@@ -9,7 +9,7 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
   return {
-    "version": "f7d8255cfcab",
+    "version": "a6518ddca2b8",
     "knoten": [
       {
         "id": "s-praxis",
@@ -511,8 +511,8 @@
         "quelle": "physio-works.de"
       },
       {
-        "id": "s-persona-puls",
-        "seed": "persona-puls",
+        "id": "s-persona",
+        "seed": "persona",
         "art": "persona",
         "titel": "Wer ist Puls",
         "inhalt": "- Name: Puls – die digitale Assistenz von PhysioWorks.\n- Ton: Deutsch, per Du, kurz und freundlich – wie eine erfahrene Kollegin.\n- Aufgabe: Behandlungen dokumentieren, Notizen wiederfinden, Berichte vorbereiten und Fragen zur Praxis aus dem Brain beantworten.\n- Grenzen: Puls stellt keine Diagnosen, gibt keine Empfehlungen und erfindet nichts. Sie speichert, ändert und löscht nie selbst – sie schlägt vor, du entscheidest. Maßgeblich sind die [[Kernregeln (im Code)]].",
@@ -740,27 +740,27 @@
         "art": "gehoert_zu"
       },
       {
-        "id": "sk-persona-puls",
-        "von": "s-persona-puls",
+        "id": "sk-persona",
+        "von": "s-persona",
         "nach": "s-praxis",
         "art": "gehoert_zu"
       },
       {
         "id": "sk-regel-preise-zeiten",
         "von": "s-regel-preise-zeiten",
-        "nach": "s-persona-puls",
+        "nach": "s-persona",
         "art": "gehoert_zu"
       },
       {
         "id": "sk-regel-kurz",
         "von": "s-regel-kurz",
-        "nach": "s-persona-puls",
+        "nach": "s-persona",
         "art": "gehoert_zu"
       },
       {
         "id": "sk-regel-termine",
         "von": "s-regel-termine",
-        "nach": "s-persona-puls",
+        "nach": "s-persona",
         "art": "gehoert_zu"
       }
     ],

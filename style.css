@@ -1259,6 +1259,10 @@ dialog.einstellungen { width: min(520px, calc(100% - 24px)); overflow-y: auto; o
 .rezept-datenschutz .symbol { flex: none; margin-top: 2px; }
 .rezept-beispiele { display: grid; gap: 8px; }
 .rezept-beispiele .chip { display: grid; gap: 1px; text-align: left; justify-items: start; height: auto; padding-block: 8px; }
+/* Lange Beispieltexte („Michael Maurer, Geburtsdatum unleserlich“) umbrechen: Chips sind sonst nowrap und drückten die
+   Startkarte bei 320 px auf 315 px – die Seite stand 49 px seitlich über (v2.6, gemessen in Chromium und WebKit). */
+.rezept-beispiele .chip { white-space: normal; max-width: 100%; }
+.rezept-start > *, .rezept-beispiele > *, .rezept-beispiele .chip-gruppe { min-width: 0; }
 .rezept-laedt { display: flex; gap: 10px; align-items: center; margin: 4px 0 0; color: var(--text-2); }
 
 /* Rezept: Karte „Rezept gelesen“ */

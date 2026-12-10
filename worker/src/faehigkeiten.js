@@ -153,6 +153,22 @@ const FAEHIGKEITEN_ROH = [
     phase: 2,
     // v2.6 (Philipp, 09.12.2026: „Berichte bauen sich über wiederholte Behandlungen auf, die KI soll die Historie kennen“)
   },
+  {
+    id: "rezept-foto",
+    name: "Rezept fotografieren",
+    beschreibung: "Gabi liest ein fotografiertes Rezept (Name, Geburtsdatum, Adresse, Rezeptdatum, Diagnose, Heilmittel, Arzt) und schlägt vor, den Patienten anzulegen oder einem bestehenden zuzuordnen.",
+    darf: "Gabi liest nur ab und rät nicht – Unleserliches bleibt leer und ist markiert. Zugeordnet wird nur über Name und Geburtsdatum, nie still: bei mehreren Treffern wählst du. Gespeichert wird erst nach deinem Tipp; das Foto wird nirgends gespeichert.",
+    stufe: "vorschlagen",
+    status: "aktiv",
+    daten: ["Foto des Rezepts (geht zum Lesen an Anthropic, wird nicht gespeichert; Versicherten-, Kassen- und Arztnummern werden nicht ausgelesen)", "Stammdaten und Rezept des Patienten (in der Testversion nur erfunden)"],
+    voraussetzungen: ["Zugangscode", "KI-Schlüssel auf dem Server", AV],
+    werkzeuge: [],
+    aktionen: [],
+    befehle: [],
+    bestaetigung: "Knopf „Patient anlegen und Rezept speichern“ bzw. „Rezept bei … speichern“ auf der Rezept-Karte",
+    phase: 2,
+    // v2.6 (Philipp, 09.12.2026: Rezept per Foto, eigene Route /api/rezept/lesen – kein Werkzeug im Gespräch)
+  },
   // ---------- Phase 3: Gedächtnis (Brain) – gebaut, hinter dem Brain-Schalter ----------
   {
     id: "praxisfragen",

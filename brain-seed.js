@@ -9,7 +9,7 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
   return {
-    "version": "bb95f90dddba",
+    "version": "875cd27aaa72",
     "knoten": [
       {
         "id": "s-praxis",
@@ -964,6 +964,28 @@
         "aktionen": [],
         "befehle": [],
         "bestaetigung": "",
+        "phase": 2
+      },
+      {
+        "id": "rezept-foto",
+        "name": "Rezept fotografieren",
+        "beschreibung": "Gabi liest ein fotografiertes Rezept (Name, Geburtsdatum, Adresse, Rezeptdatum, Diagnose, Heilmittel, Arzt) und schlägt vor, den Patienten anzulegen oder einem bestehenden zuzuordnen.",
+        "darf": "Gabi liest nur ab und rät nicht – Unleserliches bleibt leer und ist markiert. Zugeordnet wird nur über Name und Geburtsdatum, nie still: bei mehreren Treffern wählst du. Gespeichert wird erst nach deinem Tipp; das Foto wird nirgends gespeichert.",
+        "stufe": "vorschlagen",
+        "status": "aktiv",
+        "daten": [
+          "Foto des Rezepts (geht zum Lesen an Anthropic, wird nicht gespeichert; Versicherten-, Kassen- und Arztnummern werden nicht ausgelesen)",
+          "Stammdaten und Rezept des Patienten (in der Testversion nur erfunden)"
+        ],
+        "voraussetzungen": [
+          "Zugangscode",
+          "KI-Schlüssel auf dem Server",
+          "AV-Verträge und Prüfung der Verarbeitungsorte, bevor echte Patientendaten verarbeitet werden"
+        ],
+        "werkzeuge": [],
+        "aktionen": [],
+        "befehle": [],
+        "bestaetigung": "Knopf „Patient anlegen und Rezept speichern“ bzw. „Rezept bei … speichern“ auf der Rezept-Karte",
         "phase": 2
       },
       {

@@ -873,6 +873,18 @@ describe("Prüfrunde 1: kein Vorschlag fürs Brain über einzelne Test-Patienten
     for (const r of KERNREGELN) expect(flach(BRAIN_PROMPT), r.id).toContain(r.beleg); // nur ergänzt, nichts abgeschwächt
   });
 
+  it("v2.8: Passwörter und andere Zugangsdaten schlägt Puls nie vor, merkt sie nicht als Lücke und lässt sie beim Formulieren weg", () => {
+    const p = flach(BRAIN_PROMPT);
+    expect(p).toContain("Passwörter, PINs und andere Zugangsdaten gehören nicht ins Brain, auch nicht fürs WLAN");
+    expect(p).toContain("Bittet jemand, so etwas zu merken, schlägst du nichts vor.");
+    // Der feste Satz „Dazu steht noch nichts im Brain.“ allein macht schon eine Lücke (markerFilter) – hier darf er nicht kommen
+    expect(p).toContain("schreib statt „Dazu steht noch nichts im Brain.“ kurz, dass Zugangsdaten nicht ins Brain gehören");
+    expect(p).toContain("ohne eine Zeile mit „Lücke:“");
+    for (const w of BRAIN_WERKZEUGE) expect(w.description, w.name).toContain("Zugangsdaten");
+    expect(flach(BRAIN_VORSCHLAG_PROMPT)).toContain("Passwörter, PINs und andere Zugangsdaten lässt du weg");
+    expect(CHAT_PROMPT).not.toContain("Zugangsdaten"); // der Prompt ohne Brain bleibt, wie er ist
+  });
+
   it("brainPatientenBezug: das Kürzel in jeder Schreibweise – das Wort „Patienten“ allein ist kein Bezug; dieselbe Regel wie in der Oberfläche", async () => {
     for (const [text, kuerzel] of Object.entries(JA)) expect(brainPatientenBezug(text, LISTE), text).toBe(kuerzel);
     for (const text of NEIN) expect(brainPatientenBezug(text, LISTE), text).toBe("");

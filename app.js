@@ -559,7 +559,7 @@
           el.infoBrain.hidden = false;
           const text = el.infoBrain.querySelector("span");
           if (text) text.textContent = BRAIN.gemeinsam()
-            ? `Das Brain ist das gemeinsame Praxiswissen: Alle mit dem Zugangscode sehen und ändern dasselbe. Praxisfragen beantwortet ${MARKE.NAME} nur daraus – Patientendaten gehören nicht hinein.`
+            ? `Das Brain ist das gemeinsame Praxiswissen: Alle mit dem Zugangscode sehen und ändern dasselbe. Praxisfragen beantwortet ${MARKE.NAME} nur daraus – Patientendaten und Passwörter gehören nicht hinein.`
             : `Das Brain (Praxiswissen) liegt in der Demo nur in diesem Browser. Praxisfragen beantwortet ${MARKE.NAME} nur daraus.`;
         }
         return BRAIN;

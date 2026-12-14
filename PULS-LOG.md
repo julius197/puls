@@ -4,7 +4,7 @@
 > `GABI-V2-LOG.md`. Die Einträge bis v2.6 stehen unverändert da – mit dem damaligen Platzhalternamen und den damaligen
 > Branch-, Datei-, Worker- und Adressnamen (Befehle darin sind Geschichte, nicht mehr ausführen). Aktueller Stand:
 > Abschnitt „v2.8 – Das Brain ist an“ ganz unten vor „Offen“. **Live seit 14.12.2026: v2.6 + v2.7 (09:58) und v2.8 mit dem
-> gemeinsamen Brain (Nachmittag, Zeiten unter „Livegang v2.8“).**
+> gemeinsamen Brain (17:09).** Worker `13a91375`, Oberfläche main `7194e6c`.
 
 Auftrag vom 08.11.2026: Gabi vom „Notara-Klon“ (Aufnahme-Knopf + Notizordner) zu einer Mischung aus Diktat und
 persönlichem Assistenten umbauen, kompletter Redesign im Stil von automati-real-estate. Branch `gabi-v2`, nicht `main`.
@@ -1742,7 +1742,7 @@ Patientendaten im Brain, keine Secrets, kein alter Name.
 | Zwei Geräte (`tests/brain-server.mjs`, neu) | **110 von 110** in Chromium + WebKit: Handy ergänzt, Laptop sieht es; gleichzeitig geändert → Hinweis statt Überschreiben; Übernehmen schließt die Lücke; Patientenbezug abgelehnt; Server weg → ehrliche Meldung |
 | Brain-Suiten | Chromium: brain 403 · Graph 137 · Antwort 33 · Sicherheit 47 · Daten 87 · Handy 160 · Thema 10 · Physik 32 · Labels/Zoom 24; WebKit: 247 · 137 · 33 · 47 · 87 · 159 · 10 · 32 – alle grün |
 | Puls-Suiten | Chromium + WebKit: v2 · v25 67 · v26-Abläufe 158 · v26-Aufnahme 196 · Einstellungen 43 · Eingabefelder · Namens-Wächter 134 · Umzug 88 – alle grün |
-| Design (320–1440 px, hell/dunkel, Kontraste, Glas) | Chromium + WebKit: **666 Prüfungen, alle grün** |
+| Design (320–1440 px, hell/dunkel, Kontraste, Glas) | Chromium + WebKit: **667 Prüfungen, alle grün** |
 | Leistung, 500 Knoten | 60 Bilder/s im Layout, beim Verschieben, Zoomen und Ziehen – Chromium und WebKit, Laptop und Handy-Format; 0 Bilder in Ruhe; Layout nach 1,8 s ruhig |
 | Leistung, Scrollen mit Glas (51 Nachrichten) | kein Bild über 34 ms, keine langen Frames |
 
@@ -1754,6 +1754,7 @@ knappe Mindestgrenze in der Glas-Probe. Beide Tests sind korrigiert.
    `git checkout main && git rm -rq . && git checkout 2d3e5bc -- . && git commit -m "Zurück zu v2.7" && git push origin main`
    (`PULS-LOG.md` dabei nicht mitnehmen: danach `git checkout 0d613fc -- PULS-LOG.md`).
 2. **Worker:** `cd worker && npx wrangler rollback 24d16495-8283-4647-9f0e-a5facec84afa` (v2.7.0, Stand vom 14.12., 09:55).
+   Damit geht auch „Rezept fotografieren“ wieder nicht mehr: Die Korrektur steckt im Worker von v2.8.
 3. **Datenbank:** nichts nötig – v2.7 kennt die Tabellen `brain_…` nicht und läuft mit ihnen unverändert. Ganz entfernen nur mit
    Julius' Ja: Block „RÜCKWEG“ am Ende von `supabase/migrations/20261214_v28_brain.sql` (löscht das gemeinsame Brain).
 - **Nur das Brain abschalten** (Not-Aus, ohne alles zurückzudrehen): `config.js` `brain: false` + `BRAIN_SPEICHER = ""` in
@@ -1771,13 +1772,19 @@ knappe Mindestgrenze in der Glas-Probe. Beide Tests sind korrigiert.
 | 16:41 | Testspuren aus der Datenbank geräumt, Prüfsumme des SQL gleich der Datei | 41 Einträge, 33 Verbindungen, Inhalt per MD5 wieder gleich `brain-seed.js`, keine Lücken und Fassungen; Notizen (32) und Test-Patienten (6) unverändert |
 | 17:06 | `npx wrangler deploy` | Worker-Version **`13a91375-2ee0-462e-92e3-cf8ffcdeaaff`**, `/api/status`: Puls 2.8.0, bereit, Brain „server“ |
 | 17:08 | Neue Oberfläche (lokal) gegen den Live-Worker, angemeldet | Antwort mit Quelle nach 0,9 s, „Merke dir“ → übernommen → zweites Fenster sieht es → endgültig gelöscht; Rezept-Foto gelesen |
+| 17:08 | main `0d613fc` → **`7194e6c`** (Fast-Forward), Push | GitHub Pages fertig um 17:09:10 |
+| 17:09 | https://puls.automatilabs.de mit dem Repo verglichen | 33 von 33 Dateien byte-gleich, 694 von 694 internen Pfaden liefern 404 |
+| 17:10 | Live-Prüfung in Chromium + WebKit, ohne Anmeldung | 96 von 96 |
+| 17:12 | Sprechen gegen den Live-Worker, eingespeiste Tonspur statt Mikrofon (erfundener Text) | Diktat bis auf „Becken kippen“ wortgenau erkannt (2,4 s) → Entwurf für TP-03; „Merk dir bitte …“ → Vorschlag fürs Brain. Beides verworfen |
+| 17:13 | Schlusskontrolle der Datenbank (nur lesen) | 41 Einträge, 33 Verbindungen, 0 Fassungen, 0 Lücken, Inhalt per MD5 gleich `brain-seed.js`; Notizen 32, Test-Patienten 6, Rezepte 4, Befunde 0. Der Verwendungszähler steht auf 2 (Live-Frage nach Osteopathie) |
+
+Nicht geprüft: die Anmeldung auf https://puls.automatilabs.de selbst (den Code gibt nur Julius ein; Dateien und Worker sind dieselben
+wie im Test) und ein echtes Handy mit echtem Mikrofon – siehe Offen 3 und 53. Wer Puls beim Livegang offen hatte, lädt einmal neu.
 
 ## Offen
 
-1. **Echte Claude-Antworten noch nicht live erprobt** (Gespräch mit Werkzeugen, Bericht, Diktat): lokal fehlt der
-   Schlüssel, live fehlt mir der Zugangscode. Getestet ist alles gegen eine nachgebaute Anthropic-API. → Julius: auf
-   https://gabi.automatilabs.de mit dem echten Code eine freie Frage, einen Bericht und ein Diktat; parallel zeigt
-   `cd worker && npx wrangler tail` Fehler (nur Status, Art, Request-ID – keine Inhalte).
+1. ~~**Echte Claude-Antworten live erproben**~~ – erledigt am 14.12.2026 (v2.8): Gespräch mit Werkzeugen, Bericht, Diktat (getippt und
+   als Tonspur), Rezept-Foto und Brain mit echtem Claude geprüft.
 2. **Cloudflare-Tarif prüfen**: Im Gratis-Tarif gibt es 10 ms CPU je Anfrage. Das Gespräch liest einen Antwortstrom;
    das sollte reichen, ist aber live noch nicht gemessen. Falls Antworten abbrechen: Workers Paid (5 $/Monat).
 3. **Echtes iPhone**: Push-to-Talk, Tastatur und das unten klebende Eingabefeld nur in der Safari-Engine und mit
@@ -1962,9 +1969,9 @@ knappe Mindestgrenze in der Glas-Probe. Beide Tests sind korrigiert.
     setzen, danach das alte Secret löschen und den Rückfall (`ALT_CODE`, `ALT_KOPF` in `worker/src/app.js`) entfernen.
 52. **Livegang 14.12.: Projektordner** `~/Desktop/AL/gabi` → `~/Desktop/AL/puls` noch nicht umbenannt (Livegang-Schritt 8):
     nur, wenn keine Sitzung darin arbeitet; danach `git worktree prune`.
-53. **Livegang 14.12.: Echte Wege mit Code prüfen** (Livegang-Schritt 7): auf https://puls.automatilabs.de mit dem echten
-    Code eine Frage, einen Bericht (PDF „erstellt mit Puls“), ein Rezept-Foto (Test-Rezept), ein Diktat; parallel
-    `cd worker && npx wrangler tail`. Dann die alte Adresse auf Philipps Gerät öffnen (Offen 44).
+53. **Livegang 14.12.: Einmal auf der echten Adresse anmelden und sprechen.** Geprüft sind dieselben Dateien vom eigenen Rechner gegen
+    den Live-Worker (v2.8, 17:08–17:13). Offen: auf https://puls.automatilabs.de am Handy anmelden, eine Test-Behandlung ins echte
+    Mikrofon sprechen; dann die alte Adresse auf Philipps Gerät öffnen (Offen 44).
 54. **v2.8: Sieben offene Fragen für Philipp.** „Brain füllen“ stellt sie eine nach der anderen: Abrechnung und Kassen, Öffnungszeiten
     der Praxen, Leistung je Standort, übrige Preise und Rezept, Parken und Barrierefreiheit, Youngster Training, Akupunktur. Bis dahin
     sagt Puls „im Brain noch offen“. Ersetzt Offen 4: Seit v2.8 gilt das Brain, nicht mehr `knowledge/physioworks.md`.

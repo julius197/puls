@@ -3,7 +3,8 @@
 > **Seit v2.7 (10.12.2026) heißt die Assistentin Puls** (Philipp Engelhardt, 09.12.2026). Diese Datei hieß bis dahin
 > `GABI-V2-LOG.md`. Die Einträge bis v2.6 stehen unverändert da – mit dem damaligen Platzhalternamen und den damaligen
 > Branch-, Datei-, Worker- und Adressnamen (Befehle darin sind Geschichte, nicht mehr ausführen). Aktueller Stand:
-> Abschnitt „Livegang v2.6 + v2.7 (14.12.2026)“ ganz unten vor „Offen“ – **v2.6 + v2.7 sind live seit 14.12.2026.**
+> Abschnitt „v2.8 – Das Brain ist an“ ganz unten vor „Offen“. **Live seit 14.12.2026, 09:58: v2.6 + v2.7.** v2.8: Datenbank
+> angelegt, Worker und Oberfläche folgen nach der Prüfung mit echtem Claude (Stand siehe „Livegang v2.8“).
 
 Auftrag vom 08.11.2026: Gabi vom „Notara-Klon“ (Aufnahme-Knopf + Notizordner) zu einer Mischung aus Diktat und
 persönlichem Assistenten umbauen, kompletter Redesign im Stil von automati-real-estate. Branch `gabi-v2`, nicht `main`.
@@ -1666,6 +1667,90 @@ eintragen** – der v2.7-Code läuft auf dem **bestehenden Worker** (dort liegen
    die Secrets vom Stand davor zurückholt, ist nicht geprüft – mit `d4cd6bce` ist es in jedem Fall der Stand von gestern.
 4. Migration und Test-Rezepte dürfen bleiben (v2.5 läuft damit unverändert). Der DNS-Eintrag `puls` stört nicht.
 
+## v2.8 – Das Brain ist an: ein Gedächtnis für die ganze Praxis (14.12.2026, Branch `puls-v2-8`)
+
+Auftrag (Julius, 14.12., 10:28): „Wann connecten wir endlich das Brain? Wozu haben wir es gebaut. Füg es endlich hinzu.“ Das
+Brain soll für Philipp und sein Team live und wirklich nutzbar sein, inklusive Livegang. Grenzen: nur Testdaten, keine
+Patientendaten im Brain, keine Secrets, kein alter Name.
+
+### Bestandsaufnahme – was bis v2.7 nur Prototyp war
+| Teil | bis v2.7 | jetzt |
+|---|---|---|
+| Speicher | IndexedDB im Browser – jedes Gerät hatte sein eigenes Brain | Supabase (Frankfurt), für alle mit dem Zugangscode dasselbe |
+| Migration | Entwurf, nie gegen ein echtes Postgres gelaufen | `supabase/migrations/20261214_v28_brain.sql`, 28 Prüfungen gegen echtes Postgres + PostgREST |
+| Grundwissen | nur Demo-Seed im Browser | `supabase/seed_v28_brain.sql` (41 Einträge, 33 Verbindungen) aus `knowledge/physioworks.md` |
+| Abruf | die Oberfläche suchte 8 Einträge nach Wörtern aus und schickte sie mit | der Worker liest das Brain bei jeder Frage selbst und gibt Claude alles mit |
+| Schalter | Code aus, Hintertür `?brain=1` in der Adresse | `config.js` `brain: true`, Adresse ohne Wirkung |
+| Graph | zeigte alle Test-Patienten und Notizen mit (82 Punkte) | nur Praxiswissen; Patienten und Notizen auf Wunsch (Menü „Mehr“), nur lesen |
+
+### Was neu ist
+- **Ein gemeinsames Brain.** Worker-Routen `/api/brain…` (laden, Eintrag schreiben, Verlauf, Verbindungen, Lücken, Nutzung,
+  Einstellungen), nur mit Zugangscode. Prüfen, Schreiben und Verlauf laufen in EINER Datenbank-Funktion
+  (`brain_knoten_schreiben`): Schreiben zwei Geräte gleichzeitig, gewinnt eines, das andere bekommt die aktuelle Fassung gezeigt.
+  Andere Geräte holen Änderungen beim Öffnen, beim Zurückkommen in die App und alle 45 Sekunden.
+- **Puls liest das ganze Brain.** Heute rund 10 000 Zeichen; erst ab 60 000 wählt der Worker aus und nennt die übrigen Titel.
+  Grund: Die Wortsuche verfehlte „Faxnummer“ ↔ „Fax“. Aufbau der Anfrage so, dass alles bis zum Brain bei jeder Frage gleich ist
+  und aus dem Zwischenspeicher von Anthropic kommt; Uhrzeit und Zahlen stehen am Ende. Das Log zeigt je Runde nur Zahlen.
+- **Ergänzen mit Bestätigung.** „Merke dir …“ und „Ändere …“ werden eine Karte mit Vorher/Nachher, gespeichert wird erst mit
+  „Übernehmen“. „Ändere die Telefonzeiten“ ohne Inhalt → Puls fragt nach. Verlauf (20 Fassungen), Papierkorb (30 Tage), Rückgängig.
+- **Patienten bleiben draußen.** Nennt ein Eintrag das Kürzel oder den vollen Namen eines Patienten, lehnt der Server ihn ab
+  (422), die Oberfläche sagt es schon vorher, und Puls schlägt so etwas nicht vor.
+- **Altbestand:** Liegt auf einem Gerät noch ein Brain aus der Testphase, bietet Puls einmal an, eigene Einträge zu übernehmen.
+- **Fähigkeiten-Register:** die Brain-Fähigkeiten stehen auf „aktiv“.
+
+### Entscheidungen
+1. **Alles statt Auswahl:** Bei 41 Einträgen kostet das ganze Brain mit Zwischenspeicher weniger als eine falsche Lücke.
+2. **Kein Rückfall auf ein Browser-Brain:** Ist der Server nicht erreichbar, sagt die Ansicht das. Ein zweites, heimliches Brain
+   auf dem Gerät wäre der nächste Widerspruch. Puls selbst antwortet dann aus dem eingebauten Wissen.
+3. **Kein „alles überschreiben“:** Die frühere Massen-Schreibroute ist weg. Auch ein Import schreibt Eintrag für Eintrag mit Verlauf.
+4. **Seed nur einmal:** Er legt nur an, was fehlt, und überschreibt nie etwas. Danach gilt das Brain, nicht mehr die Wissensdatei.
+5. **Rollen später:** Solange alle einen Code teilen, darf jede Person mit Code ändern – deshalb Verlauf, Papierkorb,
+   Vorher/Nachher. Die Vorlage für Admin/Mitarbeit steht auskommentiert in der Migration.
+6. **Vorab-Version statt Staging-Worker:** `wrangler versions upload` lädt den neuen Stand mit eigener Adresse und den vorhandenen
+   Secrets hoch, ohne live zu gehen. Der Staging-Worker aus der Prototyp-Zeit (`wrangler.brain.toml`) ist nicht mehr nötig.
+
+### Beim Testen gefunden und behoben
+- „Mach es besser“ in der Demo antwortete „Die letzte Notiz von null …“ → jetzt die Nachfrage wie ohne Brain.
+- „Ändere die Telefonzeiten: …“ ohne KI zeigte „Passt das so?“ und darunter „Kein Vorschlag“ → Karte mit Vorher/Nachher.
+- Titel aus „Am 24.12. ist die Praxis geschlossen“ wurde „Am 24.12“ → ganzer Satz.
+- Am Handy lag das Label „PhysioWorks – die Praxis“ unter den Zoom-Knöpfen (Offen 19) → Labels weichen Bedienelementen aus.
+- Speichert ein Gerät zu spät, war der Hinweis unterhalb des Bildes → er rollt jetzt ins Bild und bekommt den Fokus.
+
+### Getestet (lokal, vor dem Livegang)
+| Was | Ergebnis |
+|---|---|
+| Unit (`cd worker && npm test`) | **1020 von 1020** |
+| Datenbank (`worker/dev/brain_db_pruefen.mjs`: Wegwerf-Postgres 17 + PostgREST) | **28 von 28** – anonym 401, Browser-Rolle 403, Konflikt, Verlauf, Papierkorb, Rückweg; mit genau den einzeilig eingetippten Fassungen |
+| Zwei Geräte (`tests/brain-server.mjs`, neu) | **100 von 100** in Chromium + WebKit: Handy ergänzt, Laptop sieht es; gleichzeitig geändert → Hinweis statt Überschreiben; Patientenbezug abgelehnt; Server weg → ehrliche Meldung |
+| Brain-Suiten | Chromium: brain 403 · Graph 137 · Antwort 33 · Sicherheit 47 · Daten 87 · Handy 160 · Thema 10 · Physik 32 · Labels/Zoom 24; WebKit: 247 · 137 · 33 · 47 · 87 · 159 · 10 · 32 – alle grün |
+| Puls-Suiten | Chromium + WebKit: v2 · v25 67 · v26-Abläufe 158 · v26-Aufnahme 196 · Einstellungen 43 · Eingabefelder · Namens-Wächter 134 · Umzug 88 – alle grün |
+| Design (320–1440 px, hell/dunkel, Kontraste, Glas) | Chromium + WebKit: **666 Prüfungen, alle grün** |
+| Leistung, 500 Knoten | 60 Bilder/s im Layout, beim Verschieben, Zoomen und Ziehen – Chromium und WebKit, Laptop und Handy-Format; 0 Bilder in Ruhe; Layout nach 1,8 s ruhig |
+| Leistung, Scrollen mit Glas (51 Nachrichten) | kein Bild über 34 ms, keine langen Frames |
+
+Zwei rote Punkte lagen am Test, nicht an Puls: gleiche Testtexte in beiden Browsern („Nichts geändert“ statt Konflikt) und eine zu
+knappe Mindestgrenze in der Glas-Probe. Beide Tests sind korrigiert.
+
+### Rückweg v2.8 (notiert vor dem Livegang)
+1. **Oberfläche:** im Repo auf main
+   `git checkout main && git rm -rq . && git checkout 2d3e5bc -- . && git commit -m "Zurück zu v2.7" && git push origin main`
+   (`PULS-LOG.md` dabei nicht mitnehmen: danach `git checkout 0d613fc -- PULS-LOG.md`).
+2. **Worker:** `cd worker && npx wrangler rollback 24d16495-8283-4647-9f0e-a5facec84afa` (v2.7.0, Stand vom 14.12., 09:55).
+3. **Datenbank:** nichts nötig – v2.7 kennt die Tabellen `brain_…` nicht und läuft mit ihnen unverändert. Ganz entfernen nur mit
+   Julius' Ja: Block „RÜCKWEG“ am Ende von `supabase/migrations/20261214_v28_brain.sql` (löscht das gemeinsame Brain).
+- **Nur das Brain abschalten** (Not-Aus, ohne alles zurückzudrehen): `config.js` `brain: false` + `BRAIN_SPEICHER = ""` in
+  `worker/wrangler.toml`, dann Deploy und Push. Die Einträge bleiben in der Datenbank.
+
+### Livegang v2.8
+| Zeit (14.12.) | Schritt | Ergebnis |
+|---|---|---|
+| 15:38 | Datenbank vorher angesehen (nur lesen) | keine Brain-Tabelle, keine Brain-Funktion |
+| 15:41 | Migration im Supabase SQL-Editor, eingetippt, Prüfsumme gleich der Datei (8280 Zeichen, `c3658032…`) | ausgeführt. Die Rückfrage „destructive operations“ meint die `delete`-Zeilen in den neuen Funktionen; beim Anlegen wird nichts gelöscht |
+| 15:42 | Grundwissen, Prüfsumme gleich der Datei (16961 Zeichen, `56dc7188…`) | 41 Einträge, 33 Verbindungen |
+| 15:43 | Kontrolle (nur lesen) | 5 Tabellen mit RLS, 3 Funktionen, 0 Rechte für Browser-Rollen, Inhalt per MD5 gleich `brain-seed.js`; Notizen (32) und Test-Patienten (6) unverändert |
+| 15:48 | Vorab-Version des Workers `dc86e4c4` mit eigener Adresse, nicht live | `/api/status` 2.8.0, bereit, Brain „server“ |
+| offen | Prüfung mit echtem Claude gegen die Vorab-Version, dann Worker, Oberfläche, Live-Prüfung | wartet auf den Zugangscode (tippt nur Julius) |
+
 ## Offen
 
 1. **Echte Claude-Antworten noch nicht live erprobt** (Gespräch mit Werkzeugen, Bericht, Diktat): lokal fehlt der
@@ -1756,7 +1841,8 @@ eintragen** – der v2.7-Code läuft auf dem **bestehenden Worker** (dort liegen
 18. **Glas über dem Graphen am iPhone ansehen** (v2.4): wie 15, dazu Legende, Zoom-Knöpfe, Minikarte, Detail-Blatt und
     Mehr-Menü über dem Canvas. Unter 1024 px haben die kleinen Graph-Leisten bewusst keine Unschärfe (weniger
     Ebenen am Handy), nur Tönung.
-19. **Label unter den Zoom-Knöpfen (Handy)** (v2.4, Sichtprüfung): Öffnet ein Knoten am linken Rand sein Detail, kann
+19. ~~**Label unter den Zoom-Knöpfen (Handy)**~~ – erledigt in v2.8 (Labels weichen Zoom-Knöpfen, Minikarte und Legende aus; ist
+    rundum kein Platz, entfällt das Label). Damals (v2.4, Sichtprüfung): Öffnet ein Knoten am linken Rand sein Detail, kann
     das Label eines Nachbarn („Kontakt“) unter der Glas-Leiste der Zoom-Knöpfe liegen und schimmert durch. Vorher
     verdeckte die deckende Leiste es ganz. Label-Regeln und Kamera bleiben laut Auftrag unverändert – wenn es stört:
     Labels unter Leisten ausblenden (eigene kleine Änderung an `brain-graph.js`).
@@ -1780,7 +1866,7 @@ eintragen** – der v2.7-Code läuft auf dem **bestehenden Worker** (dort liegen
     wie seit v2.0 gewinnt das letzte Speichern. Nur „Übernehmen“ prüft, ob die Zeile noch dasteht.
 26. **„Bitte prüfen“ im Gespräch abhaken** (Register: weiter „geplant“): Abhaken geht in Notiz und Entwurf, nicht per
     Sprache/Gespräch.
-27. **`?brain=1` wirkt auch live** (Livegang v2.5): Die Brain-Prototyp-Ansicht lässt sich auf gabi.automatilabs.de mit
+27. ~~**`?brain=1` wirkt auch live**~~ – erledigt in v2.8: Der Parameter ist weg, der Schalter steht in `config.js`. Damals (v2.5): Die Brain-Prototyp-Ansicht lässt sich auf gabi.automatilabs.de mit
     `?brain=1` einschalten (Daten nur im Browser). Ohne Parameter bleibt sie unsichtbar. Falls live gesperrt sein soll:
     Schalter nur auf localhost/Staging auswerten – Entscheidung bei Julius.
 28. **v2.6: echter Claude-Weg ungetestet** (lokal kein Schlüssel; der neue Schlüssel steckt nur im Worker): Rezept lesen mit
@@ -1827,7 +1913,8 @@ eintragen** – der v2.7-Code läuft auf dem **bestehenden Worker** (dort liegen
     36 Schwellen aus `brain-r1-graph.mjs` gelten nur für den kleinen Graphen (Gegenprobe: dieselbe Suite mit Demo-Daten
     wie v2.5 → 274 von 274 grün); der Test arbeitet darum mit festem Datenbestand (TP-01 … TP-03). Mit echten Daten
     (Hunderte Notizen) wird das ohnehin eine Designfrage: Notizen je Patient bündeln oder nur die letzten zeigen.
-    Entscheidung, wenn das Brain weitergeht.
+    Entscheidung, wenn das Brain weitergeht. → **v2.8:** Das gemeinsame Brain zeigt nur Praxiswissen (41 Einträge); Test-Patienten
+    und Notizen erscheinen erst über „Mehr“ → „Test-Patienten und Notizen einblenden“. Die Designfrage bleibt für den Tag, an dem echte Patienten da sind.
 43. ~~**Testname**~~ – erledigt in v2.7: überall „Michael Mustermann“ (erfunden). Damals: **„Michael Maurer“** (aus dem Call: 17 echte Patienten heißen so) steht in Demo, Seed, Test-Rezepten und
     Tests – alle anderen Angaben sind erfunden (Geburtsdaten, „Musterweg 12“, „0911 000 0104“). Das Repo ist öffentlich:
     vor dem Push entscheiden, ob der Name bleibt oder gegen einen erfundenen getauscht wird (z. B. „Michael Mustermann“;
@@ -1852,6 +1939,8 @@ eintragen** – der v2.7-Code läuft auf dem **bestehenden Worker** (dort liegen
     Details 12 Bilder lang zurück, wenn sie beim Öffnen mitschieben musste. Mit der Persona-ID `s-persona-puls` sichtbar
     (`brain-thema` 4, `brain-r1-graph` 2 rot), mit `s-persona` nicht. Mit echten Daten trifft das andere Lagen – wenn das
     Brain weitergeht: Labels unter Labels ausblenden und den Kamera-Rückweg beim Schließen ohne Gleiten (wie der Rollstand).
+    → **v2.8:** Mit dem echten Grundwissen ist beides nicht sichtbar (Graph-Suiten in beiden Engines grün). Mit jedem neuen
+    Eintrag ändert sich die Lage – fällt Philipp etwas auf, hier ansetzen.
 50. **Livegang 14.12.: Worker `puls-api` ungenutzt** (`f4f0b52d`, 13.12. deployt, keine Secrets, `bereit: false`). Löschen
     mit Ja: `npx wrangler delete --name puls-api` – oder später nutzen, falls die Adresse einmal umziehen soll.
 51. **Livegang 14.12.: Zugangscode heißt im Worker noch wie früher.** Der Code liest `PULS_ZUGANGSCODE` und fällt auf den

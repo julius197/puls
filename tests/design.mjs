@@ -353,8 +353,9 @@ async function glasProbe(page, name, dsf, motor) {
     const a = mit[i], b = ohne[i];
     const zeile = { name: `${name} ${a.name}`, mit: { mittel: r2(a.mittel), max: r2(a.max) }, ohne: { mittel: r2(b.mittel), max: r2(b.max) } };
     bericht.glas.push(zeile);
-    // ohne Unschärfe: harte Schriftkanten (Inhalt liegt wirklich darunter); mit: weich, deutlich weniger Kanten
-    pruefe(b.max >= 25 && a.max <= b.max * 0.5 && a.mittel <= b.mittel * 0.6,
+    // ohne Unschärfe: harte Schriftkanten, also liegt wirklich Inhalt darunter (je nach Rollstand nur eine halbe Zeile: gemessen
+    // 20–44, mit Glas unter 1 – daher 15 als Untergrenze); mit Unschärfe: weich, deutlich weniger Kanten
+    pruefe(b.max >= 15 && a.max <= b.max * 0.5 && a.mittel <= b.mittel * 0.6,
       `${name}: ${a.name} – Verlauf darunter unscharf (Kanten mit Glas ⌀ ${r2(a.mittel)} / max ${r2(a.max)}, ohne ⌀ ${r2(b.mittel)} / max ${r2(b.max)})`);
   }
 }

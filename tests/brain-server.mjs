@@ -153,8 +153,8 @@ for (const motor of MOTOREN) {
     await laptop.page.evaluate(() => { location.hash = "#/brain/s-trainingszeiten"; });
     await laptop.page.waitForSelector('#brain-detail:not([hidden]) [data-brain="bearbeiten"]');
     await laptop.page.click('#brain-detail [data-brain="bearbeiten"]');
-    await laptop.page.fill("#brain-inhalt", `Laptop-Fassung ${lauf}`);
-    await aendern(handy.page, "s-trainingszeiten", `Handy-Fassung ${lauf}`);
+    await laptop.page.fill("#brain-inhalt", `Laptop-Fassung ${lauf} ${motor}`); // je Browser ein eigener Text – sonst steht er schon da („Nichts geändert“)
+    await aendern(handy.page, "s-trainingszeiten", `Handy-Fassung ${lauf} ${motor}`);
     await laptop.page.click('.brain-form button[type="submit"]');
     await laptop.page.waitForSelector(".brain-form .hinweis-box", { timeout: 8000 });
     const h = await laptop.page.locator(".brain-form .hinweis-box").innerText();

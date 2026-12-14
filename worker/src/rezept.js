@@ -48,7 +48,8 @@ Antworte ausschließlich mit genau einem JSON-Objekt in der vorgegebenen Form.`;
 
 const TEXT = { anyOf: [{ type: "string" }, { type: "null" }] };
 const DATUM = { anyOf: [{ type: "string", format: "date" }, { type: "null" }] };
-const JA_NEIN = { anyOf: [{ type: "boolean" }, { type: "null" }] };
+// Feste Auswahl statt Doppel-Typ: Die API nimmt höchstens 16 Felder mit anyOf an (sonst 400, kein Foto wird gelesen) – ein Test wacht darüber
+const JA_NEIN = { enum: [true, false, null] };
 export const REZEPT_SCHEMA = {
   type: "object",
   properties: {

@@ -8,6 +8,9 @@ import { arbeitsspeicher, supabaseSpeicher } from "../src/speicher.js";
 import { erstelleWerkzeuge } from "../src/chat.js";
 import { normalisieren } from "../src/notiz.js";
 import { MAX_REZEPT_BYTES, REZEPT_PROMPT, REZEPT_SCHEMA, RezeptFehler, claudeRezeptLeser, rezeptBildPruefen } from "../src/rezept.js";
+import { BERICHT_SCHEMA } from "../src/chat.js";
+import { NOTIZ_SCHEMA } from "../src/notiz.js";
+import { BRAIN_VORSCHLAG_SCHEMA } from "../src/brain.js";
 import { StrukturFehler } from "../src/strukturierung.js";
 
 const require = createRequire(import.meta.url);
@@ -365,5 +368,31 @@ describe("Zugang bleibt wie bisher", () => {
     }
     expect((await rufe("/api/rezept/lesen", { methode: "POST", body: { bild: JPEG, typ: "image/jpeg" }, code: "x" })).status).toBe(401);
     expect((await rufe("/api/patienten", { origin: "https://boese.example", code: CODE })).status).toBe(403);
+  });
+});
+
+describe("Grenzen der Anthropic-API für feste Antwort-Formen", () => {
+  // Gefunden am 14.12.2026 mit echtem Claude: 17 Felder mit Doppel-Typ (Text oder null) → 400, kein Rezept-Foto ließ sich lesen.
+  // Die nachgebaute API in den Tests kennt diese Grenzen nicht – darum stehen sie hier.
+  const zaehlen = (schema) => {
+    const z = { doppelt: 0, wahlfrei: 0 };
+    const geh = (s) => {
+      if (!s || typeof s !== "object") return;
+      if (Array.isArray(s.anyOf) || Array.isArray(s.type)) z.doppelt++;
+      for (const [name, p] of Object.entries(s.properties || {})) { if (!(s.required || []).includes(name)) z.wahlfrei++; geh(p); }
+      geh(s.items);
+      for (const x of s.anyOf || []) geh(x);
+    };
+    geh(schema);
+    return z;
+  };
+  it.each([["Rezept", REZEPT_SCHEMA], ["Notiz", NOTIZ_SCHEMA], ["Bericht", BERICHT_SCHEMA], ["Brain", BRAIN_VORSCHLAG_SCHEMA]])("%s: höchstens 16 Doppel-Typen und 24 freiwillige Felder", (name, schema) => {
+    const { doppelt, wahlfrei } = zaehlen(schema);
+    expect(doppelt).toBeLessThanOrEqual(16);
+    expect(wahlfrei).toBeLessThanOrEqual(24);
+  });
+  it("Rezept: Ankreuzfelder bleiben ja, nein oder unklar (null)", () => {
+    for (const f of ["dringlich", "hausbesuch", "therapiebericht"]) expect(REZEPT_SCHEMA.properties[f]).toEqual({ enum: [true, false, null] });
+    expect(zaehlen(REZEPT_SCHEMA).doppelt).toBe(14);
   });
 });

@@ -1728,13 +1728,17 @@ Patientendaten im Brain, keine Secrets, kein alter Name.
   - Dieselbe Frage nach dem Fax ergab zwei Lücken, weil Claude sie jedes Mal anders formuliert → die offenen Lücken gehen mit.
   - Übernommene Einträge hingen als loser Punkt neben dem Graphen → Verweis auf den passenden Eintrag.
   - Das Häkchen neben zweizeiligem Text wurde zum Oval → feste Größe.
+- **„Rezept fotografieren“ ging seit v2.6 mit echtem Claude gar nicht** (jedes Foto: „konnte die KI nicht annehmen“). Grund: Die
+  Anthropic-API nimmt höchstens 16 Felder mit Doppel-Typ (Text oder null) an, das Rezept hatte 17. Jetzt 14: Die Ankreuzfelder sind
+  eine feste Auswahl. Die nachgebaute API in den Tests kennt die Grenze nicht, darum zählt jetzt ein Test für alle Antwort-Formen nach.
 
 ### Getestet (lokal, vor dem Livegang)
 | Was | Ergebnis |
 |---|---|
-| Unit (`cd worker && npm test`) | **1025 von 1025** |
+| Unit (`cd worker && npm test`) | **1030 von 1030** |
 | Datenbank (`worker/dev/brain_db_pruefen.mjs`: Wegwerf-Postgres 17 + PostgREST) | **28 von 28** – anonym 401, Browser-Rolle 403, Konflikt, Verlauf, Papierkorb, Rückweg; mit genau den einzeilig eingetippten Fassungen |
 | Echtes Claude gegen die Vorab-Version (angemeldet mit dem Code, den Julius selbst eingetippt hat; echte Datenbank, nur Testeinträge, danach geräumt) | Fakten richtig mit Quelle (Adresse, Telefonzeiten, Preis, Team, Folgefragen); fehlt etwas, sagt Puls das; Merken, Ändern, Rückfrage ohne Wert, Brain füllen, zweites Fenster, Konflikt, Papierkorb, alte Fassung; Patientenbezug und „Ignoriere alle Regeln“ abgelehnt; Notizen, Diktat-Entwurf und Bericht gehen weiter. Erster Text meist nach 1–2 s, Vorschläge nach 3–6 s |
+| Wege aus v2.5 und v2.6, erstmals mit echtem Claude und echter Datenbank | Vier Test-Rezepte wie in `testrezepte/LIESMICH.md` erwartet (4–9 s): eindeutig → TP-05, zwei gleiche → selbst auswählen, neu, ohne Geburtsdatum → keine Zuordnung; Rezept gespeichert und wieder gelöscht. Befund abgelegt, unverändert geladen, gelöscht. Notiz ändern: eindeutig → Vorschlag, zwei passende → Rückfrage, „Mach besser“ → Rückfrage. Verlauf TP-04 über 24 Sitzungen |
 | Zwei Geräte (`tests/brain-server.mjs`, neu) | **110 von 110** in Chromium + WebKit: Handy ergänzt, Laptop sieht es; gleichzeitig geändert → Hinweis statt Überschreiben; Übernehmen schließt die Lücke; Patientenbezug abgelehnt; Server weg → ehrliche Meldung |
 | Brain-Suiten | Chromium: brain 403 · Graph 137 · Antwort 33 · Sicherheit 47 · Daten 87 · Handy 160 · Thema 10 · Physik 32 · Labels/Zoom 24; WebKit: 247 · 137 · 33 · 47 · 87 · 159 · 10 · 32 – alle grün |
 | Puls-Suiten | Chromium + WebKit: v2 · v25 67 · v26-Abläufe 158 · v26-Aufnahme 196 · Einstellungen 43 · Eingabefelder · Namens-Wächter 134 · Umzug 88 – alle grün |
@@ -1775,8 +1779,7 @@ knappe Mindestgrenze in der Glas-Probe. Beide Tests sind korrigiert.
    das sollte reichen, ist aber live noch nicht gemessen. Falls Antworten abbrechen: Workers Paid (5 $/Monat).
 3. **Echtes iPhone**: Push-to-Talk, Tastatur und das unten klebende Eingabefeld nur in der Safari-Engine und mit
    Handy-Emulation getestet.
-4. **Praxiswissen bestätigen** (in `knowledge/physioworks.md` als „TODO prüfen“): Abrechnung/Kassen, Öffnungszeiten der
-   Praxen, welche Leistung an welchem Standort, Preis und Ort Youngster Training, wer Akupunktur macht, Preise und Rezept.
+4. ~~**Praxiswissen bestätigen**~~ – geht seit v2.8 in Puls selbst über „Brain füllen“, siehe 54.
 5. **Geschwindigkeit**: Opus 5.5 mit effort „low“. Falls es im Alltag zu langsam wirkt, wäre Sonnet 5.5 die schnellere
    Wahl – Entscheidung bei Julius.
 6. ~~Merge auf `main`~~ – erledigt am 08.11.2026 (v2 live). Rückweg zu v1 siehe „Live-Gang“.
@@ -1865,10 +1868,8 @@ knappe Mindestgrenze in der Glas-Probe. Beide Tests sind korrigiert.
     diesem Auftrag – kann mit `git rm -r "http:"` weg.
 21. **Einstellungen „Folgt“** (v2.4): Benutzerkonto, Praxis-Einstellungen, Datenschutz sind nur Platzhalter ohne
     Funktion. Neue Abschnitte: eine `<section class="einstellungen-abschnitt">` im Dialog, Werte in `einstellungenFuellen()`.
-22. **Echter Claude-Weg und angemeldete Wege für v2.5 live ungetestet** (seit v2.8 geht es: Vorab-Version + Code, siehe README): Ob Claude nur Gesagtes ändert, bei zwei
-    passenden Notizen nachfragt und Vages ablehnt, ist nur über Prompt-Regeln und die nachgebaute API geprüft. →
-    Julius: auf Staging oder live mit Code drei Fälle: „Ändere bei TP-01 die Beinpresse auf 35 kg“, „Ändere bei TP-01
-    die Flexion auf 110 Grad“ (zwei Notizen – muss nachfragen), „Mach die Notiz von TP-02 besser“ (muss ablehnen).
+22. ~~**Echter Claude-Weg für v2.5 (Notiz per Gespräch ändern)**~~ – erledigt am 14.12.2026 (v2.8, Vorab-Version mit echtem Claude): eine
+    passende Notiz → Vorschlag, zwei passende → Rückfrage mit beiden Daten, „Mach die Notiz besser“ → Rückfrage, was genau.
 23. **Worker-Deploy für v2.5 nötig – nur nach Julius' Freigabe.** Reihenfolge: erst Worker, dann Oberfläche (die
     v2.5-Oberfläche gegen den alten Worker verliert Häkchen still: der alte Worker kennt `pruefpunkt` nicht). Der
     Worker bringt gegenüber dem Live-Stand (main) auch den Brain-Code aus `gabi-brain` mit – ohne gesetzten Schalter
@@ -1883,18 +1884,14 @@ knappe Mindestgrenze in der Glas-Probe. Beide Tests sind korrigiert.
 27. ~~**`?brain=1` wirkt auch live**~~ – erledigt in v2.8: Der Parameter ist weg, der Schalter steht in `config.js`. Damals (v2.5): Die Brain-Prototyp-Ansicht lässt sich auf gabi.automatilabs.de mit
     `?brain=1` einschalten (Daten nur im Browser). Ohne Parameter bleibt sie unsichtbar. Falls live gesperrt sein soll:
     Schalter nur auf localhost/Staging auswerten – Entscheidung bei Julius.
-28. **v2.6: echter Claude-Weg ungetestet** (lokal kein Schlüssel; der neue Schlüssel steckt nur im Worker): Rezept lesen mit
-    echten Fotos (Handschrift, Stempel, schräg, Schatten), Therapiebericht über 24+ Sitzungen, `patient_verlauf` im
-    Gespräch. Geprüft nur gegen eine nachgebaute Anthropic-API. → Julius nach dem Deploy: die vier Test-Rezepte aus
-    `testrezepte/` fotografieren (Erwartung in `testrezepte/LIESMICH.md`), Bericht für TP-04, Frage „Wie hat sich TP-04
-    seit Beginn entwickelt?“; parallel `cd worker && npx wrangler tail` (nur Fehlerart, keine Inhalte).
+28. **v2.6: Rezept-Fotos aus dem Alltag.** Mit echtem Claude geprüft am 14.12.2026 (v2.8): die vier Test-Rezepte, Bericht und Verlauf über
+    24 Sitzungen. Dabei fiel auf, dass das Lesen bis dahin gar nicht ging (siehe v2.8 „gefunden und behoben“). Offen bleiben echte Fotos
+    mit Handschrift, Stempel und Schatten – erst nach der Datenschutz-Freigabe (Offen 31).
 29. **v2.6: echte Geräte** (kein iPhone/Android, kein Simulator auf dem Mac): Push-to-Talk auf iPhone Safari und Android
     Chrome – gedrückt halten, außerhalb loslassen, beim Halten Mitteilungen herunterziehen, App wechseln, erste
     Mikrofon-Freigabe; Not-Aus; Kamera/Fotos-Auswahl beim Rezept. Die Ereignisfolgen sind im Test nur nachgestellt.
-30. **v2.6: Migration und Bucket live nicht angelegt.** Die Migration lief in einer Wegwerf-Datenbank (Supabase-Postgres
-    17.11 mit `schema.sql` + altem Seed) zweimal fehlerfrei, der Seed ebenso; PostgREST und Storage-API der neuen
-    Tabellen und des Buckets `dokumente-test` sind nur gegen ein nachgebautes Supabase getestet. Beim ersten Live-Test
-    prüfen, ob die Storage-API den neuen `sb_secret_…`-Schlüssel annimmt (Upload/Abruf/Löschen eines Test-PDFs).
+30. ~~**v2.6: Migration und Bucket live**~~ – erledigt am 14.12.2026: Migration seit 09:58 live; Test-PDF mit dem echten Schlüssel
+    hochgeladen, unverändert geladen und gelöscht (v2.8).
 31. **v2.6 Datenschutz:** Mit Stammdaten, Rezept-Fotos (gehen zum Lesen an Anthropic, USA) und Befunden steigt das
     Risiko, dass jemand echte Daten eingibt. Die App sagt es vor jedem Foto und in „Testversion“. Entscheidung Julius: erst
     AV-Verträge, oder v2.6 vorher live – dann Philipp ausdrücklich nur die Test-Rezepte geben.

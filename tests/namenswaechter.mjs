@@ -199,7 +199,7 @@ async function lauf(motor, browser, geraet, schema) {
       await page.evaluate(() => document.getElementById("seite-einstellungen").click());
       await page.waitForSelector("#dialog-einstellungen[open]");
       const v = await page.textContent("#einstellungen-version");
-      pruefe(/^Puls 2\.7\.0 · Demo/.test(v.trim()), `${tag} 7: Einstellungen „${v.trim()}“`);
+      pruefe(/^Puls \d+\.\d+\.\d+ · Demo/.test(v.trim()), `${tag} 7: Einstellungen „${v.trim()}“`);
       await sauber(page, tag, "Einstellungen");
       if (bilder) await bild(page, name("einstellungen"));
       await page.keyboard.press("Escape");

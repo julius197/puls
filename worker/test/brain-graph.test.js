@@ -628,6 +628,20 @@ describe("Labels", () => {
     expect(trifft).toBe(false);
   });
 
+  it("unter Bedienelementen (Zoom-Knöpfe, Minimap, Legende) steht kein Label: andere Seite oder gar nicht", () => {
+    const k = { id: "a", x: 130, y: 220, r: 8, breite: 140, vorrang: 1 };
+    const leiste = { x: 12, y: 12, breite: 60, hoehe: 224 }; // Zoom-Knöpfe am Handy: verdeckten „PhysioWorks – die Praxis“
+    const liegtFrei = (l) => !(l.x < leiste.x + leiste.breite && l.x + l.breite > leiste.x && l.y < leiste.y + leiste.hoehe && l.y + l.hoehe > leiste.y);
+    const ohne = G.labelsWaehlen([k], { breite: 420, hoehe: 500, merk: new Map([["a", 3]]), innen: true, rechtsZuerst: true });
+    const merk = new Map([["a", ohne[0].platz]]);
+    const [mit] = G.labelsWaehlen([k], { breite: 420, hoehe: 500, merk, flaechen: [leiste], innen: true, rechtsZuerst: true });
+    expect(liegtFrei(mit)).toBe(true);
+    // ringsum verdeckt: lieber kein Label als ein halbes
+    expect(G.labelsWaehlen([k], { breite: 420, hoehe: 500, flaechen: [{ x: 0, y: 0, breite: 420, hoehe: 500 }], innen: true })).toEqual([]);
+    // unsichtbare oder unsinnige Flächen stören nicht
+    expect(G.labelsWaehlen([k], { breite: 420, hoehe: 500, flaechen: [null, { x: 0, y: 0, breite: 0, hoehe: 0 }, { x: -900, y: 0, breite: 10, hoehe: 10 }], innen: true, rechtsZuerst: true })).toHaveLength(1);
+  });
+
   it("Lage wird gemerkt: ein Label bleibt an seinem Platz, solange er frei ist – und Erzwungene kommen immer", () => {
     const merk = new Map([["a", 2]]);
     const k = { id: "a", x: 300, y: 300, r: 6, breite: 70, vorrang: 1 };

@@ -162,6 +162,15 @@ describe("Vorschläge ohne KI: nur glätten, nichts dazuerfinden", () => {
     expect(lang.titel.endsWith("…")).toBe(true);
     expect(IV.merkenOhneKi("Preise [neu] | 2027: steigen").titel).toBe("Preise neu 2027");
     expect(IV.merkenOhneKi("x".repeat(5000)).inhalt.length).toBeLessThanOrEqual(2000);
+    // Datum und Abkürzungen beenden keinen Satz (vorher: Titel „Am 24.12“)
+    expect(IV.merkenOhneKi("Am 24.12. ist die Praxis geschlossen.").titel).toBe("Am 24.12. ist die Praxis geschlossen");
+    expect(IV.merkenOhneKi("Dr. med. Pohle kommt montags. Sonst nicht.").titel).toBe("Dr. med. Pohle kommt montags");
+    expect(IV.merkenOhneKi("Wir machen z. B. Yoga. Immer freitags.").titel).toBe("Wir machen z. B. Yoga");
+  });
+
+  it("„Ändere die Telefonzeiten“ nennt nur das Ziel – mit neuem Inhalt ist es ein Vorschlag", () => {
+    for (const t of ["die Telefonzeiten", "bitte die Telefonzeiten.", "den Preis der Osteopathie", "das"]) expect(IV.aendernNurZiel(t), t).toBe(true);
+    for (const t of ["die Telefonzeiten: freitags bis 15 Uhr", "die Telefonzeiten – samstags zu", "den Preis der Osteopathie auf 90 €", "Fax gibt es nicht mehr", "die Telefonzeiten, freitags nur vormittags", "die Adresse, wir sind jetzt umgezogen"]) expect(IV.aendernNurZiel(t), t).toBe(false);
   });
 
   it("„Ändere …“ ohne KI: der Wunsch wird angehängt, der alte Inhalt samt [[Verweisen]] bleibt – als „ohne KI“ gekennzeichnet", () => {

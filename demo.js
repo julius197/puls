@@ -817,19 +817,23 @@
     const patienten = await werkzeuge.ausfuehren("patienten_auflisten", {}, {});
     const kuerzelListe = ((patienten.ergebnis && patienten.ergebnis.patienten) || []).map((p) => p.kuerzel);
     let a = absichtErkennen(letzte, kuerzelListe);
-    // v2.5: Notiz ändern. Mit Brain nur konkrete Änderungen an einer Notiz („… bei TP-01 die Flexion auf 110 Grad“) –
-    // „Ändere die Telefonzeiten: …“ (Befehlsform mit Doppelpunkt) und vage Wünsche bleiben beim Brain, wie in v2.4
-    const brainBefehl = /^\s*(?:bitte\s+)?(?:änder|aender)\p{L}*\s+[^:]{1,80}:/iu.test(String(letzte || ""));
-    if (a.art === "aenderung_vage" ? !brain : a.art === "aenderung" && (!brain || (a.kuerzel && !brainBefehl))) return aenderungImGespraech(a, { sag, nutze, warte });
+    const hilfen = brain ? brainHilfen || brainModul("PulsBrainInterview", "./brain-interview.js") : null;
+    const befehl = hilfen ? hilfen.befehlErkennen(letzte) : null;
+    // v2.5: Notiz ändern – konkret („… bei TP-01 die Flexion auf 110 Grad“) oder vage („Mach es besser“ → Nachfrage). Mit Brain
+    // gehen dessen Befehle vor („Ändere die Telefonzeiten: …“, „Merke dir: …“), und eine Frage an die Praxis („Kann ich bei
+    // euch meine Kraft verbessern?“) ist kein Änderungswunsch.
+    if (a.art === "aenderung" || a.art === "aenderung_vage") {
+      const frageAnPraxis = brain && !a.kuerzel && PRAXISFORM.test(String(letzte || "").trim()) && !BRAIN_NOTIZFRAGE.test(String(letzte || ""));
+      if (!befehl && !frageAnPraxis) return aenderungImGespraech(a, { sag, nutze, warte });
+      a = { art: "unbekannt" };
+    }
 
     const suche = brain ? brainModul("PulsBrainSuche", "./brain-suche.js") : null;
     const antworten = brain ? brainAntwort || (suche && suche.antwortAusKontext) : null;
     let brainLuecke = null; // Stichwort-Frage ohne Treffer im Brain: erst die Notizen, dann (wenn auch dort nichts steht) die Lücke
     if (brain && antworten) {
-      const hilfen = brainHilfen || brainModul("PulsBrainInterview", "./brain-interview.js");
       const knoten = Array.isArray(brain.knoten) ? brain.knoten : [];
       // Befehle zuerst: „Merke dir: Wir empfehlen, zehn Minuten früher da zu sein“ ist Praxiswissen, keine Bitte um Rat
-      const befehl = hilfen ? hilfen.befehlErkennen(letzte) : null;
       if (befehl && befehl.art === "merken") {
         await warte(450);
         senden({ t: "brain_vorschlag", vorschlag: { ...hilfen.merkenOhneKi(befehl.text), ohneKi: true } });
@@ -844,7 +848,9 @@
         // Der Eintrag muss das Gemeinte in Titel oder Tags tragen – sonst träfe „Ändere die Mittagspause: …“ irgendeinen Eintrag.
         const ziel = suche && suche.zielFinden ? suche.zielFinden(zielText, knoten) : knoten[0] || null;
         if (!ziel) return sag("Dazu finde ich keinen Eintrag im Brain – ich weiß nicht, welchen ich ändern soll. Nenn mir den Titel („Ändere die Telefonzeiten: …“) oder leg mit „Merke dir: …“ einen neuen an.");
-        senden({ t: "brain_vorschlag", vorschlag: hilfen.aendernOhneKi({ knoten: ziel, wunsch: befehl.text }) });
+        // „Ändere die Telefonzeiten“ – es fehlt, was dort stehen soll: nachfragen statt einen leeren Vorschlag zu zeigen
+        if (hilfen.aendernNurZiel && hilfen.aendernNurZiel(befehl.text)) return sag(`Was soll bei **${ziel.titel}** künftig stehen? Sag es gleich dazu: „Ändere ${befehl.text.replace(/[.!?]+$/, "")}: …“`);
+        senden({ t: "brain_vorschlag", vorschlag: { ...hilfen.aendernOhneKi({ knoten: ziel, wunsch: befehl.text }), ...(ziel.ganz === true ? { ganz: true } : {}) } });
         return sag(`Ich habe eine Änderung für **${ziel.titel}** vorbereitet. ${BRAIN_VORSCHLAG_TEXT}`);
       }
       // Gruß und Dank am Anfang abtrennen – der Rest ist die Frage („Hey Puls, habt ihr Parkplätze?“)
@@ -948,6 +954,7 @@
     }
 
     // anliegen, hausaufgaben, letzte: die neuesten Notizen des Patienten
+    if (!a.kuerzel) { await warte(450); return sag(ANTWORT.unbekannt); }
     const r = await nutze("notizen_suchen", { kuerzel: a.kuerzel, anzahl: 5 });
     const notizen = (r.ergebnis && r.ergebnis.notizen) || [];
     if (r.fehler || !notizen.length) return sag(`Dazu habe ich nichts gespeichert. Für **${a.kuerzel}** gibt es noch keine Notiz.`);

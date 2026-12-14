@@ -574,6 +574,16 @@ describe("Kontext vom Server, wenn die Oberfläche keinen mitschickt (ihr Brain 
     await expect(kontextVomServer({ brainSpeicher: null, BRAIN, SUCHE, frage: "x" })).rejects.toThrow(BrainFehler);
   });
 
+  it("ohne KI: ungekürzt dabei = „ganz“ (darf im Gespräch geändert werden), ein gekürzter Eintrag nicht", async () => {
+    const speicher = arbeitsspeicherBrain({ knoten: SEED.knoten, kanten: SEED.kanten });
+    await speicher.knotenSchreiben({ id: "k-lang-test", art: "praxiswissen", status: "bestaetigt", titel: "Hausordnung", inhalt: "Schuhe ausziehen. ".repeat(300).trim(), tags: [], erstellt: Date.now(), geaendert: Date.now(), rev: 1 }, { neu: true });
+    const zeiten = (await kontextVomServer({ brainSpeicher: speicher, BRAIN, SUCHE, frage: "Ändere die Telefonzeiten: freitags nur bis 12 Uhr" })).knoten.find((k) => k.id === "s-telefonzeiten");
+    expect(zeiten.ganz).toBe(true);
+    const lang = (await kontextVomServer({ brainSpeicher: speicher, BRAIN, SUCHE, frage: "Was steht in der Hausordnung?" })).knoten.find((k) => k.id === "k-lang-test");
+    expect(lang.inhalt.length).toBeLessThan(3000);
+    expect(lang).not.toHaveProperty("ganz");
+  });
+
   it("alles: das ganze Brain geht mit – auch was die Wortsuche verfehlt („Faxnummer“ ↔ „Fax“); Papierkorb nie", async () => {
     const gestern = Date.now() - 86400000; // wie in der Datenbank: Das Grundwissen ist älter als alles, was dazukommt
     const speicher = arbeitsspeicherBrain({ knoten: SEED.knoten.map((k) => ({ ...k, erstellt: gestern, geaendert: gestern })), kanten: SEED.kanten });

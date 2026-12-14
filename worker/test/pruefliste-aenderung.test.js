@@ -374,15 +374,39 @@ describe("Demo-Modus: vorbereitete Antworten ohne KI", () => {
     expect((await frage(a, "Ändere bei TP-01 in der letzten Notiz die Flexion auf 110 Grad")).text).toMatch(/steht schon „Flexion Knie rechts bis 110°, Extension 0°“ – da ändere ich nichts/);
   });
 
-  it("mit Brain: „Ändere die Telefonzeiten: TP 1 …“ bleibt ein Brain-Befehl, vage Wünsche auch – konkrete Notiz-Änderungen nicht", async () => {
+  it("mit Brain: „Ändere die Telefonzeiten: TP 1 …“ bleibt ein Brain-Befehl; vage Wünsche und Notiz-Änderungen wie ohne Brain, nie „null“", async () => {
     const a = api();
     const brainKontext = { v: 1, knoten: [{ id: "s-telefon", art: "praxiswissen", status: "bestaetigt", titel: "Telefonzeiten", inhalt: "Mo–Fr 8–18 Uhr", tags: ["telefon"] }] };
     const mit = async (text) => { const e = []; await a.chatten({ nachrichten: [{ rolle: "nutzer", text }], brainKontext }, (x) => e.push(x)); return { text: e.filter((x) => x.t === "text").map((x) => x.d).join(""), typen: e.map((x) => x.t) }; };
     const befehl = await mit("Ändere die Telefonzeiten: TP 1 ruft immer freitags an");
     expect(befehl.text).not.toMatch(/Das ändere ich so nicht/);
     expect(befehl.typen).not.toContain("aenderung");
-    expect((await mit("Mach es besser")).text).not.toMatch(/Das ändere ich so nicht/);
+    // v2.8: Mit Brain kam hier „Die letzte Notiz von null ist vom …“ – jetzt dieselbe Nachfrage wie ohne Brain
+    for (const t of ["Mach es besser", "Verbessere die Notiz", "Kannst du die Notiz von TP-02 überarbeiten?"]) {
+      const r = await mit(t);
+      expect(r.text, t).toMatch(/^Das ändere ich so nicht/);
+      expect(r.typen, t).not.toContain("brain_vorschlag");
+    }
+    expect((await mit("Setz die Flexion auf 110 Grad")).text).toMatch(/Bei welchem Test-Patienten\?/);
     expect((await mit("Ändere bei TP-01 die Beinpresse auf 35 kg")).typen).toContain("aenderung");
+    // eine Frage an die Praxis ist kein Änderungswunsch: sie geht ans Brain (hier: Lücke)
+    const frageAnPraxis = await mit("Kann man bei euch seine Ausdauer verbessern?");
+    expect(frageAnPraxis.text).toBe("Dazu steht noch nichts im Brain.");
+    expect(frageAnPraxis.typen).toContain("luecke");
+    expect((await mit("Merke dir: Wir wollen die Abläufe am Empfang verbessern")).typen).toContain("brain_vorschlag");
+    for (const t of ["Mach es besser", "Optimier das", "Verbessere die Telefonzeiten", "Setz das auf 5", "Korrigier das bitte", "Überarbeite alles"]) expect((await mit(t)).text, t).not.toMatch(/null|undefined/);
+  });
+
+  it("mit Brain: „Ändere die Telefonzeiten“ ohne neuen Inhalt fragt nach, statt einen leeren Vorschlag zu zeigen", async () => {
+    const a = api();
+    const brainKontext = { v: 1, knoten: [{ id: "s-telefon", art: "praxiswissen", status: "bestaetigt", titel: "Telefonzeiten", inhalt: "Mo–Fr 8–18 Uhr", tags: ["telefon"] }] };
+    const mit = async (text) => { const e = []; await a.chatten({ nachrichten: [{ rolle: "nutzer", text }], brainKontext }, (x) => e.push(x)); return { text: e.filter((x) => x.t === "text").map((x) => x.d).join(""), typen: e.map((x) => x.t) }; };
+    for (const t of ["Ändere die Telefonzeiten", "Ändere bitte die Telefonzeiten.", "Aktualisiere die Telefonzeiten"]) {
+      const r = await mit(t);
+      expect(r.typen, t).not.toContain("brain_vorschlag");
+      expect(r.text, t).toMatch(/^Was soll bei \*\*Telefonzeiten\*\* künftig stehen\? Sag es gleich dazu: „Ändere (bitte )?die Telefonzeiten: …“$/);
+    }
+    for (const t of ["Ändere die Telefonzeiten: freitags bis 15 Uhr", "Ändere die Telefonzeiten auf Mo–Do", "Ändere die Telefonzeiten, samstags ist zu", "Ändere die Telefonzeiten, freitags nicht mehr"]) expect((await mit(t)).typen, t).toContain("brain_vorschlag");
   });
 
   it("keine Angaben zum Geschlecht in den vorbereiteten Antworten", async () => {

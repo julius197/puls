@@ -693,7 +693,7 @@
     for (const r of el.einstellungen.querySelectorAll('input[name="thema"]')) r.checked = r.value === w.thema;
     el.einstellungenGlas.checked = w.glas;
     el.einstellungenGlasSystem.hidden = !SYSTEM_DECKEND.matches;
-    el.einstellungenVersion.textContent = `${MARKE.NAME} ${VERSION}${modus.demo ? " · Demo" : ""}${BRAIN ? " · Brain an" : ""}`;
+    el.einstellungenVersion.textContent = `${MARKE.NAME} ${VERSION}${modus.demo ? " · Demo" : ""}`;
     el.einstellungenAlleLoeschen.disabled = !verlauf.eintraege.length;
     el.einstellungenAbmelden.hidden = modus.demo || !zugang;
     el.einstellungenVerbinden.hidden = !modus.demo;

@@ -132,6 +132,20 @@ for (const motor of MOTOREN) {
     await zurueckkommen(laptop.page);
     const da = await laptop.page.waitForFunction((t) => { const b = window.PulsBrainAnsicht.aktuell.brain; const k = b.eigene().find((x) => x.titel.includes(t)); return k && k.inhalt; }, titel, { timeout: 12000 }).then((h) => h.jsonValue(), () => "");
     pruefe(/drei Plätze/i.test(da), tag(`3 am Laptop da: „${String(da).slice(0, 50)}…“`));
+    // „Ändere …“: Karte mit Vorher/Nachher, erst „Übernehmen“ speichert – am Laptop steht die neue Fassung, die alte im Verlauf
+    const vorher = (await hol(laptop.page, "s-telefonzeiten")).inhalt;
+    const zusatz = `an Brückentagen nur bis 12 Uhr (${lauf} ${motor})`;
+    const c = await fragen(handy.page, `Ändere die Telefonzeiten: ${zusatz}`);
+    const karte = c.locator('.brain-karte:has([data-aktion="brain-uebernehmen"])');
+    pruefe(await karte.count() === 1 && /Vorher/i.test(await karte.innerText()) && !/Kein Vorschlag/.test(await c.innerText()), tag("3 „Ändere …“ → Karte mit Vorher/Nachher, kein widersprüchlicher Hinweis"));
+    if (bilder) await handy.page.screenshot({ path: `${bilder}/${motor}-handy-3-aendern.png` });
+    await karte.locator('[data-aktion="brain-uebernehmen"]').click();
+    await c.locator(".brain-karte.erledigt").waitFor({ timeout: 8000 });
+    await brainAuf(laptop.page);
+    await zurueckkommen(laptop.page);
+    pruefe(await hats(laptop.page, "s-telefonzeiten", `(${lauf} ${motor})`), tag("3 die Änderung ist am Laptop da"));
+    const verlauf = await laptop.page.evaluate(() => window.PulsBrainAnsicht.aktuell.brain.verlauf("s-telefonzeiten"));
+    pruefe(verlauf.length > 0 && verlauf[0].inhalt === vorher, tag(`3 im Verlauf steht die Fassung davor (${verlauf.length} Fassungen)`));
   });
 
   if (TEILE.has("4")) await ablauf(tag("4"), async () => {

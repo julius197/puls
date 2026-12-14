@@ -98,11 +98,13 @@
     };
   }
 
+  // Satzende – nicht nach einer Zahl („Am 24.12. ist zu“) und nicht nach einer Abkürzung („Dr. med. Pohle“, „z. B. Yoga“)
+  const SATZENDE = /(?<=[.!?])(?<!\d\.)(?<!(?:^|[\s(])(?:\p{L}|Dr|med|Prof|Nr|Str|Tel|ca|bzw|evtl|inkl|max|min|usw|etc|St)\.)\s|\n/iu;
   /** „Merke dir: …“ → neuer Eintrag. „Thema: Inhalt“ wird getrennt, sonst ist der Anfang der Titel. */
   function merkenOhneKi(text) {
     const t = glatt(text);
     const mitThema = /^([^:\n]{2,60}):\s+(\S[\s\S]*)$/.exec(t);
-    const titel = mitThema ? mitThema[1].trim() : kuerzen(t.split(/(?<=[.!?])\s|\n/)[0].replace(/[.!?]+$/, ""), 60);
+    const titel = mitThema ? mitThema[1].trim() : kuerzen(t.split(SATZENDE)[0].replace(/[.!?]+$/, ""), 60);
     return {
       typ: "neu",
       titel: titel.replace(/[[\]|]/g, " ").replace(/\s+/g, " ").trim().slice(0, TITEL_MAX),
@@ -116,6 +118,13 @@
     const t = glatt(text);
     const m = /^.{3,80}?\s*(?::|–|—|\s-\s)\s*(\S[\s\S]*)$/.exec(t);
     return m ? m[1].trim() : t;
+  }
+
+  /** „Ändere die Telefonzeiten“ nennt nur das Ziel: kein Doppelpunkt, keine Zahl, kein Wort, das etwas Neues sagt. */
+  function aendernNurZiel(text) {
+    const t = glatt(text).replace(/[.!?]+$/, "");
+    if (aendernInhalt(t) !== t || /\d/.test(t)) return false;
+    return !/(?<!\p{L})(?:auf|dass|sodass|nicht|kein\p{L}*|nur|ab|bis|statt|jetzt|künftig|ist|sind|war|hat|haben|gibt|wird|werden|kostet|heißt|gilt)(?!\p{L})/iu.test(t) && t.split(" ").length <= 7;
   }
 
   /**
@@ -181,6 +190,6 @@
 
   return {
     TITEL_MAX, INHALT_MAX, DEMO_ANTWORT,
-    befehlErkennen, aendernZiel, aendernInhalt, vorschlagOhneKi, merkenOhneKi, aendernOhneKi, reihenfolge, frageText, gesundheitText, alsSatz, kuerzen,
+    befehlErkennen, aendernZiel, aendernInhalt, aendernNurZiel, vorschlagOhneKi, merkenOhneKi, aendernOhneKi, reihenfolge, frageText, gesundheitText, alsSatz, kuerzen,
   };
 });

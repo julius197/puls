@@ -392,7 +392,14 @@ export async function kontextVomServer({ brainSpeicher, BRAIN, SUCHE, frage, ver
   const vorige = fragen.length > 1 ? fragen[fragen.length - 2].content.replace(/\s+/g, " ").trim().slice(0, 300) : "";
   const kurz = vorige && SUCHE.frageWoerter(frage).such.length <= 1;
   const gesucht = kurz ? `${vorige} ${frage}` : frage;
-  if (!alles) return brainKontextPruefen(brain.kontextFuer(gesucht));
+  if (!alles) {
+    // Ohne KI: die passendsten Einträge. ganz = ungekürzt dabei – nur solche darf ein Änderungsvorschlag ersetzen (brain-gespraech.js)
+    const kontext = brain.kontextFuer(gesucht);
+    const voll = new Map(brain.eigene().map((k) => [k.id, String(k.inhalt || "").trim()]));
+    const ganz = new Set(liste(kontext && kontext.knoten).filter((k) => voll.get(k.id) === String(k.inhalt || "").trim()).map((k) => k.id));
+    const geprueft = brainKontextPruefen(kontext);
+    return { ...geprueft, knoten: geprueft.knoten.map((k) => (ganz.has(k.id) ? { ...k, ganz: true } : k)) };
+  }
   const auswahl = (knoten) => SUCHE.kontextWaehlen({ frage: gesucht, knoten, kanten: brain.kanten(), maxKnoten: 60, maxZeichen: BRAIN_GRENZEN.alles }).map((k) => k.id);
   return brainAlles({ knoten: brain.eigene().filter((k) => BRAIN_ARTEN.includes(k.art)), persona: brain.personaText(), regeln: brain.regelTexte(), stand: brain.gesundheit(), auswahl });
 }

@@ -507,7 +507,7 @@ async function fund7(browser, motor) {
     await page.keyboard.press("Enter");
     await page.waitForFunction(() => !document.querySelector('#brain-filter [data-brain="filter-weg"]'));
     await warte(200);
-    pruefe((await fokusAuf(page, "#brain-filter-knopf")) && /\d+ Einträge$/.test(await ansagen(page)) && (await toastTexte(page)).length === 0, `${name}: „Filter zurücksetzen“ – Fokus auf „Filter“ (${await aktiv(page)}), angesagt ohne Toast („${await ansagen(page)}“)`);
+    pruefe((await fokusAuf(page, "#brain-filter-knopf")) && /^\d+ Einträge und die festen Regeln von Puls( ·|$)/.test(await ansagen(page)) && (await toastTexte(page)).length === 0, `${name}: „Filter zurücksetzen“ – Fokus auf „Filter“ (${await aktiv(page)}), angesagt ohne Toast („${await ansagen(page)}“)`);
     // --- Lücke verwerfen: Fokus auf die Karte, die jetzt an der Stelle steht ---
     await page.evaluate(() => { location.hash = "#/brain/luecken"; });
     await page.waitForSelector('#brain-luecken [data-brain="luecke-verwerfen"]');
@@ -729,7 +729,7 @@ async function fund10(browser, motor) {
     pruefe(s.inDerFlaeche && s.ueberdeckt.length === 0 && s.flaeche === ruhe.flaeche, `${name}: die Karte liegt in der Fläche und überdeckt weder Zoom-Knöpfe noch Legende oder Minimap${s.ueberdeckt.length ? ` (überdeckt: ${s.ueberdeckt.join(", ")})` : ""}`);
     await suchen("");
     s = await page.evaluate(GRAPH_STAND);
-    pruefe(s.text === "" && /\d+ Einträge$/.test(s.ansage), `${name}: Suche geleert – die Einblendung ist weg, der Stand wird angesagt („${s.ansage}“)`);
+    pruefe(s.text === "" && /^\d+ Einträge und die festen Regeln von Puls( ·|$)/.test(s.ansage), `${name}: Suche geleert – die Einblendung ist weg, der Stand wird angesagt („${s.ansage}“)`);
     // Filter ohne Einträge: Persona + Veraltet
     await page.evaluate(() => document.querySelector('#brain-filter [data-brain="filter-art"][data-wert="persona"]').click());
     await page.evaluate(() => document.querySelector("#brain-filter-knopf").click());

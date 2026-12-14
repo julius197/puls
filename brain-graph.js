@@ -959,8 +959,9 @@
    * Labels für ein Bild setzen (rein). kandidaten: [{ id, x, y, r, breite, vorrang, erzwungen }] in Bildkoordinaten.
    * Ein Raster verhindert Überlappung (auch mit Knoten: sperren = [{ x, y, r }]); merk (Map id → Platz) hält ein Label
    * an seiner Stelle, solange sie frei ist – so springt nichts. Höchstens max Labels, wichtige zuerst.
+   * flaechen: [{ x, y, breite, hoehe }] – was über dem Graphen schwebt (Knöpfe, Minimap, Legende): Darunter steht kein Label.
    */
-  function labelsWaehlen(kandidaten, { breite, hoehe, merk = new Map(), max = 140, zeile = 16, polster = 10, sperren = [], innen = false, rechtsZuerst = false, fest = null } = {}) {
+  function labelsWaehlen(kandidaten, { breite, hoehe, merk = new Map(), max = 140, zeile = 16, polster = 10, sperren = [], flaechen = [], innen = false, rechtsZuerst = false, fest = null } = {}) {
     // innen: ein Label liegt ganz im Bild oder gar nicht, nie überlappend erzwungen · rechtsZuerst: Standardseite ist rechts ·
     // fest: Kennungen, deren Seite sich gerade nicht ändern darf (nur der gemerkte Platz, sonst kein Label)
     const ZB = 12;
@@ -984,6 +985,7 @@
       const ry = Math.max(0, s.r - ZH / 2);
       belegen(s.x - rx, s.y - ry, s.x + rx, s.y + ry);
     }
+    for (const d of flaechen) if (d && d.breite > 0 && d.hoehe > 0 && d.x < breite && d.y < hoehe && d.x + d.breite > 0 && d.y + d.hoehe > 0) belegen(d.x, d.y, d.x + d.breite, d.y + d.hoehe);
     const liste = [...kandidaten].sort((a, b) => (Number(Boolean(b.erzwungen)) - Number(Boolean(a.erzwungen))) || (b.vorrang - a.vorrang) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
     const ergebnis = [];
     for (const k of liste) {
@@ -1321,6 +1323,7 @@
     let labelSchmutz = true;      // es gibt etwas Neues zu entscheiden
     let labelSchluessel = "";     // Auswahl, Hover, Treffer, Spur – ändern sich ohne Bewegung
     const labelSeitSeit = new Map(); // id → Zeitpunkt des letzten Seitenwechsels (höchstens einer pro Sekunde)
+    let labelDinge = [];          // Bedienelemente über der Fläche beim letzten Entscheid – darunter steht kein Label
     const labelDeck = new Map();  // id → { a, ziel, x, y, breite, hoehe, text, fett }
     const breiten = new Map();    // „fett|text“ → Breite
     let farbe = FARBEN_STANDARD;
@@ -1764,11 +1767,16 @@
     /** Liegt der Knoten bei dieser Kamera in der freien Fläche (mit rand px Abstand zu ihrem Rand)? */
     const knotenFrei = (i, kamera, r = frei(), rand = 56) => imFreien(zuBild(kamera, px[i], py[i], cssB, cssH), cssB, cssH, r, rand);
     const RAND_DETAIL = 12; // geht das Detail auf, rückt die Kamera nur für Knoten, die es (fast) verdeckt – nicht für jeden am Rand
-    /** Bedienelemente über der Fläche (Minimap, Legende, Knöpfe): Die Kamera rückt, bis kein Knoten darunter liegt. */
-    function meiden(ziel, r, schmal) {
+    /** Bedienelemente über der Fläche (Minimap, Legende, Knöpfe): [{ x, y, breite, hoehe }] */
+    function bedienelemente() {
       let dinge = null;
       try { dinge = typeof opt.hindernisse === "function" ? opt.hindernisse() : null; } catch { dinge = null; }
-      if (!Array.isArray(dinge) || !dinge.length) return ziel;
+      return Array.isArray(dinge) ? dinge : [];
+    }
+    /** Die Kamera rückt, bis kein Knoten unter einem Bedienelement liegt. */
+    function meiden(ziel, r, schmal) {
+      const dinge = bedienelemente();
+      if (!dinge.length) return ziel;
       const punkte = [];
       for (let i = 0; i < K.length; i++) if (hatLage[i] && !versteckt(i)) punkte.push({ x: px[i], y: py[i], r: K[i].r });
       return kameraAusweichen(ziel, punkte, cssB, cssH, {
@@ -2135,7 +2143,8 @@
         const vorher = new Map(labelMerk);
         const fest = new Set();
         for (const [id, t] of labelSeitSeit) if (zeit - t < 1000) fest.add(id);
-        const gesetzt = labelsWaehlen(kandidaten, { breite: b, hoehe: h, merk: labelMerk, max: 140, sperren, innen: true, rechtsZuerst: true, fest });
+        labelDinge = bedienelemente();
+        const gesetzt = labelsWaehlen(kandidaten, { breite: b, hoehe: h, merk: labelMerk, max: 140, sperren, flaechen: labelDinge, innen: true, rechtsZuerst: true, fest });
         const nachIdKand = new Map(kandidaten.map((k) => [k.id, k]));
         labelStand = new Map();
         for (const g of gesetzt) {
@@ -2155,7 +2164,7 @@
           const [x0, y0] = platzLage(s2.platz, { x: bx[s2.i], y: by[s2.i], r: br[s2.i] + s2.rr }, s2.breite, s2.hoehe);
           s2.x = x0; s2.y = y0;
           if (s2.unterdr) continue;
-          if (x0 < 0 || y0 < 0 || x0 + s2.breite > b || y0 + s2.hoehe > h || rechtecke.some((r2) => x0 < r2[2] && x0 + s2.breite > r2[0] && y0 < r2[3] && y0 + s2.hoehe > r2[1])) { s2.unterdr = true; continue; }
+          if (x0 < 0 || y0 < 0 || x0 + s2.breite > b || y0 + s2.hoehe > h || labelDinge.some((d) => x0 < d.x + d.breite && x0 + s2.breite > d.x && y0 < d.y + d.hoehe && y0 + s2.hoehe > d.y) || rechtecke.some((r2) => x0 < r2[2] && x0 + s2.breite > r2[0] && y0 < r2[3] && y0 + s2.hoehe > r2[1])) { s2.unterdr = true; continue; }
           rechtecke.push([x0, y0, x0 + s2.breite, y0 + s2.hoehe]);
         }
       }

@@ -3,8 +3,8 @@
 > **Seit v2.7 (10.12.2026) heißt die Assistentin Puls** (Philipp Engelhardt, 09.12.2026). Diese Datei hieß bis dahin
 > `GABI-V2-LOG.md`. Die Einträge bis v2.6 stehen unverändert da – mit dem damaligen Platzhalternamen und den damaligen
 > Branch-, Datei-, Worker- und Adressnamen (Befehle darin sind Geschichte, nicht mehr ausführen). Aktueller Stand:
-> Abschnitt „v2.8 – Das Brain ist an“ ganz unten vor „Offen“. **Live seit 14.12.2026, 09:58: v2.6 + v2.7.** v2.8: Datenbank
-> angelegt, Worker und Oberfläche folgen nach der Prüfung mit echtem Claude (Stand siehe „Livegang v2.8“).
+> Abschnitt „v2.8 – Das Brain ist an“ ganz unten vor „Offen“. **Live seit 14.12.2026: v2.6 + v2.7 (09:58) und v2.8 mit dem
+> gemeinsamen Brain (Nachmittag, Zeiten unter „Livegang v2.8“).**
 
 Auftrag vom 08.11.2026: Gabi vom „Notara-Klon“ (Aufnahme-Knopf + Notizordner) zu einer Mischung aus Diktat und
 persönlichem Assistenten umbauen, kompletter Redesign im Stil von automati-real-estate. Branch `gabi-v2`, nicht `main`.
@@ -1767,7 +1767,10 @@ knappe Mindestgrenze in der Glas-Probe. Beide Tests sind korrigiert.
 | 15:42 | Grundwissen, Prüfsumme gleich der Datei (16961 Zeichen, `56dc7188…`) | 41 Einträge, 33 Verbindungen |
 | 15:43 | Kontrolle (nur lesen) | 5 Tabellen mit RLS, 3 Funktionen, 0 Rechte für Browser-Rollen, Inhalt per MD5 gleich `brain-seed.js`; Notizen (32) und Test-Patienten (6) unverändert |
 | 15:48 | Vorab-Version des Workers `dc86e4c4` mit eigener Adresse, nicht live | `/api/status` 2.8.0, bereit, Brain „server“ |
-| offen | Prüfung mit echtem Claude gegen die Vorab-Version, dann Worker, Oberfläche, Live-Prüfung | wartet auf den Zugangscode (tippt nur Julius) |
+| 16:23–17:00 | Prüfung mit echtem Claude gegen Vorab-Versionen (Code von Julius selbst eingetippt) | Funde oben, alle behoben und gegengeprüft |
+| 16:41 | Testspuren aus der Datenbank geräumt, Prüfsumme des SQL gleich der Datei | 41 Einträge, 33 Verbindungen, Inhalt per MD5 wieder gleich `brain-seed.js`, keine Lücken und Fassungen; Notizen (32) und Test-Patienten (6) unverändert |
+| 17:06 | `npx wrangler deploy` | Worker-Version **`13a91375-2ee0-462e-92e3-cf8ffcdeaaff`**, `/api/status`: Puls 2.8.0, bereit, Brain „server“ |
+| 17:08 | Neue Oberfläche (lokal) gegen den Live-Worker, angemeldet | Antwort mit Quelle nach 0,9 s, „Merke dir“ → übernommen → zweites Fenster sieht es → endgültig gelöscht; Rezept-Foto gelesen |
 
 ## Offen
 

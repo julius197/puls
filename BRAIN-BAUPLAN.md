@@ -244,14 +244,18 @@ und schickt `brain_vorschlag`. Grenzen: `titel` ≤ 120, `inhalt` ≤ 2000, `ant
 ```json
 { "t": "quellen", "knoten": ["s-standort-kieslingstrasse", "s-kontakt"] }
 { "t": "luecke", "frage": "Gibt es Parkplätze an der Kieslingstraße?" }
-{ "t": "brain_vorschlag", "vorschlag": { "typ": "neu" | "aendern", "id": "nur bei aendern", "titel": "…", "inhalt": "…", "grund": "…" } }
+{ "t": "brain_vorschlag", "vorschlag": { "typ": "neu" | "aendern", "id": "nur bei aendern", "titel": "…", "inhalt": "…", "grund": "…",
+  "luecke": "optional: wörtlich eine offene Lücke, die der Eintrag beantwortet" } }
 ```
-Alte Oberflächen ignorieren sie (`quellen` ohne `notizen`, unbekanntes `t`).
+Alte Oberflächen ignorieren sie (`quellen` ohne `notizen`, unbekanntes `t`). Trägt ein Vorschlag `luecke`, nennt die Karte sie
+(„Schließt die Lücke …“), und „Übernehmen“ schließt sie.
 
 ### 5.3 So entstehen Quellen und Lücken (Claude-Weg)
 - Das Brain steht als abgegrenzter Datenblock am Anfang der **ersten** Nutzernachricht (nicht im Systemprompt):
-  `<brain_kontext>` mit `<eintrag nr="K1" art=… status=… titel="…">…</eintrag>`, dahinter der Cache-Haltepunkt. Uhrzeit und
+  `<brain_kontext>` mit `<eintrag nr="K1" art=… status=… titel="…">…</eintrag>`, dahinter der Cache-Haltepunkt (eine Stunde, `BRAIN_CACHE`). Uhrzeit und
   Zahlen zum Stand (`<jetzt>`, `<brain_stand>`) stehen in der **letzten** – sonst wäre der Zwischenspeicher jede Minute hin.
+  Dort stehen auch die offenen Lücken (`<offene_luecken>`, höchstens 40): Claude formuliert dieselbe Frage sonst jedes Mal neu,
+  und die Liste füllt sich mit Dopplungen. Kennt es die Lücke schon, schreibt es sie wörtlich ab – sie zählt dann hoch.
 - Der Systemprompt im Brain-Modus (`BRAIN_PROMPT`) entsteht aus `CHAT_PROMPT` durch gezieltes Ersetzen von Regel 2,
   Regel 9 und dem Block PRAXISWISSEN – **das eingebaute Praxiswissen steht dann nicht mehr im Prompt** (nichts kann
   „dazuerfunden“ werden). `CHAT_PROMPT` selbst bleibt Byte für Byte gleich.
@@ -263,6 +267,11 @@ Alte Oberflächen ignorieren sie (`quellen` ohne `notizen`, unbekanntes `t`).
   Nutzerin als Lücke.
 - Zwei Werkzeuge nur im Brain-Modus (Stufe „vorschlagen“): `brain_eintrag_vorschlagen` (neu) und
   `brain_aenderung_vorschlagen` (Eintrag aus dem Kontext per `K`-Nummer). Sie senden `brain_vorschlag`, speichern nie.
+  Beide kennen `beantwortet` (eine Frage aus `<offene_luecken>`; der Worker gibt nur weiter, was es dort wirklich gibt), der neue
+  Eintrag dazu `gehoert_zu` (eine `K`-Nummer): Den Verweis „Siehe auch: [[…]]“ schreibt der Worker, damit er immer auf einen
+  Eintrag zeigt, den es gibt, und der neue im Graphen nicht als loser Punkt hängt.
+- **Zugangsdaten** (Passwörter, PINs, auch fürs WLAN) gehören nicht ins Brain: kein Vorschlag, keine Lücke; Puls bietet an
+  festzuhalten, wo man sie bekommt. Das steht nur im Prompt – der Editor prüft es nicht technisch.
 - `/api/status`: `brain: { speicher: "server" | "geraet" }` – daran erkennt die Oberfläche, wo das Brain liegt.
 - **Schreiben:** nur `/api/brain…` (Zugang, Rate-Limit, Größen wie überall). Ein Knoten geht mit dem bekannten Stand
   (`erwartet`) an die Postgres-Funktion `brain_knoten_schreiben`: prüfen, schreiben, Verlauf (20) in einem Zug. Passt der Stand

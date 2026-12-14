@@ -1,8 +1,7 @@
 # Puls-API (Cloudflare Worker)
 # Secrets NICHT hier eintragen – nur per `npx wrangler secret put NAME` (siehe README).
 # Name: Puls läuft auf dem bestehenden Worker (Livegang v2.7, 14.12.2026) – dort liegen die Secrets schon; der Name ist
-# nur eine technische Kennung und nie sichtbar. Rückweg: npx wrangler rollback d4cd6bce-5acd-49e0-b703-90403642f8cb
-# (Stand direkt vor dem Livegang: Code wie 45d73cfe plus die Secret-Änderung vom 09.12.2026)
+# nur eine technische Kennung und nie sichtbar. Rückweg von v2.8 zu v2.7: npx wrangler rollback 24d16495-8283-4647-9f0e-a5facec84afa
 name = "gabi-api"
 main = "src/index.js"
 compatibility_date = "2026-10-01"

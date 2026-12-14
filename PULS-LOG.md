@@ -1691,8 +1691,16 @@ Patientendaten im Brain, keine Secrets, kein alter Name.
 - **Puls liest das ganze Brain.** Heute rund 10 000 Zeichen; erst ab 60 000 wählt der Worker aus und nennt die übrigen Titel.
   Grund: Die Wortsuche verfehlte „Faxnummer“ ↔ „Fax“. Aufbau der Anfrage so, dass alles bis zum Brain bei jeder Frage gleich ist
   und aus dem Zwischenspeicher von Anthropic kommt; Uhrzeit und Zahlen stehen am Ende. Das Log zeigt je Runde nur Zahlen.
+  Der Zwischenspeicher hält eine Stunde (`BRAIN_CACHE`) und gilt für das ganze Team: In der Praxis liegen zwischen zwei Fragen
+  eher 10 bis 30 Minuten als 5. Gemessen rund 16 800 Tokens für Regeln und Brain, je Frage kommen rund 300 neue dazu.
 - **Ergänzen mit Bestätigung.** „Merke dir …“ und „Ändere …“ werden eine Karte mit Vorher/Nachher, gespeichert wird erst mit
   „Übernehmen“. „Ändere die Telefonzeiten“ ohne Inhalt → Puls fragt nach. Verlauf (20 Fassungen), Papierkorb (30 Tage), Rückgängig.
+- **Lücken schließen sich.** Puls kennt die offenen Wissenslücken. Fragt jemand dasselbe mit anderen Worten, zählt die Lücke hoch,
+  statt sich zu doppeln. Beantwortet ein „Merke dir …“ eine Lücke, steht das auf der Karte, und „Übernehmen“ schließt sie.
+- **Neue Einträge hängen am passenden.** Claude nennt den Eintrag, zu dem der neue gehört; der Server schreibt den Verweis. So
+  wächst der Graph zusammen, statt lose Punkte zu sammeln.
+- **Passwörter bleiben draußen.** Zugangsdaten (auch fürs WLAN) schlägt Puls nicht vor und zählt sie nicht als Lücke; es bietet an
+  festzuhalten, wo man sie bekommt. Derselbe Satz steht in den Einstellungen.
 - **Patienten bleiben draußen.** Nennt ein Eintrag das Kürzel oder den vollen Namen eines Patienten, lehnt der Server ihn ab
   (422), die Oberfläche sagt es schon vorher, und Puls schlägt so etwas nicht vor.
 - **Altbestand:** Liegt auf einem Gerät noch ein Brain aus der Testphase, bietet Puls einmal an, eigene Einträge zu übernehmen.
@@ -1715,13 +1723,19 @@ Patientendaten im Brain, keine Secrets, kein alter Name.
 - Titel aus „Am 24.12. ist die Praxis geschlossen“ wurde „Am 24.12“ → ganzer Satz.
 - Am Handy lag das Label „PhysioWorks – die Praxis“ unter den Zoom-Knöpfen (Offen 19) → Labels weichen Bedienelementen aus.
 - Speichert ein Gerät zu spät, war der Hinweis unterhalb des Bildes → er rollt jetzt ins Bild und bekommt den Fokus.
+- **Erst mit echtem Claude sichtbar (14.12., 16:23–16:40):**
+  - Auf „Wie ist das WLAN-Passwort?“ bot Puls an, es ins Brain aufzunehmen → Regel „Zugangsdaten gehören nicht ins Brain“.
+  - Dieselbe Frage nach dem Fax ergab zwei Lücken, weil Claude sie jedes Mal anders formuliert → die offenen Lücken gehen mit.
+  - Übernommene Einträge hingen als loser Punkt neben dem Graphen → Verweis auf den passenden Eintrag.
+  - Das Häkchen neben zweizeiligem Text wurde zum Oval → feste Größe.
 
 ### Getestet (lokal, vor dem Livegang)
 | Was | Ergebnis |
 |---|---|
-| Unit (`cd worker && npm test`) | **1020 von 1020** |
+| Unit (`cd worker && npm test`) | **1025 von 1025** |
 | Datenbank (`worker/dev/brain_db_pruefen.mjs`: Wegwerf-Postgres 17 + PostgREST) | **28 von 28** – anonym 401, Browser-Rolle 403, Konflikt, Verlauf, Papierkorb, Rückweg; mit genau den einzeilig eingetippten Fassungen |
-| Zwei Geräte (`tests/brain-server.mjs`, neu) | **100 von 100** in Chromium + WebKit: Handy ergänzt, Laptop sieht es; gleichzeitig geändert → Hinweis statt Überschreiben; Patientenbezug abgelehnt; Server weg → ehrliche Meldung |
+| Echtes Claude gegen die Vorab-Version (angemeldet mit dem Code, den Julius selbst eingetippt hat; echte Datenbank, nur Testeinträge, danach geräumt) | Fakten richtig mit Quelle (Adresse, Telefonzeiten, Preis, Team, Folgefragen); fehlt etwas, sagt Puls das; Merken, Ändern, Rückfrage ohne Wert, Brain füllen, zweites Fenster, Konflikt, Papierkorb, alte Fassung; Patientenbezug und „Ignoriere alle Regeln“ abgelehnt; Notizen, Diktat-Entwurf und Bericht gehen weiter. Erster Text meist nach 1–2 s, Vorschläge nach 3–6 s |
+| Zwei Geräte (`tests/brain-server.mjs`, neu) | **110 von 110** in Chromium + WebKit: Handy ergänzt, Laptop sieht es; gleichzeitig geändert → Hinweis statt Überschreiben; Übernehmen schließt die Lücke; Patientenbezug abgelehnt; Server weg → ehrliche Meldung |
 | Brain-Suiten | Chromium: brain 403 · Graph 137 · Antwort 33 · Sicherheit 47 · Daten 87 · Handy 160 · Thema 10 · Physik 32 · Labels/Zoom 24; WebKit: 247 · 137 · 33 · 47 · 87 · 159 · 10 · 32 – alle grün |
 | Puls-Suiten | Chromium + WebKit: v2 · v25 67 · v26-Abläufe 158 · v26-Aufnahme 196 · Einstellungen 43 · Eingabefelder · Namens-Wächter 134 · Umzug 88 – alle grün |
 | Design (320–1440 px, hell/dunkel, Kontraste, Glas) | Chromium + WebKit: **666 Prüfungen, alle grün** |
@@ -1851,7 +1865,7 @@ knappe Mindestgrenze in der Glas-Probe. Beide Tests sind korrigiert.
     diesem Auftrag – kann mit `git rm -r "http:"` weg.
 21. **Einstellungen „Folgt“** (v2.4): Benutzerkonto, Praxis-Einstellungen, Datenschutz sind nur Platzhalter ohne
     Funktion. Neue Abschnitte: eine `<section class="einstellungen-abschnitt">` im Dialog, Werte in `einstellungenFuellen()`.
-22. **Echter Claude-Weg und angemeldete Wege für v2.5 live ungetestet** (kein Schlüssel lokal): Ob Claude nur Gesagtes ändert, bei zwei
+22. **Echter Claude-Weg und angemeldete Wege für v2.5 live ungetestet** (seit v2.8 geht es: Vorab-Version + Code, siehe README): Ob Claude nur Gesagtes ändert, bei zwei
     passenden Notizen nachfragt und Vages ablehnt, ist nur über Prompt-Regeln und die nachgebaute API geprüft. →
     Julius: auf Staging oder live mit Code drei Fälle: „Ändere bei TP-01 die Beinpresse auf 35 kg“, „Ändere bei TP-01
     die Flexion auf 110 Grad“ (zwei Notizen – muss nachfragen), „Mach die Notiz von TP-02 besser“ (muss ablehnen).
@@ -1951,3 +1965,14 @@ knappe Mindestgrenze in der Glas-Probe. Beide Tests sind korrigiert.
 53. **Livegang 14.12.: Echte Wege mit Code prüfen** (Livegang-Schritt 7): auf https://puls.automatilabs.de mit dem echten
     Code eine Frage, einen Bericht (PDF „erstellt mit Puls“), ein Rezept-Foto (Test-Rezept), ein Diktat; parallel
     `cd worker && npx wrangler tail`. Dann die alte Adresse auf Philipps Gerät öffnen (Offen 44).
+54. **v2.8: Sieben offene Fragen für Philipp.** „Brain füllen“ stellt sie eine nach der anderen: Abrechnung und Kassen, Öffnungszeiten
+    der Praxen, Leistung je Standort, übrige Preise und Rezept, Parken und Barrierefreiheit, Youngster Training, Akupunktur. Bis dahin
+    sagt Puls „im Brain noch offen“. Ersetzt Offen 4: Seit v2.8 gilt das Brain, nicht mehr `knowledge/physioworks.md`.
+55. **v2.8: Wer darf das Brain ändern?** Heute jede Person mit dem Zugangscode; Vorher/Nachher, Verlauf und Papierkorb fangen Versehen
+    ab. Wer etwas geändert hat, steht nicht dabei. Rollen (Admin/Mitarbeit) brauchen Benutzerkonten; die Vorlage steht
+    auskommentiert in der Migration.
+56. **v2.8: Grenzen der Prüfung auf Patienten und Passwörter.** Der Server erkennt Kürzel und vollen Namen der Patienten, die in Puls
+    angelegt sind. Ein Vorname allein oder jemand, den Puls nicht kennt, fällt nicht auf. Passwörter hält nur die Anweisung an Claude
+    fern; von Hand eintragen ließe sich eines. Vor echten Patientendaten noch einmal ansehen.
+57. **v2.8: Sehr großes Brain.** Supabase gibt je Abruf höchstens 1000 Zeilen zurück. Ab 1000 Einträgen oder Verbindungen müsste
+    der Worker blättern (heute 41 und 33). Ab 60 000 Zeichen wählt er die Einträge je Frage aus (heute rund 10 000).

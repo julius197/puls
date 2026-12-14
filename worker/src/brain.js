@@ -279,6 +279,10 @@ export function brainWuensche(brain) {
   ].join("\n");
 }
 
+// Regeln und Brain sind für alle im Team gleich und machen fast die ganze Anfrage aus. In der Praxis liegen zwischen zwei
+// Fragen eher 10 bis 30 Minuten als 5 – darum eine Stunde statt der üblichen 5 Minuten (jede Frage verlängert sie wieder).
+export const BRAIN_CACHE = Object.freeze({ type: "ephemeral", ttl: "1h" });
+
 /**
  * Systemblöcke im Brain-Modus: Regeln (für den Cache markiert, bei jeder Anfrage gleich) · Wünsche der Praxis (nur wenn
  * vorhanden). Die Uhrzeit steht bewusst NICHT hier, sondern in der letzten Nachricht (brainNachrichten): Sie ändert sich
@@ -286,7 +290,7 @@ export function brainWuensche(brain) {
  */
 export function brainSystem(brain, { prompt } = {}) {
   if (typeof prompt !== "string" || !prompt) throw new Error("brainSystem: prompt fehlt");
-  const bloecke = [{ type: "text", text: prompt, cache_control: { type: "ephemeral" } }];
+  const bloecke = [{ type: "text", text: prompt, cache_control: { ...BRAIN_CACHE } }];
   const wuensche = brainWuensche(brain);
   if (wuensche) bloecke.push({ type: "text", text: wuensche });
   return bloecke;
@@ -344,7 +348,7 @@ export function brainNachrichten(verlauf, brain, { jetzt = "" } = {}) {
   if (letzte.role === "user" && typeof letzte.content === "string" && vorne) letzte.content = `${vorne}\n\n${letzte.content}`;
   const erste = m[0];
   const text = typeof erste.content === "string" ? [{ type: "text", text: erste.content }] : erste.content;
-  erste.content = [{ type: "text", text: brainBlock(brain), cache_control: { type: "ephemeral" } }, ...text];
+  erste.content = [{ type: "text", text: brainBlock(brain), cache_control: { ...BRAIN_CACHE } }, ...text];
   return m;
 }
 

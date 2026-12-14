@@ -206,11 +206,11 @@ Unberührte Seed-Knoten werden dann aktualisiert, Bearbeitetes bleibt.
 ## Echten Claude-Weg testen (Staging) – ⚠️ nur nach Freigabe von Julius
 
 Der Brain-Weg mit Claude ist gegen eine nachgebaute Anthropic-API getestet, aber noch nie mit dem echten Modell
-gelaufen. Dafür gibt es einen **eigenen Staging-Worker** – der Live-Worker `puls-api` wird nicht angefasst:
+gelaufen. Dafür gibt es einen **eigenen Staging-Worker** – der Live-Worker (`wrangler.toml`) wird nicht angefasst:
 
 | | Live (`wrangler.toml`) | Staging (`wrangler.brain.toml`) |
 |---|---|---|
-| Name / Adresse | `puls-api` | `puls-api-brain` (eigene Adresse) |
+| Name / Adresse | bestehender Worker (seit 14.12.2026, Name nur technisch) | `puls-api-brain` (eigene Adresse) |
 | Erlaubte Herkunft | puls.automatilabs.de, localhost:8788 | **nur** localhost:8790 |
 | Zugangscode, KI-Schlüssel | Live-Secrets | **eigene** Secrets (neuer Code!) |
 | Datenbank | Supabase | **keine** – drei Test-Patienten im Arbeitsspeicher |
@@ -410,6 +410,8 @@ bewusste Live-Lauf bleibt `PULS_LIVE=1` (ohne Code-Tests).
    (Ein alter `service_role`-Schlüssel funktioniert auch.)
 
 ### 2 Cloudflare Worker (API)
+Live (seit 14.12.2026): Puls läuft auf dem bestehenden Worker aus `wrangler.toml`; seine Secrets sind gesetzt.
+Für eine Neueinrichtung:
 ```bash
 cd worker
 npx wrangler login

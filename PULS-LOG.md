@@ -3,7 +3,7 @@
 > **Seit v2.7 (10.12.2026) heißt die Assistentin Puls** (Philipp Engelhardt, 09.12.2026). Diese Datei hieß bis dahin
 > `GABI-V2-LOG.md`. Die Einträge bis v2.6 stehen unverändert da – mit dem damaligen Platzhalternamen und den damaligen
 > Branch-, Datei-, Worker- und Adressnamen (Befehle darin sind Geschichte, nicht mehr ausführen). Aktueller Stand:
-> Abschnitt „v2.7“ ganz unten vor „Offen“.
+> Abschnitt „Livegang v2.6 + v2.7 (14.12.2026)“ ganz unten vor „Offen“ – **v2.6 + v2.7 sind live seit 14.12.2026.**
 
 Auftrag vom 08.11.2026: Gabi vom „Notara-Klon“ (Aufnahme-Knopf + Notizordner) zu einer Mischung aus Diktat und
 persönlichem Assistenten umbauen, kompletter Redesign im Stil von automati-real-estate. Branch `gabi-v2`, nicht `main`.
@@ -1458,7 +1458,7 @@ eigener Rückweg steht als Kommentar am Ende der Migration (in einer Wegwerf-Dat
 Der Rückweg der Oberfläche ist in einem Wegwerf-Klon durchgespielt (main per Fast-Forward auf `gabi-v2-6`, dann die
 Befehle oben ohne Push): danach genau der Stand `9e6cf49` außer dem Log, 468 Dateien, Version 2.5.0.
 
-## v2.7 – Alles heißt Puls (10.12.2026, Branch `puls-v2-7`, nicht live – geht zusammen mit v2.6 live)
+## v2.7 – Alles heißt Puls (10.12.2026, Branch `puls-v2-7`, live seit 14.12.2026 zusammen mit v2.6 – siehe „Livegang v2.6 + v2.7“)
 
 Auftrag „ULTRA v2.7 – Alles auf „Puls“ umbenennen (auf v2.6)“ (Prompt 2026-12-10 10:23, Opus 5.5, Aufwand hoch).
 Philipp hat am 09.12.2026 den Namen gewählt, Julius will den alten Platzhalternamen nirgends mehr sehen. Branch
@@ -1620,6 +1620,51 @@ Worker denselben Wert setzen, dann bleibt Philipp angemeldet.
   angefasst worden, also genau v2.5. Was Philipp in der Zwischenzeit auf der neuen Adresse im Browser hatte (Gespräche),
   bleibt dort liegen; Notizen liegen in Supabase und sind in beiden Fassungen da.
 - Repo-Name und Ordnername sind für den Rückweg egal (GitHub leitet weiter).
+
+## Livegang v2.6 + v2.7 (14.12.2026, auf Julius' „live“)
+
+Julius hat am 13.12. „live“ gesagt. Am 14.12. (09:20) kam die Planänderung von Puls-Claude: **keine neuen Schlüssel
+eintragen** – der v2.7-Code läuft auf dem **bestehenden Worker** (dort liegen `ANTHROPIC_API_KEY`, `SUPABASE_URL`,
+`SUPABASE_SECRET_KEY` und der Zugangscode schon). Julius hat sich nur im Browser-Fenster bei Supabase und IONOS angemeldet.
+
+### Was live ist (Reihenfolge)
+| Zeit | Schritt | Ergebnis |
+|---|---|---|
+| 13.12. ~13:25 | Worker `puls-api` einmal deployt (`f4f0b52d`, **ohne Secrets, ungenutzt** – Planänderung, siehe Offen 50) | keine Wirkung |
+| 13.12. ~13:30 | Repo **`julius197/puls-weiterleitung`** angelegt (Pages, zunächst ohne Domain), Repo `julius197/gabi` → **`julius197/puls`** (GitHub leitet alte Links weiter) | alte Seite lief unverändert weiter |
+| 14.12. 09:20 | Code-Umstellung `2d3e5bc`: Worker-Name in `wrangler.toml` = bestehender Worker; `config.js`/CSP zeigen auf ihn; Zugangscode `PULS_ZUGANGSCODE`, **sonst der bisherige Secret-Name** (Philipp bleibt angemeldet); bisherige Kopfzeile wird angenommen (offene alte Oberfläche zählt beim Umschalten nicht als Fehlversuch); `/api/status` meldet `name: "Puls"` | Unit 998, Namens-Wächter 262/262, Umzug 88/88 |
+| 14.12. ~09:40 | **Supabase-Migration** v2.6 im SQL Editor (Projekt „Gabi“, `klpszpdspgdeafuecxim`, Frankfurt) – Text ohne Kommentare, Zeichen für Zeichen per Prüfsumme gegen die Datei geprüft, ein Durchgang | 8 neue Spalten, 2 Tabellen mit RLS, 3 Indizes, 0 Rechte für anon/authenticated, Bucket `dokumente-test` privat |
+| 14.12. ~09:45 | **Test-Rezepte** `seed_v26_test.sql` (Zeilenumbrüche in Texten als `E'…\n…'`, Baustein für Baustein gleich wie die Datei, Prüfsumme) | 6 Test-Patienten (3× „Michael Mustermann“), 4 Rezepte, TP-04 mit 24 Sitzungen, TP-05 mit 2 |
+| 14.12. ~09:50 | **DNS** bei IONOS: CNAME `puls` → `julius197.github.io` | „erfolgreich angelegt“ |
+| 14.12. ~09:55 | **Worker** v2.7 → Version **`24d16495-8283-4647-9f0e-a5facec84afa`** | `/api/status`: Puls 2.7.0, `bereit: true`, alles eingerichtet |
+| 14.12. 09:57:49 | **Oberfläche**: main `9e6cf49` → **`2d3e5bc`** (Fast-Forward, gepusht), Pages-Domain `puls.automatilabs.de` | Zertifikat 09:58:17 (Let's Encrypt), *Enforce HTTPS* an |
+| 14.12. 09:58:03 | **Weiterleitung**: `CNAME` `gabi.automatilabs.de` im Repo `puls-weiterleitung`, Pages-Domain gesetzt | Zertifikat sofort da, *Enforce HTTPS* an; Lücke der alten Adresse ≈ 15 s |
+
+### Live geprüft (ohne Zugangscode; Worker-Anfragen außer `/api/status` im Testbrowser abgebrochen – 0 nötig)
+- Dateiabgleich: **33/33** ausgelieferte Dateien byte-gleich mit main, **691/691** interne Dateien liefern 404;
+  Weiterleitungs-Seite (index.html, 404.html, weiterleitung.js) gleich dem Repo; HTTP → HTTPS (301) auf beiden Adressen.
+- Browser (Chromium + WebKit, Handy 390 + Laptop 1440): **73/73** – Titel „Puls – PhysioWorks (Testversion)“,
+  „Willkommen bei Puls“, Zeichen „P“, `app.js?v=2.7.0`, Oberfläche zeigt auf den bestehenden Worker, Brain aus, CORS
+  von der neuen Adresse (Status Puls 2.7.0), keine Konsolenfehler, kein alter Name im DOM; Demo „Ich bin Puls …“;
+  alte Adresse → neue mit gleichem Pfad/Suche/Anker (auch Unterpfade); **Umzug mit Testdaten im Testbrowser**
+  (localStorage + IndexedDB der alten Adresse): über `umzug.html`, Hinweis „Puls hat eine neue Adresse …“, Gespräch in
+  `puls-demo` mit Rolle/Text/Titel „Puls“, JSON-Werte umbenannt, reine Text-Werte unverändert (Schutz für den
+  Zugangscode), zweiter Besuch ohne zweiten Umzug.
+- **Nicht live geprüft (kein Code bei mir):** angemeldete Wege mit echter KI – eine Frage, ein Bericht (PDF „erstellt mit
+  Puls“), ein Rezept-Foto, ein Diktat. → Julius/Philipp (Offen 1, 44).
+
+### Rückweg (Reihenfolge: Oberfläche, dann Worker)
+1. **Weiterleitung lösen:** https://github.com/julius197/puls-weiterleitung/settings/pages → *Custom domain* leeren
+   (sonst kann die alte Seite die alte Adresse nicht zurücknehmen).
+2. **Oberfläche zurück auf v2.5** (im Repo-Ordner, auf main):
+   `git checkout main && git rm -rq . && git checkout 9e6cf49 -- . && git commit -m "Zurück zu v2.5" && git push origin main`
+   – bringt die alte `CNAME` zurück (`PULS-LOG.md` dabei NICHT mitnehmen, die v2.5-`_config.yml` würde es ausliefern).
+   Dann https://github.com/julius197/puls/settings/pages → *Custom domain* `gabi.automatilabs.de`, *Enforce HTTPS*.
+3. **Worker zurück:** `cd worker && npx wrangler rollback d4cd6bce-5acd-49e0-b703-90403642f8cb` – das ist der Stand
+   direkt vor heute (Code wie `45d73cfe`, dazu die Secret-Änderung vom 09.12.2026 – eine Secret-Änderung legt bei
+   Cloudflare eine eigene Version an). Darum `d4cd6bce` statt `45d73cfe`: ob ein Rollback auf die ältere Version auch
+   die Secrets vom Stand davor zurückholt, ist nicht geprüft – mit `d4cd6bce` ist es in jedem Fall der Stand von gestern.
+4. Migration und Test-Rezepte dürfen bleiben (v2.5 läuft damit unverändert). Der DNS-Eintrag `puls` stört nicht.
 
 ## Offen
 
@@ -1797,7 +1842,7 @@ Worker denselben Wert setzen, dann bleibt Philipp angemeldet.
 46. **v2.7: Alter Name in Historischem:** Log-Einträge bis v2.6, `MORGEN.md`, `NACHTLOG.md`, Screenshots bis v2.6 und die
     alten Branches tragen ihn noch (nichts davon wird ausgeliefert). Löschen/umbenennen nur mit Julius' Ja – git behält
     die alten Stände ohnehin.
-47. **v2.7: Aufräumen nach dem Livegang (je mit Ja, nach einigen Wochen):** Worker `gabi-api` löschen, Weiterleitung abschalten
+47. **v2.7: Aufräumen nach dem Livegang (je mit Ja, nach einigen Wochen):** ~~Worker `gabi-api` löschen~~ (bleibt – Puls läuft seit 14.12. auf ihm), Weiterleitung abschalten
     (erst DNS-Eintrag `gabi` löschen, dann Repo `puls-weiterleitung`), alte Adresse aus `ERLAUBTE_ORIGINS`, ggf. Staging
     `gabi-api-brain` löschen, Brain-Notizen auf die neuen Kennungen ziehen.
 48. **v2.7: Domain in GitHub verifizieren** (https://github.com/settings/pages → `automatilabs.de`): verhindert, dass eine
@@ -1807,3 +1852,13 @@ Worker denselben Wert setzen, dann bleibt Philipp angemeldet.
     Details 12 Bilder lang zurück, wenn sie beim Öffnen mitschieben musste. Mit der Persona-ID `s-persona-puls` sichtbar
     (`brain-thema` 4, `brain-r1-graph` 2 rot), mit `s-persona` nicht. Mit echten Daten trifft das andere Lagen – wenn das
     Brain weitergeht: Labels unter Labels ausblenden und den Kamera-Rückweg beim Schließen ohne Gleiten (wie der Rollstand).
+50. **Livegang 14.12.: Worker `puls-api` ungenutzt** (`f4f0b52d`, 13.12. deployt, keine Secrets, `bereit: false`). Löschen
+    mit Ja: `npx wrangler delete --name puls-api` – oder später nutzen, falls die Adresse einmal umziehen soll.
+51. **Livegang 14.12.: Zugangscode heißt im Worker noch wie früher.** Der Code liest `PULS_ZUGANGSCODE` und fällt auf den
+    bisherigen Secret-Namen zurück. Aufräumen (nur Julius, Wert nie in Chat/Brain): denselben Wert als `PULS_ZUGANGSCODE`
+    setzen, danach das alte Secret löschen und den Rückfall (`ALT_CODE`, `ALT_KOPF` in `worker/src/app.js`) entfernen.
+52. **Livegang 14.12.: Projektordner** `~/Desktop/AL/gabi` → `~/Desktop/AL/puls` noch nicht umbenannt (Livegang-Schritt 8):
+    nur, wenn keine Sitzung darin arbeitet; danach `git worktree prune`.
+53. **Livegang 14.12.: Echte Wege mit Code prüfen** (Livegang-Schritt 7): auf https://puls.automatilabs.de mit dem echten
+    Code eine Frage, einen Bericht (PDF „erstellt mit Puls“), ein Rezept-Foto (Test-Rezept), ein Diktat; parallel
+    `cd worker && npx wrangler tail`. Dann die alte Adresse auf Philipps Gerät öffnen (Offen 44).

@@ -1,7 +1,7 @@
 /* Puls – Brain-Speicher: wo das Brain liegt (Praxiswissen, Regeln, Persona, offene Fragen, Lücken, Nutzung).
    LOKAL/DEMO: nur im Browser dieses Geräts – IndexedDB „puls-brain“ (Demo: „puls-brain-demo“), sonst localStorage, sonst
    nur dieser Tab. Getrennt von den Gesprächen („puls“/„puls-demo“) und getrennt nach Demo und echtem Betrieb.
-   SUPABASE (Entwurf, Schalter im Worker, Standard AUS): apiAblage() – dieselbe Schnittstelle über die Routen /api/brain…
+   GEMEINSAM (v2.8, so läuft es live): apiAblage() – dieselbe Schnittstelle über die Routen /api/brain… im Worker.
    Die Regeln stehen EINMAL (ablageAus: rev prüfen und hochzählen, Verlauf anhängen und kürzen, Nutzung zählen, Stapel)
    und laufen je Ablage über einen atomaren Vorgang „lesen → rechnen → schreiben“ – so überschreibt ein veralteter Tab
    nichts unbemerkt. Abgeleitete Knoten (Patienten, Notizen, Berichte) werden hier nie gespeichert.
@@ -548,22 +548,49 @@
   const speicherAblage = (dokument) => ablageAus(speicherKv(dokument), { art: "speicher" });
 
   // ------------------------------------------------------------------
-  // Ablage 4 (Entwurf): Supabase über den Worker – gleiche Schnittstelle, die Regeln prüft dort der Server.
+  // Ablage 4: das GEMEINSAME Brain der Praxis (v2.8) – Supabase über den Worker, gleiche Schnittstelle, die Regeln prüft dort
+  // der Server. Alle mit dem Zugangscode sehen und ändern dasselbe.
   // api = (pfad, { methode, body }) → Promise<daten>; wirft Fehler mit .status. Kein eigenes fetch in dieser Datei:
   // jede Anfrage läuft über api() der App (Zugangscode, Zeitlimit, Fehlertexte).
+  //   gemeinsam: true  → brain.js spielt kein Grundwissen ein (das macht nur der Server – sonst setzten zwei Geräte mit
+  //                      verschiedenen Fassungen es sich gegenseitig zurück) und leert den Papierkorb nicht nach der Geräte-Uhr
+  //   schreibStand()   → zählt Anfang und Ende jedes Schreibens: Ein Laden, währenddessen hier geschrieben wurde, ist veraltet
+  // Nur auf diesem Gerät bleibt die Liste „Zuletzt genutzt“ (meta „audit“) – sie sagt, was an DIESEM Gerät genutzt wurde.
   // ------------------------------------------------------------------
-  function apiAblage(api) {
-    const ruf = (pfad, methode, body) => api(pfad, body === undefined ? { methode } : { methode, body });
+  const LOKALE_META = ["audit"];
+  function apiAblage(api, { umgebung = WELT } = {}) {
+    let schreiber = 0;
+    const schreibt = (methode) => methode !== "GET";
+    const ruf = async (pfad, methode, body) => {
+      if (schreibt(methode)) schreiber += 1;
+      try {
+        return await api(pfad, body === undefined ? { methode } : { methode, body });
+      } catch (f) {
+        // Der Server nennt den Grund in einem Satz („Diesen Titel gibt es im Brain schon.“) – der soll ankommen
+        if (f && typeof f === "object" && typeof f.message === "string" && f.message && !f.zugang) f.brain = true;
+        throw f;
+      } finally {
+        if (schreibt(methode)) schreiber += 1;
+      }
+    };
     const stelle = (id) => encodeURIComponent(idPruefen(id));
+    const lokal = {
+      lesen(k) { try { return JSON.parse(umgebung.localStorage.getItem(`puls.brain.${k}`) || "null"); } catch { return null; } },
+      schreiben(k, w) { try { umgebung.localStorage.setItem(`puls.brain.${k}`, JSON.stringify(w)); } catch { /* voll oder gesperrt – nur eine Anzeige */ } },
+    };
     const ablage = {
       art: "api",
+      gemeinsam: true,
       schema: SCHEMA,
       verlaufMax: VERLAUF_MAX,
+      schreibStand: () => schreiber,
       async bereit() {},
 
       async laden() {
         const d = (await ruf("/api/brain", "GET")) || {};
-        return { knoten: liste(d.knoten), kanten: liste(d.kanten), luecken: liste(d.luecken), nutzung: liste(d.nutzung), meta: istObjekt(d.meta) ? d.meta : {} };
+        const meta = istObjekt(d.meta) ? { ...d.meta } : {};
+        for (const k of LOKALE_META) { const w = lokal.lesen(k); if (w === null) delete meta[k]; else meta[k] = w; }
+        return { knoten: liste(d.knoten), kanten: liste(d.kanten), luecken: liste(d.luecken), nutzung: liste(d.nutzung), meta };
       },
 
       async knotenSchreiben(knoten, { erwartet, version = null, neu = false } = {}) {
@@ -618,30 +645,38 @@
       },
 
       async metaSchreiben(schluessel, wert) {
-        await ruf(`/api/brain/meta/${encodeURIComponent(metaSchluessel(schluessel))}`, "PUT", { wert: kopie(wert) });
+        const s = metaSchluessel(schluessel);
+        if (LOKALE_META.includes(s)) { lokal.schreiben(s, kopie(wert)); return; }
+        await ruf(`/api/brain/meta/${encodeURIComponent(s)}`, "PUT", { wert: kopie(wert) });
       },
 
-      async stapel({ knoten = [], kanten = [], versionen = {}, luecken, nutzung, meta, nurWennMeta } = {}) {
-        const ks = liste(knoten).map(knotenPruefen);
-        const body = { knoten: ks, kanten: liste(kanten).map((x) => mitId(x, TEXT.kante)), versionen: istObjekt(versionen) ? kopie(versionen) : {} };
-        // Erweiterungen nur mitschicken, wenn sie gebraucht werden (der Grundvertrag bleibt knoten/kanten/versionen)
-        if (liste(luecken).length) body.luecken = liste(luecken).map((x) => mitId(x, TEXT.luecke));
-        if (liste(nutzung).length) body.nutzung = liste(nutzung).map((x) => mitId(x, TEXT.kennung));
-        if (istObjekt(meta)) body.meta = Object.fromEntries(Object.entries(meta).map(([s, w]) => [metaSchluessel(s), kopie(w)]));
-        if (istObjekt(nurWennMeta)) body.nurWennMeta = { schluessel: metaSchluessel(nurWennMeta.schluessel), wert: kopie(nurWennMeta.wert) };
-        const d = (await ruf("/api/brain/stapel", "POST", body)) || {};
-        if (d.uebersprungen) return { ok: false, uebersprungen: true };
-        return { ok: true, knoten: Array.isArray(d.knoten) ? d.knoten : ks };
-      },
-
-      /** Bewusst gesperrt: Das gemeinsame Brain gehört der Praxis, nicht diesem Gerät. */
-      async leeren() {
-        throw fehler(TEXT.leerenApi, { nichtErlaubt: true });
-      },
+      /** Bewusst gesperrt: Das gemeinsame Brain gehört der Praxis – kein Gerät spielt es neu ein oder leert es. */
+      async stapel() { throw fehler(TEXT.leerenApi, { nichtErlaubt: true }); },
+      async leeren() { throw fehler(TEXT.leerenApi, { nichtErlaubt: true }); },
 
       schliessen() {},
     };
     return ablage;
+  }
+
+  /**
+   * v2.8: Liegt auf diesem Gerät noch ein eigenes Brain aus der Testphase (vor dem gemeinsamen Brain)? Nur lesen, nichts
+   * anlegen. Ergebnis: { knoten, kanten } oder null (keins da, leer oder nicht lesbar).
+   */
+  async function altesLesen({ umgebung = WELT, zeitlimit = ZEITLIMIT } = {}) {
+    const n = namen(false);
+    let a = null;
+    try {
+      const idb = umgebung.indexedDB || null;
+      let da = false;
+      try { da = idb && typeof idb.databases === "function" ? (await idb.databases()).some((d) => d && d.name === n.db) : umgebung.localStorage.getItem(`${n.vorsatz}ablage`) === "indexeddb"; } catch { da = false; }
+      if (da) a = idbAblage(n.db, idb, { zeitlimit });
+      else if (umgebung.localStorage.getItem(`${n.vorsatz}v1`)) a = lsAblage(n.vorsatz, umgebung.localStorage);
+      if (!a) return null;
+      await a.bereit();
+      const d = await a.laden();
+      return d && Array.isArray(d.knoten) && d.knoten.length ? { knoten: d.knoten, kanten: liste(d.kanten) } : null;
+    } catch { return null; } finally { if (a) { try { a.schliessen(); } catch { /* egal */ } } }
   }
 
   // ------------------------------------------------------------------
@@ -809,7 +844,7 @@
 
   return {
     SCHEMA, VERLAUF_MAX, VERLAUF_MAX_LS, NOTFALL_MAX, STORES,
-    oeffnen, resteLoeschen, notfall, kanal, migrieren, namen,
+    oeffnen, altesLesen, resteLoeschen, notfall, kanal, migrieren, namen,
     idbAblage, lsAblage, speicherAblage, apiAblage, neuesDokument,
   };
 });

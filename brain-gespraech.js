@@ -74,7 +74,10 @@
         if (!alterServerGesagt) { alterServerGesagt = true; toast("Dieser Server kennt das Brain noch nicht – Puls antwortet aus dem eingebauten Wissen.", { art: "warn", dauer: 7000 }); }
         return null;
       }
+      // Lässt sich das Brain hier gerade nicht laden: ohne Kontext fragen – beim gemeinsamen Brain holt ihn der Server selbst
       try { await ansicht.bereit(); } catch { return null; }
+      // Gemeinsames Brain: Hat jemand anderes eben etwas geändert, soll die Antwort das schon wissen (höchstens kurz warten)
+      await ansicht.auffrischen({ maxAlter: 60000, wartet: 1500 });
       const b = brain();
       const k = b ? kontextMitZiel(b, text, g) : null;
       gesehen.clear();
@@ -86,14 +89,14 @@
     // 2 Ereignisse aus dem Antwort-Strom
     // ==========================================================
     /**
-     * Dem Brain die Kürzel der Test-Patienten nennen – aus der Patientenliste, die das Gespräch schon geladen hat (nur die
-     * Kürzel, keine Notizen). So erkennt es Fragen und Vorschläge zu einem bestimmten Test-Patienten auch dann, wenn die
+     * Dem Brain die Test-Patienten nennen (Kürzel und Namen) – aus der Patientenliste, die das Gespräch schon geladen hat (nur
+     * die Liste, keine Notizen). So erkennt es Fragen und Vorschläge zu einem bestimmten Test-Patienten auch dann, wenn die
      * Brain-Ansicht nie geöffnet war. false = die Liste ist (noch) nicht da.
      */
     function kuerzelMelden() {
       const b = brain();
       if (!b || !Array.isArray(chat.patienten)) return false;
-      b.kuerzelSetzen(chat.patienten.map((p) => p && p.kuerzel));
+      b.kuerzelSetzen(chat.patienten); // Kürzel und Namen, nur für den Abgleich
       return true;
     }
     // Ein Vorschlag mit Patientenbezug wird keine Karte: Stattdessen steht dieser Satz da (je Antwort gemerkt) – und der

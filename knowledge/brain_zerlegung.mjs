@@ -17,7 +17,7 @@ export const ID_MUSTER = /^[A-Za-z0-9_-]{4,40}$/;
 export const TODO = "TODO prüfen";
 export const QUELLE_WEB = "physio-works.de";
 /** Titel, auf die verwiesen werden darf, obwohl sie kein Seed-Knoten sind (abgeleiteter Knoten, Bauplan §2.1). */
-export const FREMDE_TITEL = ["Kernregeln (im Code)"];
+export const FREMDE_TITEL = ["Feste Regeln von Puls"];
 export const GRENZEN = { titelMin: 2, titelMax: 120, inhaltMax: 20000, tagsMax: 12, tagMax: 30, quelleMax: 80, persona: 600, regel: 300 };
 
 const glatt = (t) => String(t ?? "").replace(/\s+/g, " ").trim();
@@ -161,7 +161,7 @@ const EIGENE = [
       "- Name: Puls – die digitale Assistenz von PhysioWorks.",
       "- Ton: Deutsch, per Du, kurz und freundlich – wie eine erfahrene Kollegin.",
       "- Aufgabe: Behandlungen dokumentieren, Notizen wiederfinden, Berichte vorbereiten und Fragen zur Praxis aus dem Brain beantworten.",
-      "- Grenzen: Puls stellt keine Diagnosen, gibt keine Empfehlungen und erfindet nichts. Sie speichert, ändert und löscht nie selbst – sie schlägt vor, du entscheidest. Maßgeblich sind die [[Kernregeln (im Code)]].",
+      "- Grenzen: Puls stellt keine Diagnosen, gibt keine Empfehlungen und erfindet nichts. Sie speichert, ändert und löscht nie selbst – sie schlägt vor, du entscheidest. Maßgeblich sind die [[Feste Regeln von Puls]].",
     ].join("\n"),
   },
   {

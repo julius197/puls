@@ -437,15 +437,15 @@ export function erstelleWerkzeuge({ speicher, strukturieren, berichten, jetzt = 
     },
   };
 
-  // Nur im Brain-Modus (die Oberfläche hat brainKontext mitgeschickt): Vorschläge fürs Brain – als Karte, nie gespeichert
+  // Nur im Brain-Modus (Kontext aus der Oberfläche oder vom Server): Vorschläge fürs Brain – als Karte, nie gespeichert
   if (brain) {
     for (const { name } of BRAIN_WERKZEUGE) {
       AUSFUEHREN[name] = async (e, k) => {
         vorschlaege++;
         if (vorschlaege > MAX_BRAIN_VORSCHLAEGE) throw new WerkzeugFehler(`Pro Nachricht gehen höchstens ${MAX_BRAIN_VORSCHLAEGE} Vorschläge fürs Brain.`);
-        // Nichts über einzelne Test-Patienten ins Brain: Der Vorschlag wird mit den Kürzeln der Patientenliste abgeglichen
+        // Nichts über einzelne Test-Patienten ins Brain: Der Vorschlag wird mit Kürzeln und Namen der Patientenliste abgeglichen
         // (nur gelesen). Ist die Liste nicht lesbar, gibt es keinen Vorschlag – der Fehler geht als technischer Fehler zurück.
-        const kuerzel = (await speicher.patienten()).map((p) => p.kuerzel);
+        const kuerzel = await speicher.patienten();
         let vorschlag;
         try {
           vorschlag = brainVorschlagAus(name, e, brain, { kuerzel });

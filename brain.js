@@ -36,7 +36,7 @@
   };
   const ID_MUSTER = /^[A-Za-z0-9_-]{4,40}$/;
   const KERNREGELN_ID = "kernregeln";
-  const KERNREGELN_TITEL = "Kernregeln (im Code)";
+  const KERNREGELN_TITEL = "Feste Regeln von Puls";
   const TRENNER = "%%% puls-brain %%%"; // zwischen den Einträgen einer zusammengeführten Export-Datei
 
   const esc = (text) => String(text == null ? "" : text).replace(/[&<>"']/g, (z) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[z]);
@@ -630,7 +630,9 @@
    * Die zurückgegebenen Knoten-Objekte gehören dem Brain – nicht verändern.
    */
   function erstelle({ ablage, seed = null, demo = false, jetzt = () => Date.now(), kanal = null } = {}) {
-    const z = { knoten: new Map(), kanten: new Map(), luecken: new Map(), nutzung: new Map(), meta: {}, geladen: false };
+    const z = { knoten: new Map(), kanten: new Map(), luecken: new Map(), nutzung: new Map(), meta: {}, geladen: false, geladenAm: 0 };
+    // gemeinsam (apiAblage): Grundwissen und Papierkorb pflegt der Server – hier nur lesen, ändern, nachladen (siehe brain-speicher.js)
+    const gemeinsam = Boolean(ablage && ablage.gemeinsam);
     let abgeleitet = { knoten: [], kanten: [] };
     let quellen = { patienten: [], notizen: [], berichte: [] };
     let nummer = 0; // zählt bei jeder Änderung – Zwischenspeicher hängen daran
@@ -831,8 +833,9 @@
 
     async function laden() {
       uebernehmen(await ablage.laden());
+      z.geladenAm = jetzt();
       let frisch = false;
-      if (seed && Array.isArray(seed.knoten)) {
+      if (seed && Array.isArray(seed.knoten) && !gemeinsam) {
         if (!z.knoten.size && z.meta.seed === undefined) { await seedEinspielen(); frisch = true; uebernehmen(await ablage.laden()); }
         // Nachziehen auch OHNE Seed-Marke, wenn schon Einträge da sind: So ein Stand entsteht, wenn das Brain-Wissen beim
         // Abmelden gelöscht wurde und ein noch offener Tab danach etwas angelegt hat – sonst bliebe das Brain für immer ohne
@@ -841,7 +844,7 @@
       }
       // Papierkorb: nach 30 Tagen endgültig weg
       const grenze = jetzt() - GRENZEN.papierkorbTage * TAG_MS;
-      const alt = [...z.knoten.values()].filter((k) => k.geloescht && k.geloescht < grenze);
+      const alt = gemeinsam ? [] : [...z.knoten.values()].filter((k) => k.geloescht && k.geloescht < grenze);
       // (mittendrin gescheitert: Stand neu holen – sonst zeigte der Papierkorb, was im Speicher schon weg ist)
       if (alt.length && !(await beimStart(() => endgueltigWeg(alt)))) uebernehmen(await ablage.laden());
       z.geladen = true;
@@ -849,11 +852,20 @@
       melden("geladen");
       return { art: ablage.art, frisch };
     }
-    /** Ein anderer Tab hat etwas geändert: Stand neu holen (ohne Seed-Logik). */
+    /**
+     * Ein anderer Tab oder (gemeinsames Brain) ein anderes Gerät hat etwas geändert: Stand neu holen (ohne Seed-Logik).
+     * Wurde hier währenddessen geschrieben, ist das Geholte womöglich schon wieder alt: dann nicht übernehmen (→ false) –
+     * sonst stünde für einen Moment die alte Fassung da. Ergebnis: hat sich etwas übernommen?
+     */
     async function neuLaden() {
-      uebernehmen(await ablage.laden());
+      const vorher = ablage.schreibStand ? ablage.schreibStand() : 0;
+      const daten = await ablage.laden();
+      if (ablage.schreibStand && ablage.schreibStand() !== vorher) return false;
+      uebernehmen(daten);
+      z.geladenAm = jetzt();
       abgeleitetBauen();
       melden("extern");
+      return true;
     }
 
     // ---- Schreiben ----
@@ -1089,14 +1101,25 @@
      */
     function nenntPatienten(text) {
       const bekannt = new Map(); // Vergleichsform → Kürzel
-      for (const k of [...(quellen.patienten || []).map((p) => p && p.kuerzel), ...kuerzelBekannt]) {
-        const form = kuerzelForm(k).replace(/ /g, "");
-        if (form) bekannt.set(form, String(k));
+      let laengste = 3;
+      const eng = (t) => kuerzelForm(t == null ? "" : t).replace(/ /g, "");
+      for (const p of [...(quellen.patienten || []), ...kuerzelBekannt]) {
+        const x = p && typeof p === "object" ? p : { kuerzel: p };
+        const kuerzel = String(x.kuerzel == null ? "" : x.kuerzel);
+        const form = eng(kuerzel);
+        if (form) bekannt.set(form, kuerzel);
+        // v2.8: auch der volle Name („Michael Mustermann“, „Mustermann, Michael“) – ein Nachname allein nicht (Team!)
+        const vor = eng(x.vorname);
+        const nach = eng(x.nachname);
+        if (vor.length > 1 && nach.length > 1) {
+          for (const name of [vor + nach, nach + vor]) if (!bekannt.has(name)) bekannt.set(name, kuerzel || "ein Test-Patient");
+          laengste = Math.max(laengste, kuerzelForm(`${x.vorname} ${x.nachname}`).split(" ").length);
+        }
       }
       if (!bekannt.size) return "";
       const w = kuerzelForm(text).split(" ");
       for (let i = 0; i < w.length; i++) {
-        for (let n = 1; n <= 3; n++) {
+        for (let n = 1; n <= Math.min(laengste, 8); n++) {
           const k = bekannt.get(w.slice(i, i + n).join(""));
           if (k) return k;
         }
@@ -1292,6 +1315,8 @@
     return {
       laden, neuLaden, zuruecksetzen,
       get geladen() { return z.geladen; },
+      get geladenAm() { return z.geladenAm; }, // wann zuletzt von der Ablage geholt (für das Nachladen beim gemeinsamen Brain)
+      get gemeinsam() { return gemeinsam; },
       get art() { return ablage.art; },
       /** Alle sichtbaren Knoten (eigene ohne Papierkorb + abgeleitete). */
       knoten: () => rechnen().alle,
@@ -1329,8 +1354,12 @@
       get kannRueckgaengig() { return undo.length > 0; },
       get kannWiederholen() { return redo.length > 0; },
       luecken, lueckeMelden, lueckeEintragen, lueckeVerwerfen,
-      /** Kürzel der Test-Patienten bekannt machen – nur die Kürzel, für den Abgleich bei Lücken und Vorschlägen (der Graph bleibt). */
-      kuerzelSetzen(liste) { kuerzelBekannt = (Array.isArray(liste) ? liste : []).map((k) => String(k == null ? "" : k).trim()).filter(Boolean); },
+      /** Test-Patienten bekannt machen (Kürzel oder { kuerzel, vorname, nachname }) – nur für den Abgleich bei Lücken, Vorschlägen und Einträgen (der Graph bleibt). */
+      kuerzelSetzen(liste) {
+        kuerzelBekannt = (Array.isArray(liste) ? liste : [])
+          .map((p) => (p && typeof p === "object" ? { kuerzel: String(p.kuerzel || "").trim(), vorname: String(p.vorname || ""), nachname: String(p.nachname || "") } : String(p == null ? "" : p).trim()))
+          .filter((p) => (typeof p === "object" ? p.kuerzel || p.nachname : p));
+      },
       nenntPatienten,
       nutzungZaehlen, nutzung, nutzungAlle: () => z.nutzung,
       audit, auditSchreiben, auditLeeren,

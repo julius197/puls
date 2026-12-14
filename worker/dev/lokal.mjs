@@ -4,7 +4,8 @@
 //   ANTHROPIC_API_KEY=…               → echte Strukturierung und echtes Gespräch mit Claude (sonst Demo-Assistent ohne KI)
 //   PULS_WHISPER_CMD="python3 dev/whisper_lokal.py"  → echte Spracherkennung lokal (sonst Demo-Text)
 //   PULS_AUDIO_ABLAGE=/pfad           → letzte Aufnahme dort als WAV ablegen (zum Prüfen)
-//   PULS_BRAIN=1                      → Brain-Prototyp AN (config.js meldet brain: true) – so startet `npm run brain` (Port 8790)
+//   Das gemeinsame Brain läuft wie live mit (Grundwissen aus brain-seed.js, im Arbeitsspeicher). PULS_BRAIN=0 schaltet es aus,
+//   PULS_BRAIN_SPEICHER=geraet lässt es auf dem Gerät (Stand vor v2.8, für ältere Tests).
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { readFile, writeFile, mkdtemp, rm } from "node:fs/promises";
@@ -18,6 +19,7 @@ import { claudeStrukturierung } from "../src/strukturierung.js";
 import { claudeBericht, claudeChat } from "../src/chat.js";
 import { claudeRezeptLeser } from "../src/rezept.js";
 import { claudeBrainVorschlag } from "../src/brain_vorschlag.js";
+import { arbeitsspeicherBrain, kontextVomServer } from "../src/brain_abruf.js";
 import { WHISPER_PROMPT, bereinigen } from "../src/transkription.js";
 import { normalisieren } from "../src/notiz.js";
 
@@ -25,7 +27,8 @@ const WURZEL = resolve(fileURLToPath(new URL("../..", import.meta.url)));
 const require = createRequire(import.meta.url);
 const DEMO = require("../../demo.js"); // Demo-Assistent für den Betrieb ohne KI-Schlüssel
 const PORT = Number(process.env.PORT || 8788);
-const BRAIN = process.env.PULS_BRAIN === "1"; // Brain-Prototyp: die Oberfläche lädt die Brain-Dateien und schickt brainKontext mit
+const BRAIN = process.env.PULS_BRAIN !== "0"; // wie live: an
+const BRAIN_SERVER = BRAIN && process.env.PULS_BRAIN_SPEICHER !== "geraet"; // gemeinsames Brain auf dem (lokalen) Server
 
 /** Brain-Bausteine aus dem Wurzelordner erst beim ersten Gebrauch laden – mit verständlicher Meldung, falls einer fehlt. */
 const brainDatei = {};
@@ -82,6 +85,11 @@ async function demoStrukturieren(rohtext) {
   return normalisieren(n);
 }
 
+let brainSpeicher = null;
+if (BRAIN_SERVER) {
+  const seed = brainBaustein("brain-seed.js");
+  brainSpeicher = arbeitsspeicherBrain({ knoten: seed.knoten, kanten: seed.kanten, meta: { seed: seed.version } });
+}
 const speicher = arbeitsspeicher();
 await speicher.neuerPatient({ kuerzel: "TP-01", pseudonym: "Testfall Knie rechts (fiktiv)" });
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -100,6 +108,8 @@ const app = erstelleApp({
   // der Demo (eindeutig, mehrdeutig, neu, ohne Geburtsdatum) – PULS_REZEPT_BEISPIEL=<id> legt eins fest
   rezeptLesen: ENV.ANTHROPIC_API_KEY ? claudeRezeptLeser(ENV) : async () => DEMO.rezeptBeispiel(process.env.PULS_REZEPT_BEISPIEL || undefined),
   // Brain-Interview: mit Schlüssel formuliert Claude den Vorschlag, ohne Schlüssel die einfache Fassung ohne KI
+  brainSpeicher,
+  brainAbruf: brainSpeicher ? ({ frage, verlauf }) => kontextVomServer({ brainSpeicher, BRAIN: brainBaustein("brain.js"), SUCHE: brainBaustein("brain-suche.js"), frage, verlauf }) : null,
   brainVorschlagen: ENV.ANTHROPIC_API_KEY ? claudeBrainVorschlag(ENV) : async ({ knoten, antwort }) => brainBaustein("brain-interview.js").vorschlagOhneKi({ knoten, antwort }),
 });
 
@@ -147,5 +157,5 @@ createServer(async (req, res) => {
 }).listen(PORT, "127.0.0.1", () => {
   console.log(`Puls lokal: http://localhost:${PORT}  (Zugangscode: ${ENV.PULS_ZUGANGSCODE === "test" ? "test" : "aus PULS_ZUGANGSCODE"})`);
   console.log(`Spracherkennung: ${process.env.PULS_WHISPER_CMD ? "lokal (Whisper)" : "Demo-Text"} · Strukturierung und Gespräch: ${ENV.ANTHROPIC_API_KEY ? `Claude (${ENV.ANTHROPIC_MODELL})` : "Demo-Assistent ohne KI"}`);
-  if (BRAIN) console.log(`Brain: AN · Demo mit Brain: http://localhost:${PORT}/?demo=1#/brain`);
+  console.log(BRAIN ? `Brain: AN (${BRAIN_SERVER ? "gemeinsam, im Arbeitsspeicher dieses Servers" : "auf dem Gerät"}) · Demo: http://localhost:${PORT}/?demo=1#/brain` : "Brain: AUS");
 });

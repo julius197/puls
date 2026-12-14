@@ -1,13 +1,9 @@
-// ENTWURF hinter zwei Schaltern (beide Standard AUS): das Brain in Supabase statt nur auf dem Gerät.
-//   BRAIN_SPEICHER = "supabase" → Routen /api/brain… (sonst 404 wie bisher); die Oberfläche nutzt dann apiAblage()
-//   BRAIN_QUELLE   = "supabase" → Puls holt den Kontext selbst aus brain_nodes (statt brainKontext aus der Oberfläche)
-// Tabellen: supabase/migrations/brain.sql – NICHT ausführen ohne Freigabe von Julius. Zugriff nur hier im Worker
-// (geheimer Schlüssel, RLS an). Logs: nie Inhalte.
-// Vor dem echten Einsatz nötig: Benutzerkonten und Rollen (Admin = Praxisinhaber). Mit einem gemeinsamen Zugangscode
-// könnte jede Person mit dem Code das gemeinsame Brain ändern – deshalb bleibt beides aus.
-// Grenze des Entwurfs: PostgREST kennt keine Transaktion über mehrere Tabellen. Die rev-Prüfung eines Knotens ist
-// atomar (ein UPDATE mit Bedingung), Verlauf und Stapel laufen in Einzelschritten – für den echten Betrieb gehört der
-// Stapel in eine Postgres-Funktion.
+// Das gemeinsame Brain der Praxis (v2.8): Ablage in Supabase und Abruf für Puls.
+//   BRAIN_SPEICHER = "supabase"        → Tabellen brain_… (supabase/migrations/20261214_v28_brain.sql); so läuft es live
+//   BRAIN_SPEICHER = "arbeitsspeicher" → dieselben Regeln im Arbeitsspeicher (lokal, Tests, Vorab-Version) mit dem Seed
+//   ohne Schalter                      → keine Routen /api/brain… (404), das Brain bleibt auf dem Gerät
+// Zugriff nur hier im Worker (geheimer Schlüssel, RLS an, keine Rechte für Browser-Schlüssel). Logs: nie Inhalte.
+// Wer schreiben darf: alle mit dem Zugangscode (wie bei den Notizen) – mit Versionsverlauf, Papierkorb und rev-Prüfung.
 import { BRAIN_GRENZEN, BRAIN_STATUS, BrainFehler, brainKontextPruefen } from "./brain.js";
 
 export const GESPEICHERTE_ARTEN = ["praxiswissen", "regel", "persona", "frage", "vorlage"];
@@ -15,16 +11,14 @@ export const KANTEN_ARTEN = ["verweis", "gehoert_zu", "notiz_von", "bericht_zu"]
 export const LUECKEN_STATUS = ["offen", "eingetragen", "verworfen"];
 export const SPEICHER_GRENZEN = {
   titelMin: 2, titelMax: 120, inhaltMax: 20_000, tagsMax: 12, tagMax: 30, quelleMax: 80, versionen: 20,
-  frageMax: 300, grundMax: 40, stapelKnoten: 600, stapelKanten: 3000, ids: 500, metaZeichen: 60_000,
+  frageMax: 300, grundMax: 40, liste: 1000, ids: 500, metaZeichen: 60_000, papierkorbTage: 30,
 };
-export const MAX_JSON_STAPEL = 2_000_000; // Seed/Import in einem Rutsch (alle anderen Brain-Anfragen: 300 KB wie sonst)
 
-/** Brain-Routen (nur aktiv mit BRAIN_SPEICHER = "supabase") – Muster und erlaubte Methoden wie ROUTEN in app.js. */
+/** Brain-Routen (nur mit BRAIN_SPEICHER) – Muster und erlaubte Methoden wie ROUTEN in app.js. */
 export const BRAIN_ROUTEN = [
   [/^\/api\/brain$/, "GET"],
   [/^\/api\/brain\/knoten\/[^/]+$/, "PUT, DELETE"],
   [/^\/api\/brain\/knoten\/[^/]+\/verlauf$/, "GET"],
-  [/^\/api\/brain\/stapel$/, "POST"],
   [/^\/api\/brain\/kanten$/, "PUT, DELETE"],
   [/^\/api\/brain\/luecken$/, "PUT, DELETE"],
   [/^\/api\/brain\/nutzung$/, "POST"],
@@ -150,11 +144,12 @@ function metaWert(wert) {
 }
 
 // ---------- Zeilen der Datenbank ↔ Formen der Oberfläche ----------
-function knotenZuZeile(k, rev) {
+const heute = (zahl) => iso(Number.isFinite(zahl) && zahl > 0 ? Math.min(zahl, Date.now()) : 0, new Date().toISOString());
+function knotenZuZeile(k) {
   return {
     id: k.id, art: k.art, titel: k.titel, inhalt: k.inhalt, tags: k.tags, status: k.status, quelle: k.quelle,
-    erstellt_am: iso(k.erstellt, new Date().toISOString()), geaendert_am: iso(k.geaendert, new Date().toISOString()),
-    geschuetzt: k.geschuetzt, geloescht_am: iso(k.geloescht), seed: k.seed || null, rev,
+    erstellt_am: heute(k.erstellt), geaendert_am: heute(k.geaendert),
+    geschuetzt: k.geschuetzt, geloescht_am: k.geloescht ? heute(k.geloescht) : null, seed: k.seed || null,
   };
 }
 function knotenAusZeile(z) {
@@ -166,7 +161,7 @@ function knotenAusZeile(z) {
   return k;
 }
 const nutzungAusZeile = (z) => ({ id: z.id, anzahl: Number(z.nutzung_anzahl) || 0, zuletzt: ms(z.nutzung_zuletzt) });
-const versionZuZeile = (id, nr, v) => ({ knoten_id: id, nr, zeit: iso(v.zeit, new Date().toISOString()), grund: v.grund, art: v.art, titel: v.titel, inhalt: v.inhalt, tags: v.tags, status: v.status, quelle: v.quelle });
+const versionZuZeile = (v) => ({ zeit: heute(v.zeit), grund: v.grund, art: v.art, titel: v.titel, inhalt: v.inhalt, tags: v.tags, status: v.status, quelle: v.quelle });
 const versionAusZeile = (z) => ({ nr: Number(z.nr) || 0, zeit: ms(z.zeit), grund: z.grund || "", art: z.art, titel: z.titel || "", inhalt: z.inhalt || "", tags: liste(z.tags), status: z.status, quelle: z.quelle || "" });
 const lueckeZuZeile = (l) => ({ id: l.id, frage: l.frage, schluessel: l.schluessel, erstmals: iso(l.erstmals), zuletzt: iso(l.zuletzt), anzahl: l.anzahl, status: l.status, knoten: l.knoten || null });
 const lueckeAusZeile = (z) => ({ id: z.id, frage: z.frage, schluessel: z.schluessel || "", erstmals: ms(z.erstmals), zuletzt: ms(z.zuletzt), anzahl: Number(z.anzahl) || 1, status: z.status || "offen", knoten: z.knoten || "" });
@@ -208,28 +203,6 @@ export function supabaseBrain(env) {
     return roh ? JSON.parse(roh) : null;
   }
 
-  const holen = async (id) => {
-    const zeilen = await anfrage(`brain_nodes?select=*&id=eq.${id}`);
-    return zeilen && zeilen[0] ? zeilen[0] : null;
-  };
-
-  /** Stände an den Verlauf hängen: Nummer fortlaufend, die ältesten über 20 fallen weg. */
-  async function verlaufAnhaengen(id, versionen) {
-    if (!versionen.length) return;
-    for (let versuch = 0; versuch < 2; versuch++) {
-      const letzte = await anfrage(`brain_versions?select=nr&knoten_id=eq.${id}&order=nr.desc&limit=1`);
-      let nr = letzte && letzte[0] ? Number(letzte[0].nr) || 0 : 0;
-      try {
-        await anfrage("brain_versions", { methode: "POST", body: versionen.map((v) => versionZuZeile(id, ++nr, v)), prefer: "return=minimal" });
-      } catch (e) {
-        if (e instanceof BrainFehler && e.doppelt && versuch === 0) continue; // ein anderes Gerät war schneller: Nummer neu holen
-        throw e;
-      }
-      if (nr > SPEICHER_GRENZEN.versionen) await anfrage(`brain_versions?knoten_id=eq.${id}&nr=lte.${nr - SPEICHER_GRENZEN.versionen}`, { methode: "DELETE", prefer: "return=minimal" });
-      return;
-    }
-  }
-
   const hochladen = (tabelle, zeilen, konflikt = "id") =>
     (zeilen.length ? anfrage(`${tabelle}?on_conflict=${konflikt}`, { methode: "POST", body: zeilen, prefer: "resolution=merge-duplicates,return=minimal" }) : null);
   const entfernen = (tabelle, ids) => (ids.length ? anfrage(`${tabelle}?id=in.(${ids.join(",")})`, { methode: "DELETE", prefer: "return=minimal" }) : null);
@@ -237,13 +210,14 @@ export function supabaseBrain(env) {
   return {
     bereit: () => Boolean(url && schluessel),
 
-    /** Alles außer dem Verlauf; knoten enthält auch den Papierkorb. */
+    /** Alles außer dem Verlauf; knoten enthält auch den Papierkorb (was dort über 30 Tage liegt, räumt die Datenbank dabei auf). */
     async laden() {
       const [knoten, kanten, luecken, meta] = await Promise.all([
         anfrage("brain_nodes?select=*&order=id.asc&limit=5000"),
         anfrage("brain_edges?select=id,von,nach,art&order=id.asc&limit=20000"),
         anfrage("brain_gaps?select=*&order=zuletzt.desc&limit=2000"),
         anfrage("brain_meta?select=schluessel,wert"),
+        anfrage("rpc/brain_papierkorb_aufraeumen", { methode: "POST", body: { p_tage: SPEICHER_GRENZEN.papierkorbTage } }).catch(() => null), // klappt beim nächsten Laden
       ]);
       return {
         knoten: liste(knoten).map(knotenAusZeile),
@@ -255,42 +229,20 @@ export function supabaseBrain(env) {
     },
 
     /**
-     * Knoten schreiben, gegen den gespeicherten Stand geprüft (wie im Browser):
-     * neu → darf nicht existieren · erwartet → gespeicherte rev muss passen · sonst rev + 1. Konflikt:
-     * { konflikt: true, aktuell }. version = Stand vor der Änderung, kommt an den Verlauf.
+     * Knoten schreiben, gegen den gespeicherten Stand geprüft (wie im Browser): neu → darf nicht existieren · erwartet → die
+     * gespeicherte rev muss passen · sonst rev + 1. Konflikt: { konflikt: true, aktuell }. version = Stand vor der Änderung.
+     * Prüfen, Schreiben und Verlauf laufen in der Datenbank in EINEM Schritt (Funktion brain_knoten_schreiben).
      */
     async knotenSchreiben(knoten, { erwartet, version = null, neu = false } = {}) {
       const k = knotenPruefen(knoten);
       const v = version ? versionPruefen(version) : null;
-      const pruefen = erwartet !== undefined && erwartet !== null;
-      let zeile = null;
-      for (let versuch = 0; versuch < 3 && !zeile; versuch++) {
-        const alt = neu && versuch === 0 ? null : await holen(k.id);
-        if (neu && alt) return { konflikt: true, aktuell: knotenAusZeile(alt) };
-        if (pruefen) {
-          if (!alt) return { konflikt: true, aktuell: null }; // anderswo endgültig entfernt: nicht wieder anlegen
-          if ((Number(alt.rev) || 0) !== Number(erwartet)) return { konflikt: true, aktuell: knotenAusZeile(alt) };
-        }
-        if (!alt) {
-          try {
-            const neuZeilen = await anfrage("brain_nodes", { methode: "POST", body: knotenZuZeile(k, 1), prefer: "return=representation" });
-            zeile = neuZeilen && neuZeilen[0];
-          } catch (e) {
-            if (!(e instanceof BrainFehler) || !e.doppelt) throw e;
-            if (neu) return { konflikt: true, aktuell: knotenAusZeile((await holen(k.id)) || knotenZuZeile(k, 0)) };
-            // sonst: ein anderes Gerät hat ihn gerade angelegt → noch einmal mit dessen Stand
-          }
-        } else {
-          const rev = Number(alt.rev) || 0;
-          const geaendert = await anfrage(`brain_nodes?id=eq.${k.id}&rev=eq.${rev}`, { methode: "PATCH", body: knotenZuZeile(k, rev + 1), prefer: "return=representation" });
-          if (geaendert && geaendert[0]) zeile = geaendert[0];
-          else if (pruefen) { const jetzt = await holen(k.id); return { konflikt: true, aktuell: jetzt ? knotenAusZeile(jetzt) : null }; }
-          // ohne Prüfung: inzwischen woanders geändert → mit dem neuen Stand noch einmal
-        }
-      }
-      if (!zeile) throw new BrainFehler(503, "Das Brain ist gerade beschäftigt. Bitte noch einmal versuchen.");
-      if (v) await verlaufAnhaengen(k.id, [v]);
-      return { ok: true, knoten: knotenAusZeile(zeile) };
+      const r = await anfrage("rpc/brain_knoten_schreiben", {
+        methode: "POST",
+        body: { p_knoten: knotenZuZeile(k), p_erwartet: erwartet === undefined || erwartet === null ? null : Number(erwartet), p_neu: neu === true, p_version: v ? versionZuZeile(v) : null },
+      });
+      if (r && r.konflikt) return { konflikt: true, aktuell: r.aktuell ? knotenAusZeile(r.aktuell) : null };
+      if (!r || !r.knoten) throw new BrainFehler(502, "Das Brain hat nicht geantwortet. Bitte noch einmal versuchen.");
+      return { ok: true, knoten: knotenAusZeile(r.knoten) };
     },
 
     /** Endgültig entfernen (Verlauf hängt per Fremdschlüssel daran). Ergebnis: gab es ihn? */
@@ -323,64 +275,6 @@ export function supabaseBrain(env) {
       if (metaWert(wert) === undefined) await anfrage(`brain_meta?schluessel=eq.${name}`, { methode: "DELETE", prefer: "return=minimal" });
       else await hochladen("brain_meta", [{ schluessel: name, wert }], "schluessel");
     },
-
-    /**
-     * Seed und Import: erst alles prüfen, dann schreiben. nurWennMeta { schluessel, wert }: nur ausführen, wenn die
-     * Einstellung gerade diesen Wert hat (wert weglassen = „noch nicht gesetzt“) – sonst { uebersprungen: true }.
-     * Ergebnis: { knoten: [mit endgültiger rev] }.
-     */
-    async stapel({ knoten = [], kanten = [], versionen = {}, luecken = [], nutzung = [], meta = null, nurWennMeta = null } = {}) {
-      if (!Array.isArray(knoten) || knoten.length > SPEICHER_GRENZEN.stapelKnoten) throw new BrainFehler(413, `Zu viele Brain-Einträge auf einmal (höchstens ${SPEICHER_GRENZEN.stapelKnoten}).`);
-      if (!Array.isArray(kanten) || kanten.length > SPEICHER_GRENZEN.stapelKanten) throw new BrainFehler(413, "Zu viele Verbindungen auf einmal.");
-      const ks = knoten.map(knotenPruefen);
-      const kas = kanten.map(kantePruefen);
-      const ls = liste(luecken).map(lueckePruefen);
-      const vs = Object.entries(istObjekt(versionen) ? versionen : {}).map(([id, stand]) => [kennung(id, KNOTEN_ID), liste(stand).map(versionPruefen)]);
-      const ns = liste(nutzung).map((n) => {
-        if (!istObjekt(n) || !Number.isInteger(n.anzahl) || n.anzahl < 0 || n.anzahl > BRAIN_GRENZEN.zahl) throw ungueltig("Nutzung");
-        return { id: kennung(n.id, KNOTEN_ID), anzahl: n.anzahl, zuletzt: zeit(n.zuletzt, "Nutzung") };
-      });
-      const metas = Object.entries(istObjekt(meta) ? meta : {}).map(([s, w]) => [metaSchluessel(s), metaWert(w)]).filter(([, w]) => w !== undefined);
-      if (nurWennMeta !== null && nurWennMeta !== undefined) {
-        if (!istObjekt(nurWennMeta)) throw ungueltig("Bedingung");
-        const name = metaSchluessel(nurWennMeta.schluessel);
-        const soll = nurWennMeta.wert;
-        const eigener = metas.find(([s]) => s === name);
-        if (soll === undefined && eigener) {
-          // „noch nicht gesetzt“ und der Stapel setzt die Einstellung selbst: zuerst anlegen – wer das schafft, darf (kein doppelter Seed)
-          try {
-            await anfrage("brain_meta", { methode: "POST", body: { schluessel: name, wert: eigener[1] }, prefer: "return=minimal" });
-          } catch (e) {
-            if (e instanceof BrainFehler && e.doppelt) return { uebersprungen: true };
-            throw e;
-          }
-        } else {
-          const ist = await anfrage(`brain_meta?select=wert&schluessel=eq.${name}`);
-          const wert = ist && ist[0] ? ist[0].wert : undefined;
-          if (JSON.stringify(wert) !== JSON.stringify(soll)) return { uebersprungen: true };
-        }
-      }
-      // rev wie geliefert (mindestens 1), aber immer höher als die gespeicherte – ein veraltetes Gerät merkt es
-      const ids = [...new Set(ks.map((k) => k.id))];
-      const stand = new Map();
-      for (let i = 0; i < ids.length; i += 100) {
-        const teil = await anfrage(`brain_nodes?select=id,rev&id=in.(${ids.slice(i, i + 100).join(",")})`);
-        for (const z of liste(teil)) stand.set(z.id, Number(z.rev) || 0);
-      }
-      const zeilen = new Map();
-      for (const k of ks) {
-        const rev = Math.max(k.rev || 1, (stand.get(k.id) || 0) + 1);
-        stand.set(k.id, rev);
-        zeilen.set(k.id, knotenZuZeile(k, rev));
-      }
-      await hochladen("brain_nodes", [...zeilen.values()]);
-      await hochladen("brain_edges", kas);
-      await hochladen("brain_gaps", ls.map(lueckeZuZeile));
-      for (const [id, stand2] of vs) await verlaufAnhaengen(id, stand2);
-      for (const n of ns) await anfrage(`brain_nodes?id=eq.${n.id}`, { methode: "PATCH", body: { nutzung_anzahl: n.anzahl, nutzung_zuletzt: iso(n.zuletzt) }, prefer: "return=minimal" });
-      await hochladen("brain_meta", metas.map(([s, w]) => ({ schluessel: s, wert: w })), "schluessel");
-      return { knoten: [...zeilen.values()].map(knotenAusZeile) };
-    },
   };
 }
 
@@ -406,16 +300,12 @@ export async function brainRoute(brainSpeicher, { pfad, methode, daten = {} }) {
     return { status: 200, daten: { knoten: r.knoten } };
   }
   if (teile[0] === "knoten" && teile.length === 3 && teile[2] === "verlauf") return { status: 200, daten: { versionen: await brainSpeicher.verlauf(kennung(teile[1], KNOTEN_ID)) } };
-  if (teile[0] === "stapel") {
-    const r = await brainSpeicher.stapel({ knoten: liste(daten.knoten), kanten: liste(daten.kanten), versionen: daten.versionen, luecken: daten.luecken, nutzung: daten.nutzung, meta: daten.meta, nurWennMeta: daten.nurWennMeta });
-    return { status: 200, daten: r };
-  }
   if (teile[0] === "kanten" || teile[0] === "luecken") {
     const schreiben = teile[0] === "kanten" ? "kantenSchreiben" : "lueckenSchreiben";
     const weg = teile[0] === "kanten" ? "kantenEntfernen" : "lueckenEntfernen";
     if (methode === "DELETE") await brainSpeicher[weg](daten.ids);
     else {
-      if (!Array.isArray(daten[teile[0]]) || daten[teile[0]].length > SPEICHER_GRENZEN.stapelKanten) throw ungueltig("Liste");
+      if (!Array.isArray(daten[teile[0]]) || daten[teile[0]].length > SPEICHER_GRENZEN.liste) throw ungueltig("Liste");
       await brainSpeicher[schreiben](daten[teile[0]]);
     }
     return { status: 204, daten: null };
@@ -432,32 +322,73 @@ export async function brainRoute(brainSpeicher, { pfad, methode, daten = {} }) {
 }
 
 /**
- * Serverseitiger Abruf (BRAIN_QUELLE = "supabase"): Knoten aus der Datenbank laden, die besten zur Frage wählen
- * (kontextWaehlen aus brain-suche.js – dieselbe Suche wie im Browser) und als geprüften brainKontext zurückgeben.
- * Persona und Brain-Regeln kommen aus bestätigten Knoten; alles wird auf die Grenzen des Kontexts gekürzt.
+ * Dieselben Regeln im Arbeitsspeicher: lokaler Server, Tests und die Vorab-Version ohne Datenbank. start = { knoten, kanten,
+ * meta } (Formen der Oberfläche, z. B. aus brain-seed.js).
  */
-export async function brainKontextAusSpeicher({ brainSpeicher, kontextWaehlen, frage, jetzt = Date.now() }) {
-  if (!brainSpeicher || typeof kontextWaehlen !== "function") throw new BrainFehler(503, "Der Abruf aus dem Brain ist auf dem Server nicht eingerichtet.");
-  const { knoten, kanten, luecken, nutzung } = await brainSpeicher.laden();
-  const aktive = knoten.filter((k) => !k.geloescht);
-  const genutzt = new Set(liste(nutzung).filter((n) => n.anzahl > 0).map((n) => n.id));
-  const auswahl = liste(kontextWaehlen({ frage, knoten: aktive, kanten, maxKnoten: BRAIN_GRENZEN.knoten, maxZeichen: 6000 })).slice(0, BRAIN_GRENZEN.knoten);
-  const bestaetigt = aktive.filter((k) => k.status === "bestaetigt");
-  const persona = bestaetigt.find((k) => k.art === "persona");
-  const veraltetSeit = jetzt - 90 * 24 * 3600 * 1000;
-  return brainKontextPruefen({
-    v: 1,
-    knoten: auswahl.map((k) => ({ id: k.id, art: k.art, status: k.status, titel: String(k.titel || "").slice(0, BRAIN_GRENZEN.titel), inhalt: String(k.inhalt || "").slice(0, BRAIN_GRENZEN.inhalt), tags: liste(k.tags).slice(0, BRAIN_GRENZEN.tags) })),
-    persona: persona ? String(persona.inhalt || "").slice(0, BRAIN_GRENZEN.persona) : "",
-    regeln: bestaetigt.filter((k) => k.art === "regel").slice(0, BRAIN_GRENZEN.regeln).map((k) => String(k.inhalt || "").slice(0, BRAIN_GRENZEN.regel)),
-    stand: {
-      knoten: aktive.length,
-      bestaetigt: bestaetigt.length,
-      entwurf: aktive.filter((k) => k.status === "entwurf").length,
-      zuKlaeren: aktive.filter((k) => k.status === "zu_klaeren").length,
-      veraltet: bestaetigt.filter((k) => k.geaendert && k.geaendert < veraltetSeit).length,
-      nieVerwendet: bestaetigt.filter((k) => k.art === "praxiswissen" && !genutzt.has(k.id)).length,
-      luecken: liste(luecken).filter((l) => l.status === "offen").length,
+export function arbeitsspeicherBrain(start = {}, { jetzt = () => Date.now() } = {}) {
+  const t0 = jetzt();
+  const z = { knoten: new Map(), kanten: new Map(), luecken: new Map(), nutzung: new Map(), versionen: new Map(), meta: new Map(Object.entries(istObjekt(start.meta) ? start.meta : {})) };
+  for (const k of liste(start.knoten)) { const s = knotenPruefen(k); z.knoten.set(s.id, { ...s, erstellt: s.erstellt || t0, geaendert: s.geaendert || t0, rev: 1 }); }
+  for (const k of liste(start.kanten)) { const s = kantePruefen(k); z.kanten.set(s.id, s); }
+  const kopie = (x) => (x === undefined ? undefined : JSON.parse(JSON.stringify(x)));
+  const nichtZukunft = (t) => Math.min(t || jetzt(), jetzt());
+  const doppelterTitel = (k) => [...z.knoten.values()].some((x) => x.id !== k.id && !x.geloescht && x.titel.toLowerCase() === k.titel.toLowerCase());
+  return {
+    bereit: () => true,
+    async laden() {
+      const grenze = jetzt() - SPEICHER_GRENZEN.papierkorbTage * 24 * 3600 * 1000;
+      for (const k of [...z.knoten.values()]) {
+        if (!k.geloescht || k.geloescht >= grenze) continue;
+        z.knoten.delete(k.id); z.versionen.delete(k.id); z.nutzung.delete(k.id);
+        for (const e of [...z.kanten.values()]) if (e.von === k.id || e.nach === k.id) z.kanten.delete(e.id);
+      }
+      return kopie({ knoten: [...z.knoten.values()], kanten: [...z.kanten.values()].map((k) => ({ ...k, auto: false })), luecken: [...z.luecken.values()].sort((a, b) => b.zuletzt - a.zuletzt), nutzung: [...z.nutzung.values()], meta: Object.fromEntries(z.meta) });
     },
-  });
+    async knotenSchreiben(knoten, { erwartet, version = null, neu = false } = {}) {
+      const k = knotenPruefen(knoten);
+      const v = version ? versionPruefen(version) : null;
+      const alt = z.knoten.get(k.id) || null;
+      if (alt && (neu || (erwartet !== undefined && erwartet !== null && alt.rev !== Number(erwartet)))) return { konflikt: true, aktuell: kopie(alt) };
+      if (!alt && erwartet !== undefined && erwartet !== null) return { konflikt: true, aktuell: null };
+      if (!k.geloescht && doppelterTitel(k)) throw new BrainFehler(422, "Diesen Titel gibt es im Brain schon.");
+      const fertig = { ...k, erstellt: alt ? alt.erstellt : nichtZukunft(k.erstellt), geaendert: nichtZukunft(k.geaendert), geloescht: k.geloescht ? nichtZukunft(k.geloescht) : 0, rev: alt ? alt.rev + 1 : 1 };
+      if (alt && alt.seed) fertig.seed = alt.seed;
+      z.knoten.set(k.id, fertig);
+      if (v) {
+        const bisher = z.versionen.get(k.id) || [];
+        const nr = (bisher.length ? bisher[bisher.length - 1].nr : 0) + 1;
+        z.versionen.set(k.id, [...bisher, { nr, ...v, zeit: nichtZukunft(v.zeit) }].slice(-SPEICHER_GRENZEN.versionen));
+      }
+      return { ok: true, knoten: kopie(fertig) };
+    },
+    async knotenEntfernen(id) { z.versionen.delete(id); z.nutzung.delete(id); return z.knoten.delete(kennung(id, KNOTEN_ID)); },
+    async verlauf(id) { return kopie(z.versionen.get(kennung(id, KNOTEN_ID)) || []); },
+    async kantenSchreiben(kanten) { for (const k of liste(kanten).map(kantePruefen)) z.kanten.set(k.id, k); },
+    async kantenEntfernen(ids) { for (const id of idsPruefen(ids)) z.kanten.delete(id); },
+    async lueckenSchreiben(luecken) { for (const l of liste(luecken).map(lueckePruefen)) z.luecken.set(l.id, l); },
+    async lueckenEntfernen(ids) { for (const id of idsPruefen(ids)) z.luecken.delete(id); },
+    async nutzungZaehlen(ids, wann) {
+      const aktiv = idsPruefen(liste(ids)).filter((id) => z.knoten.has(id) && !z.knoten.get(id).geloescht);
+      for (const id of aktiv) { const n = z.nutzung.get(id) || { id, anzahl: 0, zuletzt: 0 }; z.nutzung.set(id, { id, anzahl: n.anzahl + 1, zuletzt: Math.max(n.zuletzt, nichtZukunft(wann)) }); }
+      return kopie(aktiv.map((id) => z.nutzung.get(id)));
+    },
+    async metaSchreiben(s, wert) { const name = metaSchluessel(s); if (metaWert(wert) === undefined) z.meta.delete(name); else z.meta.set(name, kopie(wert)); },
+  };
+}
+
+/**
+ * Kontext für eine Frage auf dem Server holen – nur, wenn die Oberfläche keinen mitschickt (ihr Brain ließ sich gerade nicht
+ * laden). So antwortet Puls immer aus dem Brain der Praxis, nie aus dem alten eingebauten Wissen. Auswahl, Persona, Regeln und
+ * Zahlen kommen aus demselben Code wie im Browser (brain.js: kontextFuer); eine kurze Folgefrage sucht mit der vorigen mit.
+ */
+export async function kontextVomServer({ brainSpeicher, BRAIN, SUCHE, frage, verlauf = [] }) {
+  if (!brainSpeicher || !BRAIN || !SUCHE) throw new BrainFehler(503, "Der Abruf aus dem Brain ist auf dem Server nicht eingerichtet.");
+  const daten = await brainSpeicher.laden();
+  const nichts = async () => {};
+  const brain = BRAIN.erstelle({ ablage: { art: "server", laden: async () => daten, knotenEntfernen: nichts, kantenEntfernen: nichts, metaSchreiben: nichts, verlauf: async () => [] }, seed: null });
+  await brain.laden();
+  const fragen = liste(verlauf).filter((m) => m && m.role === "user" && typeof m.content === "string");
+  const vorige = fragen.length > 1 ? fragen[fragen.length - 2].content.replace(/\s+/g, " ").trim().slice(0, 300) : "";
+  const kurz = vorige && SUCHE.frageWoerter(frage).such.length <= 1;
+  return brainKontextPruefen(brain.kontextFuer(kurz ? `${vorige} ${frage}` : frage));
 }

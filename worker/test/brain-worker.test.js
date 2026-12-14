@@ -1073,13 +1073,13 @@ describe("Route /api/chat mit Brain", () => {
     expect(chatAnfrage(frage("x", { aktion, brainKontext: kontext() }))).toMatchObject({ aktion: { typ: "brain_antwort", knoten: { id: "s-frage-parken", titel: "Parken?", inhalt: "" }, antwort: "weiß ich nicht" }, brain: null });
   });
 
-  it("Status: Version 2.7.0, Funktion „brain“, Brain-Speicher bleibt auf dem Gerät", async () => {
+  it("Status: Version 2.8.0, Funktion „brain“; ohne gemeinsame Ablage liegt das Brain auf dem Gerät", async () => {
     const { rufe } = neueApp();
     const d = await (await rufe("/api/status", { code: null })).json();
-    expect(VERSION).toBe("2.7.0"); // v2.7 (v2.6 = 2.6.0, davor 2.1.0-brain)
-    expect(d.version).toBe("2.7.0");
+    expect(VERSION).toBe("2.8.0"); // v2.8 gemeinsames Brain (v2.7 = 2.7.0, v2.6 = 2.6.0, davor 2.1.0-brain)
+    expect(d.version).toBe("2.8.0");
     expect(d.funktionen).toEqual(["notizen", "chat", "bericht", "brain", "stammdaten", "rezept", "dokumente", "verlauf"]); // v2.6: + Stammdaten, Rezept, Dokumente, Verlauf
-    expect(d.brain).toEqual({ speicher: "geraet", abruf: "oberflaeche" });
+    expect(d.brain).toEqual({ speicher: "geraet" });
   });
 
   it("Brain-Routen sind ohne Schalter nicht da: 404 wie jeder unbekannte Pfad – auch ohne Zugangscode (kein Fehlversuch)", async () => {
@@ -1089,7 +1089,7 @@ describe("Route /api/chat mit Brain", () => {
       expect((await rufe(pfad, { methode: "PUT", body: {} })).status, pfad).toBe(404);
     }
     const vorab = await rufe("/api/notizen", { methode: "OPTIONS", origin: "https://puls.automatilabs.de", code: null });
-    expect(vorab.headers.get("Access-Control-Allow-Methods")).toBe("GET, POST, PATCH, DELETE, OPTIONS"); // unverändert
+    expect(vorab.headers.get("Access-Control-Allow-Methods")).toBe("GET, POST, PUT, PATCH, DELETE, OPTIONS"); // PUT seit v2.8 (Brain-Routen)
   });
 });
 

@@ -259,7 +259,7 @@ describe("Seed: Zerlegung der Wissensdatei", () => {
     expect(verweise).toBeGreaterThan(15);
     const ids = new Set(KNOTEN.map((n) => n.id));
     for (const k of KANTEN) expect(ids.has(k.von) && ids.has(k.nach) && k.von !== k.nach, k.id).toBe(true);
-    expect(FREMDE_TITEL).toEqual(["Kernregeln (im Code)"]); // der einzige Verweis nach außen: der abgeleitete Kernregeln-Knoten
+    expect(FREMDE_TITEL).toEqual(["Feste Regeln von Puls"]); // der einzige Verweis nach außen: der abgeleitete Kernregeln-Knoten
   });
 
   it("der Graph hängt zusammen: jeder Wissens- und Frage-Knoten ist vom Praxis-Knoten aus erreichbar", () => {
@@ -285,7 +285,7 @@ describe("Seed: Zerlegung der Wissensdatei", () => {
     expect(persona[0].inhalt).toMatch(/^- Name: Puls – die digitale Assistenz von PhysioWorks\.$/m); // v2.7: Name steht fest, kein Hinweis auf die Praxismanagerin mehr nötig
     expect(persona[0].inhalt).not.toMatch(/gabi/i);
     expect(persona[0].inhalt).toMatch(/Deutsch, per Du, kurz und freundlich/);
-    expect(persona[0].inhalt).toMatch(/\[\[Kernregeln \(im Code\)\]\]/);
+    expect(persona[0].inhalt).toMatch(/\[\[Feste Regeln von Puls\]\]/);
     expect(regeln.map((r) => r.status)).toEqual(["bestaetigt", "bestaetigt", "entwurf"]);
     for (const r of regeln) {
       expect(r.quelle).toBe("Julius");

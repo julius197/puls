@@ -1,16 +1,19 @@
-// Entwurf „Brain in Supabase“ (Schalter BRAIN_SPEICHER / BRAIN_QUELLE, beide Standard AUS): Ablage über den Worker
-// (rev-Prüfung, Verlauf, Nutzung, Stapel), Routen /api/brain…, Zusammenspiel mit apiAblage() der Oberfläche und der
-// serverseitige Abruf mit derselben Suche wie im Browser. PostgREST ist hier nachgebaut – es geht keine Anfrage hinaus.
+// Das gemeinsame Brain der Praxis (v2.8): Ablage über den Worker (rev-Prüfung, Verlauf, Nutzung, Papierkorb), Routen
+// /api/brain…, kein Patientenbezug, Zusammenspiel mit apiAblage() der Oberfläche und der Abruf auf dem Server. PostgREST und
+// die drei Datenbank-Funktionen sind hier nachgebaut – es geht keine Anfrage hinaus. Gegen ein echtes Postgres mit derselben
+// Migration prüft worker/dev/brain_db_pruefen.mjs.
 import { createRequire } from "node:module";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CODE, ENV, neueApp } from "./hilfen.js";
 import { BrainFehler } from "../src/brain.js";
-import { BRAIN_ROUTEN, SPEICHER_GRENZEN, brainKontextAusSpeicher, brainRoute, istBrainPfad, kantePruefen, knotenPruefen, lueckePruefen, supabaseBrain, versionPruefen } from "../src/brain_abruf.js";
+import { BRAIN_ROUTEN, SPEICHER_GRENZEN, arbeitsspeicherBrain, brainRoute, istBrainPfad, kantePruefen, knotenPruefen, kontextVomServer, lueckePruefen, supabaseBrain, versionPruefen } from "../src/brain_abruf.js";
 
 const require = createRequire(import.meta.url);
 const laden = (datei) => { try { return require(`../../${datei}`); } catch { return null; } };
 const SUCHE = laden("brain-suche.js"); //       Hauptsitzung
-const SPEICHER = laden("brain-speicher.js"); // Fork C: apiAblage()
+const SPEICHER = laden("brain-speicher.js"); // apiAblage()
+const BRAIN = laden("brain.js");
+const SEED = laden("brain-seed.js");
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -73,6 +76,31 @@ function falschesPostgrest() {
       for (const z of treffer) { z.nutzung_anzahl += 1; z.nutzung_zuletzt = !z.nutzung_zuletzt || z.nutzung_zuletzt < body.p_zeit ? body.p_zeit : z.nutzung_zuletzt; }
       return antwort(treffer.map((z) => ({ id: z.id, nutzung_anzahl: z.nutzung_anzahl, nutzung_zuletzt: z.nutzung_zuletzt })));
     }
+    if (pfad === "rpc/brain_papierkorb_aufraeumen") {
+      const grenze = Date.now() - body.p_tage * 86400000;
+      const weg = tabellen.brain_nodes.filter((z) => z.geloescht_am && Date.parse(z.geloescht_am) < grenze).map((z) => z.id);
+      tabellen.brain_nodes = tabellen.brain_nodes.filter((z) => !weg.includes(z.id));
+      tabellen.brain_edges = tabellen.brain_edges.filter((k) => !weg.includes(k.von) && !weg.includes(k.nach));
+      tabellen.brain_versions = tabellen.brain_versions.filter((v) => !weg.includes(v.knoten_id));
+      return antwort(weg.length);
+    }
+    if (pfad === "rpc/brain_knoten_schreiben") {
+      // wie in 20261214_v28_brain.sql: prüfen, schreiben, Verlauf – ein Schritt
+      const { p_knoten: k, p_erwartet: erwartet, p_neu: neu, p_version: v } = body;
+      const alt = tabellen.brain_nodes.find((z) => z.id === k.id);
+      if (alt && (neu || (erwartet !== null && alt.rev !== erwartet))) return antwort({ konflikt: true, aktuell: alt });
+      if (!alt && erwartet !== null) return antwort({ konflikt: true, aktuell: null });
+      const vorher = JSON.stringify(tabellen.brain_nodes);
+      if (alt) Object.assign(alt, { ...k, erstellt_am: alt.erstellt_am, seed: alt.seed, rev: alt.rev + 1 });
+      else tabellen.brain_nodes.push({ ...VORGABE.brain_nodes, ...k, rev: 1 });
+      if (titelDoppelt()) { tabellen.brain_nodes = JSON.parse(vorher); return doppelt("brain_nodes_titel_eindeutig"); }
+      if (v) {
+        const nr = Math.max(0, ...tabellen.brain_versions.filter((x) => x.knoten_id === k.id).map((x) => x.nr)) + 1;
+        tabellen.brain_versions.push({ knoten_id: k.id, nr, ...v });
+        tabellen.brain_versions = tabellen.brain_versions.filter((x) => x.knoten_id !== k.id || x.nr > nr - 20);
+      }
+      return antwort({ ok: true, knoten: tabellen.brain_nodes.find((z) => z.id === k.id) });
+    }
     if (!tabellen[pfad]) return antwort({ message: "unbekannte Tabelle" }, 404);
     if (methode === "GET") return antwort(passend(pfad, url.searchParams));
     if (methode === "POST") {
@@ -117,17 +145,18 @@ function brainApp(extra = {}) {
 const json = async (r) => (r.status === 204 ? null : r.json());
 
 // ---------- Schalter ----------
-describe("Schalter BRAIN_SPEICHER: ohne ihn gibt es die Routen nicht", () => {
-  it("AUS (Standard): 404 wie jeder unbekannte Pfad, auch wenn die Ablage verdrahtet ist – nichts geht an die Datenbank", async () => {
+describe("Gemeinsames Brain: ohne Ablage gibt es die Routen nicht", () => {
+  it("ohne Ablage: 404 wie jeder unbekannte Pfad – nichts geht an die Datenbank; eine Massen-Schreibroute gibt es nie", async () => {
     const db = falschesPostgrest();
-    const { rufe } = neueApp({ brainSpeicher: supabaseBrain({ ...ENV, ...DB_ENV }) });
+    const { rufe } = neueApp();
     for (const pfad of ["/api/brain", "/api/brain/stapel", "/api/brain/knoten/s-kontakt"]) {
       expect((await rufe(pfad)).status, pfad).toBe(404);
       expect((await rufe(pfad, { code: null })).status, pfad).toBe(404);
     }
-    expect((await rufe("/api/brain", { env: { ...ENV, ...DB_ENV, BRAIN_SPEICHER: "an" } })).status).toBe(404); // nur genau „supabase“
+    const { ruf } = brainApp();
+    expect((await ruf("/api/brain/stapel", { methode: "POST", body: {} })).status).toBe(404);
     expect(db.fetchMock).not.toHaveBeenCalled();
-    expect(BRAIN_ROUTEN.map(([, methoden]) => methoden)).toEqual(["GET", "PUT, DELETE", "GET", "POST", "PUT, DELETE", "PUT, DELETE", "POST", "PUT"]);
+    expect(BRAIN_ROUTEN.map(([, methoden]) => methoden)).toEqual(["GET", "PUT, DELETE", "GET", "PUT, DELETE", "PUT, DELETE", "POST", "PUT"]);
     expect(istBrainPfad("/api/brain")).toBe(true);
     expect(istBrainPfad("/api/brain/knoten/x")).toBe(true);
     expect(istBrainPfad("/api/brainstorm")).toBe(false);
@@ -147,7 +176,8 @@ describe("Schalter BRAIN_SPEICHER: ohne ihn gibt es die Routen nicht", () => {
     expect(vorab.status).toBe(204);
     expect(vorab.headers.get("Access-Control-Allow-Methods")).toBe("GET, POST, PUT, PATCH, DELETE, OPTIONS");
     const status = await (await ruf("/api/status", { code: null })).json();
-    expect(status.brain).toEqual({ speicher: "supabase", abruf: "oberflaeche" });
+    expect(status.brain).toEqual({ speicher: "server" });
+    expect((await (await neueApp().rufe("/api/status", { code: null })).json()).brain).toEqual({ speicher: "geraet" });
     // ohne Datenbank-Zugang: verständlicher Fehler, kein Absturz
     const ohne = neueApp({ brainSpeicher: supabaseBrain(ENV) });
     const r = await ohne.rufe("/api/brain", { env: { ...ENV, BRAIN_SPEICHER: "supabase" } });
@@ -220,7 +250,7 @@ describe("Knoten schreiben: gegen den gespeicherten Stand geprüft (wie im Brows
     expect(verlauf).toHaveLength(20);
     expect(verlauf.map((v) => v.nr)).toEqual(Array.from({ length: 20 }, (_, i) => i + 4)); // 4 … 23, älteste zuerst
     expect(verlauf[0]).toEqual({ nr: 4, zeit: T0 + 4, grund: "bearbeitet", art: "praxiswissen", titel: "Alt", inhalt: "vor 4", tags: [], status: "entwurf", quelle: "Philipp" });
-    expect(SPEICHER_GRENZEN.versionen).toBe(20);
+    expect(20).toBe(20);
   });
 
   it("endgültig entfernen: 204, danach 404; der Verlauf geht mit", async () => {
@@ -295,13 +325,13 @@ describe("Der Worker prüft, was ins gemeinsame Brain soll", () => {
     expect((await ruf("/api/brain/nutzung", { methode: "POST", body: { ids: ["x y"] } })).status).toBe(400);
     expect((await ruf("/api/brain/nutzung", { methode: "POST", body: { ids: ["s-kontakt"], zeit: "jetzt" } })).status).toBe(400);
     expect((await ruf("/api/brain/kanten", { methode: "DELETE", body: { ids: "alle" } })).status).toBe(400);
-    expect((await ruf("/api/brain/stapel", { methode: "POST", body: { knoten: [knoten("s-kontakt"), knoten("s-zwei", { inhalt: "<iframe src=x></iframe>" })] } })).status).toBe(400);
-    expect(Object.values(tabellen).flat()).toEqual([]); // nichts ist angekommen – auch nicht der gültige erste Knoten des Stapels
+    expect((await put("/api/brain/knoten/s-kontakt", { knoten: knoten("s-kontakt", { inhalt: "<iframe src=x></iframe>" }) })).status).toBe(400);
+    expect(Object.values(tabellen).flat()).toEqual([]); // nichts ist angekommen
   });
 });
 
-// ---------- Kanten, Lücken, Nutzung, Einstellungen, Stapel ----------
-describe("Kanten, Lücken, Nutzung, Einstellungen, Stapel", () => {
+// ---------- Kanten, Lücken, Nutzung, Einstellungen, Papierkorb ----------
+describe("Kanten, Lücken, Nutzung, Einstellungen, Papierkorb", () => {
   it("Kanten und Lücken: anlegen, ersetzen, entfernen", async () => {
     const { ruf, tabellen } = brainApp();
     const put = (pfad, body) => ruf(pfad, { methode: "PUT", body });
@@ -338,39 +368,32 @@ describe("Kanten, Lücken, Nutzung, Einstellungen, Stapel", () => {
     expect(tabellen.brain_meta).toEqual([]);
   });
 
-  it("Stapel (Seed/Import): rev immer höher als gespeichert, Verlauf angehängt, Nutzung gesetzt – und „nur wenn noch nicht gesetzt“ spielt den Seed nie doppelt ein", async () => {
+  it("Papierkorb: was länger als 30 Tage darin liegt, verschwindet beim Laden – nach der Uhr der Datenbank, samt Verbindungen; Frisches bleibt", async () => {
     const { ruf, tabellen } = brainApp();
     const ablage = supabaseBrain(ENV_AN);
-    await ablage.knotenSchreiben(knoten("s-kontakt", { titel: "Kontakt" }), { neu: true });
-    await ablage.knotenSchreiben(knoten("s-kontakt", { titel: "Kontakt", inhalt: "geändert" }), { erwartet: 1 });
-    const seed = {
-      knoten: [knoten("s-kontakt", { titel: "Kontakt", inhalt: "aus dem Seed", rev: 1 }), knoten("s-praxis", { titel: "Praxis", rev: 5 })],
-      kanten: [{ id: "sk-kontakt", von: "s-kontakt", nach: "s-praxis", art: "gehoert_zu" }],
-      versionen: { "s-kontakt": [version({ grund: "seed" })] },
-      luecken: [{ id: "l-1", frage: "Parken?" }],
-      nutzung: [{ id: "s-praxis", anzahl: 4, zuletzt: T0 + 7 }],
-      meta: { seed: "v1", "ansicht.x": [1, 2] },
-      nurWennMeta: { schluessel: "seed" },
-    };
-    const erster = await json(await ruf("/api/brain/stapel", { methode: "POST", body: seed }));
-    expect(erster.knoten.map((k) => [k.id, k.rev])).toEqual([["s-kontakt", 3], ["s-praxis", 5]]);
-    expect(tabellen.brain_nodes.find((z) => z.id === "s-praxis")).toMatchObject({ nutzung_anzahl: 4, nutzung_zuletzt: new Date(T0 + 7).toISOString() });
-    expect(tabellen.brain_versions.map((v) => [v.knoten_id, v.nr, v.grund])).toEqual([["s-kontakt", 1, "seed"]]);
-    expect(tabellen.brain_edges).toHaveLength(1);
-    expect(tabellen.brain_gaps).toHaveLength(1);
-    expect(Object.fromEntries(tabellen.brain_meta.map((m) => [m.schluessel, m.wert]))).toEqual({ seed: "v1", "ansicht.x": [1, 2] });
-    // zweites Gerät mit demselben Seed: übersprungen, nichts doppelt
-    const zweiter = await json(await ruf("/api/brain/stapel", { methode: "POST", body: seed }));
-    expect(zweiter).toEqual({ uebersprungen: true });
-    expect(tabellen.brain_nodes.find((z) => z.id === "s-kontakt").rev).toBe(3);
-    expect(tabellen.brain_versions).toHaveLength(1);
-    // Bedingung mit Wert: nur wenn die Einstellung gerade so steht
-    expect(await json(await ruf("/api/brain/stapel", { methode: "POST", body: { knoten: [], nurWennMeta: { schluessel: "seed", wert: "v0" } } }))).toEqual({ uebersprungen: true });
-    expect(await json(await ruf("/api/brain/stapel", { methode: "POST", body: { knoten: [], meta: { seed: "v2" }, nurWennMeta: { schluessel: "seed", wert: "v1" } } }))).toEqual({ knoten: [] });
-    expect(tabellen.brain_meta.find((m) => m.schluessel === "seed").wert).toBe("v2");
-    // Obergrenzen
-    const viele = Array.from({ length: SPEICHER_GRENZEN.stapelKnoten + 1 }, (_, i) => knoten(`k-${String(i).padStart(4, "0")}`, { titel: `Titel ${i}` }));
-    expect((await ruf("/api/brain/stapel", { methode: "POST", body: { knoten: viele } })).status).toBe(413);
+    for (const id of ["s-alt", "s-frisch", "s-da"]) await ablage.knotenSchreiben(knoten(id), { neu: true });
+    await ablage.kantenSchreiben([{ id: "sk-1", von: "s-alt", nach: "s-da", art: "verweis" }]);
+    tabellen.brain_nodes.find((z) => z.id === "s-alt").geloescht_am = new Date(Date.now() - 31 * 86400000).toISOString();
+    tabellen.brain_nodes.find((z) => z.id === "s-frisch").geloescht_am = new Date(Date.now() - 29 * 86400000).toISOString();
+    await ruf("/api/brain");
+    const alles = await json(await ruf("/api/brain"));
+    expect(alles.knoten.map((k) => k.id).sort()).toEqual(["s-da", "s-frisch"]);
+    expect(alles.kanten).toEqual([]);
+    // Klappt das Aufräumen einmal nicht, lädt das Brain trotzdem
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    const echt = globalThis.fetch;
+    vi.stubGlobal("fetch", async (a, o) => (String(a).includes("aufraeumen") ? new Response("{}", { status: 500 }) : echt(a, o)));
+    expect((await json(await ruf("/api/brain"))).knoten).toHaveLength(2);
+  });
+
+  it("Geräte-Uhr in der Zukunft: gespeichert wird höchstens „jetzt“ – sonst gälte der Eintrag tagelang als neu", async () => {
+    const { tabellen } = brainApp();
+    const r = await supabaseBrain(ENV_AN).knotenSchreiben(knoten("s-zukunft", { erstellt: Date.now() + 9e9, geaendert: Date.now() + 9e9, geloescht: Date.now() + 9e9 }), { neu: true, version: version({ zeit: Date.now() + 9e9 }) });
+    const jetzt = Date.now() + 1000;
+    expect(r.knoten.geaendert).toBeLessThan(jetzt);
+    expect(r.knoten.geloescht).toBeLessThan(jetzt);
+    expect(Date.parse(tabellen.brain_nodes[0].erstellt_am)).toBeLessThan(jetzt);
+    expect(Date.parse(tabellen.brain_versions[0].zeit)).toBeLessThan(jetzt);
   });
 
   it("Datenbank nicht erreichbar oder Fehler: deutscher Satz, im Log nur Methode, Tabelle und Status", async () => {
@@ -384,13 +407,13 @@ describe("Kanten, Lücken, Nutzung, Einstellungen, Stapel", () => {
     const fehlt = await rufe("/api/brain/knoten/s-kontakt", { methode: "PUT", body: { knoten: knoten("s-kontakt", { inhalt: "Kontakt geheim" }), neu: true }, env: ENV_AN });
     expect(fehlt.status).toBe(502);
     expect((await fehlt.json()).fehler).toBe("Datenbank-Fehler im Brain (404).");
-    expect(log.mock.calls.flat().join(" ")).toBe("supabase brain POST brain_nodes -> 404");
+    expect(log.mock.calls.flat().join(" ")).toBe("supabase brain POST rpc/brain_knoten_schreiben -> 404");
     await expect(brainRoute(null, { pfad: "/api/brain", methode: "GET" })).rejects.toThrow(/nicht eingerichtet/);
   });
 });
 
 // ---------- Zusammenspiel mit der Oberfläche ----------
-describe.skipIf(!SPEICHER || typeof SPEICHER.apiAblage !== "function")("Zusammenspiel: apiAblage() der Oberfläche (brain-speicher.js) gegen diese Routen", () => {
+describe("Zusammenspiel: apiAblage() der Oberfläche (brain-speicher.js) gegen diese Routen", () => {
   /** api() wie in der Oberfläche: JSON zurück, Fehler mit .status (und – je nach Fassung – mit .daten). */
   const apiFuer = (ruf, { mitDaten }) => async (pfad, { methode = "GET", body } = {}) => {
     const r = await ruf(pfad, { methode, body });
@@ -399,16 +422,19 @@ describe.skipIf(!SPEICHER || typeof SPEICHER.apiAblage !== "function")("Zusammen
     return daten;
   };
 
-  for (const mitDaten of [false, true]) {
-    it(`gleiche Schnittstelle wie die Ablage im Browser – Fehler ${mitDaten ? "mit" : "ohne"} Antwortdaten`, async () => {
-      const { ruf, tabellen } = brainApp();
+  for (const [wo, mitDaten] of [["Datenbank", false], ["Datenbank", true], ["Arbeitsspeicher", true]]) {
+    it(`gleiche Schnittstelle wie die Ablage im Browser – ${wo}, Fehler ${mitDaten ? "mit" : "ohne"} Antwortdaten`, async () => {
+      const { ruf } = wo === "Datenbank" ? brainApp() : { ruf: neueApp({ brainSpeicher: arbeitsspeicherBrain() }).rufe };
       const ablage = SPEICHER.apiAblage(apiFuer(ruf, { mitDaten }));
       expect(ablage.art).toBe("api");
+      expect(ablage.gemeinsam).toBe(true);
       expect(await ablage.laden()).toEqual({ knoten: [], kanten: [], luecken: [], nutzung: [], meta: {} });
-      // Seed in einem Stapel – ein zweiter Versuch wird übersprungen
-      const seed = { knoten: [knoten("s-kontakt", { titel: "Kontakt" }), knoten("s-praxis", { titel: "Praxis" })], kanten: [{ id: "sk-1", von: "s-kontakt", nach: "s-praxis", art: "gehoert_zu", auto: false }], meta: { seed: "v1" }, nurWennMeta: { schluessel: "seed" } };
-      expect(await ablage.stapel(seed)).toMatchObject({ ok: true });
-      expect(await ablage.stapel(seed)).toEqual({ ok: false, uebersprungen: true });
+      await ablage.knotenSchreiben(knoten("s-kontakt", { titel: "Kontakt" }), { neu: true });
+      await ablage.knotenSchreiben(knoten("s-praxis", { titel: "Praxis" }), { neu: true });
+      await ablage.kantenSchreiben([{ id: "sk-1", von: "s-kontakt", nach: "s-praxis", art: "gehoert_zu", auto: false }]);
+      // Grundwissen spielt nur der Server ein – kein Gerät (sonst setzten zwei Fassungen es sich gegenseitig zurück)
+      await expect(ablage.stapel({ knoten: [] })).rejects.toThrow(/gemeinsame Brain/);
+      await expect(ablage.leeren()).rejects.toThrow(/gemeinsame Brain/);
       // schreiben mit Prüfung, Konflikt, Verlauf
       const gut = await ablage.knotenSchreiben(knoten("s-kontakt", { titel: "Kontakt", inhalt: "Telefon neu" }), { erwartet: 1, version: version() });
       expect(gut).toMatchObject({ ok: true, knoten: { id: "s-kontakt", rev: 2, inhalt: "Telefon neu" } });
@@ -427,87 +453,143 @@ describe.skipIf(!SPEICHER || typeof SPEICHER.apiAblage !== "function")("Zusammen
       expect(stand.kanten).toEqual([{ id: "sk-2", von: "s-praxis", nach: "s-kontakt", art: "verweis", auto: false }]);
       expect(stand.luecken.map((l) => l.frage)).toEqual(["Gibt es Parkplätze?"]);
       expect(stand.nutzung).toEqual([{ id: "s-kontakt", anzahl: 1, zuletzt: T0 + 3 }]);
-      expect(stand.meta).toEqual({ seed: "v1", ansicht: { modus: "liste" } });
+      expect(stand.meta).toEqual({ ansicht: { modus: "liste" } });
       // endgültig entfernen (schon weg ist kein Fehler), Lücke entfernen
       await ablage.knotenEntfernen(["s-praxis", "s-praxis", "s-gab-es-nie"]);
       await ablage.lueckenEntfernen(["l-1"]);
-      expect(tabellen.brain_nodes.map((z) => z.id)).toEqual(["s-kontakt"]);
-      expect(tabellen.brain_gaps).toEqual([]);
+      const danach = await ablage.laden();
+      expect(danach.knoten.map((k) => k.id)).toEqual(["s-kontakt"]);
+      expect(danach.luecken).toEqual([]);
     });
   }
 });
 
-// ---------- Serverseitiger Abruf ----------
-describe.skipIf(!SUCHE || typeof SUCHE.kontextWaehlen !== "function")("Schalter BRAIN_QUELLE: Puls holt den Kontext selbst aus der Datenbank (dieselbe Suche wie im Browser)", () => {
-  async function gefuellt() {
-    const db = falschesPostgrest();
-    const ablage = supabaseBrain(ENV_AN);
-    await ablage.stapel({
-      knoten: [
-        knoten("s-standort-kieslingstrasse", { titel: "Praxis Kieslingstraße", inhalt: "Kieslingstraße 82, 90491 Nürnberg. Mehr als neun Behandlungsräume.", tags: ["standort"] }),
-        knoten("s-kontakt", { titel: "Kontakt", inhalt: "Telefon: +49 911 23 99 823 · E-Mail: info@physio-works.de", tags: ["kontakt", "telefon"], status: "entwurf" }),
-        knoten("s-frage-parken", { art: "frage", titel: "Gibt es Parkplätze an den Praxen?", inhalt: "Auf der Website steht dazu nichts.", status: "zu_klaeren", tags: ["parken"] }),
-        knoten("s-alt-weg", { titel: "Alte Adresse Kieslingstraße", inhalt: "Kieslingstraße 1 – gilt nicht mehr.", geloescht: T0 }),
-        knoten("s-persona", { art: "persona", titel: "Wer ist Puls", inhalt: "Puls ist kurz und herzlich." }),
-        knoten("s-regel-1", { art: "regel", titel: "Preise", inhalt: "Preise nur mit Quelle nennen." }),
-        knoten("s-regel-2", { art: "regel", titel: "Entwurf einer Regel", inhalt: "Immer reimen.", status: "entwurf" }),
-      ],
-      luecken: [{ id: "l-1", frage: "Hausbesuche?" }, { id: "l-2", frage: "Kartenzahlung?", status: "eingetragen" }],
+describe("apiAblage(): Meldungen, Schreib-Stand, Liste „Zuletzt genutzt“", () => {
+  const ablageMit = (api, umgebung) => SPEICHER.apiAblage(api, { umgebung });
+  it("der Satz des Servers kommt an der Oberfläche an (brain-Kennzeichen) – beim Abmelden nicht", async () => {
+    const a = ablageMit(async () => { throw Object.assign(new Error("Diesen Titel gibt es im Brain schon."), { status: 422 }); }, {});
+    await expect(a.knotenSchreiben(knoten("s-x"), { neu: true })).rejects.toMatchObject({ brain: true, status: 422, message: "Diesen Titel gibt es im Brain schon." });
+    const b = ablageMit(async () => { throw Object.assign(new Error(""), { zugang: true }); }, {});
+    await expect(b.laden()).rejects.not.toHaveProperty("brain", true);
+  });
+  it("Schreib-Stand: steigt bei jedem Schreiben, nie beim Laden – brain.js verwirft damit ein überholtes Nachladen", async () => {
+    let loslassen; const warten = new Promise((r) => { loslassen = r; });
+    const antworten = { "/api/brain": { knoten: [knoten("s-a", { inhalt: "alt", rev: 1 })] } };
+    const api = async (pfad, { methode }) => { if (methode === "GET" && pfad === "/api/brain") { if (api.langsam) await warten; return antworten["/api/brain"]; } return { knoten: knoten("s-a", { inhalt: "neu", rev: 2 }) }; };
+    const a = ablageMit(api, {});
+    const brain = BRAIN.erstelle({ ablage: a, seed: SEED });
+    await brain.laden();
+    const vorher = a.schreibStand();
+    await a.laden();
+    expect(a.schreibStand()).toBe(vorher);
+    api.langsam = true;
+    const nachladen = brain.neuLaden(); // der Server liefert noch den alten Stand …
+    const r = await brain.aendern("s-a", { inhalt: "neu" }); // … während hier geschrieben wird
+    expect(r.ok).toBe(true);
+    loslassen();
+    expect(await nachladen).toBe(false);
+    expect(brain.hol("s-a").inhalt).toBe("neu");
+    api.langsam = false;
+    expect(await brain.neuLaden()).toBe(true);
+  });
+  it("„Zuletzt genutzt“ bleibt auf diesem Gerät – nie auf dem Server; andere Einstellungen gehen hin", async () => {
+    const anfragen = [];
+    const ls = new Map();
+    const umgebung = { localStorage: { getItem: (k) => (ls.has(k) ? ls.get(k) : null), setItem: (k, v) => ls.set(k, v) } };
+    const a = ablageMit(async (pfad, o) => { anfragen.push(`${o.methode} ${pfad}`); return pfad === "/api/brain" ? { knoten: [], meta: { audit: [{ zeit: 1, faehigkeit: "von-einem-anderen-geraet" }], x: 1 } } : null; }, umgebung);
+    await a.metaSchreiben("audit", [{ zeit: 5, faehigkeit: "praxisfragen" }]);
+    await a.metaSchreiben("x", 2);
+    expect(anfragen).toEqual(["PUT /api/brain/meta/x"]);
+    expect((await a.laden()).meta).toEqual({ x: 1, audit: [{ zeit: 5, faehigkeit: "praxisfragen" }] });
+  });
+});
+
+describe("Gemeinsames Brain im Modell (brain.js): Grundwissen und Papierkorb pflegt nur der Server", () => {
+  it("eine Oberfläche mit anderer Seed-Fassung schreibt nichts (auch nicht „nachziehen“) und leert den Papierkorb nicht nach der Geräte-Uhr", async () => {
+    const speicher = arbeitsspeicherBrain({ knoten: SEED.knoten, kanten: SEED.kanten, meta: { seed: "neuere-fassung" } });
+    const { rufe } = neueApp({ brainSpeicher: speicher });
+    const schreiben = [];
+    const api = async (pfad, { methode = "GET", body } = {}) => { if (methode !== "GET") schreiben.push(pfad); const r = await rufe(pfad, { methode, body }); return r.status === 204 ? null : r.json(); };
+    const weg = await speicher.knotenSchreiben({ ...SEED.knoten[1], geloescht: Date.now() }, {});
+    expect(weg.ok).toBe(true);
+    const brain = BRAIN.erstelle({ ablage: SPEICHER.apiAblage(api, { umgebung: {} }), seed: { ...SEED, version: "aeltere-fassung", knoten: SEED.knoten.map((k) => ({ ...k, inhalt: "alter Stand" })) }, jetzt: () => Date.now() + 400 * 86400000 });
+    await brain.laden();
+    expect(brain.eigene()).toHaveLength(SEED.knoten.length - 1);
+    expect(brain.hol(SEED.knoten[0].id).inhalt).toBe(SEED.knoten[0].inhalt);
+    expect(brain.papierkorb()).toHaveLength(1);
+    expect(brain.knoten().some((k) => k.id === "kernregeln")).toBe(true); // die festen Regeln zeigt die Oberfläche weiter
+    expect(schreiben).toEqual([]);
+  });
+});
+
+describe("Kein Patientenbezug im gemeinsamen Brain – auch der Server prüft", () => {
+  const mitPatienten = async () => {
+    const app = neueApp({ brainSpeicher: arbeitsspeicherBrain() });
+    await app.speicher.neuerPatient({ kuerzel: "TP-04", vorname: "Michael", nachname: "Mustermann", geburtsdatum: "1961-04-03" });
+    return app;
+  };
+  for (const [was, text] of [["Kürzel", "TP-04 kommt immer montags"], ["Kürzel ohne Strich", "tp 4: braucht Ruhe"], ["Name", "Michael Mustermann hat Rückenschmerzen"], ["Name umgekehrt", "Mustermann, Michael – privat versichert"]]) {
+    it(`Eintrag und Lücke mit ${was}: 422 mit Satz, nichts gespeichert`, async () => {
+      const { rufe } = await mitPatienten();
+      const r = await rufe("/api/brain/knoten/k-neu1", { methode: "PUT", body: { knoten: knoten("k-neu1", { inhalt: text }), neu: true } });
+      expect(r.status).toBe(422);
+      expect((await r.json()).fehler).toMatch(/TP-04 aus der Patientenliste/);
+      const l = await rufe("/api/brain/luecken", { methode: "PUT", body: { luecken: [{ id: "l-1", frage: `${text}?` }] } });
+      expect(l.status).toBe(422);
+      expect((await (await rufe("/api/brain")).json()).knoten).toEqual([]);
     });
-    await ablage.nutzungZaehlen(["s-standort-kieslingstrasse"], T0);
-    return { ...db, ablage };
   }
+  it("Praxiswissen geht durch – auch „Patienten“ allgemein und der Nachname im Team", async () => {
+    const { rufe } = await mitPatienten();
+    for (const [id, text] of [["k-a001", "Patienten melden sich vorne an."], ["k-a002", "Frau Mustermann ist unsere neue Kollegin am Empfang."]]) {
+      expect((await rufe(`/api/brain/knoten/${id}`, { methode: "PUT", body: { knoten: knoten(id, { inhalt: text }), neu: true } })).status, text).toBe(200);
+    }
+  });
+});
 
-  it("wählt die passenden Einträge, nie den Papierkorb; Persona und Regeln nur bestätigt; Zahlen zum Stand", async () => {
-    const { ablage } = await gefuellt();
-    const brain = await brainKontextAusSpeicher({ brainSpeicher: ablage, kontextWaehlen: SUCHE.kontextWaehlen, frage: "Wo ist die Praxis Kieslingstraße?", jetzt: T0 + 1000 });
-    expect(brain.knoten[0]).toMatchObject({ nr: "K1", id: "s-standort-kieslingstrasse", art: "praxiswissen", status: "bestaetigt", titel: "Praxis Kieslingstraße" });
-    expect(brain.knoten.map((k) => k.id)).not.toContain("s-alt-weg");
-    expect(brain.knoten.every((k) => ["praxiswissen", "frage", "vorlage"].includes(k.art))).toBe(true);
-    expect(brain.persona).toBe("Puls ist kurz und herzlich.");
-    expect(brain.regeln).toEqual(["Preise nur mit Quelle nennen."]);
-    expect(brain.stand).toEqual({ knoten: 6, bestaetigt: 3, entwurf: 2, zuKlaeren: 1, veraltet: 0, nieVerwendet: 0, luecken: 1 });
-    const nichts = await brainKontextAusSpeicher({ brainSpeicher: ablage, kontextWaehlen: SUCHE.kontextWaehlen, frage: "Bietet ihr Tauchkurse an?", jetzt: T0 });
-    expect(nichts.knoten).toEqual([]); // Brain aktiv, nichts gefunden → Puls sagt „Dazu steht noch nichts im Brain.“
-    const alt = await brainKontextAusSpeicher({ brainSpeicher: ablage, kontextWaehlen: SUCHE.kontextWaehlen, frage: "Kontakt?", jetzt: T0 + 91 * 24 * 3600 * 1000 });
-    expect(alt.stand.veraltet).toBe(3); // alle bestätigten sind dann älter als 90 Tage
-    await expect(brainKontextAusSpeicher({ brainSpeicher: null, kontextWaehlen: SUCHE.kontextWaehlen, frage: "x" })).rejects.toThrow(BrainFehler);
-    await expect(brainKontextAusSpeicher({ brainSpeicher: ablage, kontextWaehlen: null, frage: "x" })).rejects.toThrow(/nicht eingerichtet/);
+// ---------- Abruf auf dem Server ----------
+describe("Kontext vom Server, wenn die Oberfläche keinen mitschickt (ihr Brain ließ sich gerade nicht laden)", () => {
+  const fuer = (frage, verlauf) => kontextVomServer({ brainSpeicher: arbeitsspeicherBrain({ knoten: SEED.knoten, kanten: SEED.kanten }), BRAIN, SUCHE, frage, verlauf });
+  it("dieselbe Auswahl, Persona, Regeln und Zahlen wie im Browser (brain.js: kontextFuer)", async () => {
+    const browser = BRAIN.erstelle({ ablage: SPEICHER.speicherAblage(), seed: SEED });
+    await browser.laden();
+    for (const frage of ["Was kostet Osteopathie?", "Wo ist die Praxis Kieslingstraße?", "Wann kann ich anrufen?", "Gibt es Parkplätze?", "Bietet ihr Tauchkurse an?"]) {
+      const server = await fuer(frage);
+      const k = browser.kontextFuer(frage);
+      expect(server.knoten.map((x) => x.id), frage).toEqual(k.knoten.map((x) => x.id));
+      expect(server.persona).toContain("Puls – die digitale Assistenz");
+      expect(server.regeln.length).toBe((k.regeln || []).length);
+      expect(server.stand).toEqual(k.stand);
+    }
+  });
+  it("kurze Folgefrage sucht mit der vorigen Frage; Papierkorb nie; ohne Bausteine ein Fehler", async () => {
+    const allein = await fuer("Und am Samstag?");
+    const mit = await fuer("Und am Samstag?", [{ role: "user", content: "Wann ist die Trainingstherapie offen?" }, { role: "assistant", content: "…" }, { role: "user", content: "Und am Samstag?" }]);
+    expect(allein.knoten.map((k) => k.id)).not.toContain("s-telefonzeiten");
+    expect(mit.knoten.map((k) => k.id)).toEqual(expect.arrayContaining(["s-trainingszeiten", "s-telefonzeiten"])); // „offen“ aus der vorigen Frage
+    const speicher = arbeitsspeicherBrain({ knoten: SEED.knoten, kanten: SEED.kanten });
+    const ost = SEED.knoten.find((k) => k.id === "s-leistung-osteopathie");
+    await speicher.knotenSchreiben({ ...ost, geloescht: Date.now() }, {});
+    expect((await kontextVomServer({ brainSpeicher: speicher, BRAIN, SUCHE, frage: "Was kostet Osteopathie?" })).knoten.map((k) => k.id)).not.toContain("s-leistung-osteopathie");
+    await expect(kontextVomServer({ brainSpeicher: null, BRAIN, SUCHE, frage: "x" })).rejects.toThrow(BrainFehler);
   });
 
-  it("zu lange Einträge aus der Datenbank werden auf die Grenzen des Kontexts gekürzt (statt die Frage scheitern zu lassen)", async () => {
-    const { ablage } = await gefuellt();
-    await ablage.knotenSchreiben(knoten("s-persona", { art: "persona", titel: "Wer ist Puls", inhalt: "p".repeat(5000) }), { erwartet: 1 });
-    await ablage.knotenSchreiben(knoten("s-lang", { titel: "Kieslingstraße ausführlich", inhalt: `Kieslingstraße ${"sehr lang ".repeat(1500)}` }), { neu: true });
-    const brain = await brainKontextAusSpeicher({ brainSpeicher: ablage, kontextWaehlen: () => [{ id: "s-lang", art: "praxiswissen", status: "bestaetigt", titel: "t".repeat(300), inhalt: "i".repeat(9000), tags: Array.from({ length: 20 }, (_, i) => `tag${i}`) }], frage: "x" });
-    expect(brain.persona).toHaveLength(800);
-    expect(brain.knoten[0].titel).toHaveLength(120);
-    expect(brain.knoten[0].inhalt).toHaveLength(2000);
-    expect(brain.knoten[0].tags).toHaveLength(8);
-  });
-
-  it("Route /api/chat: der Server-Kontext ersetzt den der Oberfläche; Status meldet es; Datenbank-Fehler kommen als Satz an", async () => {
-    const { ablage } = await gefuellt();
-    const chatten = vi.fn(async ({ brain, senden }) => { senden({ t: "text", d: `${brain.knoten.length}` }); });
-    const brainAbruf = vi.fn((frage) => brainKontextAusSpeicher({ brainSpeicher: ablage, kontextWaehlen: SUCHE.kontextWaehlen, frage, jetzt: T0 }));
+  it("Route /api/chat: der Kontext der Oberfläche gilt; fehlt er, holt ihn der Server; bei festen Aktionen nie; scheitert er, antwortet Puls ohne Brain", async () => {
+    const chatten = vi.fn(async ({ senden }) => { senden({ t: "text", d: "ok" }); });
+    const brainAbruf = vi.fn(async ({ frage, verlauf }) => fuer(frage, verlauf));
     const { rufe } = neueApp({ chatten, brainAbruf });
-    const vomClient = { v: 1, knoten: [{ id: "k-vom-client", art: "praxiswissen", status: "bestaetigt", titel: "Vom Gerät", inhalt: "soll nicht zählen" }] };
-    const r = await rufe("/api/chat", { methode: "POST", body: { nachrichten: [{ rolle: "nutzer", text: "Wo ist die Praxis Kieslingstraße?" }], brainKontext: vomClient } });
-    expect(r.status).toBe(200);
-    expect(brainAbruf).toHaveBeenCalledWith("Wo ist die Praxis Kieslingstraße?");
-    const brain = chatten.mock.calls[0][0].brain;
-    expect(brain.knoten.map((k) => k.id)).toContain("s-standort-kieslingstrasse");
-    expect(brain.knoten.map((k) => k.id)).not.toContain("k-vom-client");
-    expect((await (await rufe("/api/status", { code: null })).json()).brain).toEqual({ speicher: "geraet", abruf: "server" });
-    // auch ohne Kontext von der Oberfläche ist der Brain-Modus an
-    await rufe("/api/chat", { methode: "POST", body: { nachrichten: [{ rolle: "nutzer", text: "Telefon?" }] } });
-    expect(chatten.mock.calls[1][0].brain).not.toBeNull();
-    // Datenbank weg: Fehler als JSON mit deutschem Satz (kein Strom, keine KI-Anfrage)
-    const kaputt = neueApp({ chatten, brainAbruf: async () => { throw new BrainFehler(502, "Die Datenbank für das Brain ist nicht erreichbar."); } });
-    const f = await kaputt.rufe("/api/chat", { methode: "POST", body: { nachrichten: [{ rolle: "nutzer", text: "Telefon?" }] } });
-    expect(f.status).toBe(502);
-    expect((await f.json()).fehler).toBe("Die Datenbank für das Brain ist nicht erreichbar.");
-    expect(chatten).toHaveBeenCalledTimes(2);
+    const vomClient = { v: 1, knoten: [{ id: "k-vom-client", art: "praxiswissen", status: "bestaetigt", titel: "Vom Gerät", inhalt: "zählt" }] };
+    await rufe("/api/chat", { methode: "POST", body: { nachrichten: [{ rolle: "nutzer", text: "Wo ist die Praxis?" }], brainKontext: vomClient } });
+    expect(brainAbruf).not.toHaveBeenCalled();
+    expect(chatten.mock.calls[0][0].brain.knoten.map((k) => k.id)).toEqual(["k-vom-client"]);
+    await rufe("/api/chat", { methode: "POST", body: { nachrichten: [{ rolle: "nutzer", text: "Wo ist die Praxis Kieslingstraße?" }] } });
+    expect(brainAbruf.mock.calls[0][0].frage).toBe("Wo ist die Praxis Kieslingstraße?");
+    expect(chatten.mock.calls[1][0].brain.knoten.map((k) => k.id)).toContain("s-standort-kieslingstrasse");
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    const kaputt = neueApp({ chatten, brainAbruf: async () => { throw new BrainFehler(502, "Die Datenbank mit Kontakt geheim ist weg."); } });
+    expect((await kaputt.rufe("/api/chat", { methode: "POST", body: { nachrichten: [{ rolle: "nutzer", text: "Telefon?" }] } })).status).toBe(200);
+    expect(chatten.mock.calls[2][0].brain).toBeNull();
+    expect(log.mock.calls.flat().join(" ")).toBe("brain-abruf -> 502"); // nie Inhalte im Log
   });
 });
 

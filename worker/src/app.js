@@ -7,12 +7,12 @@ import { SpeicherFehler, istUuid } from "./speicher.js";
 import { StrukturFehler } from "./strukturierung.js";
 import { ChatFehler, MAX_NACHRICHTEN, MAX_ZEICHEN_NACHRICHT, MAX_ZEICHEN_VERLAUF, erstelleWerkzeuge, kiFehler } from "./chat.js";
 import { BrainFehler, brainAktionPruefen, brainKontextPruefen, brainPatientenBezug, brainPatientenHinweis, brainVorschlagInhalt } from "./brain.js";
-import { BRAIN_ROUTEN, MAX_JSON_STAPEL, brainRoute, istBrainPfad } from "./brain_abruf.js";
+import { BRAIN_ROUTEN, brainRoute, istBrainPfad } from "./brain_abruf.js";
 import MARKE from "../../marke.js"; // v2.6: Name der Assistenz nur in marke.js
 import PRAXIS from "../../praxislogik.js"; // v2.6: Stammdaten, Pflichtfelder, Rezept, Zuordnung (dieselbe Datei wie Oberfläche/Demo)
 import { MAX_REZEPT_BYTES, RezeptFehler, rezeptAuswerten, rezeptBildPruefen } from "./rezept.js";
 
-export const VERSION = "2.7.0"; // v2.7: neuer Name Puls (läuft auf dem bisherigen Worker, siehe ALT_CODE). v2.6: Stammdaten, Rezept per Foto, Befunde, einheitlicher Bericht mit Verlauf (vorher 2.1.0-brain = Worker zu v2.5)
+export const VERSION = "2.8.0"; // v2.8: gemeinsames Brain der Praxis (Supabase). v2.7: neuer Name Puls (läuft auf dem bisherigen Worker, siehe ALT_CODE). v2.6: Stammdaten, Rezept per Foto, Befunde, einheitlicher Bericht mit Verlauf (vorher 2.1.0-brain = Worker zu v2.5)
 // v2.7-Livegang (14.12.2026): Puls läuft auf dem bestehenden Worker weiter – dessen Secrets bleiben, Julius trägt nichts neu
 // ein. Der Zugangscode heißt künftig PULS_ZUGANGSCODE; bis er gesetzt ist, gilt der bisherige technische Secret-Name als
 // Rückfall (Philipp bleibt angemeldet). Ebenso nimmt der Worker die bisherige Kopfzeile an, damit eine noch offene alte
@@ -72,8 +72,7 @@ function corsHeaders(origin, env) {
   const h = { Vary: "Origin" };
   if (origin && erlaubteOrigins(env).includes(origin)) {
     h["Access-Control-Allow-Origin"] = origin;
-    // PUT brauchen nur die Brain-Routen (Entwurf, Schalter BRAIN_SPEICHER) – ohne Schalter bleibt die Kopfzeile wie bisher
-    h["Access-Control-Allow-Methods"] = env.BRAIN_SPEICHER === "supabase" ? "GET, POST, PUT, PATCH, DELETE, OPTIONS" : "GET, POST, PATCH, DELETE, OPTIONS";
+    h["Access-Control-Allow-Methods"] = "GET, POST, PUT, PATCH, DELETE, OPTIONS"; // PUT brauchen die Brain-Routen (v2.8)
     h["Access-Control-Allow-Headers"] = `Content-Type, X-Puls-Zugang, ${ALT_KOPF}, X-Datei-Name`; // v2.6: Dateiname beim Hochladen von Befunden
     h["Access-Control-Max-Age"] = "86400";
   }
@@ -274,9 +273,9 @@ function verordnungAus(roh) {
   return { ...verordnung, rezeptdatum: verordnung.rezeptdatum || null };
 }
 
-// Brain (alles optional): brainVorschlagen = Vorschlag aus einer Interview-Antwort ({ knoten, antwort }) → { inhalt };
-// brainAbruf = serverseitiger Abruf (frage) → geprüfter Kontext (Schalter BRAIN_QUELLE); brainSpeicher = Ablage in
-// Supabase für die Routen /api/brain… (Schalter BRAIN_SPEICHER). Ohne sie verhält sich die API wie bisher.
+// Brain (alles optional): brainVorschlagen = Vorschlag aus einer Interview-Antwort ({ knoten, antwort }) → { inhalt } ·
+// brainSpeicher = gemeinsame Ablage (Supabase) für die Routen /api/brain… · brainAbruf = ({ frage, verlauf }) → geprüfter
+// Kontext vom Server, falls die Oberfläche keinen mitschickt. Ohne sie verhält sich die API wie ohne Brain.
 export function erstelleApp({ speicher, transkribieren, strukturieren, chatten = null, berichten = null, rezeptLesen = null, brainVorschlagen = null, brainAbruf = null, brainSpeicher = null, jetzt = () => new Date(), begrenzer = erstelleBegrenzer(), grenzen = GRENZEN }) {
   function begrenzen(schluessel, grenze) {
     const r = begrenzer.treffer(schluessel, grenze);
@@ -312,7 +311,7 @@ export function erstelleApp({ speicher, transkribieren, strukturieren, chatten =
         bereit: Boolean(zugangscode(env)) && datenbank,
         // „brain“: dieser Server versteht brainKontext in /api/chat (Quellen, Lücken, Vorschläge)
         funktionen: ["notizen", "chat", "bericht", "brain", "stammdaten", "rezept", "dokumente", "verlauf"],
-        brain: { speicher: env.BRAIN_SPEICHER === "supabase" ? "supabase" : "geraet", abruf: brainAbruf ? "server" : "oberflaeche" },
+        brain: { speicher: brainSpeicher ? "server" : "geraet" }, // „server“: ein gemeinsames Brain für alle mit dem Code
         eingerichtet: {
           zugang: Boolean(zugangscode(env)),
           anthropic: Boolean(env.ANTHROPIC_API_KEY),
@@ -322,8 +321,8 @@ export function erstelleApp({ speicher, transkribieren, strukturieren, chatten =
       });
     }
     if (!pfad.startsWith("/api/")) throw new HttpFehler(404, "Nicht gefunden.");
-    // Brain in Supabase (Entwurf): Routen nur mit Schalter – sonst 404 wie jeder unbekannte Pfad (vor der Zugangsprüfung)
-    const brainAn = env.BRAIN_SPEICHER === "supabase" && Boolean(brainSpeicher);
+    // Gemeinsames Brain: Routen nur mit Ablage – sonst 404 wie jeder unbekannte Pfad (vor der Zugangsprüfung)
+    const brainAn = Boolean(brainSpeicher);
     const bekannt = ROUTEN.find(([muster]) => muster.test(pfad)) || (brainAn ? BRAIN_ROUTEN.find(([muster]) => muster.test(pfad)) : null);
     if (!bekannt) throw new HttpFehler(404, "Nicht gefunden.");
     if (!bekannt[1].split(", ").includes(m)) throw new HttpFehler(405, "Methode nicht erlaubt.", { Allow: bekannt[1] });
@@ -334,8 +333,14 @@ export function erstelleApp({ speicher, transkribieren, strukturieren, chatten =
     if (pfad === "/api/pruefen") return json({ ok: true });
 
     if (istBrainPfad(pfad)) {
-      const stapel = pfad === "/api/brain/stapel";
-      const daten = m === "GET" || (m === "DELETE" && pfad.startsWith("/api/brain/knoten/")) ? {} : await jsonLesen(request, stapel ? MAX_JSON_STAPEL : MAX_JSON);
+      const daten = m === "GET" || (m === "DELETE" && pfad.startsWith("/api/brain/knoten/")) ? {} : await jsonLesen(request, MAX_JSON);
+      // Nichts über einzelne Test-Patienten ins gemeinsame Brain – auch nicht, wenn eine Oberfläche die Prüfung übergeht
+      const texte = m !== "PUT" ? [] : pfad.startsWith("/api/brain/knoten/") ? [daten.knoten] : pfad === "/api/brain/luecken" && Array.isArray(daten.luecken) ? daten.luecken : [];
+      const zuPruefen = texte.filter((x) => x && typeof x === "object").map((x) => [x.titel, x.inhalt, x.frage].filter((t) => typeof t === "string").join("\n")).join("\n\n");
+      if (zuPruefen) {
+        const patient = brainPatientenBezug(zuPruefen, await speicher.patienten());
+        if (patient) throw new HttpFehler(422, `Das nennt ${patient} aus der Patientenliste. Ins Brain kommt nur, was für die ganze Praxis gilt – so etwas gehört in eine Notiz.`);
+      }
       const r = await brainRoute(brainSpeicher, { pfad, methode: m, daten });
       return r.status === 204 ? new Response(null, { status: 204 }) : json(r.daten, r.status);
     }
@@ -377,8 +382,8 @@ export function erstelleApp({ speicher, transkribieren, strukturieren, chatten =
         return ndjsonAntwort(async (senden) => {
           // Nichts über einzelne Test-Patienten ins Brain: Nennt die Antwort (oder der Vorschlag daraus) ein Kürzel aus der
           // Patientenliste, entsteht keine Karte – und die Antwort geht gar nicht erst an die Vorschlags-KI.
-          const kuerzel = (await speicher.patienten()).map((p) => p.kuerzel);
-          const patient = brainPatientenBezug(antwort, kuerzel);
+          const patienten = await speicher.patienten();
+          const patient = brainPatientenBezug(antwort, patienten);
           if (patient) { senden({ t: "text", d: brainPatientenHinweis(patient) }); return; }
           if (!teuerErlaubt()) throw new StrukturFehler("Gerade zu viele KI-Anfragen. Bitte kurz warten und noch einmal versuchen.");
           senden({ t: "status", text: "Formuliere den Eintrag …" });
@@ -387,15 +392,18 @@ export function erstelleApp({ speicher, transkribieren, strukturieren, chatten =
             senden({ t: "text", d: "Daraus kann ich noch keinen Eintrag machen. Sag es mir bitte etwas genauer – oder tipp auf „Überspringen“." });
             return;
           }
-          const imVorschlag = brainPatientenBezug(inhalt, kuerzel);
+          const imVorschlag = brainPatientenBezug(inhalt, patienten);
           if (imVorschlag) { senden({ t: "text", d: brainPatientenHinweis(imVorschlag) }); return; }
           senden({ t: "brain_vorschlag", vorschlag: { typ: "aendern", id: knoten.id, titel: knoten.titel, inhalt, grund: "interview" } });
           senden({ t: "text", d: "So würde ich es ins Brain schreiben. Passt das? Dann tipp auf „Übernehmen“." });
         });
       }
-      // Brain: Kontext aus der Oberfläche – oder (Schalter BRAIN_QUELLE) vom Server selbst aus der Datenbank geholt
-      // (Fehler dabei – Datenbank nicht erreichbar o. Ä. – gehen als BrainFehler mit deutschem Satz an die Oberfläche)
-      const brain = !anfrage.aktion && brainAbruf ? await brainAbruf(anfrage.letzte) : anfrage.brain;
+      // Brain: Kontext aus der Oberfläche (sie kennt Folgefragen und Änderungswünsche). Schickt sie keinen mit – ihr Brain ließ
+      // sich gerade nicht laden –, holt ihn der Server selbst. Klappt auch das nicht, antwortet Puls aus dem eingebauten Wissen.
+      let brain = anfrage.brain;
+      if (!brain && !anfrage.aktion && brainAbruf) {
+        try { brain = await brainAbruf({ frage: anfrage.letzte, verlauf: anfrage.verlauf }); } catch (e) { console.log(`brain-abruf -> ${e?.status || e?.name || "Fehler"}`); brain = null; }
+      }
       const werkzeuge = erstelleWerkzeuge({ speicher, strukturieren, berichten, jetzt, teuerErlaubt, brain });
       const kontext = { letzte: anfrage.letzte };
       if (anfrage.aktion) {

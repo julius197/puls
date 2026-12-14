@@ -23,7 +23,7 @@
   // Seite und Skript aus verschiedenen Versionen (Browser-Cache: alte index.html, neue Dateien – oder v1 → v2):
   // einmal je Version frisch laden; hilft das nicht, ein Hinweis mit Knopf statt einer leeren Seite.
   // VERSION muss zum ?v= in index.html passen (ein Test prüft das).
-  const VERSION = "2.7.0";
+  const VERSION = "2.8.0";
   const MERKER = `puls.frisch-geladen.${VERSION}`;
   let geladenAls = null;
   try { geladenAls = new URL(document.currentScript.src).searchParams.get("v"); } catch { geladenAls = null; }
@@ -62,13 +62,14 @@
   const PRODUKTION = location.hostname === "puls.automatilabs.de";
   const modus = { demo: false, grund: "" };
   let demoApi = null;
-  // Brain (Gedächtnis der Praxis, #/brain): im Code AUS. AN über config.js (brain: true) oder ?brain=1 – erst dann werden
-  // die Brain-Dateien nachgeladen. Ohne Schalter lädt die App keine davon und verhält sich wie bisher (BRAIN bleibt null).
-  const BRAIN_PARAM = new URLSearchParams(location.search).get("brain");
-  const BRAIN_AN = BRAIN_PARAM === "1" || (BRAIN_PARAM !== "0" && Boolean(window.PULS_CONFIG && window.PULS_CONFIG.brain));
+  // Brain (Gedächtnis der Praxis, #/brain): der Schalter steht in config.js (brain: true – so läuft es live seit v2.8). Die
+  // Brain-Dateien werden nachgeladen; ohne Schalter lädt die App keine davon (BRAIN bleibt null). Wo das Brain liegt, sagt der
+  // Server (/api/status): gemeinsam für alle mit dem Zugangscode – oder, in der Demo, nur in diesem Browser.
+  const BRAIN_AN = Boolean(window.PULS_CONFIG && window.PULS_CONFIG.brain);
   const BRAIN_DATEIEN = ["brain.css", "brain-suche.js", "brain.js", "brain-speicher.js", "brain-seed.js", "brain-graph.js", "brain-interview.js", "brain-ansicht.js", "brain-gespraech.js"];
   let BRAIN = null; // die Brain-Ansicht (brain-ansicht.js) mit BRAIN.gespraech (brain-gespraech.js)
   let serverFunktionen = []; // aus /api/status – „brain“ heißt: der Server versteht den Brain-Kontext
+  let brainAufServer = false; // aus /api/status: ein gemeinsames Brain für alle (v2.8)
 
   const $ = (sel) => document.querySelector(sel);
   const el = {
@@ -461,6 +462,7 @@
       if (!r.ok) return "nicht-erreichbar";
       const d = await r.json();
       serverFunktionen = Array.isArray(d.funktionen) ? d.funktionen.filter((f) => typeof f === "string") : [];
+      brainAufServer = Boolean(d.brain && d.brain.speicher === "server");
       const bereit = typeof d.bereit === "boolean" ? d.bereit : Boolean(d.eingerichtet && d.eingerichtet.zugang && d.eingerichtet.supabase);
       return bereit ? "" : "nicht-eingerichtet";
     } catch {
@@ -543,6 +545,7 @@
           adresseSetzen: (hash, { ersetzen: statt = false } = {}) => { if (jetzigerHash() !== hash) history[statt ? "replaceState" : "pushState"](null, "", hash); letzterHash = hash; },
           interviewStarten: () => BRAIN && BRAIN.gespraech.interviewStarten(),
           serverKannBrain: () => modus.demo || serverFunktionen.includes("brain"),
+          brainServer: () => !modus.demo && brainAufServer, // gemeinsames Brain (Server) statt nur dieses Gerät
           senden, lokaleAntwort, nachrichtNeuZeichnen, gespraechMerken, modusSetzen, hakenZeichnen,
           nutzerNachricht: (text, art = "") => nachrichtHinzufuegen({ id: neueId(), rolle: "nutzer", text: String(text).trim(), art, lokal: true }),
           zumGespraech: () => { if (jetzigerHash() !== chatHash()) location.hash = chatHash(); },
@@ -552,7 +555,13 @@
         BRAIN.gespraech = window.PulsBrainGespraech.erstelle(app, BRAIN);
         if (el.naviBrain) el.naviBrain.hidden = false;
         if (el.schubladeBrain) el.schubladeBrain.hidden = false;
-        if (el.infoBrain) el.infoBrain.hidden = false;
+        if (el.infoBrain) {
+          el.infoBrain.hidden = false;
+          const text = el.infoBrain.querySelector("span");
+          if (text) text.textContent = BRAIN.gemeinsam()
+            ? `Das Brain ist das gemeinsame Praxiswissen: Alle mit dem Zugangscode sehen und ändern dasselbe. Praxisfragen beantwortet ${MARKE.NAME} nur daraus – Patientendaten gehören nicht hinein.`
+            : `Das Brain (Praxiswissen) liegt in der Demo nur in diesem Browser. Praxisfragen beantwortet ${MARKE.NAME} nur daraus.`;
+        }
         return BRAIN;
       }).catch(() => {
         toast(`Das Brain ließ sich nicht laden – ${MARKE.NAME} läuft ohne weiter.`, { art: "warn", dauer: 6000 });
@@ -666,9 +675,11 @@
       e === 1 ? "In den Gesprächen ist ein Entwurf noch nicht gespeichert." : e > 1 ? `In den Gesprächen sind ${e} Entwürfe noch nicht gespeichert.` : "",
       BRAIN && BRAIN.ungespeichert() ? "Deine Änderung im Brain ist noch nicht gespeichert und geht verloren." : "",
     ].filter(Boolean).join(" ");
-    // Brain: eigenes Häkchen, bewusst nicht vorbelegt – das Wissen liegt im lokalen Betrieb nur auf diesem Gerät
-    if (!(await frage("Abmelden?", text, { ja: "Abmelden", gefahr: Boolean(a || e || (notiz && !notizSpeichert) || (BRAIN && BRAIN.ungespeichert())), haken: "Gespräche auf diesem Gerät auch löschen", haken2: BRAIN ? "Brain-Wissen auf diesem Gerät auch löschen" : "" }))) return;
-    await abmelden({ loeschen: el.frageHaken.checked, brainLoeschen: Boolean(BRAIN && el.frageHaken2.checked) });
+    // Brain: liegt es nur auf diesem Gerät, gibt es ein eigenes Häkchen (bewusst nicht vorbelegt). Das gemeinsame Brain gehört
+    // der Praxis – beim Abmelden bleibt es, wo es ist, und hier liegt nichts, was zu löschen wäre
+    const brainHier = Boolean(BRAIN && !BRAIN.gemeinsam());
+    if (!(await frage("Abmelden?", text, { ja: "Abmelden", gefahr: Boolean(a || e || (notiz && !notizSpeichert) || (BRAIN && BRAIN.ungespeichert())), haken: "Gespräche auf diesem Gerät auch löschen", haken2: brainHier ? "Brain-Wissen auf diesem Gerät auch löschen" : "" }))) return;
+    await abmelden({ loeschen: el.frageHaken.checked, brainLoeschen: brainHier && el.frageHaken2.checked });
   }
 
   // ---------- Einstellungen (v2.4): Darstellung, Transparenz, Konto und Gerät ----------

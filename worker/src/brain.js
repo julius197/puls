@@ -516,20 +516,31 @@ export const BRAIN_WERKZEUGE = [
 const kuerzelForm = (text) => String(text == null ? "" : text).normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").replace(/(^|\D)0+(?=\d)/g, "$1").trim();
 
 /**
- * Nennt der Text einen Test-Patienten aus der Liste – auch klein, ohne Bindestrich, mit Leerzeichen oder ohne führende
- * Null („tp 2“, „TP2“, „Patient 12“)? Ergebnis: das Kürzel, sonst "". Das Wort „Patienten“ allein zählt nicht – nur der
- * Bezug auf einen bestimmten. Dieselbe Regel hat die Oberfläche (brain.js: nenntPatienten).
+ * Nennt der Text einen Test-Patienten aus der Liste – sein Kürzel, auch klein, ohne Bindestrich, mit Leerzeichen oder ohne
+ * führende Null („tp 2“, „TP2“, „Patient 12“), oder (v2.8) seinen vollen Namen („Michael Mustermann“, „Mustermann, Michael“)?
+ * liste: Kürzel oder Patienten { kuerzel, vorname, nachname }. Ergebnis: das Kürzel, sonst "". Das Wort „Patienten“ allein
+ * zählt nicht, ein Nachname allein auch nicht (er kann im Team vorkommen). Dieselbe Regel hat die Oberfläche (brain.js).
  */
-export function brainPatientenBezug(text, kuerzelListe) {
+export function brainPatientenBezug(text, patientenListe) {
   const bekannt = new Map(); // Vergleichsform → Kürzel
-  for (const k of Array.isArray(kuerzelListe) ? kuerzelListe : []) {
-    const form = kuerzelForm(k).replace(/ /g, "");
-    if (form) bekannt.set(form, String(k));
+  let laengste = 3;
+  const eng = (t) => kuerzelForm(t).replace(/ /g, "");
+  for (const p of Array.isArray(patientenListe) ? patientenListe : []) {
+    const eintrag = p && typeof p === "object" ? p : { kuerzel: p };
+    const kuerzel = String(eintrag.kuerzel == null ? "" : eintrag.kuerzel);
+    const form = eng(kuerzel);
+    if (form) bekannt.set(form, kuerzel);
+    const vor = eng(eintrag.vorname);
+    const nach = eng(eintrag.nachname);
+    if (vor.length > 1 && nach.length > 1) {
+      for (const name of [vor + nach, nach + vor]) if (!bekannt.has(name)) bekannt.set(name, kuerzel || "ein Test-Patient");
+      laengste = Math.max(laengste, kuerzelForm(`${eintrag.vorname} ${eintrag.nachname}`).split(" ").length);
+    }
   }
   if (!bekannt.size) return "";
   const w = kuerzelForm(text).split(" ");
   for (let i = 0; i < w.length; i++) {
-    for (let n = 1; n <= 3; n++) {
+    for (let n = 1; n <= Math.min(laengste, 8); n++) {
       const k = bekannt.get(w.slice(i, i + n).join(""));
       if (k) return k;
     }
@@ -542,7 +553,7 @@ export const brainPatientenHinweis = (kuerzel) => `Das gehört in eine Notiz, ni
 /**
  * Eingabe eines Brain-Werkzeugs prüfen und den Vorschlag für die Oberfläche bauen (wirft BrainFehler mit einem Satz,
  * den Claude als Werkzeug-Fehler zurückbekommt). Ergebnis: { typ: "neu" | "aendern", id?, titel, inhalt, grund }.
- * kuerzel = die Kürzel aus der Patientenliste: Ein Vorschlag, der einen davon nennt, wird abgelehnt.
+ * kuerzel = die Patientenliste (Kürzel oder { kuerzel, vorname, nachname }): Ein Vorschlag, der einen davon nennt, wird abgelehnt.
  */
 export function brainVorschlagAus(name, eingabe, brain, { kuerzel = [] } = {}) {
   const ohnePatienten = (text) => {

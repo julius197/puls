@@ -1,7 +1,7 @@
 import MARKE from "../../marke.js";
 // Kernregeln von Puls – EINE Quelle, im Code. Über das Brain sind sie nicht änderbar: Brain-Regeln und Persona dürfen
 // Puls nur zusätzlich einschränken oder den Ton ergänzen, nie eine dieser Regeln schwächen.
-// `text` (einfache Sprache) zeigt die Oberfläche als geschützten Knoten „Kernregeln (im Code)“ – nur zum Lesen.
+// `text` (einfache Sprache) zeigt die Oberfläche als geschützten Knoten „Feste Regeln von Puls“ – nur zum Lesen.
 // `beleg` ist ein Textstück, das wörtlich im Systemprompt stehen muss (CHAT_PROMPT und BRAIN_PROMPT, Zeilenumbrüche
 // zählen nicht) – ein Test prüft das. Wer eine Regel im Prompt umformuliert, muss den Beleg hier mitziehen.
 

@@ -21,6 +21,9 @@ ANTHROPIC_EFFORT = "low"
 # v2.6: Berichte über viele Sitzungen und das Lesen von Rezept-Fotos gründlicher als das Gespräch
 ANTHROPIC_EFFORT_BERICHT = "medium"
 ANTHROPIC_EFFORT_REZEPT = "medium"
+# Gemeinsames Brain der Praxis (v2.8): Tabellen brain_… in derselben Datenbank (supabase/migrations/20261214_v28_brain.sql).
+# Leer oder weg = keine Routen /api/brain…, das Brain bliebe im Browser. "arbeitsspeicher" nur für Vorab-Versionen zum Prüfen.
+BRAIN_SPEICHER = "supabase"
 
 [observability]
 enabled = false

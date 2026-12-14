@@ -1,25 +1,21 @@
--- ════════════════════════════════════════════════════════════════════════════════════════════════
--- ⚠️  NICHT AUSFÜHREN OHNE FREIGABE VON JULIUS.
--- ⚠️  ENTWURF. Die Live-Version (v2.1.2) braucht diese Tabellen nicht. Nie automatisch ausführen.
--- ════════════════════════════════════════════════════════════════════════════════════════════════
--- Puls Brain – Tabellen für das GEMEINSAME Brain der Praxis in Supabase (Region EU / Frankfurt).
+-- Puls v2.8 (14.12.2026) – Brain: das GEMEINSAME Gedächtnis der Praxis in Supabase (Region EU / Frankfurt).
+-- Livegang mit Julius' Freigabe (14.12.2026, 10:28). Reihenfolge:
+--   1. diese Datei im Supabase-Dashboard („SQL Editor“) ausführen (idempotent, kann mehrfach laufen),
+--   2. supabase/seed_v28_brain.sql (Grundwissen aus der öffentlichen Website der Praxis),
+--   3. Worker 2.8.0 deployen (BRAIN_SPEICHER = "supabase"), 4. Oberfläche 2.8.0 (config.js: brain: true).
 --
--- Wozu: Heute liegt das Brain nur im Browser des Geräts (IndexedDB). Diese Tabellen sind die Vorbereitung dafür,
--- dass mehrere Geräte und Personen dasselbe Brain sehen. Der Worker nutzt sie erst mit den Schaltern
---   BRAIN_SPEICHER = "supabase"   (Routen /api/brain…, worker/src/brain_abruf.js)
---   BRAIN_QUELLE   = "supabase"   (Puls holt den Kontext selbst aus brain_nodes)
--- Beide stehen im Code auf AUS.
+-- Was diese Datei tut: legt NUR NEUE Tabellen an (brain_nodes, brain_edges, brain_versions, brain_gaps, brain_meta) und
+-- zwei Funktionen (Eintrag samt Verlauf in EINEM Schritt schreiben · „von Puls verwendet“ zählen). patients_test, notes,
+-- verordnungen_test und dokumente_test bleiben unberührt; die laufende Version (v2.7) merkt davon nichts.
 --
--- Was diese Datei tut: legt NUR NEUE Tabellen an (brain_nodes, brain_edges, brain_versions, brain_gaps, brain_meta)
--- und eine kleine Funktion zum Zählen. patients_test und notes bleiben unberührt. Idempotent (kann mehrfach laufen).
+-- KEINE Patientendaten: Im Brain steht nur Praxiswissen. Test-Patienten, Notizen und Berichte zeigt die Oberfläche höchstens
+-- als abgeleitete Punkte an – gespeichert werden sie hier NIE (Oberfläche und Worker lehnen Einträge mit Patientenbezug ab).
 --
--- KEINE Patientendaten: Im Brain steht nur Praxiswissen. Test-Patienten, Notizen und Berichte erscheinen im Brain nur
--- als abgeleitete Knoten der Oberfläche und werden hier NIE gespeichert (der Worker lehnt sie ab).
+-- Wer darf schreiben? Alle mit dem Zugangscode der Praxis (ein gemeinsamer Code, wie für die Notizen). Dafür gibt es je
+-- Eintrag die letzten 20 Fassungen, einen Papierkorb (30 Tage) und „Rückgängig“. Rollen (Admin = Praxisinhaber) kommen mit
+-- den Benutzerkonten – die Vorlage steht unten, auskommentiert.
 --
--- Vor dem echten Einsatz nötig (siehe README und PULS-BRAIN-LOG.md): Benutzerkonten und Rollen. Mit EINEM gemeinsamen
--- Zugangscode könnte jede Person mit dem Code das gemeinsame Brain ändern – die Vorlage dafür steht unten, auskommentiert.
---
--- Spalten wie in BRAIN-BAUPLAN.md §2, deutsch benannt wie im bestehenden Schema:
+-- Spalten deutsch wie im bestehenden Schema (Formen der Oberfläche: BRAIN-BAUPLAN.md §2):
 --   erstellt/geaendert → erstellt_am/geaendert_am · geloescht (Papierkorb) → geloescht_am · Nutzung → nutzung_anzahl/nutzung_zuletzt
 
 -- ── Knoten ──────────────────────────────────────────────────────────────────────────────────────
@@ -94,12 +90,71 @@ create table if not exists public.brain_meta (
   geaendert_am timestamptz not null default now()
 );
 
+-- ── Eintrag schreiben: Stand prüfen, Eintrag und Verlauf in EINEM Schritt (eine Transaktion) ────
+-- p_neu       = darf es noch nicht geben
+-- p_erwartet  = die rev, auf der die Änderung aufbaut (null = nicht prüfen). Passt sie nicht: { konflikt, aktuell }
+-- p_version   = der Stand VOR der Änderung (kommt an den Verlauf; behalten werden die letzten 20)
+-- Ergebnis: { ok: true, knoten } oder { konflikt: true, aktuell: <Zeile|null> }. Doppelter Titel: Fehler 23505 (eindeutiger Index).
+-- Zeiten: nie in der Zukunft (eine falsch gehende Geräte-Uhr macht sonst aus „heute“ einen Stand von morgen).
+create or replace function public.brain_knoten_schreiben(p_knoten jsonb, p_erwartet integer default null, p_neu boolean default false, p_version jsonb default null)
+returns jsonb
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+declare
+  v_id   text := p_knoten ->> 'id';
+  v_alt  public.brain_nodes%rowtype;
+  v_neu  public.brain_nodes%rowtype;
+  v_tags text[] := coalesce((select array_agg(x) from jsonb_array_elements_text(coalesce(p_knoten -> 'tags', '[]'::jsonb)) as t(x)), '{}');
+  v_zeit timestamptz := least(coalesce((p_knoten ->> 'geaendert_am')::timestamptz, now()), now());
+  v_weg  timestamptz := case when p_knoten ->> 'geloescht_am' is null then null else least((p_knoten ->> 'geloescht_am')::timestamptz, now()) end;
+  v_nr   integer;
+begin
+  select * into v_alt from public.brain_nodes where id = v_id for update; -- zwei Geräte gleichzeitig: das zweite wartet hier
+  if found then
+    if p_neu or (p_erwartet is not null and v_alt.rev <> p_erwartet) then
+      return jsonb_build_object('konflikt', true, 'aktuell', to_jsonb(v_alt));
+    end if;
+    update public.brain_nodes set
+      art = p_knoten ->> 'art', titel = p_knoten ->> 'titel', inhalt = coalesce(p_knoten ->> 'inhalt', ''), tags = v_tags,
+      status = p_knoten ->> 'status', quelle = coalesce(p_knoten ->> 'quelle', ''), geaendert_am = v_zeit,
+      geschuetzt = coalesce((p_knoten ->> 'geschuetzt')::boolean, false), geloescht_am = v_weg, rev = v_alt.rev + 1
+    where id = v_id returning * into v_neu; -- erstellt_am, seed und Nutzung bleiben
+  else
+    if p_erwartet is not null then
+      return jsonb_build_object('konflikt', true, 'aktuell', null); -- anderswo endgültig entfernt: nicht wieder anlegen
+    end if;
+    insert into public.brain_nodes (id, art, titel, inhalt, tags, status, quelle, erstellt_am, geaendert_am, geschuetzt, geloescht_am, seed, rev)
+    values (v_id, p_knoten ->> 'art', p_knoten ->> 'titel', coalesce(p_knoten ->> 'inhalt', ''), v_tags, p_knoten ->> 'status',
+      coalesce(p_knoten ->> 'quelle', ''), least(coalesce((p_knoten ->> 'erstellt_am')::timestamptz, now()), now()), v_zeit,
+      coalesce((p_knoten ->> 'geschuetzt')::boolean, false), v_weg, p_knoten ->> 'seed', 1)
+    on conflict (id) do nothing
+    returning * into v_neu;
+    if v_neu.id is null then -- im selben Augenblick von einem anderen Gerät angelegt
+      select * into v_alt from public.brain_nodes where id = v_id;
+      return jsonb_build_object('konflikt', true, 'aktuell', to_jsonb(v_alt));
+    end if;
+  end if;
+  if p_version is not null then
+    select coalesce(max(nr), 0) + 1 into v_nr from public.brain_versions where knoten_id = v_id;
+    insert into public.brain_versions (knoten_id, nr, zeit, grund, art, titel, inhalt, tags, status, quelle)
+    values (v_id, v_nr, least(coalesce((p_version ->> 'zeit')::timestamptz, now()), now()), coalesce(p_version ->> 'grund', ''),
+      coalesce(p_version ->> 'art', 'praxiswissen'), coalesce(p_version ->> 'titel', ''), coalesce(p_version ->> 'inhalt', ''),
+      coalesce((select array_agg(x) from jsonb_array_elements_text(coalesce(p_version -> 'tags', '[]'::jsonb)) as t(x)), '{}'),
+      coalesce(p_version ->> 'status', 'entwurf'), coalesce(p_version ->> 'quelle', ''));
+    delete from public.brain_versions where knoten_id = v_id and nr <= v_nr - 20;
+  end if;
+  return jsonb_build_object('ok', true, 'knoten', to_jsonb(v_neu));
+end
+$$;
+
 -- ── „Von Puls verwendet“ zählen: ein UPDATE, damit zwei Geräte gleichzeitig beide gezählt werden ─
 create or replace function public.brain_nutzung_zaehlen(p_ids text[], p_zeit timestamptz default now())
 returns table (id text, nutzung_anzahl integer, nutzung_zuletzt timestamptz)
 language sql
 security invoker
-set search_path = public
+set search_path = ''
 as $$
   update public.brain_nodes as n
      set nutzung_anzahl = n.nutzung_anzahl + 1,
@@ -109,30 +164,39 @@ as $$
   returning n.id, n.nutzung_anzahl, n.nutzung_zuletzt;
 $$;
 
--- ── Zugriff: nur über den Worker ────────────────────────────────────────────────────────────────
--- RLS an und KEINE Policy: Browser-Schlüssel (anon, authenticated) sehen und ändern nichts. Der Worker nutzt den
--- geheimen Schlüssel (service_role), der RLS umgeht – so wie bei patients_test und notes.
+-- ── Papierkorb: nach 30 Tagen endgültig weg – nach der Uhr der Datenbank, nie nach der eines Geräts ─
+-- (nimmt auch die Verbindungen von Hand mit; der Verlauf hängt per Fremdschlüssel am Eintrag). Ruft der Worker beim Laden auf.
+create or replace function public.brain_papierkorb_aufraeumen(p_tage integer default 30)
+returns integer
+language sql
+security invoker
+set search_path = ''
+as $$
+  with weg as (
+    delete from public.brain_nodes as n
+     where n.geloescht_am is not null and n.geloescht_am < now() - make_interval(days => greatest(p_tage, 1))
+    returning n.id
+  ), kanten as (
+    delete from public.brain_edges as e using weg where e.von = weg.id or e.nach = weg.id
+  )
+  select count(*)::integer from weg;
+$$;
+
+-- ── Zugriff: nur über den Worker (geheimer Schlüssel / service_role), wie bei den anderen Tabellen ──
+-- RLS an und KEINE Policy, dazu ausdrücklich keine Rechte für die Browser-Schlüssel (anon, authenticated).
 alter table public.brain_nodes enable row level security;
 alter table public.brain_edges enable row level security;
 alter table public.brain_versions enable row level security;
 alter table public.brain_gaps enable row level security;
 alter table public.brain_meta enable row level security;
-
--- Die Zähl-Funktion darf nur der Worker aufrufen (die Rollen gibt es nur in Supabase – darum mit Prüfung)
-revoke all on function public.brain_nutzung_zaehlen(text[], timestamptz) from public;
-do $$
-begin
-  if exists (select 1 from pg_roles where rolname = 'anon') then
-    execute 'revoke all on function public.brain_nutzung_zaehlen(text[], timestamptz) from anon';
-  end if;
-  if exists (select 1 from pg_roles where rolname = 'authenticated') then
-    execute 'revoke all on function public.brain_nutzung_zaehlen(text[], timestamptz) from authenticated';
-  end if;
-  if exists (select 1 from pg_roles where rolname = 'service_role') then
-    execute 'grant execute on function public.brain_nutzung_zaehlen(text[], timestamptz) to service_role';
-  end if;
-end
-$$;
+revoke all on table public.brain_nodes, public.brain_edges, public.brain_versions, public.brain_gaps, public.brain_meta from anon, authenticated;
+grant select, insert, update, delete on table public.brain_nodes, public.brain_edges, public.brain_versions, public.brain_gaps, public.brain_meta to service_role;
+revoke all on function public.brain_knoten_schreiben(jsonb, integer, boolean, jsonb) from public, anon, authenticated;
+revoke all on function public.brain_nutzung_zaehlen(text[], timestamptz) from public, anon, authenticated;
+revoke all on function public.brain_papierkorb_aufraeumen(integer) from public, anon, authenticated;
+grant execute on function public.brain_knoten_schreiben(jsonb, integer, boolean, jsonb) to service_role;
+grant execute on function public.brain_nutzung_zaehlen(text[], timestamptz) to service_role;
+grant execute on function public.brain_papierkorb_aufraeumen(integer) to service_role;
 
 -- ════════════════════════════════════════════════════════════════════════════════════════════════
 -- VORLAGE FÜR SPÄTER – bleibt auskommentiert, bis es Benutzerkonten gibt (Supabase Auth) und Julius freigibt.
@@ -192,7 +256,10 @@ $$;
 -- create policy brain_meta_admin on public.brain_meta for all to authenticated using (public.brain_rolle() = 'admin') with check (public.brain_rolle() = 'admin');
 
 -- ════════════════════════════════════════════════════════════════════════════════════════════════
--- RÜCKWEG (macht alles aus dieser Datei rückgängig – löscht das gemeinsame Brain! Nur von Hand, nach Freigabe):
+-- RÜCKWEG (macht alles aus dieser Datei rückgängig – löscht das gemeinsame Brain! Nur von Hand, nach Freigabe. Für den
+-- Rückweg der App NICHT nötig: v2.7 läuft mit diesen Tabellen unverändert weiter):
+--   drop function if exists public.brain_knoten_schreiben(jsonb, integer, boolean, jsonb);
 --   drop function if exists public.brain_nutzung_zaehlen(text[], timestamptz);
+--   drop function if exists public.brain_papierkorb_aufraeumen(integer);
 --   drop table if exists public.brain_versions, public.brain_edges, public.brain_gaps, public.brain_meta, public.brain_nodes;
 -- ════════════════════════════════════════════════════════════════════════════════════════════════

@@ -7,15 +7,25 @@ import { claudeBericht, claudeChat } from "./chat.js";
 import { claudeRezeptLeser } from "./rezept.js";
 import { whisperTranskription } from "./transkription.js";
 import { claudeBrainVorschlag } from "./brain_vorschlag.js";
-import { brainKontextAusSpeicher, supabaseBrain } from "./brain_abruf.js";
-// dieselbe Suche wie im Browser (Datei im Wurzelordner, läuft in Browser, Node und Worker)
+import { arbeitsspeicherBrain, kontextVomServer, supabaseBrain } from "./brain_abruf.js";
+// dieselbe Suche und dasselbe Modell wie im Browser (Dateien im Wurzelordner, laufen in Browser, Node und Worker)
 import BRAIN_SUCHE from "../../brain-suche.js";
+import BRAIN from "../../brain.js";
+import BRAIN_SEED from "../../brain-seed.js";
 
 // Einmal je Worker-Instanz, damit das Rate-Limit über mehrere Anfragen zählt
 const begrenzer = erstelleBegrenzer();
 
-// Staging ohne Datenbank (wrangler.brain.toml: PULS_SPEICHER = "arbeitsspeicher"): drei Test-Patienten im
-// Arbeitsspeicher, einmal je Worker-Instanz – die echte Datenbank wird so nie berührt. Standard bleibt Supabase.
+// Vorab-Version zum Prüfen (README „Vor dem Livegang mit echtem Claude prüfen“): PULS_SPEICHER und BRAIN_SPEICHER =
+// "arbeitsspeicher" → drei Test-Patienten und das Grundwissen im Arbeitsspeicher, einmal je Worker-Instanz. Die echte
+// Datenbank wird so nie berührt. Live steht in wrangler.toml BRAIN_SPEICHER = "supabase".
+let probeBrain = null;
+function brainFuer(env) {
+  if (env.BRAIN_SPEICHER === "supabase") return supabaseBrain(env);
+  if (env.BRAIN_SPEICHER !== "arbeitsspeicher") return null;
+  if (!probeBrain) probeBrain = arbeitsspeicherBrain({ knoten: BRAIN_SEED.knoten, kanten: BRAIN_SEED.kanten, meta: { seed: BRAIN_SEED.version } });
+  return probeBrain;
+}
 let probeSpeicher = null;
 function speicherFuer(env) {
   if (env.PULS_SPEICHER !== "arbeitsspeicher") return supabaseSpeicher(env);
@@ -25,9 +35,7 @@ function speicherFuer(env) {
 
 export default {
   async fetch(request, env) {
-    // Brain in Supabase – Entwurf hinter zwei Schaltern, beide Standard AUS (siehe brain_abruf.js):
-    // BRAIN_SPEICHER = "supabase" → Routen /api/brain… · BRAIN_QUELLE = "supabase" → Puls holt den Kontext selbst
-    const brainSpeicher = env.BRAIN_SPEICHER === "supabase" || env.BRAIN_QUELLE === "supabase" ? supabaseBrain(env) : null;
+    const brainSpeicher = brainFuer(env); // gemeinsames Brain der Praxis (v2.8); null = keine Routen /api/brain…
     const app = erstelleApp({
       speicher: speicherFuer(env),
       transkribieren: whisperTranskription(env),
@@ -37,7 +45,7 @@ export default {
       rezeptLesen: claudeRezeptLeser(env), // v2.6 Rezept per Foto (Claude liest das Bild)
       brainVorschlagen: claudeBrainVorschlag(env),
       brainSpeicher,
-      brainAbruf: env.BRAIN_QUELLE === "supabase" ? (frage) => brainKontextAusSpeicher({ brainSpeicher, kontextWaehlen: BRAIN_SUCHE.kontextWaehlen, frage }) : null,
+      brainAbruf: brainSpeicher ? ({ frage, verlauf }) => kontextVomServer({ brainSpeicher, BRAIN, SUCHE: BRAIN_SUCHE, frage, verlauf }) : null,
       begrenzer,
     });
     return app(request, env);

@@ -72,7 +72,9 @@ const VARIANTEN = [
   }],
   ["API-Ablage (Supabase über den Worker, Server nachgebaut)", () => {
     const server = nachgebauterServer();
-    return { art: "api", verlaufMax: 20, server, tab: async () => { const a = S.apiAblage(server.api); await a.bereit(); return a; } };
+    // beide „Tabs“ auf demselben Gerät: ein localStorage (dort liegt beim gemeinsamen Brain nur die Liste „Zuletzt genutzt“)
+    const umgebung = { localStorage: falscherSpeicher() };
+    return { art: "api", gemeinsam: true, verlaufMax: 20, server, tab: async () => { const a = S.apiAblage(server.api, { umgebung }); await a.bereit(); return a; } };
   }],
 ];
 
@@ -221,7 +223,7 @@ describe.each(VARIANTEN)("Brain-Ablage: %s", (_name, bauen) => {
   it("Nutzung: zwei Tabs gleichzeitig – beide gezählt; doppelt genannt zählt einmal; Unbekanntes zählt nicht", async () => {
     const u = bauen();
     const [a, b] = [await u.tab(), await u.tab()];
-    await a.stapel({ knoten: [knoten("k-eins"), knoten("k-zwei")] });
+    for (const id of ["k-eins", "k-zwei"]) await a.knotenSchreiben(knoten(id), { neu: true });
     await Promise.all([a.nutzungZaehlen(["k-eins"], 5000), b.nutzungZaehlen(["k-eins", "k-zwei"], 6000)]);
     expect((await a.laden()).nutzung).toEqual([{ id: "k-eins", anzahl: 2, zuletzt: 6000 }, { id: "k-zwei", anzahl: 1, zuletzt: 6000 }]);
     const r = await a.nutzungZaehlen(["k-eins", "k-eins", "gibt-es-nicht", "", null, "mit leerzeichen"], 100);
@@ -234,6 +236,7 @@ describe.each(VARIANTEN)("Brain-Ablage: %s", (_name, bauen) => {
 
   it("Stapel: Knoten, Kanten und Verlauf in einem Vorgang; rev wie geliefert, aber immer über der gespeicherten", async () => {
     const u = bauen();
+    if (u.gemeinsam) { await expect((await u.tab()).stapel({ knoten: [knoten("s-eins")] })).rejects.toThrow(/gemeinsame Brain/); return; } // Grundwissen spielt nur der Server ein
     const a = await u.tab();
     const r = await a.stapel({
       knoten: [knoten("s-eins", { rev: 1 }), knoten("s-zwei", { rev: 7 }), knoten("s-drei")],
@@ -254,6 +257,7 @@ describe.each(VARIANTEN)("Brain-Ablage: %s", (_name, bauen) => {
 
   it("Stapel prüft erst alles: ein ungültiger Eintrag, und nichts wird geschrieben", async () => {
     const u = bauen();
+    if (u.gemeinsam) { await expect((await u.tab()).stapel({ knoten: [knoten("s-eins")] })).rejects.toThrow(/gemeinsame Brain/); return; } // Grundwissen spielt nur der Server ein
     const a = await u.tab();
     await expect(a.stapel({ knoten: [knoten("s-eins"), { titel: "ohne Kennung" }] })).rejects.toThrow(/keine gültige Kennung/);
     await expect(a.stapel({ knoten: [knoten("s-eins"), knoten("p-123", { art: "patient", abgeleitet: true })] })).rejects.toThrow(/nicht im Brain gespeichert/);
@@ -265,6 +269,7 @@ describe.each(VARIANTEN)("Brain-Ablage: %s", (_name, bauen) => {
 
   it("Stapel mit Bedingung: zwei Tabs spielen den Seed nicht doppelt ein; Lücken, Nutzung und Einstellungen gehen mit", async () => {
     const u = bauen();
+    if (u.gemeinsam) { await expect((await u.tab()).stapel({ knoten: [knoten("s-eins")] })).rejects.toThrow(/gemeinsame Brain/); return; } // Grundwissen spielt nur der Server ein
     const [a, b] = [await u.tab(), await u.tab()];
     const seed = { knoten: [knoten("s-eins")], luecken: [luecke("l-1")], nutzung: [{ id: "s-eins", anzahl: 4, zuletzt: 9000 }], meta: { seed: "abc" }, nurWennMeta: { schluessel: "seed" } };
     const [x, y] = await Promise.all([a.stapel(seed), b.stapel(seed)]);
@@ -552,7 +557,7 @@ describe("localStorage-Ablage", () => {
 });
 
 // ---------------------------------------------------------------------------
-// 4 API-Ablage im Besonderen (Entwurf für Supabase über den Worker)
+// 4 API-Ablage im Besonderen (das gemeinsame Brain über den Worker)
 // ---------------------------------------------------------------------------
 describe("API-Ablage", () => {
   it("nutzt genau die vereinbarten Routen, Methoden und Bodies", async () => {
@@ -562,7 +567,6 @@ describe("API-Ablage", () => {
     const k = (await a.knotenSchreiben(knoten("k-eins"), { neu: true })).knoten;
     await a.knotenSchreiben({ ...k, inhalt: "neu" }, { erwartet: 1, version: version() });
     await a.verlauf("k-eins");
-    await a.stapel({ knoten: [knoten("s-eins")], kanten: [kante("sk-1")], versionen: { "s-eins": [version()] } });
     await a.kantenSchreiben([kante("ka-1")]);
     await a.kantenEntfernen(["ka-1"]);
     await a.lueckenSchreiben([luecke("l-1")]);
@@ -575,7 +579,6 @@ describe("API-Ablage", () => {
       "PUT /api/brain/knoten/k-eins",
       "PUT /api/brain/knoten/k-eins",
       "GET /api/brain/knoten/k-eins/verlauf",
-      "POST /api/brain/stapel",
       "PUT /api/brain/kanten",
       "DELETE /api/brain/kanten",
       "PUT /api/brain/luecken",
@@ -586,10 +589,9 @@ describe("API-Ablage", () => {
     ]);
     expect(server.rufe[1].body).toEqual({ knoten: knoten("k-eins"), version: null, neu: true });
     expect(server.rufe[2].body).toEqual({ knoten: { ...knoten("k-eins"), rev: 1, inhalt: "neu" }, erwartet: 1, version: version(), neu: false });
-    expect(server.rufe[4].body).toEqual({ knoten: [knoten("s-eins")], kanten: [kante("sk-1")], versionen: { "s-eins": [version()] } }); // ohne Erweiterungen: nur der Grundvertrag
-    expect(server.rufe[6].body).toEqual({ ids: ["ka-1"] });
-    expect(server.rufe[9].body).toEqual({ ids: ["k-eins"], zeit: 4000 });
-    expect(server.rufe[10].body).toEqual({ wert: "abc" });
+    expect(server.rufe[5].body).toEqual({ ids: ["ka-1"] });
+    expect(server.rufe[8].body).toEqual({ ids: ["k-eins"], zeit: 4000 });
+    expect(server.rufe[9].body).toEqual({ wert: "abc" });
     expect(server.rufe[0].body).toBeUndefined();
   });
 
@@ -609,10 +611,11 @@ describe("API-Ablage", () => {
   it("andere Fehler gehen mit Status und Text unverändert an die Oberfläche; ein schon entfernter Knoten ist kein Fehler", async () => {
     const kaputt = async () => { throw Object.assign(new Error("Server-Fehler (500). Bitte nochmal versuchen."), { status: 500 }); };
     const a = S.apiAblage(kaputt);
-    for (const tun of [() => a.laden(), () => a.knotenSchreiben(knoten("k-eins")), () => a.knotenEntfernen(["k-eins"]), () => a.verlauf("k-eins"), () => a.stapel({ knoten: [knoten("k-eins")] }), () => a.nutzungZaehlen(["k-eins"], 1), () => a.metaSchreiben("seed", 1)]) {
+    for (const tun of [() => a.laden(), () => a.knotenSchreiben(knoten("k-eins")), () => a.knotenEntfernen(["k-eins"]), () => a.verlauf("k-eins"), () => a.nutzungZaehlen(["k-eins"], 1), () => a.metaSchreiben("seed", 1)]) {
       const f = await tun().catch((e) => e);
       expect(f.status).toBe(500);
       expect(f.message).toMatch(/Server-Fehler/);
+      expect(f.brain).toBe(true); // die Oberfläche zeigt genau diesen Satz
     }
     const server = nachgebauterServer();
     const b = S.apiAblage(server.api);

@@ -69,7 +69,7 @@ die Formen hier – Abweichungen erst im Bauplan ändern, dann im Code.
 ```
 **Abgeleitete Knoten** (nie gespeichert, `geschuetzt: true`, `abgeleitet: true`):
 `patient` (id `p-<uuid>`, Titel = Kürzel), `notiz` (id `n-<uuid>`, Titel „08.11. · TP-01“, Inhalt erst im Detail nach
-Klick), `bericht` (id `b-<karten-id>`), Kernregeln (id `kernregeln`, art `regel`, Titel „Kernregeln (im Code)“).
+Klick), `bericht` (id `b-<karten-id>`), Kernregeln (id `kernregeln`, art `regel`, Titel „Feste Regeln von Puls“).
 
 ### 2.2 Kante
 ```js

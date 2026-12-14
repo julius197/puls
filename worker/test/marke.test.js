@@ -135,7 +135,7 @@ describe("kein alter Name in ausgelieferten Dateien und Worker-Quellen", () => {
     expect(origins[0]).toBe("https://puls.automatilabs.de");
     expect(origins).toContain("https://gabi.automatilabs.de");
     expect(alteStellen(toml, [/https:\/\/gabi\.automatilabs\.de/g, /^name = "gabi-api"$/m])).toEqual([]);
-    expect(lies("worker/wrangler.brain.toml")).toMatch(/^name = "puls-api-brain"$/m);
+    expect(toml).toMatch(/^BRAIN_SPEICHER = "supabase"$/m); // v2.8: gemeinsames Brain
     expect(lies("CNAME").trim()).toBe("puls.automatilabs.de");
     expect(lies("config.js")).toContain('apiUrl: "https://gabi-api.julius-422.workers.dev"');
     expect(lies("index.html")).toContain("connect-src 'self' https://gabi-api.julius-422.workers.dev;");

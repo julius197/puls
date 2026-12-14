@@ -196,8 +196,8 @@ describe("Versionsstempel", () => {
     for (const m of eigene) expect(`${m[1]}?v=${m[2]}`).toBe(`${m[1]}?v=${version}`);
   });
 
-  it("die Fassung mit dem neuen Namen Puls heißt 2.7.0 – und passt unverändert in eine Adresse", () => {
-    expect(version).toBe("2.7.0");
+  it("die Fassung mit dem gemeinsamen Brain heißt 2.8.0 – und passt unverändert in eine Adresse", () => {
+    expect(version).toBe("2.8.0");
     expect(encodeURIComponent(version)).toBe(version);
     // jede eigene Datei in index.html trägt den Stempel – keine ohne, keine mit einem alten (nur die fremde Bibliothek hat ihre eigene Nummer)
     const eigene = geladen.filter(([datei]) => !datei.startsWith("vendor/") && /\.(js|css)$/.test(datei));
@@ -206,26 +206,22 @@ describe("Versionsstempel", () => {
     expect(geladen.filter(([datei]) => datei.startsWith("vendor/"))).toEqual([["vendor/jspdf.umd.min.js", "4.2.1"]]);
   });
 
-  it("ohne Schalter lädt die App keine Brain-Datei: keine steht in index.html, im Code ist der Schalter aus", () => {
+  it("Brain-Schalter (v2.8): an für alle über config.js; die Dateien werden nachgeladen; kein Schalter mehr über die Adresse", () => {
     expect(geladen.map(([datei]) => datei).filter((datei) => /brain/i.test(datei))).toEqual([]);
     expect(html).not.toMatch(/(?:src|href)="[^"]*brain[^"]*\.(?:js|css)/i);
-    // config.js: brain steht auf false (nicht nur „nicht true“)
     const fenster = {};
     new Function("window", lies("config.js"))(fenster);
-    expect(fenster.PULS_CONFIG.brain).toBe(false);
+    expect(fenster.PULS_CONFIG.brain).toBe(true);
     expect(typeof fenster.PULS_CONFIG.apiUrl).toBe("string");
-    // der Schalter selbst: ?brain=1 schaltet an, ?brain=0 schaltet aus (auch gegen config.js), sonst entscheidet config.js
+    // nur config.js entscheidet – die frühere Hintertür ?brain=1 (und ?brain=0) gibt es nicht mehr
     const ausdruck = /const BRAIN_AN = ([^;]+);/.exec(app)[1];
-    const an = (BRAIN_PARAM, config) => new Function("BRAIN_PARAM", "window", `return ${ausdruck};`)(BRAIN_PARAM, { PULS_CONFIG: config });
-    expect(an(null, { brain: false })).toBe(false);
-    expect(an(null, {})).toBe(false);
-    expect(an(null, undefined)).toBe(false);
-    expect(an("1", { brain: false })).toBe(true);
-    expect(an("1", undefined)).toBe(true);
-    expect(an(null, { brain: true })).toBe(true);
-    expect(an("0", { brain: true })).toBe(false);
-    for (const anders of ["", "true", "an", "2", "01"]) { expect(an(anders, { brain: false }), anders).toBe(false); expect(an(anders, { brain: true }), anders).toBe(true); }
-    expect(/const BRAIN_PARAM = ([^;]+);/.exec(app)[1]).toBe('new URLSearchParams(location.search).get("brain")');
+    const an = (config) => new Function("window", `return ${ausdruck};`)({ PULS_CONFIG: config });
+    expect(an({ brain: true })).toBe(true);
+    expect(an({ brain: false })).toBe(false);
+    expect(an({})).toBe(false);
+    expect(an(undefined)).toBe(false);
+    expect(app).not.toMatch(/get\("brain"\)|BRAIN_PARAM/);
+    for (const datei of ["brain-ansicht.js", "brain-gespraech.js", "brain.js", "brain-speicher.js", "demo.js"]) expect(lies(datei), datei).not.toMatch(/get\("brain"\)/);
     // geladen wird an genau einer Stelle – und die prüft zuerst den Schalter
     expect(app.match(/BRAIN_DATEIEN/g)).toHaveLength(2);
     expect(app).toMatch(/function brainLaden\(\) \{\s*if \(!BRAIN_AN\) return Promise\.resolve\(null\);/);

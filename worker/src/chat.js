@@ -613,7 +613,6 @@ export function fuerVerlauf(inhalt) {
 
 export const ABGELEHNT = "Dazu kann ich dir leider nichts sagen. Frag mich gern etwas zu deinen Notizen oder zur Praxis.";
 
-/** Gesprächsschleife mit Claude: Text live weiterreichen, Werkzeuge ausführen, bis Claude fertig ist. */
 /**
  * Verbrauch einer Runde – nur Zahlen, nie Inhalte. Damit fällt auf, wenn das Brain nicht mehr aus dem Zwischenspeicher kommt
  * („aus dem Cache 0“ bei mehreren Fragen kurz nacheinander): Dann hat sich am Anfang der Anfrage etwas verändert und jede
@@ -627,6 +626,7 @@ function verbrauchMelden(env, u, senden) {
   if (env.PULS_DIAGNOSE === "1") senden({ t: "verbrauch", ...v });
 }
 
+/** Gesprächsschleife mit Claude: Text live weiterreichen, Werkzeuge ausführen, bis Claude fertig ist. */
 export function claudeChat(env) {
   if (!env.ANTHROPIC_API_KEY) return null;
   const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, maxRetries: 2, timeout: 120_000 });

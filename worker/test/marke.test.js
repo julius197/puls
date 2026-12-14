@@ -1,8 +1,9 @@
 // v2.7 – Der Name ist „Puls“ (Philipp, 09.12.2026), der alte Platzhalter-Name soll nirgends mehr sichtbar sein.
 // Geprüft wird: (1) marke.js trägt den Namen, (2) die KI-Anweisungen und Werkzeug-Beschreibungen sagen „Puls“ und nie den
 // alten Namen, (3) keine Datei, die GitHub Pages ausliefert, und keine Worker-Quelle enthält den alten Namen – außer der
-// echten Praxismanagerin „Gabi Diem“ (Praxiswissen) und genau einer technischen Stelle (umzug.js: Absender-Adresse des
-// Umzugs, nie sichtbar), (4) Texte, die Oberfläche/Demo/PDF/Worker zusammensetzen, nehmen den Namen aus marke.js.
+// echten Praxismanagerin „Gabi Diem“ (Praxiswissen) und wenigen technischen Stellen, die nie sichtbar sind (umzug.js:
+// Absender-Adresse des Umzugs; seit dem Livegang 14.12.: Adresse des bestehenden Workers in config.js/CSP, bisheriger
+// Secret-Name und Kopfzeile als Rückfall in worker/src/app.js), (4) Texte, die Oberfläche/Demo/PDF/Worker zusammensetzen, nehmen den Namen aus marke.js.
 // Der Browser-Teil (sichtbare Texte in allen Ansichten, Worker-Bundle) steht in tests/namenswaechter.mjs.
 import { describe, expect, it } from "vitest";
 import { readFileSync, readdirSync } from "node:fs";
@@ -23,6 +24,8 @@ const lies = (pfad) => readFileSync(new URL(pfad, WURZEL), "utf8");
 /** Alter Name in jeder Schreibweise; „Gabi Diem“ (echte Praxismanagerin) ist erlaubt. */
 const ALT = /gabi/gi;
 const ERLAUBT = [/Gabi Diem/g];
+/** Adresse des bestehenden Workers (technisch, nie sichtbar) – nur in config.js und der CSP von index.html erlaubt. */
+const WORKER_ADRESSE = /https:\/\/gabi-api\.julius-422\.workers\.dev/g;
 function alteStellen(text, extra = []) {
   let t = String(text);
   for (const e of [...ERLAUBT, ...extra]) t = t.replace(e, "");
@@ -67,7 +70,7 @@ describe("marke.js – der Name ist Puls", () => {
     expect(html).toMatch(/Hallo, ich bin Puls<span class="akzent">/);
     expect(html).toMatch(/placeholder="Frag Puls oder diktiere …"/);
     expect(html).toMatch(/<div class="zugang-zeichen" aria-hidden="true">P<\/div>/);
-    expect(alteStellen(html)).toEqual([]);
+    expect(alteStellen(html, [WORKER_ADRESSE])).toEqual([]); // Worker-Adresse steht nur technisch in der CSP
   });
 });
 
@@ -96,17 +99,19 @@ describe("KI-Anweisungen und Werkzeuge: „Puls“, nie der alte Name", () => {
 });
 
 describe("kein alter Name in ausgelieferten Dateien und Worker-Quellen", () => {
-  it("jede Datei, die GitHub Pages ausliefert (Text), ist frei davon – Ausnahme: Absender-Adresse in umzug.js", () => {
+  it("jede Datei, die GitHub Pages ausliefert (Text), ist frei davon – Ausnahmen: Absender in umzug.js, Worker-Adresse", () => {
     const dateien = ausgelieferteDateien().filter((d) => TEXT.test(d));
     expect(dateien).toContain("index.html");
     expect(dateien).toContain("umzug.html");
     expect(dateien.some((d) => d.startsWith("weiterleitung/"))).toBe(false); // gehört zur alten Adresse, nicht hierher
     for (const d of dateien) {
-      const extra = d === "umzug.js" ? [/var ALTE_ADRESSE = "https:\/\/gabi\.automatilabs\.de";/] : [];
+      const extra = d === "umzug.js" ? [/var ALTE_ADRESSE = "https:\/\/gabi\.automatilabs\.de";/] : (["config.js", "index.html"].includes(d) ? [WORKER_ADRESSE] : []);
       expect(alteStellen(lies(d), extra), d).toEqual([]);
     }
-    // die eine Ausnahme ist genau eine Zeile
+    // jede Ausnahme ist genau eine Stelle
     expect(lies("umzug.js").match(ALT)).toHaveLength(1);
+    expect(lies("config.js").match(ALT)).toHaveLength(1);
+    expect(lies("index.html").match(ALT)).toHaveLength(1);
   });
 
   it("Dateinamen und Bilder: kein ausgeliefertes Dateiname mit dem alten Namen, Icon zeigt kein „G“ mehr", () => {
@@ -117,21 +122,23 @@ describe("kein alter Name in ausgelieferten Dateien und Worker-Quellen", () => {
   it("Worker-Quellen und Paket: frei vom alten Namen (Ausnahme: „Gabi Diem“ im Praxiswissen)", () => {
     const quellen = [...dateienUnter("worker/src").map((d) => `src/${d}`), ...dateienUnter("worker/dev").map((d) => `dev/${d}`), "package.json"];
     expect(quellen.length).toBeGreaterThan(20);
-    for (const d of quellen) expect(alteStellen(readFileSync(new URL(`../${d}`, import.meta.url), "utf8")), d).toEqual([]);
+    const rueckfall = [/const ALT_CODE = "GABI_ZUGANGSCODE";/, /const ALT_KOPF = "X-Gabi-Zugang";/];
+    for (const d of quellen) expect(alteStellen(readFileSync(new URL(`../${d}`, import.meta.url), "utf8"), d === "src/app.js" ? rueckfall : []), d).toEqual([]);
+    expect(lies("worker/src/app.js").match(ALT)).toHaveLength(2); // nur die zwei Rückfall-Namen
     expect(JSON.parse(lies("worker/package.json")).name).toBe("puls-api");
   });
 
-  it("wrangler.toml: Worker „puls-api“, neue Adresse zuerst, alte Adresse nur als erlaubte Herkunft (Weiterleitung)", () => {
+  it("wrangler.toml: bestehender Worker (Secrets bleiben), neue Adresse zuerst, alte Adresse als erlaubte Herkunft", () => {
     const toml = lies("worker/wrangler.toml");
-    expect(toml).toMatch(/^name = "puls-api"$/m);
+    expect(toml).toMatch(/^name = "gabi-api"$/m);
     const origins = /^ERLAUBTE_ORIGINS = "([^"]+)"$/m.exec(toml)[1].split(",");
     expect(origins[0]).toBe("https://puls.automatilabs.de");
     expect(origins).toContain("https://gabi.automatilabs.de");
-    expect(alteStellen(toml, [/https:\/\/gabi\.automatilabs\.de/g])).toEqual([]);
+    expect(alteStellen(toml, [/https:\/\/gabi\.automatilabs\.de/g, /^name = "gabi-api"$/m])).toEqual([]);
     expect(lies("worker/wrangler.brain.toml")).toMatch(/^name = "puls-api-brain"$/m);
     expect(lies("CNAME").trim()).toBe("puls.automatilabs.de");
-    expect(lies("config.js")).toContain('apiUrl: "https://puls-api.julius-422.workers.dev"');
-    expect(lies("index.html")).toContain("connect-src 'self' https://puls-api.julius-422.workers.dev;");
+    expect(lies("config.js")).toContain('apiUrl: "https://gabi-api.julius-422.workers.dev"');
+    expect(lies("index.html")).toContain("connect-src 'self' https://gabi-api.julius-422.workers.dev;");
   });
 });
 

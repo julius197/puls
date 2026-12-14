@@ -31,10 +31,12 @@ const pruefe = (ok, t) => { n++; if (!ok) { fehler.push(t); console.log(`✗ ${t
 const warte = (ms) => new Promise((r) => setTimeout(r, ms));
 async function sicher(name, f) { try { await f(); } catch (e) { pruefe(false, `${name}: abgebrochen – ${String(e.message || e).split("\n")[0]}`); } }
 
-/** Stellen mit dem alten Namen (± 30 Zeichen), „Gabi Diem“ ausgenommen. */
+/** Stellen mit dem alten Namen (± 30 Zeichen), „Gabi Diem“ ausgenommen – und die Adresse des bestehenden Workers
+ *  (Livegang 14.12.2026: Puls läuft auf ihm weiter; steht nur technisch in der CSP, nie sichtbar). */
 const ALT = /gabi/gi;
+const WORKER_ADRESSE = /https:\/\/gabi-api\.julius-422\.workers\.dev/g;
 function alteStellen(text) {
-  const t = String(text).replace(/Gabi Diem/g, "");
+  const t = String(text).replace(/Gabi Diem/g, "").replace(WORKER_ADRESSE, "");
   return [...t.matchAll(ALT)].map((m) => t.slice(Math.max(0, m.index - 30), m.index + 34).replace(/\s+/g, " "));
 }
 const zeige = (l) => (l.length ? ` – ${l.slice(0, 3).map((s) => `„${s}“`).join(" · ")}` : "");
@@ -53,7 +55,10 @@ await sicher("A Worker-Bundle", async () => {
     // Mac, kein Text von Puls; im Repo selbst gebaut steht dort nur „node_modules/…“ (geprüft 10.12.: nur „Gabi Diem“).
     const PFAD = /(?:\.\.\/){2,}[^\s"]*/g;
     const pfade = (gesamt.match(PFAD) || []).filter((z) => /gabi/i.test(z)).length;
-    const st = alteStellen(gesamt.replace(PFAD, ""));
+    // Rückfall auf den bisherigen Secret-Namen und die bisherige Kopfzeile (Livegang 14.12.): je genau einmal, nie sichtbar
+    const RUECKFALL = ['"GABI_ZUGANGSCODE"', '"X-Gabi-Zugang"'];
+    pruefe(RUECKFALL.every((r) => gesamt.split(r).length === 2), "A: Rückfall-Namen (Secret, Kopfzeile) je genau einmal im Bundle");
+    const st = alteStellen(RUECKFALL.reduce((t, r) => t.split(r).join('""'), gesamt.replace(PFAD, "")));
     pruefe(st.length === 0, `A: Worker-Bundle ohne alten Namen (${st.length})${zeige(st)}`);
     if (pfade) console.log(`  Hinweis: ${pfade} Modul-Pfade aus dem Ordner hinaus (verlinktes node_modules dieser Momentaufnahme) – im Repo gebaut gibt es sie nicht`);
     pruefe(gesamt.includes("Du bist ${MARKE.NAME}") || gesamt.includes('NAME = "Puls"'), "A: Bundle nimmt den Namen aus marke.js (NAME = „Puls“)");

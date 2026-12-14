@@ -38,6 +38,37 @@ describe("Zugang und CORS", () => {
     expect(vorab.status).toBe(204);
     expect(vorab.headers.get("Access-Control-Allow-Headers")).toContain("X-Puls-Zugang");
   });
+  // Livegang v2.7 (14.12.2026): Puls läuft auf dem bestehenden Worker – dessen Secret heißt noch wie früher
+  it("Rückfall: nur der bisherige Secret-Name gesetzt → Code gilt, Status „bereit“, Name Puls", async () => {
+    const { rufe } = neueApp();
+    const env = { ERLAUBTE_ORIGINS: ENV.ERLAUBTE_ORIGINS, AI: {}, GABI_ZUGANGSCODE: CODE };
+    expect((await rufe("/api/patienten", { env })).status).toBe(200);
+    expect((await rufe("/api/patienten", { env, code: "falsch" })).status).toBe(401);
+    const d = await (await rufe("/api/status", { env, code: null })).json();
+    expect(d).toMatchObject({ ok: true, name: "Puls", version: "2.7.0", bereit: true });
+    expect(d.eingerichtet.zugang).toBe(true);
+  });
+  it("neuer Secret-Name hat Vorrang vor dem bisherigen", async () => {
+    const { rufe } = neueApp();
+    const env = { ...ENV, PULS_ZUGANGSCODE: "neuer-code-1", GABI_ZUGANGSCODE: CODE };
+    expect((await rufe("/api/patienten", { env, code: CODE })).status).toBe(401);
+    expect((await rufe("/api/patienten", { env, code: "neuer-code-1" })).status).toBe(200);
+  });
+  it("bisherige Kopfzeile wird angenommen (offene alte Oberfläche beim Umschalten), auch im CORS-Vorabruf", async () => {
+    const { app } = neueApp();
+    const r = await app(new Request("https://api.test/api/patienten", { headers: { "X-Gabi-Zugang": CODE, Origin: "https://gabi.automatilabs.de" } }), { ...ENV, ERLAUBTE_ORIGINS: "https://puls.automatilabs.de,https://gabi.automatilabs.de" });
+    expect(r.status).toBe(200);
+    expect(r.headers.get("Access-Control-Allow-Origin")).toBe("https://gabi.automatilabs.de");
+    const falsch = await app(new Request("https://api.test/api/patienten", { headers: { "X-Gabi-Zugang": "falsch" } }), ENV);
+    expect(falsch.status).toBe(401);
+    const vorab = await app(new Request("https://api.test/api/notizen", { method: "OPTIONS", headers: { Origin: "https://gabi.automatilabs.de", "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "content-type,x-gabi-zugang" } }), { ...ENV, ERLAUBTE_ORIGINS: "https://puls.automatilabs.de,https://gabi.automatilabs.de" });
+    expect(vorab.status).toBe(204);
+    expect(vorab.headers.get("Access-Control-Allow-Headers").toLowerCase().split(/,\s*/)).toEqual(expect.arrayContaining(["x-puls-zugang", "x-gabi-zugang"]));
+  });
+  it("ohne jeden Code (weder neu noch bisher): 503", async () => {
+    const { rufe } = neueApp();
+    expect((await rufe("/api/patienten", { env: { ERLAUBTE_ORIGINS: ENV.ERLAUBTE_ORIGINS, AI: {} } })).status).toBe(503);
+  });
 });
 
 describe("Patienten", () => {

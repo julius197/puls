@@ -12,7 +12,17 @@ import MARKE from "../../marke.js"; // v2.6: Name der Assistenz nur in marke.js
 import PRAXIS from "../../praxislogik.js"; // v2.6: Stammdaten, Pflichtfelder, Rezept, Zuordnung (dieselbe Datei wie Oberfläche/Demo)
 import { MAX_REZEPT_BYTES, RezeptFehler, rezeptAuswerten, rezeptBildPruefen } from "./rezept.js";
 
-export const VERSION = "2.7.0"; // v2.7: neuer Name Puls (Worker puls-api). v2.6: Stammdaten, Rezept per Foto, Befunde, einheitlicher Bericht mit Verlauf (vorher 2.1.0-brain = Worker zu v2.5)
+export const VERSION = "2.7.0"; // v2.7: neuer Name Puls (läuft auf dem bisherigen Worker, siehe ALT_CODE). v2.6: Stammdaten, Rezept per Foto, Befunde, einheitlicher Bericht mit Verlauf (vorher 2.1.0-brain = Worker zu v2.5)
+// v2.7-Livegang (14.12.2026): Puls läuft auf dem bestehenden Worker weiter – dessen Secrets bleiben, Julius trägt nichts neu
+// ein. Der Zugangscode heißt künftig PULS_ZUGANGSCODE; bis er gesetzt ist, gilt der bisherige technische Secret-Name als
+// Rückfall (Philipp bleibt angemeldet). Ebenso nimmt der Worker die bisherige Kopfzeile an, damit eine noch offene alte
+// Oberfläche während des Umschaltens nicht als Fehlversuch zählt. Beides ist nie sichtbar.
+const ALT_CODE = "GABI_ZUGANGSCODE";
+const ALT_KOPF = "X-Gabi-Zugang";
+/** Der gültige Zugangscode: neuer Secret-Name zuerst, sonst der bisherige. */
+export function zugangscode(env) {
+  return String(env.PULS_ZUGANGSCODE || env[ALT_CODE] || "");
+}
 export const MAX_AUDIO_BASE64 = 14_000_000; // ≈ 10 MB WAV ≈ 5 Minuten bei 16 kHz mono
 const MIN_AUDIO_BASE64 = 200;
 const MAX_JSON = 300_000;
@@ -64,7 +74,7 @@ function corsHeaders(origin, env) {
     h["Access-Control-Allow-Origin"] = origin;
     // PUT brauchen nur die Brain-Routen (Entwurf, Schalter BRAIN_SPEICHER) – ohne Schalter bleibt die Kopfzeile wie bisher
     h["Access-Control-Allow-Methods"] = env.BRAIN_SPEICHER === "supabase" ? "GET, POST, PUT, PATCH, DELETE, OPTIONS" : "GET, POST, PATCH, DELETE, OPTIONS";
-    h["Access-Control-Allow-Headers"] = "Content-Type, X-Puls-Zugang, X-Datei-Name"; // v2.6: Dateiname beim Hochladen von Befunden
+    h["Access-Control-Allow-Headers"] = `Content-Type, X-Puls-Zugang, ${ALT_KOPF}, X-Datei-Name`; // v2.6: Dateiname beim Hochladen von Befunden
     h["Access-Control-Max-Age"] = "86400";
   }
   return h;
@@ -274,11 +284,11 @@ export function erstelleApp({ speicher, transkribieren, strukturieren, chatten =
   }
 
   async function zugangPruefen(request, env, ip) {
-    const soll = env.PULS_ZUGANGSCODE || "";
+    const soll = zugangscode(env);
     if (!soll) throw new HttpFehler(503, "Zugangscode ist auf dem Server nicht eingerichtet.");
     const gesperrt = begrenzer.gesperrt(`fehl:${ip}`, grenzen.fehlversuch);
     if (gesperrt) throw zuViele(gesperrt, "Zu viele falsche Zugangscodes.");
-    const ist = request.headers.get("X-Puls-Zugang") || "";
+    const ist = request.headers.get("X-Puls-Zugang") || request.headers.get(ALT_KOPF) || "";
     if (ist.length > 500 || !(await codeStimmt(ist, soll))) {
       begrenzer.treffer(`fehl:${ip}`, grenzen.fehlversuch);
       await new Promise((r) => setTimeout(r, 400)); // Raten bremsen
@@ -296,14 +306,15 @@ export function erstelleApp({ speicher, transkribieren, strukturieren, chatten =
       const datenbank = typeof speicher.bereit === "function" ? speicher.bereit() : true;
       return json({
         ok: true,
+        name: MARKE.NAME,
         version: VERSION,
         // bereit = Zugangscode und Datenbank eingerichtet; sonst lokal Demo-Modus, auf der echten Adresse eine Hinweisseite
-        bereit: Boolean(env.PULS_ZUGANGSCODE) && datenbank,
+        bereit: Boolean(zugangscode(env)) && datenbank,
         // „brain“: dieser Server versteht brainKontext in /api/chat (Quellen, Lücken, Vorschläge)
         funktionen: ["notizen", "chat", "bericht", "brain", "stammdaten", "rezept", "dokumente", "verlauf"],
         brain: { speicher: env.BRAIN_SPEICHER === "supabase" ? "supabase" : "geraet", abruf: brainAbruf ? "server" : "oberflaeche" },
         eingerichtet: {
-          zugang: Boolean(env.PULS_ZUGANGSCODE),
+          zugang: Boolean(zugangscode(env)),
           anthropic: Boolean(env.ANTHROPIC_API_KEY),
           supabase: Boolean(env.SUPABASE_URL && env.SUPABASE_SECRET_KEY),
           spracherkennung: Boolean(env.AI),

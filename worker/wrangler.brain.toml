@@ -1,5 +1,5 @@
 # Puls-API – STAGING für den Brain-Prototyp („Echten Claude-Weg testen“, siehe README).
-# ⚠️ NICHT deployen ohne ausdrückliche Freigabe von Julius. Der Live-Worker „puls-api“ (wrangler.toml) bleibt unberührt.
+# ⚠️ NICHT deployen ohne ausdrückliche Freigabe von Julius. Der Live-Worker (wrangler.toml) bleibt unberührt.
 #
 # Was hier anders ist als live:
 #   - eigener Worker-Name (puls-api-brain) → eigene Adresse, eigene Secrets, eigener Zugangscode

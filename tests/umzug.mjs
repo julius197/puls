@@ -33,7 +33,8 @@ const fehler = []; let n = 0;
 const pruefe = (ok, t) => { n++; if (!ok) { fehler.push(t); console.log(`✗ ${t}`); } else console.log(`✓ ${t}`); };
 const warte = (ms) => new Promise((r) => setTimeout(r, ms));
 async function sicher(name, f) { try { await f(); } catch (e) { pruefe(false, `${name}: abgebrochen – ${String(e.message || e).split("\n")[0]}`); } }
-const alteStellen = (t) => (String(t).replace(/Gabi Diem/g, "").match(/gabi/gi) || []).length;
+// Ausgenommen: „Gabi Diem“ (echte Praxismanagerin) und die Adresse des bestehenden Workers in der CSP (technisch, nie sichtbar)
+const alteStellen = (t) => (String(t).replace(/Gabi Diem/g, "").replace(/https:\/\/gabi-api\.julius-422\.workers\.dev/g, "").match(/gabi/gi) || []).length;
 
 /** Anfrage an einen lokalen Server weiterreichen (Origin passend umschreiben – der lokale Server erlaubt nur sich selbst). */
 async function weiterreichen(route, ziel) {

@@ -574,22 +574,49 @@ describe("Kontext vom Server, wenn die Oberfläche keinen mitschickt (ihr Brain 
     await expect(kontextVomServer({ brainSpeicher: null, BRAIN, SUCHE, frage: "x" })).rejects.toThrow(BrainFehler);
   });
 
-  it("Route /api/chat: der Kontext der Oberfläche gilt; fehlt er, holt ihn der Server; bei festen Aktionen nie; scheitert er, antwortet Puls ohne Brain", async () => {
+  it("alles: das ganze Brain geht mit – auch was die Wortsuche verfehlt („Faxnummer“ ↔ „Fax“); Papierkorb nie", async () => {
+    const gestern = Date.now() - 86400000; // wie in der Datenbank: Das Grundwissen ist älter als alles, was dazukommt
+    const speicher = arbeitsspeicherBrain({ knoten: SEED.knoten.map((k) => ({ ...k, erstellt: gestern, geaendert: gestern })), kanten: SEED.kanten });
+    const fax = { id: "k-fax-test", art: "praxiswissen", status: "bestaetigt", titel: "Fax", inhalt: "Fax: 0911 555 01", tags: [], erstellt: Date.now(), geaendert: Date.now(), rev: 1 };
+    await speicher.knotenSchreiben(fax, { neu: true });
+    const frage = "Wie lautet die Faxnummer?";
+    const worte = await kontextVomServer({ brainSpeicher: speicher, BRAIN, SUCHE, frage });
+    expect(worte.knoten.map((k) => k.id)).not.toContain("k-fax-test"); // genau deshalb der Weg über das ganze Brain
+    const ganz = await kontextVomServer({ brainSpeicher: speicher, BRAIN, SUCHE, frage, alles: true });
+    const erwartet = [...SEED.knoten, fax].filter((k) => ["praxiswissen", "frage", "vorlage"].includes(k.art)).map((k) => k.id).sort();
+    expect(ganz.knoten.map((k) => k.id).sort()).toEqual(erwartet);
+    expect(ganz.knoten.at(-1)).toMatchObject({ id: "k-fax-test", inhalt: "Fax: 0911 555 01" }); // neue hinten
+    expect(ganz.persona).toContain("Puls – die digitale Assistenz");
+    expect(ganz.stand.knoten).toBe(SEED.knoten.length + 1);
+    expect(ganz).not.toHaveProperty("weitere");
+    // dieselbe Datenbank, andere Frage: derselbe Anfang
+    expect(JSON.stringify((await kontextVomServer({ brainSpeicher: speicher, BRAIN, SUCHE, frage: "Wo ist die Praxis?", alles: true })).knoten)).toBe(JSON.stringify(ganz.knoten));
+    await speicher.knotenSchreiben({ ...fax, rev: 2, geloescht: Date.now() }, {});
+    expect((await kontextVomServer({ brainSpeicher: speicher, BRAIN, SUCHE, frage, alles: true })).knoten.map((k) => k.id)).not.toContain("k-fax-test");
+  });
+
+  it("Route /api/chat: Der Server liest das Brain bei jeder Frage selbst; bei festen Aktionen nie; scheitert er, gilt der Kontext der Oberfläche – oder Puls antwortet ohne Brain", async () => {
     const chatten = vi.fn(async ({ senden }) => { senden({ t: "text", d: "ok" }); });
     const brainAbruf = vi.fn(async ({ frage, verlauf }) => fuer(frage, verlauf));
     const { rufe } = neueApp({ chatten, brainAbruf });
     const vomClient = { v: 1, knoten: [{ id: "k-vom-client", art: "praxiswissen", status: "bestaetigt", titel: "Vom Gerät", inhalt: "zählt" }] };
-    await rufe("/api/chat", { methode: "POST", body: { nachrichten: [{ rolle: "nutzer", text: "Wo ist die Praxis?" }], brainKontext: vomClient } });
-    expect(brainAbruf).not.toHaveBeenCalled();
-    expect(chatten.mock.calls[0][0].brain.knoten.map((k) => k.id)).toEqual(["k-vom-client"]);
     await rufe("/api/chat", { methode: "POST", body: { nachrichten: [{ rolle: "nutzer", text: "Wo ist die Praxis Kieslingstraße?" }] } });
     expect(brainAbruf.mock.calls[0][0].frage).toBe("Wo ist die Praxis Kieslingstraße?");
-    expect(chatten.mock.calls[1][0].brain.knoten.map((k) => k.id)).toContain("s-standort-kieslingstrasse");
+    expect(chatten.mock.calls[0][0].brain.knoten.map((k) => k.id)).toContain("s-standort-kieslingstrasse");
+    // Schickt ein altes Gerät noch einen eigenen Kontext mit, gilt trotzdem das gemeinsame Brain
+    await rufe("/api/chat", { methode: "POST", body: { nachrichten: [{ rolle: "nutzer", text: "Wo ist die Praxis?" }], brainKontext: vomClient } });
+    expect(brainAbruf).toHaveBeenCalledTimes(2);
+    expect(chatten.mock.calls[1][0].brain.knoten.map((k) => k.id)).not.toContain("k-vom-client");
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
     const kaputt = neueApp({ chatten, brainAbruf: async () => { throw new BrainFehler(502, "Die Datenbank mit Kontakt geheim ist weg."); } });
     expect((await kaputt.rufe("/api/chat", { methode: "POST", body: { nachrichten: [{ rolle: "nutzer", text: "Telefon?" }] } })).status).toBe(200);
     expect(chatten.mock.calls[2][0].brain).toBeNull();
-    expect(log.mock.calls.flat().join(" ")).toBe("brain-abruf -> 502"); // nie Inhalte im Log
+    expect((await kaputt.rufe("/api/chat", { methode: "POST", body: { nachrichten: [{ rolle: "nutzer", text: "Telefon?" }], brainKontext: vomClient } })).status).toBe(200);
+    expect(chatten.mock.calls[3][0].brain.knoten.map((k) => k.id)).toEqual(["k-vom-client"]);
+    expect(log.mock.calls.flat().join(" ")).toBe("brain-abruf -> 502 brain-abruf -> 502"); // nie Inhalte im Log
+    // feste Abläufe (Aktionen) brauchen das Brain nicht
+    await rufe("/api/chat", { methode: "POST", body: { nachrichten: [{ rolle: "nutzer", text: "Antwort" }], aktion: { typ: "brain_antwort", knoten: { id: "k-vom-client", titel: "Offen?", inhalt: "" }, antwort: "Ja." } } });
+    expect(brainAbruf).toHaveBeenCalledTimes(2);
   });
 });
 

@@ -133,7 +133,7 @@ async function lauf(motor, browser, geraet, schema) {
     const page = await ctx.newPage();
     page.on("pageerror", (e) => fehlerSeite.push(e.message));
     page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource|net::|Refused to apply a stylesheet/.test(m.text())) fehlerSeite.push(m.text()); });
-    await page.goto(`${basis}/?demo=1&brain=1#/`);
+    await page.goto(`${basis}/?demo=1#/`);
     await page.waitForSelector("#ansicht-chat:not([hidden]) .vorschlag", { timeout: 20000 });
 
     await sicher(`${tag} 2 Start`, async () => {
@@ -183,18 +183,18 @@ async function lauf(motor, browser, geraet, schema) {
     });
 
     await sicher(`${tag} 6 Akte + Notizen`, async () => {
-      await page.goto(`${basis}/?demo=1&brain=1#/notizen/p/7e3c1a52-0004-4000-8000-000000000004`);
+      await page.goto(`${basis}/?demo=1#/notizen/p/7e3c1a52-0004-4000-8000-000000000004`);
       await page.waitForSelector(".akte .akte-block", { timeout: 15000 });
       await sauber(page, tag, "Akte TP-04");
       if (bilder) await bild(page, name("akte"));
-      await page.goto(`${basis}/?demo=1&brain=1#/notizen`);
+      await page.goto(`${basis}/?demo=1#/notizen`);
       await page.waitForSelector("#ansicht-notizen:not([hidden])", { timeout: 15000 });
       await warte(400);
       await sauber(page, tag, "Notizen");
     });
 
     await sicher(`${tag} 7 Einstellungen + Info`, async () => {
-      await page.goto(`${basis}/?demo=1&brain=1#/`);
+      await page.goto(`${basis}/?demo=1#/`);
       await page.waitForSelector("#ansicht-chat:not([hidden])", { timeout: 20000 });
       await page.evaluate(() => document.getElementById("seite-einstellungen").click());
       await page.waitForSelector("#dialog-einstellungen[open]");
@@ -212,7 +212,7 @@ async function lauf(motor, browser, geraet, schema) {
 
     await sicher(`${tag} 8 Brain`, async () => {
       for (const teil of ["graph", "liste", "faehigkeiten", "luecken"]) {
-        await page.goto(`${basis}/?demo=1&brain=1#/brain/${teil}`);
+        await page.goto(`${basis}/?demo=1#/brain/${teil}`);
         await page.waitForSelector("#ansicht-brain:not([hidden])", { timeout: 20000 });
         await warte(900);
         await sauber(page, tag, `Brain „${teil}“`);

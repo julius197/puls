@@ -280,7 +280,7 @@ export function arbeitsspeicher() {
 
 /**
  * Arbeitsspeicher mit den drei erfundenen Test-Patienten (wie in demo.js und supabase/seed_test.sql) – für den
- * Staging-Worker ohne Datenbank (wrangler.brain.toml: PULS_SPEICHER = "arbeitsspeicher"). Die Daten leben nur in der
+ * Vorab-Version ohne Datenbank (README „Vor dem Livegang …“: PULS_SPEICHER = "arbeitsspeicher"). Die Daten leben nur in der
  * Worker-Instanz und sind nach deren Ende weg; die echte Datenbank wird dabei nie berührt.
  */
 export function arbeitsspeicherMitTestdaten() {

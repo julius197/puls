@@ -16,6 +16,7 @@
 // Aufruf: PLAYWRIGHT_MODUL=/pfad/zu/playwright/index.mjs node tests/brain-r1-handy.mjs [basis-url]
 // Auswahl: PULS_MOTOREN=chromium,webkit · PULS_FUNDE=1,2,3,6,7,8,9,10,11
 import { zielPruefen } from "./ziel.mjs";
+import { MIT_PATIENTEN } from "./brain-hilfe.mjs";
 
 const pw = await import(process.env.PLAYWRIGHT_MODUL || "playwright");
 const [, , basis = "http://localhost:8790"] = process.argv;
@@ -37,6 +38,7 @@ const warte = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** Keine echte Sprachausgabe in Testbrowsern (macOS spielt sie sonst laut ab). */
 async function stumm(ctx) {
+  await ctx.addInitScript(MIT_PATIENTEN);
   await ctx.addInitScript(() => {
     const attrappe = { speak(u) { setTimeout(() => u.onend && u.onend(), 50); }, cancel() {}, getVoices() { return []; }, addEventListener() {}, removeEventListener() {}, speaking: false };
     window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };

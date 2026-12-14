@@ -4,7 +4,7 @@
 //   ohne Schalter                      → keine Routen /api/brain… (404), das Brain bleibt auf dem Gerät
 // Zugriff nur hier im Worker (geheimer Schlüssel, RLS an, keine Rechte für Browser-Schlüssel). Logs: nie Inhalte.
 // Wer schreiben darf: alle mit dem Zugangscode (wie bei den Notizen) – mit Versionsverlauf, Papierkorb und rev-Prüfung.
-import { BRAIN_GRENZEN, BRAIN_STATUS, BrainFehler, brainKontextPruefen } from "./brain.js";
+import { BRAIN_ARTEN, BRAIN_GRENZEN, BRAIN_STATUS, BrainFehler, brainAlles, brainKontextPruefen } from "./brain.js";
 
 export const GESPEICHERTE_ARTEN = ["praxiswissen", "regel", "persona", "frage", "vorlage"];
 export const KANTEN_ARTEN = ["verweis", "gehoert_zu", "notiz_von", "bericht_zu"];
@@ -377,11 +377,12 @@ export function arbeitsspeicherBrain(start = {}, { jetzt = () => Date.now() } = 
 }
 
 /**
- * Kontext für eine Frage auf dem Server holen – nur, wenn die Oberfläche keinen mitschickt (ihr Brain ließ sich gerade nicht
- * laden). So antwortet Puls immer aus dem Brain der Praxis, nie aus dem alten eingebauten Wissen. Auswahl, Persona, Regeln und
- * Zahlen kommen aus demselben Code wie im Browser (brain.js: kontextFuer); eine kurze Folgefrage sucht mit der vorigen mit.
+ * Kontext für eine Frage auf dem Server holen – bei jeder Frage frisch aus der Datenbank: Was am Handy eben ins Brain kam, weiß
+ * Puls am Laptop sofort. alles (so läuft es live): Claude bekommt das ganze Brain (brain.js: brainAlles). Sonst (Assistent ohne
+ * KI auf dem lokalen Server) nur die passenden Einträge wie im Browser. Persona, Regeln und Zahlen kommen aus demselben Code
+ * wie im Browser (brain.js); eine kurze Folgefrage sucht mit der vorigen mit.
  */
-export async function kontextVomServer({ brainSpeicher, BRAIN, SUCHE, frage, verlauf = [] }) {
+export async function kontextVomServer({ brainSpeicher, BRAIN, SUCHE, frage, verlauf = [], alles = false }) {
   if (!brainSpeicher || !BRAIN || !SUCHE) throw new BrainFehler(503, "Der Abruf aus dem Brain ist auf dem Server nicht eingerichtet.");
   const daten = await brainSpeicher.laden();
   const nichts = async () => {};
@@ -390,5 +391,8 @@ export async function kontextVomServer({ brainSpeicher, BRAIN, SUCHE, frage, ver
   const fragen = liste(verlauf).filter((m) => m && m.role === "user" && typeof m.content === "string");
   const vorige = fragen.length > 1 ? fragen[fragen.length - 2].content.replace(/\s+/g, " ").trim().slice(0, 300) : "";
   const kurz = vorige && SUCHE.frageWoerter(frage).such.length <= 1;
-  return brainKontextPruefen(brain.kontextFuer(kurz ? `${vorige} ${frage}` : frage));
+  const gesucht = kurz ? `${vorige} ${frage}` : frage;
+  if (!alles) return brainKontextPruefen(brain.kontextFuer(gesucht));
+  const auswahl = (knoten) => SUCHE.kontextWaehlen({ frage: gesucht, knoten, kanten: brain.kanten(), maxKnoten: 60, maxZeichen: BRAIN_GRENZEN.alles }).map((k) => k.id);
+  return brainAlles({ knoten: brain.eigene().filter((k) => BRAIN_ARTEN.includes(k.art)), persona: brain.personaText(), regeln: brain.regelTexte(), stand: brain.gesundheit(), auswahl });
 }

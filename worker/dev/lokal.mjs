@@ -109,7 +109,7 @@ const app = erstelleApp({
   rezeptLesen: ENV.ANTHROPIC_API_KEY ? claudeRezeptLeser(ENV) : async () => DEMO.rezeptBeispiel(process.env.PULS_REZEPT_BEISPIEL || undefined),
   // Brain-Interview: mit Schlüssel formuliert Claude den Vorschlag, ohne Schlüssel die einfache Fassung ohne KI
   brainSpeicher,
-  brainAbruf: brainSpeicher ? ({ frage, verlauf }) => kontextVomServer({ brainSpeicher, BRAIN: brainBaustein("brain.js"), SUCHE: brainBaustein("brain-suche.js"), frage, verlauf }) : null,
+  brainAbruf: brainSpeicher ? ({ frage, verlauf }) => kontextVomServer({ brainSpeicher, BRAIN: brainBaustein("brain.js"), SUCHE: brainBaustein("brain-suche.js"), frage, verlauf, alles: Boolean(ENV.ANTHROPIC_API_KEY) }) : null,
   brainVorschlagen: ENV.ANTHROPIC_API_KEY ? claudeBrainVorschlag(ENV) : async ({ knoten, antwort }) => brainBaustein("brain-interview.js").vorschlagOhneKi({ knoten, antwort }),
 });
 

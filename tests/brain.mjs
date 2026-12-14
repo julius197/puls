@@ -18,6 +18,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { zielPruefen } from "./ziel.mjs";
+import { MIT_PATIENTEN, ohneBrain } from "./brain-hilfe.mjs";
 
 const pw = await import(process.env.PLAYWRIGHT_MODUL || "playwright");
 const WURZEL = resolve(fileURLToPath(new URL("..", import.meta.url)));
@@ -56,6 +57,7 @@ function konsoleBeobachten(page) {
 }
 /** Keine echte Sprachausgabe in Testbrowsern (macOS spielt sie sonst laut ab). */
 async function stumm(ctx) {
+  await ctx.addInitScript(MIT_PATIENTEN);
   await ctx.addInitScript(() => {
     const attrappe = { speak(u) { setTimeout(() => u.onend && u.onend(), 50); }, cancel() {}, getVoices() { return []; }, addEventListener() {}, removeEventListener() {}, speaking: false };
     window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
@@ -143,7 +145,8 @@ async function teil1(browser, motor) {
   const konsole = konsoleBeobachten(page);
   const geladen = [];
   page.on("request", (r) => { if (/\/brain[^/]*\.(js|css)/.test(new URL(r.url()).pathname)) geladen.push(new URL(r.url()).pathname); });
-  await page.goto(`${basis}/?demo=1&brain=0#/brain`);
+  await ohneBrain(page);
+  await page.goto(`${basis}/?demo=1#/brain`);
   await page.waitForSelector("#ansicht-chat:not([hidden]) .vorschlag");
   await warte(600);
   pruefe(geladen.length === 0, `${motor} ohne Schalter: keine Brain-Datei geladen (${geladen.join(", ") || "keine"})`);

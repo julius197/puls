@@ -310,6 +310,7 @@ button.brain-tag:hover { background: var(--akzent-hell-2); }
 .brain-detail .badge .symbol { width: 12px; height: 12px; }
 .brain-detail > h2 { flex: none; padding: 2px 18px 0; font-size: 21px; letter-spacing: -0.025em; overflow-wrap: anywhere; }
 .brain-detail > h2:focus-visible { outline: none; }
+.brain-form-hinweis:focus-visible { outline-offset: 2px; border-radius: 12px; }
 /* minmax(0, 1fr): die Spalte ist so breit wie das Detail – nie so breit wie ihr längster Inhalt (sonst schnitte ein
    langer Titel Status, Text und Meta rechts ab und der Rumpf scrollte seitlich) */
 .brain-detail-rumpf {

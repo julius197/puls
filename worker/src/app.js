@@ -275,7 +275,7 @@ function verordnungAus(roh) {
 
 // Brain (alles optional): brainVorschlagen = Vorschlag aus einer Interview-Antwort ({ knoten, antwort }) → { inhalt } ·
 // brainSpeicher = gemeinsame Ablage (Supabase) für die Routen /api/brain… · brainAbruf = ({ frage, verlauf }) → geprüfter
-// Kontext vom Server, falls die Oberfläche keinen mitschickt. Ohne sie verhält sich die API wie ohne Brain.
+// Kontext aus dem gemeinsamen Brain (bei jeder Frage). Ohne sie verhält sich die API wie ohne Brain.
 export function erstelleApp({ speicher, transkribieren, strukturieren, chatten = null, berichten = null, rezeptLesen = null, brainVorschlagen = null, brainAbruf = null, brainSpeicher = null, jetzt = () => new Date(), begrenzer = erstelleBegrenzer(), grenzen = GRENZEN }) {
   function begrenzen(schluessel, grenze) {
     const r = begrenzer.treffer(schluessel, grenze);
@@ -398,11 +398,11 @@ export function erstelleApp({ speicher, transkribieren, strukturieren, chatten =
           senden({ t: "text", d: "So würde ich es ins Brain schreiben. Passt das? Dann tipp auf „Übernehmen“." });
         });
       }
-      // Brain: Kontext aus der Oberfläche (sie kennt Folgefragen und Änderungswünsche). Schickt sie keinen mit – ihr Brain ließ
-      // sich gerade nicht laden –, holt ihn der Server selbst. Klappt auch das nicht, antwortet Puls aus dem eingebauten Wissen.
+      // Brain: Der Server holt es selbst, bei jeder Frage frisch (gemeinsames Brain). Klappt das nicht, gilt der Kontext aus der
+      // Oberfläche, falls sie einen mitschickt – sonst antwortet Puls aus dem eingebauten Wissen.
       let brain = anfrage.brain;
-      if (!brain && !anfrage.aktion && brainAbruf) {
-        try { brain = await brainAbruf({ frage: anfrage.letzte, verlauf: anfrage.verlauf }); } catch (e) { console.log(`brain-abruf -> ${e?.status || e?.name || "Fehler"}`); brain = null; }
+      if (!anfrage.aktion && brainAbruf) {
+        try { brain = await brainAbruf({ frage: anfrage.letzte, verlauf: anfrage.verlauf }); } catch (e) { console.log(`brain-abruf -> ${e?.status || e?.name || "Fehler"}`); }
       }
       const werkzeuge = erstelleWerkzeuge({ speicher, strukturieren, berichten, jetzt, teuerErlaubt, brain });
       const kontext = { letzte: anfrage.letzte };

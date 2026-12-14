@@ -9,7 +9,7 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
   return {
-    "version": "f456399f9661",
+    "version": "fa67a530a8ee",
     "knoten": [
       {
         "id": "s-praxis",
@@ -992,15 +992,15 @@
         "id": "praxisfragen",
         "name": "Praxisfragen aus dem Brain",
         "beschreibung": "Fragen zur Praxis beantwortet Puls nur aus dem Brain – mit Quellen. Fehlt etwas, sagt sie es und merkt die Lücke vor.",
-        "darf": "Puls liest die passenden Einträge aus dem Brain und nennt, woraus die Antwort stammt. Dazuerfunden wird nichts.",
+        "darf": "Puls liest das Brain und nennt, woraus die Antwort stammt. Dazuerfunden wird nichts.",
         "stufe": "lesen",
-        "status": "entwurf",
+        "status": "aktiv",
         "daten": [
           "Einträge aus dem Brain (Praxiswissen, keine Patientendaten)"
         ],
         "voraussetzungen": [
-          "Brain-Schalter",
-          "Brain mit bestätigten Einträgen"
+          "Zugangscode",
+          "KI-Schlüssel auf dem Server"
         ],
         "werkzeuge": [],
         "aktionen": [],
@@ -1016,14 +1016,15 @@
         "beschreibung": "Du sagst Puls etwas über die Praxis – sie macht daraus einen Vorschlag für einen neuen Brain-Eintrag.",
         "darf": "Puls formuliert den Eintrag als Karte. Ins Brain kommt er erst mit „Übernehmen“.",
         "stufe": "vorschlagen",
-        "status": "entwurf",
+        "status": "aktiv",
         "daten": [
           "Einträge aus dem Brain (Praxiswissen, keine Patientendaten)",
           "deine Nachricht im Gespräch",
           "Kürzel der Test-Patienten (nur zum Abgleich: nichts über einzelne Test-Patienten kommt ins Brain)"
         ],
         "voraussetzungen": [
-          "Brain-Schalter"
+          "Zugangscode",
+          "KI-Schlüssel auf dem Server"
         ],
         "werkzeuge": [
           "brain_eintrag_vorschlagen"
@@ -1041,14 +1042,15 @@
         "beschreibung": "„Ändere die Öffnungszeiten …“ – Puls zeigt, wie der Eintrag danach aussähe (vorher und nachher).",
         "darf": "Puls schlägt die Änderung vor. Geändert wird erst mit „Übernehmen“; der alte Stand bleibt im Verlauf.",
         "stufe": "vorschlagen",
-        "status": "entwurf",
+        "status": "aktiv",
         "daten": [
           "Einträge aus dem Brain (Praxiswissen, keine Patientendaten)",
           "deine Nachricht im Gespräch",
           "Kürzel der Test-Patienten (nur zum Abgleich: nichts über einzelne Test-Patienten kommt ins Brain)"
         ],
         "voraussetzungen": [
-          "Brain-Schalter"
+          "Zugangscode",
+          "KI-Schlüssel auf dem Server"
         ],
         "werkzeuge": [
           "brain_aenderung_vorschlagen"
@@ -1066,14 +1068,14 @@
         "beschreibung": "Puls stellt die offenen Fragen nacheinander. Aus deiner Antwort – gesprochen oder getippt – macht sie einen Vorschlag.",
         "darf": "Puls fragt und formuliert. Ins Brain kommt jeder Punkt erst mit „Übernehmen“; „Überspringen“ und „Später“ gehen immer.",
         "stufe": "vorschlagen",
-        "status": "entwurf",
+        "status": "aktiv",
         "daten": [
           "Einträge aus dem Brain (Praxiswissen, keine Patientendaten)",
           "deine Antworten im Gespräch",
           "Kürzel der Test-Patienten (nur zum Abgleich: nichts über einzelne Test-Patienten kommt ins Brain)"
         ],
         "voraussetzungen": [
-          "Brain-Schalter",
+          "Zugangscode",
           "KI-Schlüssel auf dem Server (ohne ihn: einfache Formulierung ohne KI)"
         ],
         "werkzeuge": [],
@@ -1090,14 +1092,14 @@
         "id": "brain-suche",
         "name": "„Was weißt du über …?“",
         "beschreibung": "Puls zeigt, was im Brain zu einem Thema steht – mit Sprung zum Eintrag.",
-        "darf": "Puls sucht auf diesem Gerät im Brain. Es wird nichts geändert.",
+        "darf": "Puls sucht im Brain. Es wird nichts geändert.",
         "stufe": "lesen",
-        "status": "entwurf",
+        "status": "aktiv",
         "daten": [
           "Einträge aus dem Brain (Praxiswissen, keine Patientendaten)"
         ],
         "voraussetzungen": [
-          "Brain-Schalter"
+          "Zugangscode"
         ],
         "werkzeuge": [],
         "aktionen": [],
@@ -1111,14 +1113,14 @@
         "id": "brain-gesundheit",
         "name": "„Wie vollständig ist mein Brain?“",
         "beschreibung": "Zahlen zum Brain: bestätigt, zu klären, veraltet, nie verwendet, offene Wissenslücken.",
-        "darf": "Puls zählt auf diesem Gerät. Es wird nichts geändert.",
+        "darf": "Puls zählt nur. Es wird nichts geändert.",
         "stufe": "lesen",
-        "status": "entwurf",
+        "status": "aktiv",
         "daten": [
           "Zahlen zum Brain (keine Inhalte)"
         ],
         "voraussetzungen": [
-          "Brain-Schalter"
+          "Zugangscode"
         ],
         "werkzeuge": [],
         "aktionen": [],

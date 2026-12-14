@@ -6,6 +6,7 @@
 //     Text, ohne Schrift) aus dem Bild des Canvas gegen die Textfarbe des Graphen (--brain-g-text), 2-%-Perzentil
 // Aufruf: PLAYWRIGHT_MODUL=… node tests/brain-thema.mjs [basis-url]   (Server: cd worker && npm run brain → 8790)
 import { zielPruefen } from "./ziel.mjs";
+import { MIT_PATIENTEN } from "./brain-hilfe.mjs";
 
 const pw = await import(process.env.PLAYWRIGHT_MODUL || "playwright");
 const [, , basis = "http://localhost:8790"] = process.argv;
@@ -71,6 +72,7 @@ for (const motor of MOTOREN) {
   for (const breite of [1440, 390]) {
     const mobil = breite < 768;
     const ctx = await browser.newContext({ viewport: { width: breite, height: mobil ? 844 : 900 }, deviceScaleFactor: mobil ? 2 : 1, isMobile: mobil, hasTouch: mobil, colorScheme: "light" });
+    await ctx.addInitScript(MIT_PATIENTEN);
     await ctx.addInitScript(() => { try { Object.defineProperty(window, "speechSynthesis", { value: { speak() {}, cancel() {}, getVoices: () => [], addEventListener() {}, removeEventListener() {} }, configurable: true }); } catch { /* egal */ } });
     const page = await ctx.newPage();
     const konsole = [];

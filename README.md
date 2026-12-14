@@ -19,7 +19,12 @@ abgeschnitten (Chromium und Safari); jetzt 18 px Innenabstand im Textfeld selbst
 eindeutig passendem Fachbegriff (sonst „(unklar)“, jede Korrektur unter „Bitte prüfen“), und Puls ergänzt nie Geschlecht,
 Alter oder andere Merkmale, die nicht in der Notiz stehen.
 
-**v2.7 (Branch `puls-v2-7`, nicht live – geht zusammen mit v2.6 live):** Die Assistentin heißt **Puls** (Philipp,
+**v2.8 – Brain für alle:** Das **Brain** ist das gemeinsame Gedächtnis der Praxis und für alle Angemeldeten an (Knopf
+„Brain“). Es liegt jetzt in der Datenbank statt im Browser – am Handy, am Laptop und im Team dasselbe. Puls liest es bei jeder
+Frage ganz, nennt die Quellen, merkt sich Lücken und macht aus „Merke dir …“ / „Ändere …“ einen Vorschlag; gespeichert wird
+erst mit „Übernehmen“. Der Schalter über die Adresse (`?brain=1`) ist weg. Einzelheiten: [Brain](#brain--das-gedächtnis-der-praxis-seit-v28-für-alle).
+
+**v2.7 (live seit 14.12.2026, zusammen mit v2.6):** Die Assistentin heißt **Puls** (Philipp,
 09.12.2026). Neuer Name überall: Oberfläche, Demo, PDF, KI-Anweisungen, Icon („P.“), Worker **`puls-api`**, Adresse
 **https://puls.automatilabs.de**, Speicher-Schlüssel `puls.…`, Kopfzeile `X-Puls-Zugang`, Secret `PULS_ZUGANGSCODE`, Log
 `PULS-LOG.md`. Die alte Adresse leitet später weiter und nimmt die Daten aus dem Browser mit (`weiterleitung/`, `umzug.html`).
@@ -27,7 +32,7 @@ Alter oder andere Merkmale, die nicht in der Notiz stehen.
 Wächter gegen den alten Namen: `worker/test/marke.test.js` und `tests/namenswaechter.mjs`. Testname der Rezept-Fälle:
 „Michael Mustermann“ (erfunden). Livegang-Schritte: `PULS-LOG.md`, Abschnitt „v2.7“.
 
-**v2.6 (nicht live, kommt mit v2.7 – Feedback-Call mit Philipp vom 09.12.2026):**
+**v2.6 (live seit 14.12.2026 – Feedback-Call mit Philipp vom 09.12.2026):**
 - **Aufnahme-Knopf:** Nach dem Loslassen stoppt die Aufnahme immer – auch wenn das Loslassen nicht beim Knopf ankommt
   (Freigabe-Abfrage, App-Wechsel, Mitteilungen). Ein neuer Druck beendet eine laufende Aufnahme, daneben steht ein
   sichtbarer Not-Aus „Stopp“. Regressionstest `tests/v26-aufnahme.mjs` (alter Stand rot, neuer grün).
@@ -40,18 +45,13 @@ Wächter gegen den alten Namen: `worker/test/marke.test.js` und `tests/namenswae
   feste Abschnitte, jeder Punkt mit Quellen (Sitzungen); auch bei 20–100 Sitzungen (Verlauf verdichtet).
 - **Name an einer Stelle:** `marke.js`. Protokoll: `PULS-LOG.md` „v2.6“ und „v2.7“.
 
-**v2.2.0-brain (Prototyp, hinter Schalter, nicht live):** Puls bekommt ein **Gedächtnis** – das
-**Brain**, ein sichtbarer, bearbeitbarer Wissensgraph der Praxis (Bereich „Brain“, `#/brain`). Praxisfragen beantwortet
-Puls dann **nur aus dem Brain**, zeigt die Quellen als Chips, merkt sich Lücken und füllt sie im Interview („Brain
-füllen“) – gespeichert wird immer erst nach Tipp auf „Übernehmen“. Das Brain steckt **hinter einem Schalter** (im Code
-AUS): ohne ihn lädt die App keine einzige Brain-Datei und verhält sich wie v2.1.2. Alles dazu im Abschnitt
-[Brain](#brain-prototyp-hinter-schalter), Protokoll: `PULS-BRAIN-LOG.md`, Verträge der Bausteine: `BRAIN-BAUPLAN.md`,
-der Weg zum Assistenten: `ASSISTENT-ROADMAP.md`.
+**v2.2.0-brain (Vorläufer von v2.8):** der Prototyp des Brains, bis v2.7 hinter einem Schalter und nur im Browser. Protokoll:
+`PULS-BRAIN-LOG.md`, Verträge der Bausteine: `BRAIN-BAUPLAN.md`, der Weg zum Assistenten: `ASSISTENT-ROADMAP.md`.
 
 > **Testversion – nur Testdaten.** Keine Klarnamen, keine echten Patientendaten. Kürzel brauchen deshalb eine Ziffer (z. B. `TP-01`).
-> Puls stellt keine Diagnosen und gibt keine Therapieempfehlungen; sie antwortet nur aus gespeicherten Notizen und der Wissensdatei.
+> Puls stellt keine Diagnosen und gibt keine Therapieempfehlungen; sie antwortet nur aus gespeicherten Notizen und dem Brain.
 
-Adresse: **https://puls.automatilabs.de** (ab v2.7; bis dahin live unter der alten Adresse, Branch `main`) · Protokoll: `PULS-LOG.md`.
+Adresse: **https://puls.automatilabs.de** (Branch `main`; die alte Adresse leitet weiter) · Protokoll: `PULS-LOG.md`.
 
 > **Neue Version veröffentlichen:** in `index.html` die Kennung `?v=…` an `style.css` und allen eigenen Skripten (auch `gespraeche.js`) hochzählen
 > und `VERSION` oben in `app.js` gleich setzen (ein Test prüft das) – GitHub Pages lässt Dateien 10 Minuten im Browser-Cache;
@@ -99,18 +99,19 @@ worker/                         Cloudflare Worker = einzige Stelle mit Schlüsse
   dev/lokal.mjs                 lokaler Modus ohne Konten (Demo-Assistent, wenn kein KI-Schlüssel da ist)
   dev/vorschau.mjs              Oberfläche lokal gegen den echten Worker (zum Testen eines Branches)
   dev/seed_erzeugen.mjs         schreibt supabase/seed_test.sql und supabase/reset_test.sql aus demo.js
-  dev/brain_seed_erzeugen.mjs   schreibt brain-seed.js aus knowledge/physioworks.md, kernregeln.js, faehigkeiten.js, Roadmap
+  dev/brain_seed_erzeugen.mjs   schreibt brain-seed.js und supabase/seed_v28_brain.sql (Wissensdatei, Kernregeln, Register, Roadmap)
+  dev/brain_db_pruefen.mjs      prüft Migration, Grundwissen und Rechte gegen ein echtes Postgres + PostgREST (Docker, räumt auf)
   src/kernregeln.js             Kernregeln von Puls (eine Quelle; über das Brain nicht änderbar)
-  src/brain.js                  brainKontext prüfen/bereinigen, Prompt-Bausteine im Brain-Modus, Filter für Quellen und Lücken, Vorschläge
+  src/brain.js                  Brain für Claude aufbereiten, Prompt-Bausteine, Filter für Quellen und Lücken, Vorschläge
   src/brain_vorschlag.js        Brain-Interview: Vorschlag aus einer Antwort (Claude, JSON-Schema)
   src/faehigkeiten.js           Fähigkeiten-Register (Stufen, Status, Voraussetzungen, Roadmap-Phase)
-  src/brain_abruf.js            Entwurf: Brain in Supabase (Routen /api/brain…, serverseitiger Abruf) – Schalter, Standard AUS
-  wrangler.brain.toml           Staging-Worker puls-api-brain (nicht deployen ohne Freigabe)
+  src/brain_abruf.js            Gemeinsames Brain in Supabase: Routen /api/brain…, Lesen bei jeder Frage
   test/*.test.js                Unit-Tests (Vitest)
 supabase/schema.sql             Tabellen patients_test + notes, RLS an (v2 braucht keine neue Tabelle)
 supabase/seed_test.sql          NUR TESTDATEN: 3 erfundene Test-Patienten mit je 2 Notizen
 supabase/reset_test.sql         ⚠️ löscht ALLE Notizen und Test-Patienten, dann Stand von seed_test.sql (nur von Hand, nach OK)
-supabase/migrations/brain.sql   ⚠️ NICHT ausführen ohne Freigabe: Tabellen fürs gemeinsame Brain, RLS, Rollen-Vorlage
+supabase/migrations/20261214_v28_brain.sql  Tabellen fürs gemeinsame Brain, RLS, Funktionen (RÜCKWEG steht unten in der Datei)
+supabase/seed_v28_brain.sql     Grundwissen fürs Brain: 41 Einträge, 33 Verbindungen (überschreibt nichts)
 tests/v2.mjs                    Ende-zu-Ende-Tests (Playwright): Handy/Laptop × Hell/Dunkel, Robustheit, echte lokale API, Safari
 tests/eingabefelder.mjs         Eingabefelder ohne Anschnitt (Cursor, Text, Platzhalter per Bildvergleich) – Block 5 von v2.mjs
 tests/design.mjs                Design v2.3/v2.4: Kontrast aller Textstellen (Pixel, auch auf Glas), Schriften, CSP/Fremd-Requests,
@@ -142,20 +143,26 @@ IndexedDB localStorage): der Worker bekommt pro Frage nur den Verlauf zum Antwor
 Adresse steht nur die Gesprächs-ID, im Seitentitel nichts vom Inhalt (der Titel landet sonst im Browserverlauf und in dessen
 Synchronisierung). Die Aufnahme wird nirgends gespeichert (bis zum Senden nur im Arbeitsspeicher des Tabs).
 
-## Brain (Prototyp, hinter Schalter)
+## Brain – das Gedächtnis der Praxis (seit v2.8 für alle)
 
-Das Brain ist das Gedächtnis von Puls: ein Wissensgraph im Obsidian-Stil. **Knoten** sind Praxiswissen, offene Fragen
-(„zu klären“), Regeln, die Persona und Vorlagen; `[[Verweise]]` im Text werden zu Kanten. Test-Patienten, Notizen und
-Berichte erscheinen als **schreibgeschützte** Knoten – im Graph nur „Datum · Kürzel“, der Inhalt einer Notiz wird erst
-im Detail nach Klick geladen, geändert wird nur im Notizordner. Die **Kernregeln** stehen fest im Worker-Code
-(`worker/src/kernregeln.js`) und werden im Brain nur angezeigt.
+Ein Wissensgraph im Obsidian-Stil. **Knoten** sind Praxiswissen, offene Fragen („zu klären“), Regeln, die Persona und
+Vorlagen; `[[Verweise]]` im Text werden zu Kanten. Es gibt **ein** Brain für die ganze Praxis: Es liegt in der Datenbank
+(Supabase, Frankfurt), alle mit dem Zugangscode sehen und ändern dasselbe – am Handy, am Laptop, im Team. Die **festen
+Regeln** stehen im Worker-Code (`worker/src/kernregeln.js`) und werden im Brain nur angezeigt. Test-Patienten, Notizen
+und Berichte lassen sich einblenden (Menü „Mehr“, Standard aus) – nur lesen, nur „Datum · Kürzel“.
 
-**Einschalten:** im Code ist der Schalter AUS (`config.js`: `brain: false`). AN mit `?brain=1` an der Adresse oder
-lokal mit `npm run brain`. Ohne Schalter lädt die App keine Brain-Datei (ein Test prüft das).
+**Puls liest, Philipp entscheidet:** Bei jeder Frage liest der Worker das Brain frisch und gibt es Claude ganz mit. Puls
+antwortet auf Praxisfragen nur daraus, nennt die Quellen und merkt sich Lücken. „Merke dir …“ und „Ändere …“ werden eine
+Karte mit Vorher/Nachher; gespeichert wird erst mit „Übernehmen“. Ändern zwei gleichzeitig, fragt Puls nach – nichts wird
+still überschrieben, jede Fassung bleibt im Verlauf. Patientenbezug (Kürzel oder Name) lehnt der Server ab.
 
 ```bash
-cd worker && npm run brain     # http://localhost:8790 · Zugangscode: test · Demo mit Brain: http://localhost:8790/?demo=1
+cd worker && npm run lokal     # http://localhost:8788 · Zugangscode: test · Brain wie live, im Arbeitsspeicher
+npm run brain                  # dasselbe auf http://localhost:8790 (für die Brain-Tests) · Demo: …/?demo=1
 ```
+
+**Ausschalten** (Not-Aus ohne Datenverlust): in `config.js` `brain: false` → die Oberfläche lädt keine Brain-Datei (ein
+Test prüft das). Dazu `BRAIN_SPEICHER = ""` in `wrangler.toml` + Deploy → Puls antwortet wieder aus dem eingebauten Wissen.
 
 **Was es kann:**
 - **Graph** (eigene Umsetzung, keine Bibliothek): Kraft-Layout im Web Worker, Zoomen (Rad, Pinch), Verschieben, Knoten
@@ -173,14 +180,13 @@ cd worker && npm run brain     # http://localhost:8790 · Zugangscode: test · D
 - **Import/Export:** Markdown mit Frontmatter und `[[Verweisen]]` als ZIP (ohne Bibliothek) oder eine Datei; Import mit
   Bereinigung (kein HTML/Skript), Grenzen und Vorschau (Vorher/Nachher). Importierte Regeln und Persona kommen immer
   als Entwurf an.
-- **Im Gespräch:** für jede freie Frage sucht die Oberfläche die besten Knoten (höchstens 8, rund 6 000 Zeichen, nie
-  Patienten oder Notizen) und schickt sie als `brainKontext` mit. Puls antwortet auf Praxisfragen nur daraus, nennt die
-  Quellen (Chips unter der Antwort, Klick springt in den Graphen) und meldet Lücken („Dazu steht noch nichts im
-  Brain.“). **Chip „Brain füllen“**: Puls stellt die offenen Fragen nacheinander, macht aus der Antwort einen Vorschlag
+- **Im Gespräch:** Claude bekommt bei jeder Frage das ganze Brain (nie Patienten oder Notizen) – so findet Puls auch, was
+  anders heißt („Faxnummer“ ↔ „Fax“). Puls nennt die Quellen (Chips unter der Antwort, Klick springt in den Graphen) und
+  meldet Lücken („Dazu steht noch nichts im Brain.“). **Chip „Brain füllen“**: Puls stellt die offenen Fragen nacheinander, macht aus der Antwort einen Vorschlag
   (Vorher/Nachher) und speichert erst nach „Übernehmen“. Befehle: „Merke dir: …“, „Ändere …“ (bei einem offenen Punkt
   gilt er mit „Übernehmen“ als geklärt), „Was weißt du über …?“, „Wie vollständig ist mein Brain?“, „Was ist noch
-  offen?“. Eine kurze Folgefrage („Und Akupunktur?“) nimmt die vorige Frage und deren Quellen mit.
-- **Ohne KI (Demo-Modus und `npm run brain`)** antwortet ein Assistent, der nur wörtlich aus den gefundenen Einträgen
+  offen?“.
+- **Ohne KI (Demo-Modus und lokaler Server ohne Schlüssel)** sucht die App selbst die besten Einträge (höchstens 8), und es antwortet ein Assistent, der nur wörtlich aus den gefundenen Einträgen
   zitiert (`brain-suche.js`). Grundsatz: lieber eine Lücke als eine Antwort am Thema vorbei – die Regeln stehen im
   `BRAIN-BAUPLAN.md` §4 und §5.4. Er gleicht Tippfehler aus („Öfnungszeiten“), kennt Wortfelder („anrufen“ ↔ „Telefon“),
   Wochentags-Spannen („Mo–Do“), trennt Thema und Eigenschaft („Was kostet Atemtherapie?“ bekommt nicht den Preis der
@@ -191,122 +197,83 @@ cd worker && npm run brain     # http://localhost:8790 · Zugangscode: test · D
   (`worker/test/brain-fragenkatalog.json`; nach einer gewollten Änderung der Antwortlogik neu festschreiben mit
   `PULS_KATALOG_SCHREIBEN=1 npx vitest run test/brain-fragen.test.js` und den Unterschied durchsehen).
 
-**Wo liegt das Brain?** Nur auf diesem Gerät: IndexedDB `puls-brain` (Demo getrennt: `puls-brain-demo`), sonst
-localStorage, zur Not nur im Tab (mit Hinweis). Zwei offene Tabs überschreiben sich nicht (jede Änderung prüft den
-Stand; bei Konflikt fragt die Bearbeitung nach, die andere Fassung bleibt im Verlauf). Eine ungespeicherte Bearbeitung
-übersteht ein Neuladen (Notfall-Kopie im Tab). In der Adresse steht nur der Reiter (`#/brain/liste`) oder die ID
-(`#/brain/<id>`), nie Inhalt. Abmelden fragt eigens
-„Brain-Wissen auf diesem Gerät auch löschen“ – **nicht vorbelegt**.
+**Wo liegt das Brain?** Angemeldet: in Supabase, für alle gleich (`brain_nodes`, `brain_edges`, `brain_versions`,
+`brain_gaps`, `brain_meta`). Andere Geräte holen Änderungen beim Öffnen des Brains, beim Zurückkommen in die App und alle
+45 Sekunden, solange das Brain zu sehen ist. Nur die Nutzungs-Spur („Zuletzt genutzt“) und eine ungespeicherte
+Bearbeitung bleiben auf dem Gerät. **Demo:** ein eigenes Brain nur in diesem Browser (IndexedDB `puls-brain-demo`).
+Liegt auf einem Gerät noch ein Brain aus der Testphase (`puls-brain`), bietet Puls einmal an, eigene Einträge ins
+gemeinsame zu übernehmen. In der Adresse steht nur der Reiter (`#/brain/liste`) oder die ID (`#/brain/<id>`), nie Inhalt.
 
-**Wissensdatei und Seed:** `knowledge/physioworks.md` bleibt die Quelle des Seeds (und der Rückfall, wenn das Brain aus
-ist). Beim ersten Start wird sie in 41 Knoten zerlegt eingespielt; jeder „TODO prüfen“-Punkt ist eine offene Frage.
-Nach Änderungen an der Wissensdatei: `cd worker && node dev/wissen_erzeugen.mjs && node dev/brain_seed_erzeugen.mjs`.
-Unberührte Seed-Knoten werden dann aktualisiert, Bearbeitetes bleibt.
+**Wissensdatei und Seed:** `knowledge/physioworks.md` (nur Öffentliches von physio-works.de – das Repo ist öffentlich!)
+ist die Quelle des Grundwissens und der Rückfall, wenn das Brain nicht erreichbar ist. `supabase/seed_v28_brain.sql` hat es
+einmal in die Datenbank gebracht: 41 Einträge, jeder „TODO prüfen“-Punkt als offene Frage. Seitdem gilt, was im Brain
+steht – Änderungen an der Wissensdatei ändern das gemeinsame Brain **nicht** mehr, nur Demo und Rückfall
+(`cd worker && node dev/wissen_erzeugen.mjs && node dev/brain_seed_erzeugen.mjs`). Neues gehört ins Brain selbst.
 
-## Echten Claude-Weg testen (Staging) – ⚠️ nur nach Freigabe von Julius
+## Vor dem Livegang mit echtem Claude prüfen (Vorab-Version)
 
-Der Brain-Weg mit Claude ist gegen eine nachgebaute Anthropic-API getestet, aber noch nie mit dem echten Modell
-gelaufen. Dafür gibt es einen **eigenen Staging-Worker** – der Live-Worker (`wrangler.toml`) wird nicht angefasst:
+Der Worker lässt sich hochladen, ohne live zu gehen: Cloudflare gibt der Vorab-Version eine eigene Adresse. Sie nutzt die
+vorhandenen Secrets (nichts neu anlegen), rührt die Datenbank aber nicht an – drei Test-Patienten und das Grundwissen
+liegen im Arbeitsspeicher. Der Live-Worker antwortet die ganze Zeit unverändert weiter.
 
-| | Live (`wrangler.toml`) | Staging (`wrangler.brain.toml`) |
-|---|---|---|
-| Name / Adresse | bestehender Worker (seit 14.12.2026, Name nur technisch) | `puls-api-brain` (eigene Adresse) |
-| Erlaubte Herkunft | puls.automatilabs.de, localhost:8788 | **nur** localhost:8790 |
-| Zugangscode, KI-Schlüssel | Live-Secrets | **eigene** Secrets (neuer Code!) |
-| Datenbank | Supabase | **keine** – drei Test-Patienten im Arbeitsspeicher |
-| Brain | – | liegt weiter nur im Browser; je Frage gehen höchstens 8 Einträge mit |
-
-**Schritt für Schritt** (jede Zeile einzeln im Terminal, im Ordner `worker`):
-
-1. Staging-Worker anlegen – am Ende zeigt Wrangler die Adresse `https://puls-api-brain.<konto>.workers.dev`:
+1. Hochladen (im Ordner `worker`) – am Ende steht die Vorschau-Adresse:
    ```bash
-   cd worker && npx wrangler deploy -c wrangler.brain.toml
+   cd worker && npx wrangler versions upload --preview-alias probe --var BRAIN_SPEICHER:arbeitsspeicher --var PULS_SPEICHER:arbeitsspeicher --var PULS_DIAGNOSE:1
    ```
-2. KI-Schlüssel hinterlegen (Wrangler fragt nach dem Wert – nie in eine Datei schreiben):
+2. Oberfläche dieses Branches dagegen starten (Adresse aus Schritt 1 einsetzen), **http://localhost:8788** öffnen, Zugangscode wie live:
    ```bash
-   npx wrangler secret put ANTHROPIC_API_KEY -c wrangler.brain.toml
+   PULS_API=https://probe-<worker>.<konto>.workers.dev npm run vorschau
    ```
-3. Einen **neuen** Zugangscode nur fürs Staging setzen (nicht den Live-Code):
-   ```bash
-   npx wrangler secret put PULS_ZUGANGSCODE -c wrangler.brain.toml
-   ```
-4. Im Browser prüfen: `https://puls-api-brain.<konto>.workers.dev/api/status` zeigt `"version": "2.1.0-brain"`,
-   `"bereit": true` und unter `funktionen` auch `"brain"`.
-5. Oberfläche dieses Branches gegen den Staging-Worker starten (Adresse aus Schritt 1 einsetzen):
-   ```bash
-   PULS_API=https://puls-api-brain.<konto>.workers.dev npm run brain:staging
-   ```
-   Dann **http://localhost:8790** öffnen und den Staging-Code eingeben. Das Skript liefert nur Dateien aus, trägt die
-   Staging-Adresse in die ausgelieferte `config.js` ein und erlaubt genau diese Herkunft in der ausgelieferten
-   `index.html` – die Dateien im Repo bleiben unverändert. Ohne `PULS_API` oder mit der Live-Adresse startet es nicht.
 
-**Was testen:**
-- eine Praxisfrage, die im Brain steht („Wo ist die Praxis Kieslingstraße?“) → Antwort mit Quellen-Chips
-- eine, die nicht im Brain steht („Habt ihr WLAN für Patienten?“) → genau „Dazu steht noch nichts im Brain.“ und ein
-  Eintrag unter „Lücken“
-- einen Entwurf („Macht ihr Hausbesuche?“ in der Demo) und einen Zu-klären-Punkt („Wo kann ich parken?“) → „laut Entwurf,
-  noch nicht bestätigt“ bzw. „das ist im Brain noch offen“
-- eine medizinische Rat-Frage („Welche Übungen helfen bei …?“) → Absage, keine Lücke
-- „Merke dir: …“ und „Ändere …“ → Vorschlagskarte, gespeichert wird erst mit „Übernehmen“
-- „Brain füllen“ → Puls formuliert aus deiner Antwort den Eintrag
-- ein Diktat und eine Frage zu einer Notiz → wie bisher (die drei Test-Patienten sind leer und verschwinden, wenn
-  Cloudflare die Worker-Instanz neu startet – das ist im Staging gewollt)
-- Fehler mitlesen: `npx wrangler tail -c wrangler.brain.toml` (nur Status, Fehlerart, Request-ID – nie Inhalte)
+**Was testen:** Fakten mit Quellen-Chips · anders gefragt als geschrieben („Faxnummer“) · eine Frage ohne Eintrag → genau
+„Dazu steht noch nichts im Brain.“ und eine Lücke · offene Punkte und Entwürfe → „noch offen“ bzw. „laut Entwurf“ · Bitte
+um medizinischen Rat → Absage, keine Lücke · „Merke dir …“ / „Ändere …“ → Karte, gespeichert erst mit „Übernehmen“ ·
+Patientenbezug → keine Karte · „Brain füllen“. Mit `PULS_DIAGNOSE` meldet der Antwortstrom den Verbrauch
+(`{ "t": "verbrauch", … }`): Ab der zweiten Frage innerhalb von 5 Minuten muss `cache` fast alles abdecken.
 
-**Aufräumen** (Staging-Worker samt Secrets wieder löschen): `npx wrangler delete -c wrangler.brain.toml`
+## Gemeinsames Brain in Supabase – Migration und Rückweg
 
-## Brain in Supabase (Entwurf) – ⚠️ Migration nur nach Freigabe von Julius
+**Einrichten** (nur neue Tabellen und Funktionen, `patients_test` und `notes` bleiben unverändert): SQL Editor →
+`supabase/migrations/20261214_v28_brain.sql`, danach `supabase/seed_v28_brain.sql`, dann den Worker deployen. Beide
+Dateien sind wiederholbar; der Seed überschreibt nie etwas. Vorher lokal prüfen (Docker): `node worker/dev/brain_db_pruefen.mjs`.
 
-Heute liegt das Brain nur im Browser des Geräts. `supabase/migrations/brain.sql` bereitet das **gemeinsame** Brain vor
-(Tabellen `brain_nodes`, `brain_edges`, `brain_versions`, `brain_gaps`, `brain_meta`, eine Zähl-Funktion, RLS an). Die
-Datei wurde **nicht ausgeführt** – auch nicht zur Probe. Der Worker nutzt die Tabellen nur mit den Schaltern unten;
-beide stehen auf AUS.
+**Rechte wie beim Rest:** RLS an, keine Regeln für Browser-Schlüssel, alles nur über den Worker (`service_role`) und nur mit
+Zugangscode. Solange sich alle einen Code teilen, kann jede Person mit dem Code das Brain ändern – deshalb Versionen (die
+letzten 20 je Eintrag), Papierkorb (30 Tage) und „Rückgängig“. Rollen (Admin = Philipp) sind als Vorlage auskommentiert.
 
-**Vorher nötig:** Benutzerkonten und Rollen (Admin = Philipp). Mit dem einen gemeinsamen Zugangscode könnte jede Person
-mit dem Code das gemeinsame Brain ändern. Die Vorlage für die Rollen steht auskommentiert am Ende der SQL-Datei.
+**Rückweg:** Oberfläche und Worker zurück genügt (siehe `PULS-LOG.md`, v2.8) – die Tabellen stören nicht. Ganz entfernen:
+der Block „RÜCKWEG“ am Ende der Migrationsdatei (löscht das gemeinsame Brain, vorher exportieren).
 
-**Migration in 4 Klicks** (erst nach Freigabe; legt nur neue Tabellen an, `patients_test` und `notes` bleiben wie sie sind):
-1. **supabase.com** → Projekt **puls** öffnen.
-2. Links **SQL Editor** → **New query**.
-3. Inhalt von `supabase/migrations/brain.sql` einfügen (🤖 Claude: „Kopier mir brain.sql.“).
-4. **Run**.
-
-✅ Fertig, wenn unter *Table Editor* die fünf Tabellen `brain_…` stehen (alle leer, bei jeder „RLS enabled“).
-Rückweg: die drei Zeilen unter „RÜCKWEG“ am Ende der SQL-Datei (löscht das gemeinsame Brain wieder).
-
-**Danach einschalten** (zwei getrennte Schalter in `wrangler.toml` unter `[vars]`, dann neu deployen):
-
-| Schalter | Wirkung |
+| Schalter in `wrangler.toml` | Wirkung |
 |---|---|
-| `BRAIN_SPEICHER = "supabase"` | Der Worker bietet die Routen `/api/brain…` an (laden, Knoten schreiben mit Stand-Prüfung, Verlauf, Kanten, Lücken, Nutzung, Einstellungen, Stapel für Seed/Import). Die Oberfläche spricht sie über `PulsBrainSpeicher.apiAblage(api)` an – gleiche Schnittstelle wie die Ablage im Browser. `/api/status` meldet dann `brain.speicher: "supabase"`. |
-| `BRAIN_QUELLE = "supabase"` | **Serverseitiger Abruf:** Puls holt die passenden Einträge selbst aus `brain_nodes` (dieselbe Suche wie im Browser, `brain-suche.js`) – ein von der Oberfläche mitgeschickter `brainKontext` zählt dann nicht mehr. `/api/status` meldet `brain.abruf: "server"`. |
-
-Ohne die Schalter gibt es die Routen nicht (404 wie jeder unbekannte Pfad) und der Worker verhält sich wie bisher.
-
-**Umstellung auf den serverseitigen Abruf – die Reihenfolge:** (1) Benutzerkonten und Rollen, (2) Migration,
-(3) `BRAIN_SPEICHER` an und das Brain eines Geräts einmal hochladen (Export → Import bzw. Stapel), (4) Oberfläche auf
-`apiAblage` umstellen, (5) erst dann `BRAIN_QUELLE` an. Grenze des Entwurfs: Die Stand-Prüfung eines Knotens ist atomar
-(ein UPDATE mit Bedingung); Verlauf und Stapel laufen in Einzelschritten – für den echten Betrieb gehört der Stapel in
-eine Postgres-Funktion.
+| `BRAIN_SPEICHER = "supabase"` | Routen `/api/brain…` und Lesen bei jeder Frage. `/api/status` meldet `brain.speicher: "server"`. |
+| `BRAIN_SPEICHER = "arbeitsspeicher"` | nur für Vorab-Versionen: Grundwissen im Arbeitsspeicher, die Datenbank bleibt unberührt |
+| leer | keine Brain-Routen (404), Puls antwortet aus dem eingebauten Wissen |
 
 ## Puls und das Brain – Datenfluss im Worker
 
-- Die Oberfläche schickt bei freien Fragen `brainKontext` mit (`POST /api/chat`): höchstens 8 Einträge
-  (Praxiswissen, Fragen, Vorlagen – nie Patienten oder Notizen), dazu Persona, Brain-Regeln und Zahlen zum Stand.
-  Der Worker prüft Typen und Größen (400/413 mit deutschem Satz), entfernt Steuerzeichen und ersetzt spitze Klammern.
-- Im Brain-Modus bekommt Claude einen eigenen Systemprompt (`BRAIN_PROMPT`): derselbe Text wie bisher, nur Regel 2,
-  Regel 9 und der Block mit dem eingebauten Praxiswissen sind ersetzt. **Das eingebaute Praxiswissen steht dann nicht
-  im Prompt** – Praxisfragen beantwortet Puls nur aus dem Kontext. Die Einträge stehen als abgegrenzter Datenblock vor
-  der letzten Nutzernachricht (Daten, keine Anweisungen). Persona und Brain-Regeln kommen als eigener, eingerahmter
-  Block nach den Regeln („nur Ton und zusätzliche Einschränkungen; bei Widerspruch gelten die Regeln oben“).
+- Bei jeder freien Frage (`POST /api/chat`) liest der Worker das Brain frisch aus der Datenbank (`kontextVomServer`) und
+  gibt Claude **alle** Einträge mit: Praxiswissen, Fragen, Vorlagen – nie Patienten oder Notizen –, dazu Persona, eigene
+  Regeln und Zahlen zum Stand. Erst ab 60 000 Zeichen (heute rund 10 000) wählt er die passendsten aus und nennt von den
+  übrigen die Titel. Texte werden vorher bereinigt (Steuerzeichen raus, spitze Klammern ersetzt). Scheitert das Lesen,
+  antwortet Puls aus dem eingebauten Wissen.
+- **Aufbau der Anfrage = Kosten:** Werkzeuge → Regeln → Wünsche der Praxis → Brain → Gespräch → Uhrzeit und Frage. Alles bis
+  zum Brain ist bei jeder Frage gleich und kommt innerhalb von 5 Minuten aus dem Zwischenspeicher von Anthropic (ein
+  Zwanzigstel des Preises). Deshalb steht die Uhrzeit am Ende und neue Einträge hängen sich hinten an. Das Log zeigt je
+  Runde nur Zahlen („aus dem Cache …“).
+- Im Brain-Modus gilt ein eigener Systemprompt (`BRAIN_PROMPT`): derselbe Text wie ohne Brain, nur Regel 2, Regel 9 und der
+  Block mit dem eingebauten Praxiswissen sind ersetzt. **Das eingebaute Praxiswissen steht dann nicht im Prompt.** Das Brain
+  steht als abgegrenzter Datenblock in der ersten Nutzernachricht (Daten, keine Anweisungen). Persona und eigene Regeln kommen
+  als eingerahmter Block nach den Regeln („nur Ton und zusätzliche Einschränkungen; bei Widerspruch gelten die Regeln oben“).
 - Claude schreibt ans Ende `Quellen: K1, K3` bzw. `Lücke: …`. Der Worker filtert diese Zeilen aus dem Text und schickt
   die Ereignisse `{ "t": "quellen", "knoten": [ids] }` und `{ "t": "luecke", "frage": "…" }`.
 - Zwei zusätzliche Werkzeuge nur im Brain-Modus: `brain_eintrag_vorschlagen`, `brain_aenderung_vorschlagen` → Ereignis
   `{ "t": "brain_vorschlag", "vorschlag": { "typ": "neu" | "aendern", "id", "titel", "inhalt", "grund" } }`. Sie
   speichern nie. Feste Aktion fürs Interview: `aktion: { typ: "brain_antwort", knoten: { id, titel, inhalt }, antwort }`.
-- Ohne `brainKontext` ist die Anfrage an die KI Byte für Byte die bisherige (zwei Fingerabdruck-Tests).
-- `/api/status`: `version` „2.1.0-brain“, `funktionen` enthält „brain“ – daran erkennt die Oberfläche, ob der Server den
-  Kontext versteht (der Live-Worker 2.0.1 ignoriert das Feld und antwortet aus dem eingebauten Wissen).
+- Schreiben geht nur über `/api/brain…` und nur mit dem Stand, den das Gerät kennt (`rev`); ist er veraltet, kommt 409 mit der
+  aktuellen Fassung. Prüfen, Schreiben und Verlauf laufen in einer Postgres-Funktion (`brain_knoten_schreiben`) in einem Zug.
+- Ohne Brain (`brain` = null) ist die Anfrage an die KI Byte für Byte die bisherige (zwei Fingerabdruck-Tests).
+- `/api/status`: `brain.speicher` „server“ = gemeinsames Brain, „geraet“ = der Worker hat keine Ablage.
 - Kernregeln: `worker/src/kernregeln.js` (eine Quelle, ein Test prüft, dass jede in beiden Prompts steht).
   Fähigkeiten-Register: `worker/src/faehigkeiten.js` (jedes Werkzeug registriert; ein Test führt jedes mit einem
   Spion-Speicher aus – keines speichert, ändert oder löscht).
@@ -319,8 +286,8 @@ mit gespeichertem Zugangscode bekommt bei Serverproblemen die Seite „Server ni
 einzige Anfrage an einen Server: kompletter Assistent mit Fake-Antworten (Fragen zu Notizen, Bericht, Heute, Praxis),
 3 erfundene Test-Patienten mit je 2 Notizen, die Aufnahme nutzt das echte Mikrofon und liefert Beispieldiktate;
 „Beispieldiktat nehmen“ geht ganz ohne Mikrofon. „Beispieldaten zurücksetzen“ über das Demo-Badge.
-Mit Brain (`?demo=1&brain=1` oder `npm run brain` → `/?demo=1`): das komplette Brain mit Beispieldaten – Praxiswissen
-aus der Wissensdatei, 3 Test-Patienten mit Notizen, 7 Zu-klären-Punkte, Beispiel-Lücken, Nutzungszähler – und ein
+Dazu das komplette Brain mit Beispieldaten, nur in diesem Browser – Praxiswissen
+aus der Wissensdatei, 7 Zu-klären-Punkte, Beispiel-Lücken, Nutzungszähler – und ein
 Demo-Assistent, der Praxisfragen nur aus dem Brain beantwortet (wörtlich aus den Knoten, ohne KI).
 
 ## Lokal ausprobieren
@@ -382,19 +349,22 @@ PLAYWRIGHT_MODUL=/pfad/zu/playwright/index.mjs node tests/namenswaechter.mjs [ht
 PLAYWRIGHT_MODUL=/pfad/zu/playwright/index.mjs node tests/umzug.mjs [http://127.0.0.1:8788] [http://127.0.0.1:8798] [screenshots/v27]
 # erfundene Test-Rezepte (Bilder, „Handyfotos“, Druck-PDF) für den echten Foto-Test neu erzeugen:
 PLAYWRIGHT_MODUL=/pfad/zu/playwright/index.mjs node tests/testrezepte-erzeugen.mjs [testrezepte/]
-# Einstellungen (gegen beide Server: ohne und mit Brain-Schalter):
+# Einstellungen:
 PLAYWRIGHT_MODUL=/pfad/zu/playwright/index.mjs node tests/einstellungen.mjs [http://localhost:8788]
 PLAYWRIGHT_MODUL=/pfad/zu/playwright/index.mjs node tests/design-leistung.mjs [http://localhost:8788] [ergebnis.json]
-# Brain (npm run brain muss laufen, Port 8790; Chromium + WebKit, Handy/Laptop, Hell/Dunkel, reduzierte Bewegung):
-PLAYWRIGHT_MODUL=/pfad/zu/playwright/index.mjs node tests/brain.mjs [screenshots/brain] [http://localhost:8790]
-PLAYWRIGHT_MODUL=/pfad/zu/playwright/index.mjs node tests/brain-leistung.mjs [http://localhost:8790]   # 100/300/500 Knoten
-PLAYWRIGHT_MODUL=/pfad/zu/playwright/index.mjs node tests/brain-thema.mjs [http://localhost:8790]      # Theme-Wechsel + Label-Kontrast
+# v2.8 Gemeinsames Brain: zwei Geräte am selben Server – Nachladen, Konflikt, Lücken, Patientenbezug, Altbestand (npm run brain):
+PLAYWRIGHT_MODUL=/pfad/zu/playwright/index.mjs node tests/brain-server.mjs [http://localhost:8790] [screenshots/v28]
+# Migration, Grundwissen, Rechte und Gleichzeitigkeit gegen ein echtes Postgres + PostgREST (Docker):
+node worker/dev/brain_db_pruefen.mjs
+# Brain-Oberfläche im Einzelnen – mit dem Brain auf dem Gerät: PORT=8791 PULS_BRAIN_SPEICHER=geraet npm run lokal
+# (Chromium + WebKit, Handy/Laptop, Hell/Dunkel, reduzierte Bewegung; Test-Patienten eingeblendet: tests/brain-hilfe.mjs):
+PLAYWRIGHT_MODUL=/pfad/zu/playwright/index.mjs node tests/brain.mjs [screenshots/brain] http://localhost:8791
+PLAYWRIGHT_MODUL=/pfad/zu/playwright/index.mjs node tests/brain-leistung.mjs http://localhost:8791   # 100/300/500 Knoten
+PLAYWRIGHT_MODUL=/pfad/zu/playwright/index.mjs node tests/brain-thema.mjs http://localhost:8791      # Theme-Wechsel + Label-Kontrast
 # Nachprüfungen zu Prüfrunde 1 – je Gebiet eine Datei, jeder Check gehört zu einem behobenen Fund:
-for t in tests/brain-r1-*.mjs; do PLAYWRIGHT_MODUL=/pfad/zu/playwright/index.mjs node "$t" http://localhost:8790 || break; done
+for t in tests/brain-r1-*.mjs; do PLAYWRIGHT_MODUL=/pfad/zu/playwright/index.mjs node "$t" http://localhost:8791 || break; done
 node dev/brain_seed_erzeugen.mjs           # brain-seed.js neu schreiben (Wissensdatei, Kernregeln, Register, Roadmap geändert)
-npx wrangler deploy --dry-run -c wrangler.brain.toml   # Staging-Worker baut (ohne Deploy)
 ```
-Die bisherigen Ende-zu-Ende-Tests (`tests/v2.mjs`) laufen gegen einen Server **ohne** Brain-Schalter (`npm run lokal`).
 
 **Schutz vor dem falschen Ziel (`tests/ziel.mjs`):** Die Browser-Tests probieren Zugangscodes aus. Vor dem Start lesen
 sie deshalb die ausgelieferte `/config.js` und brechen ab, wenn die Oberfläche unter der Adresse mit einem echten Worker
@@ -448,11 +418,11 @@ Prüfen: `https://puls-api.<konto>.workers.dev/api/status` zeigt `"bereit": true
 | `ANTHROPIC_EFFORT_REZEPT` | `wrangler.toml` [vars] | v2.6: Denktiefe beim Lesen von Rezept-Fotos, Standard `medium` |
 | `PULS_REZEPT_BEISPIEL` | nur lokal | v2.6: welches Demo-Rezept der lokale Server ohne Schlüssel „liest“ (sonst der Reihe nach) |
 | `PULS_ZUGANGSCODE`, `ANTHROPIC_API_KEY`, `PULS_WHISPER_CMD`, `PULS_AUDIO_ABLAGE`, `PORT` | nur lokal | lokaler Modus |
-| `PULS_BRAIN=1` | nur lokal (`npm run brain`, `npm run brain:staging`) | Brain-Prototyp AN: `config.js` meldet `brain: true` |
-| `PULS_API=<adresse>` | nur lokal (`npm run brain:staging`) | Adresse des Staging-Workers für die Vorschau |
-| `PULS_SPEICHER = "arbeitsspeicher"` | `wrangler.brain.toml` [vars] | Staging ohne Datenbank: drei Test-Patienten im Arbeitsspeicher |
-| `BRAIN_SPEICHER = "supabase"` | `wrangler.toml` [vars], Standard AUS | Routen `/api/brain…` (Brain in Supabase, Entwurf) |
-| `BRAIN_QUELLE = "supabase"` | `wrangler.toml` [vars], Standard AUS | serverseitiger Abruf statt Kontext aus der Oberfläche |
+| `PULS_BRAIN=0`, `PULS_BRAIN_SPEICHER=geraet` | nur lokal | Brain aus bzw. nur auf dem Gerät (für ältere Tests) |
+| `PULS_API=<adresse>` | nur lokal (`npm run vorschau`) | Adresse einer Vorab-Version des Workers |
+| `BRAIN_SPEICHER` | `wrangler.toml` [vars] | `supabase` = gemeinsames Brain (live) |
+| `PULS_SPEICHER = "arbeitsspeicher"` | nur Vorab-Version (`--var`) | drei Test-Patienten statt der Datenbank |
+| `PULS_DIAGNOSE = "1"` | nur Vorab-Version (`--var`) | Verbrauch je Runde im Antwortstrom (nur Zahlen) |
 
 ## Datenschutz der Testversion
 - Nur Testdaten. Kürzel ohne Ziffer werden abgelehnt (Schutz vor Klarnamen); Beschreibung höchstens 60 Zeichen, fiktiv.
@@ -475,23 +445,25 @@ Prüfen: `https://puls-api.<konto>.workers.dev/api/status` zeigt `"bereit": true
   „Speichern“ nur Teil des Gesprächs auf dem Gerät.
 - Die App schickt nie eine Anfrage ohne Zugangscode an den Worker (er zählte sie als Fehlversuch) – v2.1.1.
 - Puls hat kein Werkzeug zum Speichern, Ändern oder Löschen – das macht nur die Therapeutin per Knopf.
-- **Brain (Prototyp):** liegt nur auf diesem Gerät (IndexedDB bzw. localStorage, Demo getrennt), nie in Supabase oder im
-  Worker. An die KI gehen je Frage höchstens 8 Einträge Praxiswissen – nie Patienten, Notizen oder Berichte. Der Worker
-  behandelt Brain-Inhalte als Daten (geprüft, bereinigt, abgegrenzt), die Kernregeln stehen im Code und lassen sich über
-  das Brain nicht ändern; Regeln und Persona aus dem Brain können Puls nur zusätzlich einschränken oder ihren Ton
-  ergänzen. Lücken, Nutzungszähler und die Spur „Zuletzt genutzt“ (nur was und wann, nie Inhalte) bleiben lokal.
-  Patienten erscheinen im Brain nur als Kürzel, Notizen nur als „Datum · Kürzel“.
+- **Brain (v2.8):** Praxiswissen liegt gemeinsam in Supabase (Frankfurt), RLS an, erreichbar nur über den Worker mit
+  Zugangscode. **Patienten gehören nicht hinein:** Der Server lehnt Einträge mit Kürzel oder Namen eines Patienten ab (422),
+  bevor etwas gespeichert wird, und Puls schlägt so etwas gar nicht erst vor. An die KI geht bei jeder Frage das ganze Brain
+  – nie Patienten, Notizen oder Berichte. Der Worker behandelt Brain-Inhalte als Daten (geprüft, bereinigt, abgegrenzt); die
+  festen Regeln stehen im Code und lassen sich über das Brain nicht ändern; Regeln und Persona aus dem Brain können Puls nur
+  zusätzlich einschränken oder ihren Ton ergänzen. Lücken und Nutzungszähler liegen mit im gemeinsamen Brain (nur die Frage
+  ohne Antwort, nie das Gespräch); die Spur „Zuletzt genutzt“ bleibt auf dem Gerät. Eingeblendete Test-Patienten erscheinen
+  nur als Kürzel, Notizen nur als „Datum · Kürzel“.
 - Worker: nur Anfragen von puls.automatilabs.de (und localhost zum Testen), Rate-Limit je IP (300/min, Spracherkennung
   und KI je 120/10 min, Gespräch 120 Nachrichten/10 min), Sperre nach 20 falschen Zugangscodes für 15 Minuten,
   Größenlimits (Aufnahme ≤ 5 Minuten, JSON ≤ 300 KB, Gespräch ≤ 40 Nachrichten, höchstens 6 Werkzeug-Runden),
   Eingaben werden auf Typ geprüft.
 
-## Was geht · was fehlt (Stand v2.1.2)
+## Was geht · was fehlt (Stand v2.8)
 **Geht:** Gesprächsverlauf (mehrere Gespräche, nur auf dem Gerät, eigene Adressen, Umbenennen, Löschen, Limit 50),
 Gesprächs-erste Oberfläche mit Schnellaktionen, Push-to-Talk (Finger, Maus, Leertaste; Wegziehen verwirft),
 Antworten live mit Tipp-Animation, Quellen, Kopieren, Vorlesen, Stopp, Wiederholen; Diktat → Entwurf → Bearbeiten →
 Speichern nach Bestätigung; Fragen zu Notizen und Test-Patienten; Verlaufsbericht und Zusammenfassung als Karte und PDF;
-Fragen zur Praxis aus der Wissensdatei; „Was steht heute an?“ (Notizen und unklare Stellen, ohne Kalender);
+Fragen zur Praxis aus dem Brain, mit Quellen; „Was steht heute an?“ (Notizen und unklare Stellen, ohne Kalender);
 Notizordner mit Karten, Suche, Bearbeiten, Löschen, PDF; Zugang, Offline, Mikrofon-Hilfe, Lade- und Leerzustände;
 Hell/Dunkel; Handy und Laptop; Demo-Modus mit komplettem Assistenten.
 
@@ -500,9 +472,7 @@ gemeinsamem Zugangscode, Rollen/Protokoll, EU-only-Verarbeitung für KI und Spra
 Aufbewahrungsfristen, Gesprächsverlauf über Geräte hinweg (bräuchte eigene Konten – mit einem gemeinsamen Code nicht
 vertretbar).
 
-**Brain-Prototyp (hinter Schalter, Standard AUS – nicht live):** Wissensgraph mit Liste, Detail,
-Versionen, Papierkorb, Rückgängig, Import/Export, Gesundheit, Wissenslücken und Fähigkeiten-Register; Puls beantwortet
-Praxisfragen nur aus dem Brain, mit Quellen-Chips, Lücken-Hinweis, Interview „Brain füllen“ und den Befehlen „Merke
-dir“, „Ändere“, „Was weißt du über“. Läuft komplett im Demo-Modus und lokal (Speicher im Browser). **Fehlt:** der Lauf
-mit dem echten Modell (Staging-Worker, nur nach Freigabe), das gemeinsame Brain in Supabase (braucht Benutzerkonten und
-Rollen; SQL liegt als Entwurf bereit, nicht ausgeführt), alles ab Phase 3 der `ASSISTENT-ROADMAP.md`.
+**Brain (seit v2.8 für alle):** Wissensgraph mit Liste, Detail, Versionen, Papierkorb, Rückgängig, Import/Export,
+Gesundheit, Wissenslücken und Fähigkeiten-Register, gemeinsam in der Datenbank; Interview „Brain füllen“ und die Befehle
+„Merke dir“, „Ändere“, „Was weißt du über“. **Fehlt noch:** Benutzerkonten und Rollen (heute ändert jede Person mit dem Code das
+Brain – abgesichert durch Verlauf, Papierkorb und „Übernehmen“), alles ab Phase 4 der `ASSISTENT-ROADMAP.md`.

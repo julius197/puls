@@ -12,6 +12,7 @@
 // Aufruf: PLAYWRIGHT_MODUL=/pfad/zu/playwright/index.mjs node tests/brain-r1-graph.mjs [basis-url]
 // Auswahl: PULS_MOTOREN=chromium,webkit · PULS_FUNDE=1,2,3,4,5,7
 import { zielPruefen } from "./ziel.mjs";
+import { MIT_PATIENTEN, ohneBrain } from "./brain-hilfe.mjs";
 
 const pw = await import(process.env.PLAYWRIGHT_MODUL || "playwright");
 const [, , basis = "http://localhost:8790"] = process.argv;
@@ -47,6 +48,7 @@ function konsoleBeobachten(page) {
 }
 /** Keine echte Sprachausgabe in Testbrowsern (macOS spielt sie sonst laut ab). */
 async function stumm(ctx) {
+  await ctx.addInitScript(MIT_PATIENTEN);
   await ctx.addInitScript(() => {
     const attrappe = { speak(u) { setTimeout(() => u && u.onend && u.onend(), 50); }, cancel() {}, pause() {}, resume() {}, getVoices() { return []; }, addEventListener() {}, removeEventListener() {}, speaking: false, pending: false, paused: false };
     window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
@@ -61,7 +63,8 @@ async function kontext(browser, { geraet = "laptop", wenigBewegung = false, brei
   await stumm(ctx);
   // fester Datenbestand wie v2.5: die Demo legt ihre Daten an (Brain dabei aus), dann bleiben nur TP-01 … TP-03
   const p = await ctx.newPage();
-  await p.goto(`${basis}/?demo=1&brain=0#/`);
+  await ohneBrain(p);
+  await p.goto(`${basis}/?demo=1#/`);
   await p.waitForFunction(() => { try { return (JSON.parse(localStorage.getItem("puls.demo.v1") || "null") || {}).version === 2; } catch { return false; } }, null, { timeout: 20000 });
   await p.evaluate(() => {
     const d = JSON.parse(localStorage.getItem("puls.demo.v1"));

@@ -6,6 +6,7 @@
 // Aufruf: PLAYWRIGHT_MODUL=/pfad/zu/playwright/index.mjs node tests/brain-leistung.mjs [basis-url]
 // Ergebnis: Markdown-Tabelle (für PULS-BRAIN-LOG.md). Ende mit Fehler, wenn 500 Knoten am Laptop unter 50 Bildern/s liegen.
 import { zielPruefen } from "./ziel.mjs";
+import { MIT_PATIENTEN } from "./brain-hilfe.mjs";
 
 const pw = await import(process.env.PLAYWRIGHT_MODUL || "playwright");
 const [, , basis = "http://localhost:8790"] = process.argv;
@@ -26,6 +27,7 @@ function rate(zeiten, von, bis) {
 
 async function messung(browser, motor, knoten, { handy = false } = {}) {
   const ctx = await browser.newContext({ viewport: handy ? { width: 390, height: 844 } : { width: 1440, height: 900 }, isMobile: handy, hasTouch: handy, deviceScaleFactor: handy ? 3 : 2 });
+  await ctx.addInitScript(MIT_PATIENTEN);
   await ctx.addInitScript(() => {
     // Test-Browser bleiben stumm: keine Sprachausgabe (macOS ignoriert dafür --mute-audio)
     const attrappe = { speak() {}, cancel() {}, pause() {}, resume() {}, getVoices: () => [], speaking: false, pending: false, paused: false, addEventListener() {}, removeEventListener() {} };

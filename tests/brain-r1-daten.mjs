@@ -17,6 +17,7 @@ import { mkdir, mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { zielPruefen } from "./ziel.mjs";
+import { MIT_PATIENTEN } from "./brain-hilfe.mjs";
 
 const pw = await import(process.env.PLAYWRIGHT_MODUL || "playwright");
 const [, , basis = "http://localhost:8790"] = process.argv;
@@ -53,6 +54,7 @@ function konsoleBeobachten(page) {
 }
 /** Keine echte Sprachausgabe in Testbrowsern (macOS spielt sie sonst laut ab). Dazu: jeden Toast mitschreiben. */
 async function stumm(ctx) {
+  await ctx.addInitScript(MIT_PATIENTEN);
   await ctx.addInitScript(() => {
     const attrappe = { speak(u) { setTimeout(() => u.onend && u.onend(), 50); }, cancel() {}, getVoices() { return []; }, addEventListener() {}, removeEventListener() {}, speaking: false };
     window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };

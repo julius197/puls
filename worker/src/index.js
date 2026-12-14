@@ -45,7 +45,7 @@ export default {
       rezeptLesen: claudeRezeptLeser(env), // v2.6 Rezept per Foto (Claude liest das Bild)
       brainVorschlagen: claudeBrainVorschlag(env),
       brainSpeicher,
-      brainAbruf: brainSpeicher ? ({ frage, verlauf }) => kontextVomServer({ brainSpeicher, BRAIN, SUCHE: BRAIN_SUCHE, frage, verlauf }) : null,
+      brainAbruf: brainSpeicher ? ({ frage, verlauf }) => kontextVomServer({ brainSpeicher, BRAIN, SUCHE: BRAIN_SUCHE, frage, verlauf, alles: true }) : null,
       begrenzer,
     });
     return app(request, env);

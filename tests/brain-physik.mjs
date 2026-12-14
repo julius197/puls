@@ -5,6 +5,7 @@
 // Voraussetzung: `cd worker && npm run brain` läuft. Nie gegen die Live-Seite.
 // Aufruf: PLAYWRIGHT_MODUL=/pfad/zu/playwright/index.mjs node tests/brain-physik.mjs [basis-url]
 import { zielPruefen } from "./ziel.mjs";
+import { MIT_PATIENTEN } from "./brain-hilfe.mjs";
 
 const pw = await import(process.env.PLAYWRIGHT_MODUL || "playwright");
 const [, , basis = "http://localhost:8790"] = process.argv;
@@ -46,6 +47,7 @@ function ueberlagert(l, f, ohne = "") {
 async function lauf(browser, motor, schema, reduziert) {
   const name = `${motor} ${schema}${reduziert ? " · Bewegung reduziert" : ""}`;
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: schema, reducedMotion: reduziert ? "reduce" : "no-preference" });
+  await ctx.addInitScript(MIT_PATIENTEN);
   await ctx.addInitScript(() => { try { Object.defineProperty(window, "speechSynthesis", { value: { speak() {}, cancel() {}, getVoices: () => [], addEventListener() {}, removeEventListener() {} }, configurable: true }); } catch { /* egal */ } });
   const page = await ctx.newPage();
   const konsole = [];

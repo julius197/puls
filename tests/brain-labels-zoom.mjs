@@ -4,6 +4,7 @@
 // Chromium + WebKit, 1440 px, Hell und Dunkel.
 // Aufruf: PLAYWRIGHT_MODUL=… node tests/brain-labels-zoom.mjs [basis-url]   (Server: cd worker && npm run brain)
 import { zielPruefen } from "./ziel.mjs";
+import { MIT_PATIENTEN } from "./brain-hilfe.mjs";
 const pw = await import(process.env.PLAYWRIGHT_MODUL || "playwright");
 const [, , basis = "http://localhost:8790"] = process.argv;
 if (/puls\.automatilabs\.de|workers\.dev/.test(basis)) { console.error("Nur lokal."); process.exit(2); }
@@ -14,6 +15,7 @@ for (const motor of ["chromium", "webkit"]) {
   const browser = await pw[motor].launch();
   for (const schema of ["light", "dark"]) {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: schema });
+    await ctx.addInitScript(MIT_PATIENTEN);
     await ctx.addInitScript(() => { try { Object.defineProperty(window, "speechSynthesis", { value: { speak() {}, cancel() {}, getVoices: () => [], addEventListener() {}, removeEventListener() {} }, configurable: true }); } catch {} });
     const page = await ctx.newPage();
     await page.goto(`${basis}/?demo=1#/brain`);

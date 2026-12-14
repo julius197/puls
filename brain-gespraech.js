@@ -74,10 +74,10 @@
         if (!alterServerGesagt) { alterServerGesagt = true; toast("Dieser Server kennt das Brain noch nicht – Puls antwortet aus dem eingebauten Wissen.", { art: "warn", dauer: 7000 }); }
         return null;
       }
-      // Lässt sich das Brain hier gerade nicht laden: ohne Kontext fragen – beim gemeinsamen Brain holt ihn der Server selbst
+      // Gemeinsames Brain: Der Server liest es bei jeder Frage selbst und ganz – nichts mitschicken. Hier nur den eigenen Stand
+      // nebenher auffrischen: Quellen und Vorschläge beziehen sich dann auf denselben Stand wie die Antwort.
+      if (ansicht.gemeinsam()) { ansicht.auffrischen({ maxAlter: 3000 }); return null; }
       try { await ansicht.bereit(); } catch { return null; }
-      // Gemeinsames Brain: Hat jemand anderes eben etwas geändert, soll die Antwort das schon wissen (höchstens kurz warten)
-      await ansicht.auffrischen({ maxAlter: 60000, wartet: 1500 });
       const b = brain();
       const k = b ? kontextMitZiel(b, text, g) : null;
       gesehen.clear();
@@ -104,12 +104,24 @@
     const absage = new WeakMap();
     const patientText = (kuerzel) => `Das gehört in eine Notiz, nicht ins Brain: Es geht um **${kuerzel}**. Ins Brain kommt nur, was für die ganze Praxis gilt – nichts über einzelne Test-Patienten.`;
 
+    /**
+     * Gemeinsames Brain: Nennt der Server einen Eintrag, den dieses Gerät noch nicht kennt (eben woanders angelegt), erst
+     * nachladen und das Ereignis dann verarbeiten. true = wird nachgeholt.
+     */
+    function erstNachladen(puls, e, g, ids) {
+      const b = brain();
+      if (!b || e.nachgeladen || !ansicht.gemeinsam() || ids.every((id) => typeof id !== "string" || b.hol(id))) return false;
+      ansicht.auffrischen({ maxAlter: 0 }).then(() => { ereignis(puls, { ...e, nachgeladen: true }, g); app.nachrichtNeuZeichnen(puls); app.gespraechMerken(g); });
+      return true;
+    }
+
     /** quellen (mit Knoten), luecke, brain_vorschlag. true = verarbeitet (die Nachricht wird neu gezeichnet). */
     function ereignis(puls, e, g) {
       const b = brain();
       if (e.t === "text" && absage.has(puls) && puls.text === absage.get(puls)) return true;
       if (e.t === "quellen" && Array.isArray(e.knoten)) {
         if (!b) return true;
+        if (erstNachladen(puls, e, g, e.knoten)) return true;
         const da = new Set((puls.brainQuellen || []).map((q) => q.id));
         const neu = [];
         for (const id of e.knoten.slice(0, 12)) {
@@ -149,9 +161,10 @@
         const patient = b ? b.nenntPatienten(`${v.titel || ""}\n${v.inhalt || ""}`) : "";
         if (patient) { puls.text = patientText(patient); puls.wartet = false; absage.set(puls, puls.text); return true; }
         const typ = v.typ === "aendern" ? "aendern" : "neu";
+        if (typ === "aendern" && erstNachladen(puls, e, g, [String(v.id || "")])) return true;
         const alt = typ === "aendern" && b ? b.hol(String(v.id || "")) : null;
         if (typ === "aendern" && (!alt || alt.geschuetzt)) return true; // Ziel gibt es nicht (mehr) oder ist geschützt: kein Vorschlag
-        if (typ === "aendern" && !ganzGesehen(alt)) { puls.brainZuLang = { id: alt.id, titel: alt.titel }; return true; } // sonst schnitte „Übernehmen“ den Rest ab
+        if (typ === "aendern" && !(v.ganz === true || ganzGesehen(alt))) { puls.brainZuLang = { id: alt.id, titel: alt.titel }; return true; } // sonst schnitte „Übernehmen“ den Rest ab
         const m = g === chat.gespraech && chat.modus && chat.modus.typ === "interview" ? chat.modus : null;
         puls.karten.push({
           typ: "brain-vorschlag", id: app.neueId(), art: typ, knoten: alt ? alt.id : "",
@@ -485,7 +498,7 @@
         audit("brain-suche");
         return true;
       }
-      if (befehl.art === "aendern" && app.serverKannBrain()) {
+      if (befehl.art === "aendern" && app.serverKannBrain() && !ansicht.gemeinsam()) { // gemeinsam: der Server sieht den ganzen Eintrag und sagt selbst, wenn er zu lang ist
         // Ziel ist der beste Treffer zur Bitte. Sieht Puls davon nur den gekürzten Anfang, gibt es keinen Vorschlag.
         const erster = kontextMitZiel(b, text).knoten[0];
         const ziel = erster ? b.hol(erster.id) : null;

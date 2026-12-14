@@ -8,7 +8,7 @@ import { StrukturFehler, jsonAusText, kiFehlerLoggen } from "./strukturierung.js
 import { WISSEN } from "./wissen.js";
 import MARKE from "../../marke.js"; // v2.6: Name der Assistenz nur in marke.js
 import PRAXIS from "../../praxislogik.js"; // v2.6: Verlauf verdichten, einheitlicher Bericht (dieselbe Datei wie Oberfläche/Demo)
-import { BRAIN_WERKZEUGE, BrainFehler, MAX_BRAIN_VORSCHLAEGE, brainNachricht, brainPromptAus, brainSystem, brainVorschlagAus, markerFilter } from "./brain.js";
+import { BRAIN_WERKZEUGE, BrainFehler, MAX_BRAIN_VORSCHLAEGE, brainNachrichten, brainPromptAus, brainSystem, brainVorschlagAus, markerFilter } from "./brain.js";
 
 export const MAX_NACHRICHTEN = 40;
 export const MAX_ZEICHEN_NACHRICHT = 20_000;
@@ -131,9 +131,9 @@ ${WISSEN}
 </praxiswissen>`;
 
 /**
- * Systemprompt im Brain-Modus (die Oberfläche schickt brainKontext mit): derselbe Text, nur Regel 2, Regel 9 und der
- * Block PRAXISWISSEN sind ersetzt – das eingebaute Praxiswissen steht dann NICHT im Prompt, Praxisfragen beantwortet
- * Puls nur aus dem mitgeschickten Kontext (siehe brain.js). CHAT_PROMPT oben bleibt unverändert der Prompt ohne Brain.
+ * Systemprompt im Brain-Modus (so läuft es live seit v2.8): derselbe Text, nur Regel 2, Regel 9 und der Block
+ * PRAXISWISSEN sind ersetzt – das eingebaute Praxiswissen steht dann NICHT im Prompt, Praxisfragen beantwortet Puls nur
+ * aus dem Brain (siehe brain.js). CHAT_PROMPT oben bleibt unverändert der Prompt ohne Brain.
  */
 export const BRAIN_PROMPT = brainPromptAus(CHAT_PROMPT);
 
@@ -614,6 +614,19 @@ export function fuerVerlauf(inhalt) {
 export const ABGELEHNT = "Dazu kann ich dir leider nichts sagen. Frag mich gern etwas zu deinen Notizen oder zur Praxis.";
 
 /** Gesprächsschleife mit Claude: Text live weiterreichen, Werkzeuge ausführen, bis Claude fertig ist. */
+/**
+ * Verbrauch einer Runde – nur Zahlen, nie Inhalte. Damit fällt auf, wenn das Brain nicht mehr aus dem Zwischenspeicher kommt
+ * („aus dem Cache 0“ bei mehreren Fragen kurz nacheinander): Dann hat sich am Anfang der Anfrage etwas verändert und jede
+ * Frage kostet unnötig viel. Im Log (`npx wrangler tail`); bei Vorab-Versionen mit PULS_DIAGNOSE = "1" auch im Antwortstrom.
+ */
+function verbrauchMelden(env, u, senden) {
+  if (!u) return;
+  const zahl = (n) => (Number.isFinite(n) ? n : 0);
+  const v = { neu: zahl(u.input_tokens), cacheNeu: zahl(u.cache_creation_input_tokens), cache: zahl(u.cache_read_input_tokens), antwort: zahl(u.output_tokens) };
+  console.log(`Claude Gespräch: neu ${v.neu}, in den Cache ${v.cacheNeu}, aus dem Cache ${v.cache}, Antwort ${v.antwort}`);
+  if (env.PULS_DIAGNOSE === "1") senden({ t: "verbrauch", ...v });
+}
+
 export function claudeChat(env) {
   if (!env.ANTHROPIC_API_KEY) return null;
   const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, maxRetries: 2, timeout: 120_000 });
@@ -622,21 +635,18 @@ export function claudeChat(env) {
 
   return async function chatten({ verlauf, werkzeuge, kontext = {}, senden, signal, jetzt = new Date(), brain = null }) {
     // Pro Anfrage fest: so bleibt der Anfang jeder Runde gleich (Cache, und Denkblöcke bleiben gültig)
-    // Brain-Modus (brain = geprüfter brainKontext): eigener Prompt ohne eingebautes Praxiswissen, Wünsche der Praxis
-    // als eigener Block danach; die Brain-Einträge stehen als Datenblock vor der letzten Nutzernachricht.
+    // Brain-Modus (brain = Kontext aus dem Brain): eigener Prompt ohne eingebautes Praxiswissen, Wünsche der Praxis als
+    // eigener Block danach; das Brain steht als Datenblock am Anfang der ersten Nachricht, Uhrzeit und Zahlen am Anfang der
+    // letzten – so teilen sich alle Fragen den zwischengespeicherten Anfang (brain.js: brainNachrichten).
     const system = brain
-      ? brainSystem(brain, { prompt: BRAIN_PROMPT, zeit: `Jetzt ist ${heuteText(jetzt)} Uhr (deutsche Zeit).` })
+      ? brainSystem(brain, { prompt: BRAIN_PROMPT })
       : [
         { type: "text", text: CHAT_PROMPT, cache_control: { type: "ephemeral" } },
         { type: "text", text: `Jetzt ist ${heuteText(jetzt)} Uhr (deutsche Zeit).` },
       ];
-    const messages = verlauf.map((n) => ({ role: n.role, content: n.content }));
-    const letzte = messages[messages.length - 1];
-    if (brain && letzte && letzte.role === "user" && typeof letzte.content === "string") {
-      const frage = letzte.content;
-      letzte.content = brainNachricht(brain, frage);
-      if (!kontext.letzte) kontext = { ...kontext, letzte: frage };
-    }
+    const letzte = verlauf[verlauf.length - 1];
+    if (brain && letzte && letzte.role === "user" && typeof letzte.content === "string" && !kontext.letzte) kontext = { ...kontext, letzte: letzte.content };
+    const messages = brain ? brainNachrichten(verlauf, brain, { jetzt: `${heuteText(jetzt)} Uhr` }) : verlauf.map((n) => ({ role: n.role, content: n.content }));
     let schonText = false;
     let karte = false; // Entwurf, Bericht oder Brain-Vorschlag angezeigt – dann kein „nichts gespeichert“ darunter
     // Brain-Modus: Markerzeilen („Quellen: K1“, „Lücke: …“) aus dem Text filtern, am Ende als Ereignisse melden
@@ -673,6 +683,7 @@ export function claudeChat(env) {
       } catch (e) {
         throw kiFehler(e);
       }
+      verbrauchMelden(env, antwort.usage, senden);
       if (antwort.stop_reason === "refusal") {
         senden({ t: "abgelehnt", text: ABGELEHNT });
         return;

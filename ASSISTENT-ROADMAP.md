@@ -1,7 +1,7 @@
 # Puls – vom Aufnahme-Tool zum Assistenten (Roadmap)
 
-Stand: 10.11.2026 · gehört zum Brain-Prototyp (seit v2.4 in `main`, hinter Schalter). Dieses Dokument beschreibt den Weg in acht Phasen.
-**Gebaut sind die Phasen 1 und 2 (live) und Phase 3 als Prototyp. Die Phasen 4 bis 8 sind nur vorbereitet, nicht
+Stand: 14.12.2026 (v2.8) · Dieses Dokument beschreibt den Weg in acht Phasen.
+**Gebaut sind die Phasen 1 bis 3. Die Phasen 4 bis 8 sind nur vorbereitet, nicht
 gebaut** – hier steht, was jeweils vorher geklärt sein muss. Nichts in diesem Dokument ist eine Zusage.
 
 Verwandte Dateien: `FAEHIGKEIT-VORLAGE.md` (Checkliste und Code-Skelett für jede neue Fähigkeit),
@@ -14,7 +14,7 @@ und gemessen wurde).
 |---|---|---|
 | 1 | Aufnahme-Tool | live seit 04.11.2026 (v1) |
 | 2 | Gespräch | live seit 08.11.2026 (v2), aktuell v2.1.2 |
-| 3 | Gedächtnis (Brain) | Prototyp hinter einem Schalter (seit v2.4 im Code), nicht live |
+| 3 | Gedächtnis (Brain) | gebaut, gemeinsam in der Datenbank, für alle an (v2.8) |
 | 4 | Handeln mit Bestätigung | geplant – nur vorbereitet, nicht gebaut |
 | 5 | Praxis-Interlink | geplant – nur vorbereitet, nicht gebaut |
 | 6 | Patientenportal | geplant – nur vorbereitet, nicht gebaut |
@@ -97,24 +97,25 @@ Eine Fähigkeit steigt nur eine Stufe auf einmal – und erst, wenn die niedrige
 - **Ziel:** Puls bekommt ein Gedächtnis: das Brain, ein sichtbarer, bearbeitbarer Wissensgraph. Praxisfragen
   beantwortet sie **nur** daraus, zeigt die genutzten Knoten als Quellen, sammelt Fragen ohne Antwort als Lücken und
   schließt sie im Brain-Interview. Neues Wissen kommt nur als Vorschlag mit „Übernehmen“ ins Brain.
-- **Stand:** Prototyp hinter einem Schalter (im Code aus). Läuft im Demo-Modus und
-  lokal; das Brain liegt dabei nur auf dem Gerät. Die Ablage in der Datenbank ist als Code und Migration vorbereitet
-  (nicht ausgeführt), ein Staging-Worker ist beschrieben (nicht deployt). Die Brain-Fähigkeiten stehen im Register
-  mit dem Status „entwurf“ (gebaut, hinter dem Schalter). Einzelheiten und Messwerte: `PULS-BRAIN-LOG.md`.
-- **Voraussetzungen fürs Live-Schalten:** Freigabe durch Julius · der echte Claude-Weg ist im Staging erprobt (eigener
-  Schlüssel, eigener Zugangscode) · die „Zu klären“-Punkte sind mit Philipp besprochen. Für **gemeinsames** Bearbeiten
-  über mehrere Geräte: zuerst Benutzerkonten und Rollen (Admin = Philipp), dann die Ablage in der Datenbank.
+- **Stand:** gebaut und seit v2.8 für alle Angemeldeten an. Das Brain liegt gemeinsam in der Datenbank (Supabase,
+  Frankfurt); der Worker liest es bei jeder Frage frisch und gibt es Claude ganz mit. Die Brain-Fähigkeiten stehen im Register
+  mit dem Status „aktiv“. Im Demo-Modus gibt es ein eigenes Brain mit Beispieldaten, nur im Browser. Einzelheiten und
+  Messwerte: `PULS-BRAIN-LOG.md` (Prototyp) und `PULS-LOG.md` (v2.8).
+- **Noch offen:** die „Zu klären“-Punkte mit Philipp füllen (im Brain unter „Lücken“ bzw. „Brain füllen“) ·
+  Benutzerkonten und Rollen (Admin = Philipp) – solange sich alle einen Code teilen, kann jede Person mit dem Code
+  das Brain ändern; dagegen stehen Verlauf (20 Fassungen), Papierkorb (30 Tage) und „Übernehmen“ vor jedem Speichern.
 - **Risiken:** versteckte Anweisungen in Brain-Einträgen oder Importen (der Worker prüft, bereinigt und übergibt sie
   klar abgegrenzt als Daten; importierte Regeln wirken erst nach Bestätigung) · falsches Wissen wird bestätigt
-  (Status, Quelle und Versionsverlauf je Knoten, Hinweis „veraltet“) · Datenverlust, solange das Brain nur auf einem
-  Gerät liegt (Export, Papierkorb, Rückfrage beim Abmelden) · zwei offene Tabs (Schutz über Versionszähler).
-- **Datenschutz:** Das Brain enthält Praxiswissen, keine Patientendaten. Test-Patienten und Notizen erscheinen nur als
-  schreibgeschützte Knoten mit Kürzel und Datum. Je Frage gehen nur die ausgewählten Knoten (höchstens 8) an
-  Anthropic. Keine Inhalte in Adressen oder Logs.
+  (Status, Quelle und Versionsverlauf je Knoten, Hinweis „veraltet“) · zwei Personen ändern gleichzeitig (Stand-Prüfung
+  in der Datenbank, Rückfrage mit beiden Fassungen, nie stilles Überschreiben).
+- **Datenschutz:** Das Brain enthält Praxiswissen, keine Patientendaten – der Server lehnt Einträge mit Kürzel oder Namen
+  eines Patienten ab. Eingeblendete Test-Patienten und Notizen erscheinen nur als schreibgeschützte Knoten mit Kürzel und
+  Datum. An Anthropic geht je Frage das Praxiswissen, nie Patienten oder Notizen. Keine Inhalte in Adressen oder Logs.
 - **Tests:** Unit-Tests für Modell, Suche, Speicher, Worker-Prüfung (auch Injektionsversuche), unverrückbare
-  Kernregeln und das Register; Browser-Tests in Chromium und WebKit; Leistung mit 100, 300 und 500 Knoten.
-- **Rückweg:** Schalter aus – die App verhält sich wie v2.1.2 und lädt keine Brain-Datei. Solange der Branch nicht
-  gemergt ist, ist nichts live.
+  Kernregeln und das Register; Migration und Rechte gegen ein echtes Postgres; Browser-Tests in Chromium und WebKit, auch mit
+  zwei Geräten am selben Server; Leistung mit 100, 300 und 500 Knoten.
+- **Rückweg:** Schalter aus (README, Abschnitt „Brain“) – die App lädt keine Brain-Datei, Puls antwortet aus dem eingebauten
+  Praxiswissen. Die Einträge bleiben in der Datenbank.
 
 ## Phase 4 – Handeln mit Bestätigung
 

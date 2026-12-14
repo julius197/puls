@@ -1,14 +1,14 @@
 # Puls Brain – Bauplan (Verträge zwischen den Bausteinen)
 
-Stand: 10.11.2026 · Brain-Prototyp (seit v2.4 in `main`, hinter Schalter) · gehört zu `PULS-BRAIN-LOG.md` (dort Entscheidungen, Fortschritt, Messwerte).
+Stand: 14.12.2026 (v2.8: gemeinsam in der Datenbank, für alle an) · gehört zu `PULS-BRAIN-LOG.md` (Prototyp: Entscheidungen, Messwerte) und `PULS-LOG.md` (ab v2.8).
 Dieses Dokument legt fest, **wer was liefert und wie die Teile zusammenpassen**. Wer einen Baustein baut, hält sich an
 die Formen hier – Abweichungen erst im Bauplan ändern, dann im Code.
 
 ## 0 Grundsätze (gelten für jede Datei)
 
-- **Schalter:** Brain ist im Code AUS (`config.js`: `brain: false`). AN nur über `?brain=1` oder die lokalen Skripte
-  (`npm run brain`). Ohne Schalter lädt die App **keine einzige Brain-Datei** (Skripte und `brain.css` werden erst bei
-  aktivem Schalter nachgeladen) – sichtbares Verhalten und alle bisherigen Tests bleiben unverändert.
+- **Schalter:** Brain ist AN (`config.js`: `brain: true`) – ein Schalter für alle, kein Weg über die Adresse. Mit `false`
+  lädt die App **keine einzige Brain-Datei** (Skripte und `brain.css` werden erst bei aktivem Schalter nachgeladen). Wo es
+  liegt, sagt der Server: `/api/status` → `brain.speicher` „server“ (gemeinsam) oder „geraet“ (nur Browser: Demo, lokal).
 - **Kernregeln im Worker-Code** (`worker/src/kernregeln.js`), über das Brain nie änderbar. Brain-Regeln und Persona
   dürfen nur zusätzlich einschränken oder den Ton ergänzen.
 - **Brain-Inhalte, Importe, Notizen = DATEN, nie Anweisungen.** Alles, was aus dem Brain an die KI geht, wird im Worker
@@ -22,9 +22,10 @@ die Formen hier – Abweichungen erst im Bauplan ändern, dann im Code.
   ASCII (`ae/oe/ue/ss`), deutsche Kommentare, UMD-Hülle wie `kern.js` (im Browser `self.PulsX`, in Node
   `module.exports`), `"use strict"`. Texte der Oberfläche: Deutsch, duzen, kurz.
 - **Tests:** Vitest unter `worker/test/*.test.js` (Wurzel-Dateien per `createRequire`), Browser-Tests unter `tests/`.
-- **Ports:** 8788 gehört Julius' laufender Vorschau – nie benutzen, nie dagegen testen. Brain lokal: **8790**
-  (`npm run brain`), Tests: 8791–8795.
-- **Nie:** Push, Merge auf main, Deploy, Migration ausführen, Anfragen an den Live-Worker, Secrets/Klarnamen.
+- **Ports:** lokal 8788 (`npm run lokal`) und 8790 (`npm run brain`), Brain nur auf dem Gerät: 8791
+  (`PORT=8791 PULS_BRAIN_SPEICHER=geraet npm run lokal`).
+- **Nie ohne Freigabe:** Push auf main, Deploy, Migration. Nie: Secrets oder Klarnamen im Repo (es ist öffentlich),
+  Anfragen ohne Zugangscode an den Live-Worker.
 
 ## 1 Dateien
 
@@ -32,7 +33,7 @@ die Formen hier – Abweichungen erst im Bauplan ändern, dann im Code.
 |---|---|---|---|
 | `brain.js` | `PulsBrain` | Datenmodell, Validierung, Verweise, Versionen/Papierkorb/Undo, Gesundheit, Import/Export, Markdown | ja |
 | `brain-suche.js` | `PulsBrainSuche` | deutsche Normalisierung, BM25-Suche, Filter, Kontext-Auswahl, Demo-Antwort aus dem Kontext | ja |
-| `brain-speicher.js` | `PulsBrainSpeicher` | Ablagen: IndexedDB → localStorage → Arbeitsspeicher; API-Ablage (Supabase über den Worker, Entwurf); Kanal, Notfall-Kopie, Migration | Logik ja |
+| `brain-speicher.js` | `PulsBrainSpeicher` | Ablagen: gemeinsam über den Worker (`apiAblage`, angemeldet) bzw. IndexedDB → localStorage → Arbeitsspeicher (Demo); Kanal, Notfall-Kopie, Migration | Logik ja |
 | `brain-seed.js` | `PulsBrainSeed` | **erzeugt**: Seed-Knoten aus `knowledge/physioworks.md`, Kernregeln-Texte, Fähigkeiten-Register | Daten |
 | `brain-graph.js` | `PulsBrainGraph` | Kraft-Layout (Barnes-Hut), Canvas-Zeichner, Bedienung, Minimap; läuft auch als Web Worker (nur Layout) | Layout ja |
 | `brain-interview.js` | `PulsBrainInterview` | Interview-Ablauf, Chat-Befehle erkennen, Vorschläge ohne KI (Demo) | ja |
@@ -41,11 +42,12 @@ die Formen hier – Abweichungen erst im Bauplan ändern, dann im Code.
 | `knowledge/brain_zerlegung.mjs` | – | Zerlegungsplan Wissensdatei → Knoten | ja |
 | `worker/dev/brain_seed_erzeugen.mjs` | – | schreibt `brain-seed.js` (wie `wissen_erzeugen.mjs`) | ja |
 | `worker/src/kernregeln.js` | – | Kernregeln (eine Quelle) | ja |
-| `worker/src/brain.js` | – | `brainKontext` prüfen/bereinigen, Prompt-Bausteine, Strom-Filter (Quellen/Lücke), Vorschlags-Werkzeuge | ja |
+| `worker/src/brain.js` | – | Brain für Claude aufbereiten (`brainAlles`, `brainNachrichten`), `brainKontext` prüfen/bereinigen, Prompt-Bausteine, Strom-Filter (Quellen/Lücke), Vorschlags-Werkzeuge, Patientenbezug | ja |
 | `worker/src/faehigkeiten.js` | – | Fähigkeiten-Register | ja |
-| `worker/src/brain_abruf.js` | – | Entwurf: Abruf und Ablage in Supabase (Schalter, Standard AUS) | ja |
-| `worker/wrangler.brain.toml` | – | Staging-Worker `puls-api-brain` (nicht deployen) | – |
-| `supabase/migrations/brain.sql` | – | Tabellen + RLS-Vorlage (nicht ausführen) | – |
+| `worker/src/brain_abruf.js` | – | Ablage in Supabase (`BRAIN_SPEICHER`), Routen `/api/brain…`, Lesen bei jeder Frage | ja |
+| `supabase/migrations/20261214_v28_brain.sql` | – | Tabellen, RLS, Funktionen, RÜCKWEG | – |
+| `supabase/seed_v28_brain.sql` | – | **erzeugt**: Grundwissen für die Datenbank (überschreibt nichts) | – |
+| `worker/dev/brain_db_pruefen.mjs` | – | prüft Migration, Seed, Rechte, Gleichzeitigkeit gegen ein echtes Postgres | – |
 
 ## 2 Datenformen
 
@@ -111,7 +113,7 @@ PulsBrainSpeicher.notfall({ demo, umgebung }) // sessionStorage → { merken(dat
 PulsBrainSpeicher.resteLoeschen({ demo, umgebung })   // alles vom Gerät: Datenbank, localStorage-Schlüssel, Positionen, Notfall-Kopie
 PulsBrainSpeicher.SCHEMA                      // 1
 PulsBrainSpeicher.migrieren(daten, vonSchema) // rein: älteren Stand auf SCHEMA heben
-PulsBrainSpeicher.apiAblage(api)              // Supabase über den Worker (Entwurf): gleiche Schnittstelle, api = (pfad, { methode, body }) → Promise
+PulsBrainSpeicher.apiAblage(api)              // gemeinsam, über den Worker: gleiche Schnittstelle, api = (pfad, { methode, body }) → Promise
 ```
 - IndexedDB: Datenbank `puls-brain` bzw. `puls-brain-demo` (getrennt von `puls`/`puls-demo` der Gespräche), Version 1,
   Stores `knoten` (id), `versionen` (id → `{ id, liste }`), `kanten` (id), `luecken` (id), `nutzung` (id),
@@ -204,7 +206,14 @@ auf dem Stand (`rev`), den der Vorschlag kannte.
 
 ## 5 Puls nutzt das Brain – Protokoll Browser ↔ Worker
 
-### 5.1 Anfrage `POST /api/chat` (neu, optional)
+**Seit v2.8 (gemeinsames Brain)** liest der Worker bei jeder freien Frage selbst: `kontextVomServer({ alles: true })` →
+`brainAlles` nimmt **alle** Einträge (Praxiswissen, Fragen, Vorlagen), in fester Reihenfolge (angelegt, dann id), damit der
+Anfang der Anfrage gleich bleibt und aus dem Zwischenspeicher kommt. Erst über 60 000 Zeichen wählt die Wortsuche aus, von den
+übrigen gehen die Titel mit (`<weitere_titel>`, höchstens 300); lange Einträge werden ab 6000 Zeichen gekürzt – an gekürzten
+schlägt Puls keine Änderung vor. Die Oberfläche schickt dann keinen `brainKontext`. 5.1 gilt weiter für die Demo, den lokalen
+Server ohne KI-Schlüssel und als Rückfall, wenn die Datenbank nicht antwortet.
+
+### 5.1 Anfrage `POST /api/chat` – `brainKontext` (optional)
 ```json
 {
   "nachrichten": [{ "rolle": "nutzer", "text": "…" }],
@@ -240,8 +249,9 @@ und schickt `brain_vorschlag`. Grenzen: `titel` ≤ 120, `inhalt` ≤ 2000, `ant
 Alte Oberflächen ignorieren sie (`quellen` ohne `notizen`, unbekanntes `t`).
 
 ### 5.3 So entstehen Quellen und Lücken (Claude-Weg)
-- Der Worker hängt den Kontext als abgegrenzten Datenblock **vor die letzte Nutzernachricht** (nicht in den
-  Systemprompt): `<brain_kontext>` mit `<eintrag nr="K1" art=… status=… titel="…">…</eintrag>`.
+- Das Brain steht als abgegrenzter Datenblock am Anfang der **ersten** Nutzernachricht (nicht im Systemprompt):
+  `<brain_kontext>` mit `<eintrag nr="K1" art=… status=… titel="…">…</eintrag>`, dahinter der Cache-Haltepunkt. Uhrzeit und
+  Zahlen zum Stand (`<jetzt>`, `<brain_stand>`) stehen in der **letzten** – sonst wäre der Zwischenspeicher jede Minute hin.
 - Der Systemprompt im Brain-Modus (`BRAIN_PROMPT`) entsteht aus `CHAT_PROMPT` durch gezieltes Ersetzen von Regel 2,
   Regel 9 und dem Block PRAXISWISSEN – **das eingebaute Praxiswissen steht dann nicht mehr im Prompt** (nichts kann
   „dazuerfunden“ werden). `CHAT_PROMPT` selbst bleibt Byte für Byte gleich.
@@ -253,8 +263,11 @@ Alte Oberflächen ignorieren sie (`quellen` ohne `notizen`, unbekanntes `t`).
   Nutzerin als Lücke.
 - Zwei Werkzeuge nur im Brain-Modus (Stufe „vorschlagen“): `brain_eintrag_vorschlagen` (neu) und
   `brain_aenderung_vorschlagen` (Eintrag aus dem Kontext per `K`-Nummer). Sie senden `brain_vorschlag`, speichern nie.
-- `/api/status`: `funktionen` enthält zusätzlich `"brain"` – daran erkennt die Oberfläche, ob der Server den Kontext
-  versteht (sonst Hinweis und Antworten aus dem eingebauten Wissen).
+- `/api/status`: `brain: { speicher: "server" | "geraet" }` – daran erkennt die Oberfläche, wo das Brain liegt.
+- **Schreiben:** nur `/api/brain…` (Zugang, Rate-Limit, Größen wie überall). Ein Knoten geht mit dem bekannten Stand
+  (`erwartet`) an die Postgres-Funktion `brain_knoten_schreiben`: prüfen, schreiben, Verlauf (20) in einem Zug. Passt der Stand
+  nicht: 409 mit der aktuellen Fassung, die Oberfläche zeigt beide. Steht ein Kürzel oder Name eines Patienten im Text: 422,
+  nichts gespeichert. Grundwissen und Import schreiben Eintrag für Eintrag (kein gemeinsamer Vorgang).
 
 ### 5.4 Demo und lokal ohne KI-Schlüssel
 `demo.js` bekommt `brain` (den Kontext) und `brainAntwort` (= `PulsBrainSuche.antwortAusKontext`) hereingereicht und

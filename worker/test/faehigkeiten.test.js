@@ -104,10 +104,11 @@ describe("Register: Form und Vollständigkeit", () => {
 });
 
 describe("Register: Stufen und Status", () => {
-  it("kein aktives Werkzeug ohne Fähigkeit: Bestehendes ist „aktiv“, der Brain-Prototyp „entwurf“ (Phase 3), Geplantes hat noch keine Werkzeuge", () => {
+  it("kein aktives Werkzeug ohne Fähigkeit: Bestehendes ist „aktiv“, auch das Brain (Phase 3, seit v2.8 für alle an), Geplantes hat noch keine Werkzeuge", () => {
     for (const w of WERKZEUGE) expect(faehigkeitZu(w.name).status, w.name).toBe("aktiv");
-    for (const w of BRAIN_WERKZEUGE) expect(faehigkeitZu(w.name), w.name).toMatchObject({ status: "entwurf", phase: 3, stufe: "vorschlagen" });
-    for (const f of FAEHIGKEITEN.filter((x) => x.id.startsWith("brain-") || x.id === "praxisfragen")) expect(f, f.id).toMatchObject({ status: "entwurf", phase: 3 });
+    for (const w of BRAIN_WERKZEUGE) expect(faehigkeitZu(w.name), w.name).toMatchObject({ status: "aktiv", phase: 3, stufe: "vorschlagen" });
+    for (const f of FAEHIGKEITEN.filter((x) => x.id.startsWith("brain-") || x.id === "praxisfragen")) expect(f, f.id).toMatchObject({ status: "aktiv", phase: 3 });
+    expect(JSON.stringify(FAEHIGKEITEN)).not.toMatch(/Brain-Schalter|auf diesem Gerät im Brain|zählt auf diesem Gerät/); // das Brain liegt auf dem Server, für alle
     const geplant = FAEHIGKEITEN.filter((f) => f.status === "geplant");
     expect(geplant.map((f) => f.id)).toEqual(["bitte-pruefen-erledigen", "praxis-interlink", "patientenportal", "telefon-rezeptionistin", "automationen"]);
     for (const f of geplant) {

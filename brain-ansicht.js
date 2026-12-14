@@ -71,6 +71,8 @@
     };
     /** Gehört das Brain gerade allen? Schon vor dem Laden bekannt (Server-Status) – der Kopf steht von Anfang an richtig da. */
     const istGemeinsam = () => Boolean(app.brainServer && app.brainServer());
+    /** Wo eine fremde Änderung herkommt: beim gemeinsamen Brain von einem anderen Gerät, sonst aus einem anderen Fenster. */
+    const anderswo = () => (z.gemeinsam ? "an einem anderen Gerät" : "in einem anderen Fenster");
 
     // Symbole einmal bereitstellen
     if (!document.getElementById("i-liste")) {
@@ -118,7 +120,7 @@
     }
     // ---------- Gemeinsames Brain: Änderungen von anderen Geräten holen ----------
     // Es gibt keine Leitung vom Server: geholt wird, wenn es sich lohnt – beim Öffnen des Brains, beim Zurückkommen in den
-    // Tab oder die App, alle 45 s, solange das Brain zu sehen ist, und vor einer Frage an Puls (höchstens eine Minute alt).
+    // Tab oder die App, alle 45 s, solange das Brain zu sehen ist, und bei einer Frage an Puls (der Server liest es dabei selbst).
     // Scheitert es (kein Netz), bleibt der bisherige Stand; der nächste Anlass holt ihn nach.
     let frischLauf = null;
     async function auffrischen({ maxAlter = 0, wartet = 0 } = {}) {
@@ -126,7 +128,7 @@
       if (!frischLauf) frischLauf = nachladen().catch(() => {}).finally(() => { frischLauf = null; });
       await (wartet ? Promise.race([frischLauf, new Promise((r) => setTimeout(r, wartet))]) : frischLauf);
     }
-    const beiRueckkehr = () => { if (document.visibilityState === "visible") auffrischen({ maxAlter: 10000 }); };
+    const beiRueckkehr = () => { if (document.visibilityState === "visible") auffrischen({ maxAlter: 3000 }); };
     document.addEventListener("visibilitychange", beiRueckkehr);
     window.addEventListener("focus", beiRueckkehr);
     window.addEventListener("online", beiRueckkehr);
@@ -1056,7 +1058,7 @@
         </div>
         <h2 id="brain-detail-titel" class="unsichtbar" tabindex="-1">${b.id ? "Eintrag bearbeiten" : "Neuer Eintrag"}</h2>
         <form class="brain-form brain-detail-rumpf" data-brain-form="knoten" novalidate>
-          <div class="brain-form-hinweis" id="brain-form-hinweis" hidden></div>
+          <div class="brain-form-hinweis" id="brain-form-hinweis" tabindex="-1" hidden></div>
           <label class="feld"><span>Titel</span><input class="eingabefeld" name="titel" maxlength="120" autocomplete="off" required aria-describedby="brain-fehler-titel" value="${esc(f.titel)}"></label>
           <p class="meldung" id="brain-fehler-titel" data-fehler="titel" role="alert" hidden></p>
           <div class="brain-form-zeile">
@@ -1112,9 +1114,9 @@
       const h = form.querySelector("#brain-form-hinweis");
       h.hidden = !(b.imKorb || b.konflikt || b.extern);
       // Der Eintrag liegt inzwischen im Papierkorb: sagen, wo er ist, und den Ausweg anbieten – das Getippte bleibt stehen
-      if (b.imKorb) h.innerHTML = `<div class="hinweis-box warn"><div class="hinweis-box-kopf">${symbol("warn")}<span id="brain-korb-text">Dieser Eintrag wurde ${b.imKorb === "fenster" ? "in einem anderen Fenster" : "inzwischen"} gelöscht – er liegt im Papierkorb.</span></div><div class="knopf-reihe links"><button class="knopf sekundaer klein" type="button" data-brain="korb-meine" aria-describedby="brain-korb-text">Wiederherstellen und speichern</button></div><p class="brain-klein">Der Eintrag kommt aus dem Papierkorb zurück – mit deiner Fassung.</p></div>`;
-      else if (b.konflikt) h.innerHTML = `<div class="hinweis-box warn"><div class="hinweis-box-kopf">${symbol("warn")}<span>Dieser Eintrag wurde inzwischen in einem anderen Fenster geändert.</span></div><div class="knopf-reihe links"><button class="knopf sekundaer klein" type="button" data-brain="konflikt-meine">Meine Fassung speichern</button><button class="knopf leise klein" type="button" data-brain="konflikt-andere">Verwerfen und neu laden</button></div><p class="brain-klein">Die andere Fassung bleibt im Versionsverlauf erhalten.</p></div>`;
-      else if (b.extern) h.innerHTML = `<div class="hinweis-box neutral"><div class="hinweis-box-kopf">${symbol("info")}<span>In einem anderen Fenster wurde dieser Eintrag gerade geändert. Beim Speichern fragt Puls nach.</span></div></div>`;
+      if (b.imKorb) h.innerHTML = `<div class="hinweis-box warn"><div class="hinweis-box-kopf">${symbol("warn")}<span id="brain-korb-text">Dieser Eintrag wurde ${b.imKorb === "fenster" ? anderswo() : "inzwischen"} gelöscht – er liegt im Papierkorb.</span></div><div class="knopf-reihe links"><button class="knopf sekundaer klein" type="button" data-brain="korb-meine" aria-describedby="brain-korb-text">Wiederherstellen und speichern</button></div><p class="brain-klein">Der Eintrag kommt aus dem Papierkorb zurück – mit deiner Fassung.</p></div>`;
+      else if (b.konflikt) h.innerHTML = `<div class="hinweis-box warn"><div class="hinweis-box-kopf">${symbol("warn")}<span>Dieser Eintrag wurde inzwischen ${anderswo()} geändert.</span></div><div class="knopf-reihe links"><button class="knopf sekundaer klein" type="button" data-brain="konflikt-meine">Meine Fassung speichern</button><button class="knopf leise klein" type="button" data-brain="konflikt-andere">Verwerfen und neu laden</button></div><p class="brain-klein">Die andere Fassung bleibt im Versionsverlauf erhalten.</p></div>`;
+      else if (b.extern) h.innerHTML = `<div class="hinweis-box neutral"><div class="hinweis-box-kopf">${symbol("info")}<span>Dieser Eintrag wurde gerade ${anderswo()} geändert. Beim Speichern fragt Puls nach.</span></div></div>`;
     }
 
     let notfallUhr = null;
@@ -1198,8 +1200,12 @@
       if (z.bearbeitung !== b) return;
       if (ausKorb) formHinweise(); // der Hinweis „liegt im Papierkorb“ passt jetzt nicht mehr (oder wieder)
       if (r.konflikt) {
-        if (!r.aktuell) { bearbeitungEnde(); z.auswahl = ""; toast("Dieser Eintrag wurde in einem anderen Fenster gelöscht.", { art: "warn" }); app.adresseSetzen(reiterHash(), { ersetzen: true }); zeichnen(); return; }
-        b.konflikt = true; formHinweise(); return;
+        if (!r.aktuell) { bearbeitungEnde(); z.auswahl = ""; toast(`Dieser Eintrag wurde ${anderswo()} gelöscht.`, { art: "warn" }); app.adresseSetzen(reiterHash(), { ersetzen: true }); zeichnen(); return; }
+        // Der Hinweis steht oben im Formular, „Speichern“ unten: hinspringen, sonst sähe es aus, als wäre nichts passiert
+        b.konflikt = true; formHinweise();
+        const h = wurzel.querySelector("#brain-form-hinweis");
+        if (h) { h.focus({ preventScroll: true }); h.scrollIntoView({ block: "center" }); }
+        return;
       }
       if (r.fehler) {
         b.fehler = r.fehler;
@@ -1305,7 +1311,7 @@
       const r = await z.brain.wiederholen();
       toast(r.ok ? `Wiederholt: ${r.name}.` : r.fehler.allgemein, r.ok ? {} : { art: "warn" });
     }
-    const fehlerText = (r) => (r && r.fehler ? Object.values(r.fehler)[0] : r && r.konflikt ? "Der Eintrag wurde inzwischen in einem anderen Fenster geändert." : "Das hat nicht geklappt.");
+    const fehlerText = (r) => (r && r.fehler ? Object.values(r.fehler)[0] : r && r.konflikt ? `Der Eintrag wurde inzwischen ${anderswo()} geändert.` : "Das hat nicht geklappt.");
 
     function herunterladen(name, daten, typ) {
       const url = URL.createObjectURL(new Blob([daten], { type: typ }));
@@ -1800,7 +1806,7 @@
       const wahl = e.target.dataset && e.target.dataset.brainWahl;
       if (!wahl) return;
       if (wahl === "tag") z.filter.tag = e.target.value;
-      else { z[wahl] = e.target.value; lokal.schreiben("brain.ansicht", { reiter: z.letzteHaupt, sortierung: z.sortierung, gruppierung: z.gruppierung }); }
+      else { z[wahl] = e.target.value; ansichtMerken(); }
       zeichnen();
     });
     wurzel.addEventListener("submit", async (e) => {

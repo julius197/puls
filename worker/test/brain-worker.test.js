@@ -721,6 +721,20 @@ describe("Brain-Werkzeuge: Vorschläge als Karte – gespeichert wird nie", () =
     expect(() => brainVorschlagAus("brain_loeschen", { inhalt: "x" }, BRAIN)).toThrow(BrainFehler);
   });
 
+  it("v2.8: „gehoert_zu“ verbindet einen neuen Eintrag mit einem, den es gibt – den Verweis schreibt der Server", () => {
+    const titelVon = (i) => BRAIN.knoten[i].titel;
+    const neu = (gehoert_zu, mehr = {}) => brainVorschlagAus("brain_eintrag_vorschlagen", { titel: "Schließzeit Weihnachten", inhalt: "Am 24.12. geschlossen.", gehoert_zu, ...mehr }, BRAIN).inhalt;
+    expect(neu("K2")).toBe(`Am 24.12. geschlossen.\n\nSiehe auch: [[${titelVon(1)}]]`);
+    expect(neu(" k 1 ")).toBe(`Am 24.12. geschlossen.\n\nSiehe auch: [[${titelVon(0)}]]`);
+    for (const x of ["K0", "K99", "Kontakt", "", 2, null, undefined, {}]) expect(neu(x), String(x)).toBe("Am 24.12. geschlossen."); // nie ein Verweis ins Leere, nie ein Fehler
+    expect(neu("K2", { inhalt: `Siehe [[${titelVon(1)}]].` })).toBe(`Siehe [[${titelVon(1)}]].`); // steht schon da: kein zweiter
+    expect(neu("K2", { titel: titelVon(1).toUpperCase() })).toBe("Am 24.12. geschlossen."); // nicht auf sich selbst
+    const voll = "x".repeat(BRAIN_GRENZEN.vorschlag);
+    expect(neu("K2", { inhalt: voll })).toBe(voll);
+    expect(BRAIN_WERKZEUGE[0].input_schema.required).toEqual(["titel", "inhalt"]);
+    expect(flach(BRAIN_PROMPT)).toContain("Bei einem neuen Eintrag nennst du unter „gehoert_zu“ den Eintrag, zu dem er am ehesten gehört – die App verbindet beide.");
+  });
+
   it("v2.8: „beantwortet“ nennt die Lücke, die der Vorschlag schließt – nur eine, die es im Kontext wirklich gibt", () => {
     const b = { ...BRAIN, luecken: ["Wie lautet die Faxnummer der Praxis?", "Gibt es WLAN?"] };
     const neu = (beantwortet, brain = b) => brainVorschlagAus("brain_eintrag_vorschlagen", { titel: "Fax", inhalt: "Fax: 0911 555 01", beantwortet }, brain);

@@ -214,8 +214,10 @@ BRAIN – DAS GEDÄCHTNIS DER PRAXIS
   passt kein Eintrag, schlag einen neuen vor. Beide Werkzeuge zeigen nur eine Vorschlagskarte – du schreibst nie
   selbst ins Brain. In einen Vorschlag gehört nur, was die Nutzerin gesagt hat; ergänze nichts. Vorhandene Verweise
   wie [[Titel]] und Zeilen wie „Betrifft: [[…]]“ oder „Siehe auch: [[…]]“ bleiben in einem Änderungsvorschlag
-  unverändert stehen; neue Verweise erfindest du nicht. Beantwortet der Vorschlag eine Frage aus <offene_luecken>, gib
-  sie unter „beantwortet“ mit an. Danach schreibst du einen kurzen Satz und wiederholst den Inhalt nicht.
+  unverändert stehen; neue Verweise erfindest du nicht. Bei einem neuen Eintrag nennst du unter „gehoert_zu“ den
+  Eintrag, zu dem er am ehesten gehört – die App verbindet beide. Beantwortet der Vorschlag eine Frage aus
+  <offene_luecken>, gib sie unter „beantwortet“ mit an. Danach schreibst du einen kurzen Satz und wiederholst den Inhalt
+  nicht.
 - Ins Brain gehört nur Wissen über die Praxis – nichts über einzelne Test-Patienten: kein Kürzel, nichts aus Notizen
   oder Diktaten. Bittet jemand darum („Merke dir: TP-02 …“), schlägst du nichts vor und sagst kurz, dass das in eine
   Notiz gehört.
@@ -573,6 +575,7 @@ export const BRAIN_WERKZEUGE = [
     input_schema: OBJEKT({
       titel: { type: "string", description: "Kurzer, eindeutiger Titel, z. B. „Parken an der Praxis“ (höchstens 120 Zeichen)" },
       inhalt: { type: "string", description: "Der Eintrag in kurzen Sätzen oder Stichpunkten (höchstens 6000 Zeichen)" },
+      gehoert_zu: { type: "string", description: "Nummer des Eintrags aus <brain_kontext>, zu dem der neue am ehesten gehört, z. B. K6 (lieber der Oberbegriff als ein Nebenthema). Weglassen, wenn keiner passt." },
       beantwortet: BEANTWORTET,
     }, ["titel", "inhalt"]),
   },
@@ -629,6 +632,13 @@ export function brainPatientenBezug(text, patientenListe) {
 /** Was Puls sagt, wenn etwas über einen bestimmten Test-Patienten ins Brain soll. */
 export const brainPatientenHinweis = (kuerzel) => `Das gehört in eine Notiz, nicht ins Brain: Es geht um **${kuerzel}**. Ins Brain kommt nur, was für die ganze Praxis gilt – nichts über einzelne Test-Patienten.`;
 
+/** Eintrag zu einer Nummer aus dem Kontext („K6“), sonst null. */
+function eintragZu(nummer, brain) {
+  const knoten = brain && Array.isArray(brain.knoten) ? brain.knoten : [];
+  const m = /^\s*k\s?(\d{1,3})\s*$/i.exec(typeof nummer === "string" ? nummer : "");
+  return (m && Number(m[1]) >= 1 && knoten[Number(m[1]) - 1]) || null;
+}
+
 /**
  * Eingabe eines Brain-Werkzeugs prüfen und den Vorschlag für die Oberfläche bauen (wirft BrainFehler mit einem Satz,
  * den Claude als Werkzeug-Fehler zurückbekommt). Ergebnis: { typ: "neu" | "aendern", id?, titel, inhalt, grund, luecke? }.
@@ -654,13 +664,15 @@ export function brainVorschlagAus(name, eingabe, brain, { kuerzel = [] } = {}) {
     if (titel.length < 2) throw new BrainFehler(400, "Der Titel des Vorschlags fehlt.");
     if (titel.length > BRAIN_GRENZEN.titel) throw new BrainFehler(413, `Der Titel ist zu lang (höchstens ${BRAIN_GRENZEN.titel} Zeichen).`);
     ohnePatienten(`${titel}\n${inhalt}`);
-    return { typ: "neu", titel, inhalt, grund: "gespraech", ...dazu };
+    // Verbindung im Graphen: Claude nennt nur die Nummer, den Verweis schreibt der Server – so zeigt er immer auf einen Eintrag, den es gibt
+    const zu = eintragZu(e.gehoert_zu, brain);
+    const verweis = zu && !/[[\]|]/.test(zu.titel) && vergleich(zu.titel) !== vergleich(titel) && !vergleich(inhalt).includes(`[[${vergleich(zu.titel)}`) ? `\n\nSiehe auch: [[${zu.titel}]]` : "";
+    return { typ: "neu", titel, inhalt: inhalt.length + verweis.length <= BRAIN_GRENZEN.vorschlag ? inhalt + verweis : inhalt, grund: "gespraech", ...dazu };
   }
   if (name === "brain_aenderung_vorschlagen") {
     const knoten = brain && Array.isArray(brain.knoten) ? brain.knoten : [];
-    const m = /^\s*k\s?(\d{1,3})\s*$/i.exec(typeof e.eintrag === "string" ? e.eintrag : "");
-    const k = m ? knoten[Number(m[1]) - 1] : null;
-    if (!k || Number(m[1]) < 1) {
+    const k = eintragZu(e.eintrag, brain);
+    if (!k) {
       throw new BrainFehler(400, `Diesen Eintrag gibt es im Kontext nicht. Vorhanden: ${knoten.map((x) => x.nr).join(", ") || "keiner"}. Passt keiner, schlag einen neuen Eintrag vor.`);
     }
     if (k.gekuerzt) throw new BrainFehler(400, `Der Eintrag „${k.titel}“ ist so lang, dass du nur seinen Anfang siehst – ein Vorschlag würde den Rest abschneiden. Schlag nichts vor und sag, dass er sich im Brain in der App ändern lässt.`);

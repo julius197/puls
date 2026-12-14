@@ -4,7 +4,7 @@
 //   2  Laptop ändert einen Eintrag → das Handy hat ihn, sobald es zurückkommt (ohne Neuladen); Puls antwortet dort damit
 //   3  „Merke dir …“ am Handy → Karte → Übernehmen → am Laptop da; „Ändere …“ ebenso, der Verlauf zeigt beide Fassungen
 //   4  Gleichzeitig: der Laptop hat den Editor offen, das Handy speichert zuerst → Hinweis, nichts still überschrieben
-//   5  Lücke vom Handy → steht am Laptop unter „Lücken“ (von allen im Team)
+//   5  Lücke vom Handy → steht am Laptop unter „Lücken“ (von allen im Team); ein übernommener Vorschlag, der sie beantwortet, schließt sie
 //   6  Patientenbezug: Eintrag mit „TP-01“ wird abgelehnt – der Satz sagt, warum
 //   7  Test-Patienten und Notizen einblenden/ausblenden (Menü) – nur lesen, nach dem Neuladen gemerkt
 //   8  Brain lädt nicht: Fehler mit „Nochmal versuchen“; Puls beantwortet Praxisfragen trotzdem aus dem Brain (Server)
@@ -173,7 +173,8 @@ for (const motor of MOTOREN) {
   });
 
   if (TEILE.has("5")) await ablauf(tag("5"), async () => {
-    const frage = `Gibt es eine Sauna im Haus ${lauf}${motor[0]}?`;
+    const ding = `Sauna${lauf}${motor[0]}`; // ein eigenes Wort je Lauf und Browser: Der andere hat die Frage im gemeinsamen Brain schon beantwortet
+    const frage = `Gibt es eine ${ding} im Haus?`;
     const a = await fragen(handy.page, frage);
     pruefe(/nichts im Brain|noch nicht im Brain/.test(await a.innerText()), tag("5 unbekannte Frage: ehrlich „steht noch nicht im Brain“"));
     await brainAuf(laptop.page, "luecken"); await zurueckkommen(laptop.page);
@@ -181,6 +182,27 @@ for (const motor of MOTOREN) {
     pruefe(da, tag("5 die Lücke vom Handy steht am Laptop"));
     pruefe(/gesammelt von allen im Team/.test(await laptop.page.locator("#brain-luecken").innerText()), tag("5 „gesammelt von allen im Team“"));
     if (bilder) await laptop.page.screenshot({ path: `${bilder}/${motor}-laptop-5-luecken.png` });
+    // Die Antwort kommt als Vorschlag (so liefert sie echtes Claude: luecke = die offene Frage) → Übernehmen schließt die Lücke
+    const offen = await handy.page.evaluate((f) => window.PulsBrainAnsicht.aktuell.brain.luecken().find((l) => l.frage.includes(f))?.frage, frage.slice(0, 25));
+    const titel = `${ding} im Haus`;
+    const strom = [{ t: "brain_vorschlag", vorschlag: { typ: "neu", titel, inhalt: `Eine ${ding} gibt es nicht.`, grund: "gespraech", luecke: offen } }, { t: "text", d: "Ich habe dir einen Eintrag vorbereitet." }, { t: "fertig" }];
+    await handy.page.route("**/api/chat", (r) => r.fulfill({ status: 200, contentType: "application/x-ndjson; charset=utf-8", body: strom.map((z) => JSON.stringify(z)).join("\n") + "\n" }));
+    const b = await fragen(handy.page, `Merke dir: Eine ${ding} gibt es nicht.`);
+    await handy.page.unroute("**/api/chat");
+    const karte = b.locator(".brain-karte");
+    pruefe((await karte.locator(".brain-schliesst").innerText()) === `Schließt die Lücke „${offen}“.`, tag("5 die Karte sagt, welche Lücke sie schließt"));
+    if (bilder) { await karte.scrollIntoViewIfNeeded(); await warte(300); await handy.page.screenshot({ path: `${bilder}/${motor}-handy-5-karte-luecke.png` }); }
+    await karte.locator('[data-aktion="brain-uebernehmen"]').click();
+    const zu = await handy.page.waitForFunction(() => /Die Lücke ist geschlossen/.test([...document.querySelectorAll(".brain-karte")].at(-1)?.textContent || ""), null, { timeout: 12000 }).then(() => true, () => false);
+    pruefe(zu, tag("5 „Übernehmen“: gespeichert, die Lücke ist geschlossen"));
+    const haken = await handy.page.evaluate(() => [...document.querySelectorAll(".von-puls .haken")].map((h) => { const r = h.getBoundingClientRect(); return Math.abs(r.width - r.height); }));
+    pruefe(haken.length >= 2 && haken.every((d) => d < 0.6), tag(`5 Häkchen bleiben rund, auch neben zweizeiligem Text (${haken.map((d) => d.toFixed(1)).join(", ")})`));
+    const chatText = await handy.page.locator("#nachrichten, .nachrichten").first().innerText();
+    pruefe(/Die Antwort steht jetzt im Brain/.test(chatText) && !/Puls hat sich die Frage als Lücke gemerkt/.test(chatText), tag("5 der Hinweis weiter oben im Gespräch stimmt wieder"));
+    if (bilder) { await warte(300); await handy.page.screenshot({ path: `${bilder}/${motor}-handy-5-luecke-zu.png` }); }
+    await zurueckkommen(laptop.page);
+    const weg = await laptop.page.waitForFunction((f) => !window.PulsBrainAnsicht.aktuell.brain.luecken().some((l) => l.frage === f) && Boolean(window.PulsBrainAnsicht.aktuell.brain.findeTitel), offen, { timeout: 12000 }).then(() => true, () => false);
+    pruefe(weg && Boolean(await laptop.page.evaluate((t) => window.PulsBrainAnsicht.aktuell.brain.findeTitel(t), titel)), tag("5 am Laptop: Eintrag da, Lücke weg"));
   });
 
   if (TEILE.has("6")) await ablauf(tag("6"), async () => {

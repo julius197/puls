@@ -1866,6 +1866,24 @@ describe("Wissenslücken", () => {
     expect(brain.luecken().map((x) => x.status)).toEqual(["offen"]);
   });
 
+  it("v2.8: Ein übernommener Vorschlag schließt die Lücke, die er beantwortet – findet Puls die Antwort später trotzdem nicht, ist sie wieder offen", async () => {
+    const { brain } = await neu();
+    const fax = await brain.lueckeMelden("Wie lautet die Faxnummer der Praxis?");
+    await brain.lueckeMelden("Gibt es eine Vorlage für Absagen?");
+    const knoten = await lege(brain, "Faxnummer", { inhalt: "Fax: 0911 555 01" });
+    // dieselbe Frage, nur Groß-/Kleinschreibung und Satzzeichen anders
+    expect(await brain.lueckeErledigen("wie lautet die Faxnummer der Praxis", knoten.id)).toMatchObject({ id: fax.id, status: "eingetragen", knoten: knoten.id });
+    expect(brain.luecken().map((l) => l.frage)).toEqual(["Gibt es eine Vorlage für Absagen?"]);
+    // unbekannte Frage, unbekannter Eintrag, schon zu: nichts passiert
+    expect(await brain.lueckeErledigen("Gibt es WLAN?", knoten.id)).toBeNull();
+    expect(await brain.lueckeErledigen("Gibt es eine Vorlage für Absagen?", "k-gibt-es-nicht")).toBeNull();
+    expect(await brain.lueckeErledigen("Wie lautet die Faxnummer der Praxis?", knoten.id)).toBeNull();
+    expect(brain.luecken()).toHaveLength(1);
+    // noch einmal gefragt und wieder keine Antwort: Die Frage verschwindet nicht still
+    expect(await brain.lueckeMelden("Wie lautet die Faxnummer der Praxis?")).toMatchObject({ id: fax.id, status: "offen", knoten: "", anzahl: 2 });
+    expect(brain.luecken()).toHaveLength(2);
+  });
+
   it("verwerfen entfernt die Lücke; höchstens 200 – zuerst fallen Erledigte, dann die am längsten nicht Gefragten", async () => {
     const { brain, zeit, ablage } = await neu();
     const erste = await brain.lueckeMelden("Frage Nummer null?");

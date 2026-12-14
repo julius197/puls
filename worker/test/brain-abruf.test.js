@@ -599,6 +599,11 @@ describe("Kontext vom Server, wenn die Oberfläche keinen mitschickt (ihr Brain 
     expect(ganz.persona).toContain("Puls – die digitale Assistenz");
     expect(ganz.stand.knoten).toBe(SEED.knoten.length + 1);
     expect(ganz).not.toHaveProperty("weitere");
+    // v2.8: offene Lücken gehen mit, beantwortete nicht
+    expect(ganz).not.toHaveProperty("luecken");
+    const l = (id, mehr) => ({ id, frage: `Frage ${id}?`, schluessel: id, erstmals: 1, zuletzt: 2, anzahl: 1, status: "offen", knoten: "", ...mehr });
+    await speicher.lueckenSchreiben([l("l-selten"), l("l-haeufig", { anzahl: 5 }), l("l-erledigt", { status: "eingetragen", knoten: "k-fax-test" })]);
+    expect((await kontextVomServer({ brainSpeicher: speicher, BRAIN, SUCHE, frage, alles: true })).luecken).toEqual(["Frage l-haeufig?", "Frage l-selten?"]);
     // dieselbe Datenbank, andere Frage: derselbe Anfang
     expect(JSON.stringify((await kontextVomServer({ brainSpeicher: speicher, BRAIN, SUCHE, frage: "Wo ist die Praxis?", alles: true })).knoten)).toBe(JSON.stringify(ganz.knoten));
     await speicher.knotenSchreiben({ ...fax, rev: 2, geloescht: Date.now() }, {});

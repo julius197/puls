@@ -401,5 +401,5 @@ export async function kontextVomServer({ brainSpeicher, BRAIN, SUCHE, frage, ver
     return { ...geprueft, knoten: geprueft.knoten.map((k) => (ganz.has(k.id) ? { ...k, ganz: true } : k)) };
   }
   const auswahl = (knoten) => SUCHE.kontextWaehlen({ frage: gesucht, knoten, kanten: brain.kanten(), maxKnoten: 60, maxZeichen: BRAIN_GRENZEN.alles }).map((k) => k.id);
-  return brainAlles({ knoten: brain.eigene().filter((k) => BRAIN_ARTEN.includes(k.art)), persona: brain.personaText(), regeln: brain.regelTexte(), stand: brain.gesundheit(), auswahl });
+  return brainAlles({ knoten: brain.eigene().filter((k) => BRAIN_ARTEN.includes(k.art)), persona: brain.personaText(), regeln: brain.regelTexte(), stand: brain.gesundheit(), auswahl, luecken: brain.luecken().map((l) => l.frage) });
 }

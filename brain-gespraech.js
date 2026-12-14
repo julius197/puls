@@ -175,6 +175,8 @@
           interview: Boolean(m && alt && m.reihe[m.index] === alt.id),
           // die Antwort auf einen offenen Punkt – auch außerhalb des Interviews („Ändere die Öffnungszeiten: …“)
           klaert: Boolean(alt && alt.status === "zu_klaeren"),
+          // die offene Lücke, die damit beantwortet ist – „Übernehmen“ schließt sie mit
+          ...(typeof v.luecke === "string" && v.luecke.trim() ? { luecke: v.luecke.trim().slice(0, 200) } : {}),
         });
         puls.wartet = true;
         return true;
@@ -198,7 +200,7 @@
       }
       if (n.luecke && !n.laeuft) {
         teile.push(n.luecke.eingetragen
-          ? `<div class="karte-zustand ok">${HAKEN}<span>Als „zu klären“ ins Brain eingetragen.</span> <a class="knopf geist klein" href="#/brain/${esc(n.luecke.eingetragen)}">Ansehen</a></div>`
+          ? `<div class="karte-zustand ok">${HAKEN}<span>${n.luecke.beantwortet ? "Die Antwort steht jetzt im Brain." : "Als „zu klären“ ins Brain eingetragen."}</span> <a class="knopf geist klein" href="#/brain/${esc(n.luecke.eingetragen)}">Ansehen</a></div>`
           : `<div class="brain-luecke-hinweis">${symbol("frage")}<span>Das steht noch nicht im Brain. Puls hat sich die Frage als Lücke gemerkt.</span><button class="knopf sekundaer klein" type="button" data-aktion="brain-luecke-eintragen">${symbol("plus")}Ins Brain eintragen</button></div>`);
       }
       return teile.join("");
@@ -244,7 +246,7 @@
         <div class="karte-kopf-text"><span class="karte-titel">${neu ? "Neuer Eintrag fürs Brain" : "Änderung im Brain"}</span><span class="karte-meta">${esc(k.titel)} · ${k.uebernommen ? "übernommen" : k.verworfen ? "verworfen" : "noch nicht gespeichert"}</span></div></header>`;
       if (k.uebernommen) {
         return `<article class="karte gespraechs-karte brain-karte erledigt mit-streifen" data-karte="${esc(k.id)}">${kopf}
-          <div class="karte-zustand ok">${HAKEN}<span>Im Brain gespeichert.</span></div>
+          <div class="karte-zustand ok">${HAKEN}<span>Im Brain gespeichert.${k.lueckeZu ? " Die Lücke ist geschlossen." : ""}</span></div>
           <div class="knopf-reihe links"><a class="knopf sekundaer klein" href="#/brain/${esc(k.uebernommen)}" data-brain-quellen="${esc(k.uebernommen)}">${symbol("graph")}Im Brain ansehen</a></div></article>`;
       }
       if (k.verworfen) return `<article class="karte gespraechs-karte brain-karte erledigt verworfen" data-karte="${esc(k.id)}">${kopf}<div class="karte-zustand">Nicht übernommen.</div></article>`;
@@ -256,7 +258,7 @@
             ${neu ? "" : `<div><span class="augenbraue">Vorher</span><div class="brain-diff-alt">${esc((k.vorher && k.vorher.inhalt) || "") || "(noch kein Inhalt)"}</div></div>`}
             <div><span class="augenbraue">${neu ? "Inhalt" : "Nachher"}</span><div class="brain-diff-neu">${esc(inhalt) || "(leer)"}</div></div>
           </div>`;
-      const hinweis = `${k.standNeu ? '<p class="karte-meta brain-stand-neu" role="status">Der Eintrag wurde inzwischen geändert – „Vorher“ zeigt den aktuellen Stand. Bitte prüfe den Vorschlag, bevor du ihn übernimmst.</p>' : ""}${k.ohneKi ? '<p class="karte-meta">Ohne KI formuliert – bitte vor dem Übernehmen anpassen.</p>' : ""}${k.interview || k.klaert ? '<p class="karte-meta brain-klaert">Mit „Übernehmen“ gilt der Punkt als geklärt.</p>' : ""}`;
+      const hinweis = `${k.standNeu ? '<p class="karte-meta brain-stand-neu" role="status">Der Eintrag wurde inzwischen geändert – „Vorher“ zeigt den aktuellen Stand. Bitte prüfe den Vorschlag, bevor du ihn übernimmst.</p>' : ""}${k.ohneKi ? '<p class="karte-meta">Ohne KI formuliert – bitte vor dem Übernehmen anpassen.</p>' : ""}${k.interview || k.klaert ? '<p class="karte-meta brain-klaert">Mit „Übernehmen“ gilt der Punkt als geklärt.</p>' : ""}${k.luecke ? `<p class="karte-meta brain-schliesst">Schließt die Lücke „${esc(k.luecke)}“.</p>` : ""}`;
       const knoepfe = k.bearbeiten
         ? `<button class="knopf primaer klein" type="button" data-aktion="brain-uebernehmen"${gesperrt}>${symbol("haken")}Übernehmen</button><button class="knopf leise klein" type="button" data-aktion="brain-abbrechen"${gesperrt}>Abbrechen</button>`
         : `<button class="knopf primaer klein" type="button" data-aktion="brain-uebernehmen"${gesperrt}>${k.speichert ? '<span class="drehen"></span>Speichere …' : `${symbol("haken")}Übernehmen`}</button>
@@ -324,6 +326,12 @@
       k.titel = r.knoten.titel;
       delete k.bearbeiten;
       delete k.bearbeitung;
+      if (k.luecke) {
+        const l = await b.lueckeErledigen(k.luecke, r.knoten.id);
+        if (l) k.lueckeZu = true;
+        // der Hinweis weiter oben („Das steht noch nicht im Brain“) stimmt dann auch nicht mehr
+        if (l) for (const x of (g && g.nachrichten) || []) if (x.luecke && !x.luecke.eingetragen && x.luecke.id === l.id) { x.luecke = { ...x.luecke, eingetragen: r.knoten.id, beantwortet: true }; app.nachrichtNeuZeichnen(x); }
+      }
       app.nachrichtNeuZeichnen(n);
       app.hakenZeichnen(n, k);
       app.gespraechMerken(g);

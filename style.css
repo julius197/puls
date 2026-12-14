@@ -768,7 +768,7 @@ mark.unklar { background: var(--warn-bg); color: var(--warn-text); border-radius
 @media (min-width: 640px) { .ergebnis-kopf { flex-wrap: nowrap; } }
 .karte-zustand { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--text-2); }
 .karte-zustand.ok { color: var(--ok); font-weight: 500; }
-.haken { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: var(--akzent); color: var(--akzent-auf); }
+.haken { flex: none; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: var(--akzent); color: var(--akzent-auf); }
 .haken svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 .haken path { stroke-dasharray: 20; stroke-dashoffset: 0; } /* fertig gezeichnet: Neuaufbau, Wechsel, Rückkehr */
 .haken.zeichnet path { stroke-dashoffset: 20; animation: zeichnen var(--t-lang) var(--raus) 80ms forwards; } /* einmal, direkt nach dem Speichern (app.js: hakenZeichnen) */

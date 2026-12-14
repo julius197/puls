@@ -1142,7 +1142,13 @@
       if (s.length < 4 || KUERZEL.test(text) || nenntPatienten(text)) return null;
       const t = jetzt();
       let l = [...z.luecken.values()].find((x) => x.schluessel === s);
-      if (l) l = { ...lueckeStand(l), anzahl: (Number(l.anzahl) || 1) + 1, zuletzt: t };
+      if (l) {
+        // Steht die Frage als offener Punkt im Brain, bleibt es dabei. Gilt sie als beantwortet und Puls findet die Antwort
+        // trotzdem nicht, beantwortet der Eintrag sie wohl doch nicht: wieder offen – keine Frage verschwindet still.
+        const k = l.status === "eingetragen" ? z.knoten.get(l.knoten) : null;
+        const nochOffen = k && !k.geloescht && k.status !== "zu_klaeren" ? { status: "offen", knoten: "" } : {};
+        l = { ...lueckeStand(l), ...nochOffen, anzahl: (Number(l.anzahl) || 1) + 1, zuletzt: t };
+      }
       else l = { id: `l${neueId().slice(1)}`, frage: text, schluessel: s, erstmals: t, zuletzt: t, anzahl: 1, status: "offen", knoten: "" };
       try {
         await ablage.lueckenSchreiben([l]);
@@ -1174,6 +1180,18 @@
       melden("luecken");
       anAndere("luecke");
       return r;
+    }
+    /** Eine Antwort auf diese offene Frage steht jetzt im Brain (Vorschlag übernommen): Die Lücke ist zu, solange es den Eintrag gibt. */
+    async function lueckeErledigen(frage, knotenId) {
+      const s = schluessel(einzeilig(frage).slice(0, 200));
+      const l = s && z.knoten.has(knotenId) ? [...z.luecken.values()].find((x) => x.schluessel === s && lueckeStand(x).status === "offen") : null;
+      if (!l) return null;
+      const neu = { ...l, status: "eingetragen", knoten: knotenId };
+      try { await ablage.lueckenSchreiben([neu]); } catch { return null; } // der Eintrag steht im Brain – die Lücke lässt sich dort schließen
+      z.luecken.set(l.id, neu);
+      melden("luecken");
+      anAndere("luecke");
+      return neu;
     }
     async function lueckeVerwerfen(id) {
       const l = z.luecken.get(id);
@@ -1353,7 +1371,7 @@
       rueckgaengig, wiederholen,
       get kannRueckgaengig() { return undo.length > 0; },
       get kannWiederholen() { return redo.length > 0; },
-      luecken, lueckeMelden, lueckeEintragen, lueckeVerwerfen,
+      luecken, lueckeMelden, lueckeEintragen, lueckeErledigen, lueckeVerwerfen,
       /** Test-Patienten bekannt machen (Kürzel oder { kuerzel, vorname, nachname }) – nur für den Abgleich bei Lücken, Vorschlägen und Einträgen (der Graph bleibt). */
       kuerzelSetzen(liste) {
         kuerzelBekannt = (Array.isArray(liste) ? liste : [])

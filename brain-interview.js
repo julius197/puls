@@ -45,7 +45,7 @@
   const GESUNDHEIT = /wie\s+(?:vollständig|vollstaendig|gut|aktuell|gesund|voll)\s+ist\s+(?:mein|das|unser|dein)\s+brain|brain[- ]?(?:stand|status|gesundheit)\b|was\s+fehlt\s+(?:noch\s+)?im\s+brain|wie\s+steht\s+es\s+um\s+(?:mein|das|unser)\s+brain/i;
   // „Was ist noch offen?“ · „Welche Fragen sind noch offen?“ · „Offene Punkte“ – die Liste der „Zu klären“-Einträge
   const OFFEN = /^\s*(?:puls[,:]?\s+)?(?:was\s+ist\s+(?:denn\s+)?(?:noch\s+)?(?:alles\s+)?(?:offen|zu\s+kl(?:ä|ae)ren|ungekl(?:ä|ae)rt)|welche\s+(?:fragen|punkte)\s+sind\s+(?:denn\s+)?(?:noch\s+)?(?:offen|zu\s+kl(?:ä|ae)ren)|(?:zeig(?:e)?\s+(?:mir\s+)?)?(?:die\s+)?offenen?\s+(?:fragen|punkte))(?:\s+im\s+brain)?\s*[?.!]?\s*$/i;
-  const INTERVIEW = /^\s*(?:puls[,:]?\s+)?(?:brain\s+f(?:ü|ue)llen|(?:die\s+)?(?:offenen\s+)?fragen\s+beantworten|interview\s+(?:starten|beginnen)|frag\s+mich\s+(?:die\s+)?(?:offenen\s+)?(?:fragen|punkte)(?:\s+ab)?|stell\s+mir\s+die\s+offenen\s+fragen)\s*[.!]?\s*$/i;
+  const INTERVIEW = /^\s*(?:puls[,:]?\s+)?(?:brain\s+f(?:ü|ue)llen|(?:die\s+)?(?:offenen?\s+)?fragen\s+beantworten|interview\s+(?:starten|beginnen)|frag\s+mich\s+(?:die\s+)?(?:offenen\s+)?(?:fragen|punkte)(?:\s+ab)?|stell\s+mir\s+die\s+offenen\s+fragen)\s*[.!]?\s*$/i;
 
   /**
    * Erkennt Brain-Befehle im Gespräch. Ergebnis: { art: "merken" | "aendern" | "wissen" | "gesundheit" | "offen" | "interview", text }

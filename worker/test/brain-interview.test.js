@@ -65,7 +65,7 @@ describe("Brain-Befehle im Gespräch erkennen", () => {
     for (const t of ["Wie vollständig ist mein Brain?", "wie vollstaendig ist das brain", "Wie gut ist unser Brain?", "Brain-Status", "Brain Stand", "Was fehlt noch im Brain?", "Was fehlt im Brain", "Wie steht es um mein Brain?"]) {
       expect(IV.befehlErkennen(t), t).toEqual({ art: "gesundheit", text: "" });
     }
-    for (const t of ["Brain füllen", "brain fuellen", "Puls, Brain füllen!", "Interview starten", "Frag mich die offenen Fragen", "frag mich die offenen punkte ab", "Stell mir die offenen Fragen."]) {
+    for (const t of ["Brain füllen", "brain fuellen", "Puls, Brain füllen!", "Interview starten", "Frag mich die offenen Fragen", "frag mich die offenen punkte ab", "Stell mir die offenen Fragen.", "Fragen beantworten", "Offene Fragen beantworten!", "Puls, die offenen Fragen beantworten"]) {
       expect(IV.befehlErkennen(t), t).toEqual({ art: "interview", text: "" });
     }
     expect(art("Wie füllt man das Brain?")).toBeNull();
@@ -220,27 +220,27 @@ describe("Interview: Reihenfolge und Wortlaut", () => {
   });
 });
 
-describe("„Wie vollständig ist mein Brain?“ – nur Zahlen aus dem Brain", () => {
-  it("Einträge, Prozent und je eine Zeile für das, was zu tun ist", () => {
+describe("„Wie vollständig ist mein Brain?“ – in Worten, nur Zahlen aus dem Brain", () => {
+  it("Einträge und je eine Zeile für das, was jemand tun kann – ohne Prozent und ohne „nie verwendet“ (v2.9)", () => {
     const t = IV.gesundheitText({ knoten: 43, bestaetigt: 33, entwurf: 3, zuKlaeren: 7, veraltet: 2, nieVerwendet: 19, luecken: 3 });
     expect(t).toBe([
-      "Dein Brain hat 43 Einträge, 33 davon bestätigt (**77 %**).",
-      "- 7 Punkte sind noch zu klären\n- 3 Entwürfe warten auf deine Bestätigung\n- 2 Einträge sind älter als 90 Tage\n- 19 bestätigte Einträge habe ich noch nie gebraucht\n- 3 Fragen konnte ich nicht aus dem Brain beantworten",
-      "Am schnellsten geht es mit „Brain füllen“ – ich stelle dir die offenen Fragen nacheinander.",
+      "Im Brain stehen **43 Einträge** über eure Praxis.",
+      "- 7 Fragen zur Praxis kann ich noch nicht beantworten\n- 3 Entwürfe warten auf deine Bestätigung\n- 2 Einträge sind älter als 90 Tage – stimmen sie noch?\n- 3 Fragen aus Gesprächen sind noch offen",
+      "Am schnellsten geht es mit „Fragen beantworten“ – ich stelle dir die offenen Fragen nacheinander.",
     ].join("\n\n"));
+    expect(t).not.toMatch(/%|nie verwendet|noch nie gebraucht|zu klären|Lücke/);
   });
 
   it("Einzahl, nichts offen, leeres Brain", () => {
     const eins = IV.gesundheitText({ knoten: 4, bestaetigt: 1, entwurf: 1, zuKlaeren: 1, veraltet: 1, nieVerwendet: 1, luecken: 1 });
-    expect(eins).toContain("(**25 %**)");
-    for (const zeile of ["- 1 Punkt ist noch zu klären", "- 1 Entwurf wartet auf deine Bestätigung", "- 1 Eintrag ist älter als 90 Tage", "- 1 bestätigten Eintrag habe ich noch nie gebraucht", "- 1 Frage konnte ich nicht aus dem Brain beantworten"]) expect(eins).toContain(zeile);
-    expect(IV.gesundheitText({ knoten: 5, bestaetigt: 5 })).toBe("Dein Brain hat 5 Einträge, 5 davon bestätigt (**100 %**).\n\nAlles bestätigt und aktuell.");
-    expect(IV.gesundheitText({ knoten: 1, bestaetigt: 1 })).toMatch(/^Dein Brain hat einen Eintrag/);
-    // ohne offene Fragen kein Hinweis aufs Interview, mit Entwürfen kein „alles bestätigt“
+    expect(eins).toMatch(/^Im Brain stehen \*\*4 Einträge\*\* über eure Praxis\./);
+    for (const zeile of ["- 1 Frage zur Praxis kann ich noch nicht beantworten", "- 1 Entwurf wartet auf deine Bestätigung", "- 1 Eintrag ist älter als 90 Tage – stimmt er noch?", "- 1 Frage aus einem Gespräch ist noch offen"]) expect(eins).toContain(zeile);
+    expect(IV.gesundheitText({ knoten: 5, bestaetigt: 5 })).toBe("Im Brain stehen **5 Einträge** über eure Praxis.\n\nAlles ist beantwortet und aktuell.");
+    expect(IV.gesundheitText({ knoten: 1, bestaetigt: 1 })).toMatch(/^Im Brain steht \*\*ein Eintrag\*\*/);
+    // ohne offene Fragen kein Hinweis aufs Beantworten, mit Entwürfen kein „alles beantwortet“
     const ohneFragen = IV.gesundheitText({ knoten: 5, bestaetigt: 4, entwurf: 1 });
-    expect(ohneFragen).not.toMatch(/Brain füllen|Alles bestätigt/);
-    for (const leer of [{ knoten: 0 }, {}, null, undefined]) expect(IV.gesundheitText(leer)).toMatch(/^Dein Brain ist noch leer\./);
-    expect(IV.gesundheitText({ knoten: 3, bestaetigt: 1 })).toContain("**33 %**");
+    expect(ohneFragen).not.toMatch(/Fragen beantworten|Alles ist beantwortet/);
+    for (const leer of [{ knoten: 0 }, {}, null, undefined]) expect(IV.gesundheitText(leer)).toMatch(/^Das Brain ist noch leer\./);
   });
 
   it("die Beispielantwort der Demo erfindet nichts über die Praxis", () => {

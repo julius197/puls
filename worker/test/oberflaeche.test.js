@@ -196,8 +196,8 @@ describe("Versionsstempel", () => {
     for (const m of eigene) expect(`${m[1]}?v=${m[2]}`).toBe(`${m[1]}?v=${version}`);
   });
 
-  it("die Fassung mit dem gemeinsamen Brain heißt 2.8.0 – und passt unverändert in eine Adresse", () => {
-    expect(version).toBe("2.8.0");
+  it("die Fassung „Einfach und ruhig“ heißt 2.9.0 – und passt unverändert in eine Adresse", () => {
+    expect(version).toBe("2.9.0");
     expect(encodeURIComponent(version)).toBe(version);
     // jede eigene Datei in index.html trägt den Stempel – keine ohne, keine mit einem alten (nur die fremde Bibliothek hat ihre eigene Nummer)
     const eigene = geladen.filter(([datei]) => !datei.startsWith("vendor/") && /\.(js|css)$/.test(datei));
@@ -312,7 +312,9 @@ describe("Fokus rund um die Schublade und nach Rückfragen (Safari fokussiert Kn
   it("nach Tippen/Klicken merkt sich der Dialog den Knopf nicht (Safari gäbe ihn mit Ring zurück); Knöpfe im geschlossenen Dialog zählen nicht", () => {
     const frage = app.slice(app.indexOf("function frage("), app.indexOf("// 2 API"));
     expect(frage).toMatch(/if \(perZeiger && ausloeser && document\.activeElement === ausloeser && !ausloeser\.matches\("input, textarea, select"\)\) ausloeser\.blur\(\);/);
-    expect(frage.indexOf("ausloeser.blur()")).toBeLessThan(frage.indexOf("showModal()"));
+    // v2.9: geöffnet wird über dialogAuf() (bricht ein laufendes Schließen ab) – geblurt wird vorher
+    expect(frage).toContain("dialogAuf(el.dialogFrage)");
+    expect(frage.indexOf("ausloeser.blur()")).toBeLessThan(frage.indexOf("dialogAuf(el.dialogFrage)"));
     expect(app).toMatch(/!\(a instanceof HTMLDialogElement\) && !a\.closest\("dialog:not\(\[open\]\)"\)\) return a;/);
     // Rückfragen aus dem Info-Dialog („Beispieldaten zurücksetzen?“, „Abmelden?“): zurück aufs Badge
     expect(app).toMatch(/const ausInfoDialog = \(\) => \{ el\.dialogInfo\.close\(\); zuletztBedient = \{ knopf: el\.testBadge, zeit: performance\.now\(\) \}; \};/);

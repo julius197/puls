@@ -200,8 +200,8 @@
       }
       if (n.luecke && !n.laeuft) {
         teile.push(n.luecke.eingetragen
-          ? `<div class="karte-zustand ok">${HAKEN}<span>${n.luecke.beantwortet ? "Die Antwort steht jetzt im Brain." : "Als „zu klären“ ins Brain eingetragen."}</span> <a class="knopf geist klein" href="#/brain/${esc(n.luecke.eingetragen)}">Ansehen</a></div>`
-          : `<div class="brain-luecke-hinweis">${symbol("frage")}<span>Das steht noch nicht im Brain. Puls hat sich die Frage als Lücke gemerkt.</span><button class="knopf sekundaer klein" type="button" data-aktion="brain-luecke-eintragen">${symbol("plus")}Ins Brain eintragen</button></div>`);
+          ? `<div class="karte-zustand ok">${HAKEN}<span>${n.luecke.beantwortet ? "Die Antwort steht jetzt im Brain." : "Als offene Frage ins Brain eingetragen."}</span> <a class="knopf geist klein" href="#/brain/${esc(n.luecke.eingetragen)}">Ansehen</a></div>`
+          : `<div class="brain-luecke-hinweis">${symbol("frage")}<span>Das weiß Puls noch nicht. Kennst du die Antwort? Dann bring sie Puls bei.</span><button class="knopf sekundaer klein" type="button" data-aktion="brain-luecke-eintragen">${symbol("funke")}Jetzt beantworten</button></div>`);
       }
       return teile.join("");
     }
@@ -218,25 +218,15 @@
           <button class="chip" type="button" data-aktion="brain-spaeter"${an ? "" : " disabled"}>Später</button></div>`;
       }
       if (k.typ === "brain-gesundheit") {
+        // v2.9: keine Prozent-Ringe und Kennzahlen mehr – der Text darüber sagt in Worten, was zu tun ist
         const g = k.stand || {};
-        const umfang = 2 * Math.PI * 18;
-        const p = g.knoten ? Math.round(((g.bestaetigt || 0) / g.knoten) * 100) : 0;
-        const voll = (umfang * p) / 100;
-        const zahl = (n2, text) => `<span class="brain-kennzahl"><strong class="zahl">${Number(n2) || 0}</strong><span>${text}</span></span>`;
-        return `<article class="karte gespraechs-karte brain-karte mit-streifen" data-karte="${esc(k.id)}">
-          <div class="brain-gesundheit">
-            <div class="brain-ring-block"><svg class="brain-ring" viewBox="0 0 44 44" role="img" aria-label="${p} Prozent bestätigt"><circle class="brain-ring-spur" cx="22" cy="22" r="18"/><circle class="brain-ring-wert" cx="22" cy="22" r="18" stroke-dasharray="${voll.toFixed(1)} ${(umfang - voll + 0.1).toFixed(1)}" transform="rotate(-90 22 22)"/></svg>
-              <div class="brain-ring-text"><strong class="zahl">${p} %</strong><span>bestätigt</span></div></div>
-            <div class="brain-kennzahlen">${zahl(g.knoten, "Einträge")}${zahl(g.zuKlaeren, "zu klären")}${zahl(g.veraltet, "veraltet")}${zahl(g.nieVerwendet, "nie verwendet")}${zahl(g.luecken, "Lücken")}</div>
-          </div>
-          <div class="knopf-reihe links">${g.zuKlaeren ? `<button class="knopf primaer klein" type="button" data-aktion="brain-interview-start">${symbol("funke")}Brain füllen</button>` : ""}<a class="knopf sekundaer klein" href="#/brain">${symbol("graph")}Zum Brain</a></div>
-        </article>`;
+        return `<div class="knopf-reihe links brain-gesundheit-knoepfe" data-karte="${esc(k.id)}">${g.zuKlaeren ? `<button class="knopf primaer klein" type="button" data-aktion="brain-interview-start">${symbol("funke")}Fragen beantworten</button>` : ""}<a class="knopf sekundaer klein" href="#/brain">Zum Brain</a></div>`;
       }
       if (k.typ === "brain-treffer") {
         const liste = (k.treffer || []).map((t) => (b && b.hol(t.id)) || null).filter(Boolean);
         if (!liste.length) return "";
         const alle = liste.map((x) => x.id).join(",");
-        return `<article class="karte gespraechs-karte brain-karte" data-karte="${esc(k.id)}"><ul class="brain-zeilen">${liste.map((x) => `<li><a class="brain-zeile" href="#/brain/${esc(x.id)}" data-brain-quellen="${esc(alle)}"><span class="brain-punkt" data-art="${esc(x.art)}" data-status="${esc(x.status)}"></span><span class="brain-zeile-text"><strong>${esc(x.titel)}</strong><span class="stumm">${esc(artName(x.art))}${x.status === "zu_klaeren" ? " · zu klären" : x.status === "entwurf" ? " · Entwurf" : ""}</span></span>${symbol("rechts", "klein")}</a></li>`).join("")}</ul></article>`;
+        return `<article class="karte gespraechs-karte brain-karte" data-karte="${esc(k.id)}"><ul class="brain-zeilen">${liste.map((x) => `<li><a class="brain-zeile" href="#/brain/${esc(x.id)}" data-brain-quellen="${esc(alle)}"><span class="brain-punkt" data-art="${esc(x.art)}" data-status="${esc(x.status)}"></span><span class="brain-zeile-text"><strong>${esc(x.titel)}</strong><span class="stumm">${esc(artName(x.art))}${x.status === "zu_klaeren" ? " · offene Frage" : x.status === "entwurf" ? " · Entwurf" : ""}</span></span>${symbol("rechts", "klein")}</a></li>`).join("")}</ul></article>`;
       }
       if (k.typ !== "brain-vorschlag") return "";
       const neu = k.art === "neu";
@@ -246,26 +236,29 @@
         <div class="karte-kopf-text"><span class="karte-titel">${neu ? "Neuer Eintrag fürs Brain" : "Änderung im Brain"}</span><span class="karte-meta">${esc(k.titel)} · ${k.uebernommen ? "übernommen" : k.verworfen ? "verworfen" : "noch nicht gespeichert"}</span></div></header>`;
       if (k.uebernommen) {
         return `<article class="karte gespraechs-karte brain-karte erledigt mit-streifen" data-karte="${esc(k.id)}">${kopf}
-          <div class="karte-zustand ok">${HAKEN}<span>Im Brain gespeichert.${k.lueckeZu ? " Die Lücke ist geschlossen." : ""}</span></div>
+          <div class="karte-zustand ok">${HAKEN}<span>Im Brain gespeichert.${k.lueckeZu ? " Die offene Frage ist damit beantwortet." : ""}</span></div>
           <div class="knopf-reihe links"><a class="knopf sekundaer klein" href="#/brain/${esc(k.uebernommen)}" data-brain-quellen="${esc(k.uebernommen)}">${symbol("graph")}Im Brain ansehen</a></div></article>`;
       }
       if (k.verworfen) return `<article class="karte gespraechs-karte brain-karte erledigt verworfen" data-karte="${esc(k.id)}">${kopf}<div class="karte-zustand">Nicht übernommen.</div></article>`;
       const gesperrt = n.laeuft || k.speichert ? " disabled" : "";
+      // nur fürs Auge: Verweise ohne [[…]] (gespeichert wird der Text unverändert – beim Bearbeiten stehen die Klammern da)
+      const lesbar = (t) => esc(t).replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, "$2").replace(/\[\[([^\]]+)\]\]/g, "$1");
       const rumpf = k.bearbeiten
         ? `${neu ? `<label class="feld"><span>Titel</span><input class="eingabefeld" data-brain-feld="titel" maxlength="120" autocomplete="off" value="${esc(titel)}"></label>` : ""}
            <label class="feld"><span>${neu ? "Inhalt" : "Neuer Inhalt"}</span><textarea class="eingabefeld" data-brain-feld="inhalt" rows="5" maxlength="20000">${esc(inhalt)}</textarea></label>`
         : `<div class="brain-vorher-nachher${neu ? " einzeln" : ""}">
-            ${neu ? "" : `<div><span class="augenbraue">Vorher</span><div class="brain-diff-alt">${esc((k.vorher && k.vorher.inhalt) || "") || "(noch kein Inhalt)"}</div></div>`}
-            <div><span class="augenbraue">${neu ? "Inhalt" : "Nachher"}</span><div class="brain-diff-neu">${esc(inhalt) || "(leer)"}</div></div>
+            ${neu ? "" : `<div><span class="augenbraue">Vorher</span><div class="brain-diff-alt">${lesbar((k.vorher && k.vorher.inhalt) || "") || "(noch kein Inhalt)"}</div></div>`}
+            <div><span class="augenbraue">${neu ? "Inhalt" : "Nachher"}</span><div class="brain-diff-neu">${lesbar(inhalt) || "(leer)"}</div></div>
           </div>`;
-      const hinweis = `${k.standNeu ? '<p class="karte-meta brain-stand-neu" role="status">Der Eintrag wurde inzwischen geändert – „Vorher“ zeigt den aktuellen Stand. Bitte prüfe den Vorschlag, bevor du ihn übernimmst.</p>' : ""}${k.ohneKi ? '<p class="karte-meta">Ohne KI formuliert – bitte vor dem Übernehmen anpassen.</p>' : ""}${k.interview || k.klaert ? '<p class="karte-meta brain-klaert">Mit „Übernehmen“ gilt der Punkt als geklärt.</p>' : ""}${k.luecke ? `<p class="karte-meta brain-schliesst">Schließt die Lücke „${esc(k.luecke)}“.</p>` : ""}`;
+      const hinweis = `${k.standNeu ? '<p class="karte-meta brain-stand-neu" role="status">Der Eintrag wurde inzwischen geändert – „Vorher“ zeigt den aktuellen Stand. Bitte prüfe den Vorschlag, bevor du ihn übernimmst.</p>' : ""}${k.ohneKi ? '<p class="karte-meta">Ohne KI formuliert – bitte vor dem Übernehmen anpassen.</p>' : ""}${k.interview || k.klaert ? '<p class="karte-meta brain-klaert">Mit „Übernehmen“ ist die Frage beantwortet.</p>' : ""}${k.luecke ? `<p class="karte-meta brain-schliesst">Beantwortet die Frage „${esc(k.luecke)}“.</p>` : ""}`;
       const knoepfe = k.bearbeiten
         ? `<button class="knopf primaer klein" type="button" data-aktion="brain-uebernehmen"${gesperrt}>${symbol("haken")}Übernehmen</button><button class="knopf leise klein" type="button" data-aktion="brain-abbrechen"${gesperrt}>Abbrechen</button>`
         : `<button class="knopf primaer klein" type="button" data-aktion="brain-uebernehmen"${gesperrt}>${k.speichert ? '<span class="drehen"></span>Speichere …' : `${symbol("haken")}Übernehmen`}</button>
            <button class="knopf sekundaer klein" type="button" data-aktion="brain-bearbeiten"${gesperrt}>${symbol("stift")}Bearbeiten</button>
+           ${k.interview ? '<span class="brain-umbruch" aria-hidden="true"></span>' : ""}
            <button class="knopf leise klein" type="button" data-aktion="brain-verwerfen"${gesperrt}>${k.interview ? "Überspringen" : "Verwerfen"}</button>
            ${k.interview ? `<button class="knopf leise klein" type="button" data-aktion="brain-spaeter"${gesperrt}>Später</button>` : ""}`;
-      return `<article class="karte gespraechs-karte brain-karte mit-streifen" data-karte="${esc(k.id)}">${kopf}${rumpf}${hinweis}<div class="knopf-reihe links">${knoepfe}</div></article>`;
+      return `<article class="karte gespraechs-karte brain-karte mit-streifen" data-karte="${esc(k.id)}">${kopf}${rumpf}${hinweis}<div class="knopf-reihe links brain-vorschlag-knoepfe${k.interview && !k.bearbeiten ? " paare" : ""}">${knoepfe}</div></article>`;
     }
 
     // Getipptes in einer Vorschlagskarte gleich merken (ein Neuzeichnen der Nachricht nähme es sonst weg)
@@ -354,6 +347,7 @@
         n.luecke.eingetragen = r.knoten.id;
         app.nachrichtNeuZeichnen(n);
         app.gespraechMerken(g);
+        interviewStarten({ ab: r.knoten.id }); // v2.9: gleich danach fragen – „Jetzt beantworten“
         return;
       }
       if (aktion === "brain-interview-start") { interviewStarten(); return; }
@@ -387,12 +381,15 @@
     // ==========================================================
     // 5 Brain-Interview: eine offene Frage pro Nachricht
     // ==========================================================
-    async function interviewStarten() {
+    /** Offene Fragen der Reihe nach stellen. { ab }: mit dieser Frage beginnen (Knopf „Beantworten“ an einer Frage). */
+    async function interviewStarten(wahl) {
+      const ab = wahl && typeof wahl.ab === "string" ? wahl.ab : "";
       if (chat.laeuft) { toast("Einen Moment – Puls ist noch beschäftigt."); return; }
       app.zumGespraech();
       try { await ansicht.bereit(); } catch { toast("Das Brain ließ sich nicht laden.", { art: "warn" }); return; }
       const b = brain();
-      const reihe = IV.reihenfolge(b.eigene());
+      let reihe = IV.reihenfolge(b.eigene());
+      if (ab && reihe.includes(ab)) reihe = [ab, ...reihe.filter((id) => id !== ab)];
       if (!reihe.length) { app.modusSetzen(null); app.lokaleAntwort("Im Brain ist gerade nichts offen – alle Punkte sind geklärt."); return; }
       app.modusSetzen({ typ: "interview", reihe, index: 0, gesamt: reihe.length });
       audit("brain-interview");
@@ -412,7 +409,7 @@
       }
       if (m.index >= m.reihe.length) {
         const s = b.gesundheit();
-        interviewEnde(g, `Das waren alle offenen Fragen – danke! Dein Brain ist jetzt zu **${s.prozent} %** bestätigt.`);
+        interviewEnde(g, s.zuKlaeren ? "Das war’s fürs Erste – danke!" : "Das waren alle offenen Fragen – danke! Puls kann jetzt mehr davon selbst beantworten.");
         return;
       }
       const k = b.hol(m.reihe[m.index]);
@@ -486,8 +483,8 @@
         app.nutzerNachricht(text, art);
         if (!offen.length) app.lokaleAntwort("Im Brain ist gerade nichts offen – alle Punkte sind geklärt.", [], chat.gespraech, { brain: true });
         else {
-          const mehr = offen.length > 8 ? ` Hier die ersten acht – alle findest du im Brain unter „Zu klären“.` : "";
-          app.lokaleAntwort(`Im Brain ${offen.length === 1 ? "ist noch **ein Punkt** offen" : `sind noch **${offen.length} Punkte** offen`}.${mehr} Sag „Brain füllen“, dann frage ich sie der Reihe nach ab.`,
+          const mehr = offen.length > 8 ? ` Hier die ersten acht – alle findest du im Brain unter „Was noch fehlt“.` : "";
+          app.lokaleAntwort(`Im Brain ${offen.length === 1 ? "ist noch **ein Punkt** offen" : `sind noch **${offen.length} Punkte** offen`}.${mehr} Sag „Fragen beantworten“, dann frage ich sie der Reihe nach ab.`,
             [{ typ: "brain-treffer", id: app.neueId(), treffer: offen.slice(0, 8).map((id) => ({ id })) }], chat.gespraech, { brain: true });
         }
         audit("brain-gesundheit");
@@ -521,21 +518,12 @@
     }
 
     // ==========================================================
-    // 7 Start: Chip „Brain füllen“ und der Hinweis fürs erste Mal
+    // 7 Start: der Hinweis auf offene Fragen (v2.9: ohne fünften Chip „Brain füllen“ über der Eingabe – der Weg steht als
+    //   große Karte im Brain, und „Fragen beantworten“ versteht Puls auch als Satz)
     // ==========================================================
     const MERKER = () => (app.demo() ? "puls.demo.brain.hinweis" : "puls.brain.hinweis");
     const hinweisWeg = () => { try { return localStorage.getItem(MERKER()) === "1"; } catch { return false; } };
     function startZeichnen() {
-      // Chip in der Leiste über dem Eingabefeld (einmal anlegen)
-      if (!app.el.chipsLeiste.querySelector("[data-brain-start]")) {
-        const chip = document.createElement("button");
-        chip.type = "button";
-        chip.className = "chip";
-        chip.dataset.brainStart = "interview";
-        chip.innerHTML = `${symbol("funke")}Brain füllen`;
-        app.el.chipsLeiste.append(chip);
-        app.el.chipsLeiste.classList.add("mit-brain"); // fünf Chips: etwas enger, damit am Laptop keiner angeschnitten ist
-      }
       let ort = app.el.willkommen.querySelector("#brain-start");
       if (!ort) {
         ort = document.createElement("div");
@@ -546,9 +534,9 @@
       const offen = b ? b.gesundheit().zuKlaeren : 0;
       app.ersetzen(ort, offen && !hinweisWeg() ? `
         <div class="brain-start-hinweis" role="note">
-          <span class="kachel">${symbol("graph")}</span>
-          <div class="brain-start-hinweis-text"><strong>So lernt Puls deine Praxis kennen</strong><span>${offen === 1 ? "Eine Frage ist" : `${offen} Fragen sind`} im Brain noch offen – beantworte sie per Sprache oder Text.</span></div>
-          <button class="knopf sekundaer klein" type="button" data-brain-start="interview">${symbol("funke")}Brain füllen</button>
+          <span class="kachel">${symbol("funke")}</span>
+          <div class="brain-start-hinweis-text"><strong>Puls hat noch Fragen zu eurer Praxis</strong><span>${offen === 1 ? "Eine Frage ist" : `${offen} Fragen sind`} offen – beantworte sie per Sprache oder Text.</span></div>
+          <button class="knopf sekundaer klein" type="button" data-brain-start="interview">Fragen beantworten</button>
           <button class="rund-knopf klein" type="button" data-brain-start="zu" aria-label="Hinweis ausblenden">${symbol("x", "klein")}</button>
         </div>` : "");
     }
@@ -560,7 +548,7 @@
     });
 
     /** Was die Modus-Pille im Interview zeigt. */
-    const modusText = (m) => `Brain füllen · Frage ${Math.min(m.index + 1, m.reihe.length)} von ${m.reihe.length}`;
+    const modusText = (m) => `Fragen beantworten · ${Math.min(m.index + 1, m.reihe.length)} von ${m.reihe.length}`;
 
     return { kontext, ereignis, nachrichtZusatz, karteHtml, klick, textAbfangen, interviewStarten, startZeichnen, modusText };
   }

@@ -23,7 +23,7 @@
   // Seite und Skript aus verschiedenen Versionen (Browser-Cache: alte index.html, neue Dateien – oder v1 → v2):
   // einmal je Version frisch laden; hilft das nicht, ein Hinweis mit Knopf statt einer leeren Seite.
   // VERSION muss zum ?v= in index.html passen (ein Test prüft das).
-  const VERSION = "2.8.0";
+  const VERSION = "2.9.0";
   const MERKER = `puls.frisch-geladen.${VERSION}`;
   let geladenAls = null;
   try { geladenAls = new URL(document.currentScript.src).searchParams.get("v"); } catch { geladenAls = null; }
@@ -77,7 +77,7 @@
     seitenPatienten: $("#seiten-patienten"), seitenFussText: $("#seiten-fuss-text"), seitenGespraeche: $("#seiten-gespraeche"),
     schublade: $("#schublade"), schubladeListe: $("#schublade-liste"), schubladeZu: $("#schublade-zu"),
     laden: $("#ansicht-laden"), ladenDrehen: $("#laden-drehen"), ladenText: $("#laden-text"), zugang: $("#ansicht-zugang"), offline: $("#ansicht-offline"), chat: $("#ansicht-chat"), notizen: $("#ansicht-notizen"),
-    brain: $("#ansicht-brain"), naviBrain: $('.navi a[data-navi="brain"]'), schubladeBrain: $("#schublade-brain"), infoBrain: $("#info-brain"),
+    brain: $("#ansicht-brain"), naviBrain: $('.navi a[data-navi="brain"]'), schubladeBrain: $("#schublade-brain"), schubladeNotizen: $("#schublade-notizen"), infoBrain: $("#info-brain"),
     zugangForm: $("#zugang-form"), zugangCode: $("#zugang-code"), zugangZeigen: $("#zugang-zeigen"), zugangFehler: $("#zugang-fehler"), zugangWeiter: $("#zugang-weiter"),
     offlineTitel: $("#offline-titel"), offlineText: $("#offline-text"), offlineErneut: $("#offline-erneut"),
     willkommen: $("#willkommen"), gruss: $("#gruss"), nachrichten: $("#nachrichten"),
@@ -166,11 +166,65 @@
   // gingen nicht, ein Tipp landete auf dem Element darunter). In der Schublade stehen sie unten (nicht über „Neues Gespräch“).
   const DIALOGE = [el.schublade, el.dialogFrage, el.dialogPatient, el.dialogInfo];
   function toastsNachVorn() {
-    const offen = DIALOGE.filter((d) => d && d.open).pop() || null;
+    // ein Dialog, der gerade zugeht (.schliesst), zählt nicht mehr – sonst landete der Hinweis kurz darin und blendete
+    // beim Zurückholen ein zweites Mal ein
+    const offen = DIALOGE.filter((d) => d && d.open && !d.classList.contains("schliesst")).pop() || null;
     const ziel = offen || document.body;
     if (el.toasts.parentNode !== ziel) ziel.append(el.toasts);
   }
   for (const d of DIALOGE) if (d) d.addEventListener("close", () => { if (el.toasts.parentNode === d) toastsNachVorn(); });
+
+  // ---------- Dialoge sanft schließen (v2.9) ----------
+  // Ein Takt für alle Dialoge: Aufgehen 200 ms (style.css: dialog[open]), Zugehen 150 ms (Klasse .schliesst, danach close).
+  // Esc, „Fertig / OK / Abbrechen“ (form method="dialog") und ein Tipp neben den Dialog laufen hier durch. Bei „Bewegung
+  // reduzieren“ und in einem verdeckten Tab sofort zu (dort laufen keine Animationen). Folgt gleich ein anderer Dialog (eine
+  // Rückfrage), bleibt es bei close(): Ein spät schließender Dialog gäbe den Fokus an seinen Auslöser zurück – mitten aus
+  // der Rückfrage heraus.
+  const DAUER_ZU = 150; // = --t-zu in style.css
+  const schliessend = new WeakMap(); // Dialog → „jetzt fertig schließen“
+  function dialogZu(d, wert = "") {
+    if (!d || !d.open || schliessend.has(d)) return;
+    if (WENIG_BEWEGUNG.matches || document.hidden) { d.close(wert); return; }
+    let uhr = 0;
+    const ende = (e) => { if (e.target === d) fertig(); };
+    const fertig = () => {
+      if (schliessend.get(d) !== fertig) return;
+      schliessend.delete(d);
+      clearTimeout(uhr);
+      d.removeEventListener("animationend", ende);
+      d.classList.remove("schliesst");
+      if (d.open) d.close(wert);
+    };
+    schliessend.set(d, fertig);
+    d.classList.add("schliesst");
+    toastsNachVorn(); // Hinweise gehören ab jetzt nach draußen
+    d.addEventListener("animationend", ende);
+    uhr = setTimeout(fertig, DAUER_ZU + 150); // falls kein animationend kommt
+  }
+  /** Vor showModal: Geht der Dialog gerade noch zu, erst fertig schließen – sonst schlösse ihn die Animation gleich wieder. */
+  function dialogAuf(d) {
+    const f = schliessend.get(d);
+    if (f) f();
+    if (!d.open) d.showModal();
+  }
+  /** Esc schließt sanft – außer der Dialog hat Esc schon selbst behandelt (preventDefault). */
+  function sanftSchliessen(d) {
+    if (!d || d === el.schublade) return; // die Schublade hat ihr eigenes Zugehen (schubladeSchliessen)
+    d.addEventListener("cancel", (e) => { if (e.defaultPrevented) return; e.preventDefault(); dialogZu(d, ""); });
+  }
+  for (const d of [el.dialogFrage, el.dialogPatient, el.dialogAkte, el.dialogInfo, el.einstellungen]) sanftSchliessen(d);
+  // Knöpfe in form method="dialog" (Fertig, Verstanden, OK, Abbrechen): erst sanft zu, dann close mit ihrem Wert. Formulare
+  // mit eigenem Absenden (Patient, Akte) rufen preventDefault – die bleiben unberührt.
+  document.addEventListener("submit", (e) => {
+    const f = e.target;
+    if (e.defaultPrevented || !(f instanceof HTMLFormElement)) return;
+    const methode = (e.submitter && e.submitter.getAttribute("formmethod")) || f.getAttribute("method") || "";
+    if (methode.toLowerCase() !== "dialog") return;
+    const d = f.closest("dialog");
+    if (!d || !d.open || d === el.schublade) return;
+    e.preventDefault();
+    dialogZu(d, e.submitter && e.submitter.value != null ? e.submitter.value : "");
+  });
   function toast(text, { art = "", dauer = 4000, aktion } = {}) {
     const t = document.createElement("div");
     t.className = `toast ${art}`;
@@ -178,7 +232,7 @@
     const ic = art === "erfolg" ? "haken" : art === "fehler" || art === "warn" ? "warn" : "info";
     t.innerHTML = `<span class="toast-symbol">${symbol(ic)}</span><span class="toast-text">${esc(text)}</span>`;
     let uhr = null;
-    const weg = () => { clearTimeout(uhr); if (t.classList.contains("weg")) return; t.style.animation = ""; t.classList.add("weg"); setTimeout(() => t.remove(), 160); };
+    const weg = () => { clearTimeout(uhr); if (t.classList.contains("weg")) return; t.style.animation = ""; t.classList.add("weg"); setTimeout(() => t.remove(), DAUER_ZU + 30); };
     // einmal eingeblendet = fertig (sonst blendete er beim Nach-vorn-Holen über einen Dialog noch einmal ein)
     t.addEventListener("animationend", () => { if (!t.classList.contains("weg")) t.style.animation = "none"; }, { once: true });
     if (aktion) {
@@ -193,7 +247,9 @@
     el.toasts.append(t);
     toastsNachVorn();
     while (el.toasts.children.length > 3) el.toasts.firstElementChild.remove();
-    uhr = setTimeout(weg, aktion ? Math.max(dauer, 6500) : dauer);
+    // „Rückgängig“ braucht Zeit (mindestens 6,5 s); „Ansehen“ ist nur eine Abkürzung – die Karte im Gespräch zeigt dasselbe,
+    // also so kurz wie jede Meldung (v2.9: lag sonst lange über der nächsten Antwort)
+    uhr = setTimeout(weg, aktion && aktion.text !== "Ansehen" ? Math.max(dauer, 6500) : dauer);
     t.addEventListener("pointerenter", () => clearTimeout(uhr));
     t.addEventListener("pointerleave", () => { clearTimeout(uhr); uhr = setTimeout(weg, 2500); });
   }
@@ -235,7 +291,7 @@
           else if (ausSchublade && !el.schublade.open) fokusNachSchublade();
         }, 0);
       }, { once: true });
-      el.dialogFrage.showModal();
+      dialogAuf(el.dialogFrage);
     });
   }
 
@@ -363,9 +419,19 @@
   // ==========================================================
   // 3 Start, Zugang, Demo, Offline
   // ==========================================================
-  // Einblenden nur beim ersten Erscheinen nach dem Ladekreis. Beim Wechsel Gespräch ↔ Notizen sprang die ganze Ansicht
-  // jedes Mal von unsichtbar auf sichtbar (Animation startet bei jedem hidden → sichtbar neu) – das war das Blinken.
+  // v2.9: Jede neue Seite blendet einmal kurz ein (200 ms, nur die Deckkraft) – auch Gespräch ↔ Notizen ↔ Brain und die
+  // Unterseiten der Notizen. Was darin schon einmal gezeigt war (Nachrichten, Häkchen), blendet dabei nicht noch einmal ein
+  // (beruhigen), und Karten tauchen nicht mehr einzeln auf: eine Bewegung je Seitenwechsel, nie zwei.
   let gezeigteAnsicht = "laden";
+  function seiteEinblenden(knoten) {
+    if (!knoten) return;
+    knoten.classList.remove("einblenden");
+    void knoten.offsetWidth; // gleiche Klasse noch einmal: Animation neu starten
+    knoten.classList.add("einblenden");
+    const fertig = (e) => { if (e.target !== knoten) return; knoten.classList.remove("einblenden"); knoten.removeEventListener("animationend", fertig); knoten.removeEventListener("animationcancel", fertig); };
+    knoten.addEventListener("animationend", fertig);
+    knoten.addEventListener("animationcancel", fertig);
+  }
   /**
    * Was schon eingeblendet ist, soll beim Wiedererscheinen nicht noch einmal einblenden: CSS-Animationen starten bei jedem
    * hidden → sichtbar neu. Deshalb beim Verlassen einer Ansicht die Einblend-Klassen (auch das Zeichnen der Häkchen)
@@ -388,11 +454,7 @@
     }
     if (BRAIN && vorher === "brain" && name !== "brain") BRAIN.verstecken();
     const neu = ansichten[name];
-    if (vorher === "laden" && name !== "laden" && neu) {
-      neu.classList.add("einblenden");
-      const fertig = (e) => { if (e.target !== neu) return; neu.classList.remove("einblenden"); neu.removeEventListener("animationend", fertig); };
-      neu.addEventListener("animationend", fertig);
-    }
+    if (vorher !== name && name !== "laden" && neu) seiteEinblenden(neu);
     const mitKopf = name === "chat" || name === "notizen" || name === "brain";
     el.kopf.hidden = !mitKopf;
     el.app.classList.toggle("ohne-seite", !mitKopf);
@@ -537,13 +599,15 @@
           K, esc, symbol, toast, frage, ersetzen, fokusSetzen, neueId, version: VERSION, chat,
           demo: () => modus.demo, laptop: LAPTOP, wenigBewegung: WENIG_BEWEGUNG,
           el: { ansicht: el.brain, nachrichten: el.nachrichten, chipsLeiste: el.chipsLeiste, willkommen: el.willkommen },
-          dialogAnmelden: (d) => { DIALOGE.push(d); d.addEventListener("close", () => { if (el.toasts.parentNode === d) toastsNachVorn(); }); },
+          dialogAnmelden: (d) => { DIALOGE.push(d); sanftSchliessen(d); d.addEventListener("close", () => { if (el.toasts.parentNode === d) toastsNachVorn(); }); },
+          dialogZu, dialogAuf,
           api,
           patienten: async () => chat.patienten || (await patientenLaden().then(() => chat.patienten, () => [])) || [],
           notizen: async () => ((await api("/api/notizen")) || {}).notizen || [],
           berichte: brainBerichte,
           adresseSetzen: (hash, { ersetzen: statt = false } = {}) => { if (jetzigerHash() !== hash) history[statt ? "replaceState" : "pushState"](null, "", hash); letzterHash = hash; },
-          interviewStarten: () => BRAIN && BRAIN.gespraech.interviewStarten(),
+          interviewStarten: (wahl) => BRAIN && BRAIN.gespraech.interviewStarten(wahl),
+          beibringen: () => merkenStarten(),
           serverKannBrain: () => modus.demo || serverFunktionen.includes("brain"),
           brainServer: () => !modus.demo && brainAufServer, // gemeinsames Brain (Server) statt nur dieses Gerät
           senden, lokaleAntwort, nachrichtNeuZeichnen, gespraechMerken, modusSetzen, hakenZeichnen,
@@ -631,7 +695,7 @@
     el.infoZuruecksetzen.hidden = !modus.demo;
     el.infoVerbinden.hidden = !modus.demo;
     el.infoAbmelden.hidden = modus.demo || !zugang;
-    el.dialogInfo.showModal();
+    dialogAuf(el.dialogInfo);
   });
   // Rückfragen aus dem Info-Dialog: Der Dialog ist zu, wenn sie kommen – danach zurück aufs Badge, das ihn geöffnet hat
   const ausInfoDialog = () => { el.dialogInfo.close(); zuletztBedient = { knopf: el.testBadge, zeit: performance.now() }; };
@@ -702,7 +766,7 @@
   function einstellungenOeffnen(knopf) {
     einstellungenOeffner = knopf;
     einstellungenFuellen();
-    if (!el.einstellungen.open) el.einstellungen.showModal();
+    dialogAuf(el.einstellungen);
   }
   /** Rückfragen aus den Einstellungen: erst zu, danach zurück auf den Knopf, der sie geöffnet hat */
   const ausEinstellungen = () => { el.einstellungen.close(); zuletztBedient = { knopf: einstellungenOeffner, zeit: performance.now() }; };
@@ -879,7 +943,9 @@
         letzterHash = ziel;
         await notizenZeigen(ziel); // aus dem Zwischenspeicher sofort, sonst höchstens kurz warten (alter Inhalt bleibt so lange)
         if (jetzigerHash() !== ziel) return; // inzwischen woanders hin
+        const warNotizen = gezeigteAnsicht === "notizen";
         bereichZeigen(true);
+        if (warNotizen && seitenPfad(vorher) !== seitenPfad(ziel)) seiteEinblenden(el.notizen); // andere Unterseite
         if (!ziel.includes("/n/") || vorher !== ziel) window.scrollTo(0, 0); // Notiz: oben mit Datum und Patient
         return;
       }
@@ -1617,7 +1683,8 @@
   el.kopfMenue.addEventListener("click", schubladeOeffnen);
   el.schubladeZu.addEventListener("click", () => schubladeSchliessen());
   el.schublade.addEventListener("click", (e) => { if (e.target === el.schublade) schubladeSchliessen(); }); // Tipp neben die Schublade
-  if (el.schubladeBrain) el.schubladeBrain.addEventListener("click", () => schubladeSchliessen(true)); // Link „Brain“: Schublade zu, dann wechseln
+  // Links „Notizen“ und „Brain“ (v2.9: alle drei Bereiche an einem Ort): Schublade zu, dann wechseln
+  for (const a of [el.schubladeNotizen, el.schubladeBrain]) if (a) a.addEventListener("click", () => schubladeSchliessen(true));
   el.schublade.addEventListener("cancel", (e) => { e.preventDefault(); if (!verlauf.umbenennen && !verlauf.escUmbenennen) schubladeSchliessen(); }); // Esc – mit Animation
   el.schublade.addEventListener("close", () => {
     el.schublade.classList.remove("schliesst");
@@ -1689,6 +1756,7 @@
   function rahmenAktualisieren() {
     const leer = !chat.nachrichten.length;
     el.willkommen.hidden = !leer;
+    if (!leer && el.chipsLeiste.hidden) el.chipsLeiste.scrollLeft = 0; // erscheint: immer am Anfang („Behandlung diktieren“ ganz)
     el.chipsLeiste.hidden = leer;
     modusAnzeigen();
     seitenPatientenZeigen();
@@ -1771,8 +1839,8 @@
     if (!n.laeuft && n.text && !n.fehler && !n.lokal) {
       const liest = vorleseId === n.id;
       teile.push(`<div class="nachricht-aktionen">
-        <button class="rund-knopf" type="button" data-aktion="kopieren" aria-label="Antwort kopieren" title="Kopieren">${symbol("kopieren")}</button>
-        ${SPRACHE ? `<button class="rund-knopf" type="button" data-aktion="vorlesen" aria-pressed="${liest}" aria-label="${liest ? "Vorlesen stoppen" : "Antwort vorlesen"}" title="${liest ? "Stopp" : "Vorlesen"}">${symbol(liest ? "stopp" : "vorlesen")}</button>` : ""}
+        <button class="knopf leise klein" type="button" data-aktion="kopieren" aria-label="Antwort kopieren">${symbol("kopieren")}<span aria-hidden="true">Kopieren</span></button>
+        ${SPRACHE ? `<button class="knopf leise klein" type="button" data-aktion="vorlesen" aria-pressed="${liest}" aria-label="${liest ? "Vorlesen stoppen" : "Antwort vorlesen"}">${symbol(liest ? "stopp" : "vorlesen")}<span aria-hidden="true">${liest ? "Stopp" : "Vorlesen"}</span></button>` : ""}
       </div>`);
     }
     return `<div class="avatar" aria-hidden="true">${MARKE.ZEICHEN}</div><div class="nachricht-inhalt">${teile.join("")}</div>`;
@@ -2002,7 +2070,10 @@
   }
   document.addEventListener("click", (e) => {
     const b = e.target.closest("[data-schnell]");
-    if (b) schnell(b.dataset.schnell);
+    if (!b) return;
+    schnell(b.dataset.schnell);
+    // v2.9: nach dem Tippen auf einen Chip steht die Leiste wieder am Anfang – sonst blieb „…dlung diktieren“ angeschnitten
+    if (el.chipsLeiste.contains(b) && el.chipsLeiste.scrollLeft) el.chipsLeiste.scrollTo({ left: 0, behavior: WENIG_BEWEGUNG.matches ? "auto" : "smooth" });
   });
 
   function modusSetzen(m) {
@@ -2030,8 +2101,12 @@
       el.text.placeholder = "Sprechen oder tippen …";
     } else if (m.typ === "interview") {
       el.modusSymbol.innerHTML = '<use href="#i-funke"/>';
-      el.modusText.textContent = BRAIN ? BRAIN.gespraech.modusText(m) : "Brain füllen";
+      el.modusText.textContent = BRAIN ? BRAIN.gespraech.modusText(m) : "Fragen beantworten";
       el.text.placeholder = "Antworte per Sprache oder Text …";
+    } else if (m.typ === "merken") {
+      el.modusSymbol.innerHTML = '<use href="#i-plus"/>';
+      el.modusText.textContent = `${MARKE.NAME} etwas beibringen`;
+      el.text.placeholder = `Was soll ${MARKE.NAME} wissen?`;
     } else {
       el.modusSymbol.innerHTML = '<use href="#i-suche"/>';
       el.modusText.textContent = "Suche in deinen Notizen";
@@ -2039,6 +2114,16 @@
     }
   }
   el.modusWeg.addEventListener("click", () => { modusSetzen(null); el.text.focus(); });
+
+  /** v2.9: „Puls etwas beibringen“ (aus dem Brain): Die nächste Nachricht – gesprochen oder getippt – wird zu „Merke dir: …“.
+      Puls antwortet wie immer mit einem Vorschlag, den man mit „Übernehmen“ ins Brain stellt. */
+  function merkenStarten() {
+    if (chat.laeuft) { toast(`Einen Moment – ${MARKE.NAME} antwortet noch.`); return; }
+    if (jetzigerHash() !== chatHash()) location.hash = chatHash();
+    modusSetzen({ typ: "merken" });
+    lokaleAntwort("Was soll ich mir merken? Sag es oder tipp es ein – ich zeige dir dann einen Vorschlag, den du mit „Übernehmen“ ins Brain stellst.");
+    if (!GROB) el.text.focus();
+  }
 
   function diktatStarten(patient) {
     // Demo: der Beispiel-Chip gehört zu genau diesem Diktat-Modus – aktiv nur, solange er läuft (wie nach dem Neuladen)
@@ -2672,14 +2757,14 @@
         el.akteOk.disabled = true;
         try {
           ergebnis = await absenden(werte());
-          el.dialogAkte.close();
+          dialogZu(el.dialogAkte);
         } catch (f) {
-          if (f instanceof Abbruch) { el.dialogAkte.close(); return; }
+          if (f instanceof Abbruch) { dialogZu(el.dialogAkte); return; }
           el.akteFehler.innerHTML = `${symbol("warn")}<span>${esc(f.message)}</span>`;
           el.akteFehler.hidden = false;
         } finally { el.akteOk.disabled = false; }
       };
-      const abbrechen = () => el.dialogAkte.close();
+      const abbrechen = () => dialogZu(el.dialogAkte);
       el.akteForm.addEventListener("submit", senden);
       el.akteAbbrechen.addEventListener("click", abbrechen);
       el.dialogAkte.addEventListener("close", () => {
@@ -2687,7 +2772,7 @@
         el.akteAbbrechen.removeEventListener("click", abbrechen);
         fertig(ergebnis);
       }, { once: true });
-      el.dialogAkte.showModal();
+      dialogAuf(el.dialogAkte);
       setTimeout(() => { const erstes = el.akteFelder.querySelector("input, select"); if (erstes) erstes.focus(); }, 50);
     });
   }
@@ -2795,7 +2880,6 @@
   for (const art of ["animationend", "animationcancel"]) {
     el.nachrichten.addEventListener(art, (e) => { if (e.target.classList && e.target.classList.contains("nachricht")) e.target.style.animation = "none"; });
     el.nachrichten.addEventListener(art, (e) => { if (e.animationName === "zeichnen") e.target.closest(".haken")?.classList.remove("zeichnet"); }); // einmal gezeichnet = fertig
-    el.notizen.addEventListener(art, (e) => { const c = e.target.parentElement; if (c && c.classList.contains("einblenden") && (c.classList.contains("raster") || c.classList.contains("notiz-liste"))) c.classList.remove("einblenden"); });
     el.modusPill.addEventListener(art, (e) => { if (e.target === el.modusPill) el.modusPill.style.animation = "none"; });
   }
 
@@ -3201,10 +3285,10 @@
           const { patient } = await api("/api/patienten", { methode: "POST", body: { kuerzel: el.patientKuerzel.value, pseudonym: el.patientPseudonym.value } });
           ergebnis = patient;
           await patientenLaden().catch(() => {});
-          el.dialogPatient.close();
+          dialogZu(el.dialogPatient);
           toast(`Test-Patient ${patient.kuerzel} angelegt.`, { art: "erfolg" });
         } catch (f) {
-          if (f instanceof Abbruch) { el.dialogPatient.close(); return; }
+          if (f instanceof Abbruch) { dialogZu(el.dialogPatient); return; }
           el.patientFehler.innerHTML = `${symbol("warn")}<span>${esc(f.message)}</span>`;
           el.patientFehler.hidden = false;
           el.patientKuerzel.setAttribute("aria-invalid", "true");
@@ -3212,7 +3296,7 @@
           el.patientAnlegen.disabled = false;
         }
       };
-      const abbrechen = () => el.dialogPatient.close();
+      const abbrechen = () => dialogZu(el.dialogPatient);
       el.patientForm.addEventListener("submit", absenden);
       el.patientAbbrechen.addEventListener("click", abbrechen);
       el.dialogPatient.addEventListener("close", () => {
@@ -3220,7 +3304,7 @@
         el.patientAbbrechen.removeEventListener("click", abbrechen);
         ok(ergebnis);
       }, { once: true });
-      el.dialogPatient.showModal();
+      dialogAuf(el.dialogPatient);
       setTimeout(() => el.patientKuerzel.focus(), 50);
     });
   }
@@ -3288,6 +3372,11 @@
     if (m && m.typ === "suche") {
       modusSetzen(null);
       return senden({ text, senden: `Suche in meinen Notizen: ${text}`, art: "suche" });
+    }
+    if (m && m.typ === "merken") {
+      modusSetzen(null); // eine Nachricht = ein neues Wissen
+      const t = String(text || "").trim();
+      return textSenden(/^(?:puls[,:]?\s+)?(?:bitte\s+)?merk(?:e)?\s+dir\b/i.test(t) ? t : `Merke dir: ${t}`, art, null, { beispiel });
     }
     if (BRAIN && BRAIN.gespraech.textAbfangen(text, art, m)) return undefined; // Interview-Antwort oder Brain-Befehl
     return senden({ text, art, beispiel });
@@ -3579,7 +3668,6 @@
   // aufgefrischt – neu gezeichnet wird nur, wenn sich wirklich etwas geändert hat (ersetzen()).
   const ordner = {
     geaendert: false, bearbeiten: null, suche: "", suchNummer: 0, beschaeftigt: false,
-    gesehen: new Set(), // Ansichten, deren Karten schon einmal eingeblendet wurden
     notizenVon: new Map(), // Patienten-ID → Notizliste
     notizen: new Map(), // Notiz-ID → vollständige Notiz
     akte: new Map(), // v2.6: Patienten-ID → { patient, verordnungen, dokumente, fehlt }
@@ -3598,12 +3686,8 @@
   const sortierung = () => (speicher.lesen("lokal", SORTIERUNG) === "alt" ? "alt" : "neu");
   const sortiert = (liste) => [...liste].sort((a, b) => (sortierung() === "alt" ? 1 : -1) * (a.erstellt_am < b.erstellt_am ? -1 : a.erstellt_am > b.erstellt_am ? 1 : 0));
 
-  /** Karten nur beim ersten Betreten einer Ansicht einblenden – nie bei Aktualisierungen oder späteren Besuchen. */
-  function erstesMal(schluessel, knoten) {
-    if (!knoten || ordner.gesehen.has(schluessel)) return;
-    ordner.gesehen.add(schluessel);
-    knoten.classList.add("einblenden");
-  }
+  /** Seitenpfad ohne Suche/Sortierung: Nur ein Wechsel der Unterseite (Übersicht, Patient, Notiz) blendet ein. */
+  const seitenPfad = (h) => String(h || "").split("?")[0];
   /** Höchstens kurz auf Daten warten – so lange bleibt der alte Inhalt stehen; dauert es länger, kommt der Platzhalter. */
   function mitFrist(versprechen, platzhalter, ms = 150) {
     let uhr = null;
@@ -3690,7 +3774,7 @@
     if (!el.notizen.querySelector("#suche")) ersetzen(el.notizen, geruestHtml());
     if (ordner.suche.trim()) return sucheAusfuehren();
     const inhalt = el.notizen.querySelector("#ordner-inhalt");
-    const zeigen = (patienten) => { delete inhalt.dataset.suche; if (ersetzen(inhalt, uebersichtHtml(patienten))) erstesMal("uebersicht", inhalt.querySelector(".raster")); };
+    const zeigen = (patienten) => { delete inhalt.dataset.suche; ersetzen(inhalt, uebersichtHtml(patienten)); };
     if (chat.patienten) zeigen(chat.patienten); // sofort aus dem Zwischenspeicher
     const frisch = patientenLaden().then((patienten) => {
       if (ordner.suche.trim() || jetzigerHash() !== "#/notizen" || !inhalt.isConnected) return; // inzwischen wird gesucht oder woanders gelesen
@@ -3777,7 +3861,7 @@
       const p = (chat.patienten || []).find((x) => x.id === id);
       const notizen = ordner.notizenVon.get(id);
       if (!p || !notizen) return false;
-      if (ersetzenSortierungBleibt(el.notizen, patientHtml(p, notizen))) erstesMal(`p:${id}`, el.notizen.querySelector(".notiz-liste"));
+      ersetzenSortierungBleibt(el.notizen, patientHtml(p, notizen));
       return true;
     };
     const schonDa = zeigen(); // schon einmal geladen: sofort, im Hintergrund auffrischen

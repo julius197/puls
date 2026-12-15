@@ -151,12 +151,15 @@
 
   --schrift: "DM Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --schrift-titel: "Red Hat Display", "DM Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  /* v2.9 Bewegung – ein Takt für alles: Rückmeldung (Zeigen, Drücken, Farben) --t-kurz; Erscheinen --t mit --raus (weich
+     auslaufend); Verschwinden --t-zu mit --rein (zieht an). Andere Längen und Kurven gibt es nicht – nur Schleifen (Denken,
+     Aufnahme, Laden) haben ihren eigenen Rhythmus. Dieselben Werte nutzen brain.css, app.js (DAUER_ZU) und der Graph. */
   --raus: cubic-bezier(0.16, 1, 0.3, 1);
   --rein: cubic-bezier(0.4, 0, 1, 1);
   --beide: cubic-bezier(0.65, 0, 0.35, 1);
   --t-kurz: 120ms;
-  --t: 180ms;
-  --t-lang: 260ms;
+  --t: 200ms;
+  --t-zu: 150ms;
 
   --rand: 16px;
   --kopf-h: 60px;
@@ -330,15 +333,15 @@ img { display: block; max-width: 100%; }
 .knopf:active:not(:disabled) { transform: scale(0.97); }
 .knopf:disabled { cursor: default; opacity: 0.5; }
 .knopf.primaer { background: var(--akzent-knopf); color: var(--akzent-auf); box-shadow: var(--glanz-fuellung); }
-.knopf.primaer:hover:not(:disabled) { background: var(--akzent-hover); }
+@media (hover: hover) and (pointer: fine) { .knopf.primaer:hover:not(:disabled) { background: var(--akzent-hover); } }
 .knopf.sekundaer { background: var(--fuell); color: var(--text); }
-.knopf.sekundaer:hover:not(:disabled) { background: var(--fuell-2); }
+@media (hover: hover) and (pointer: fine) { .knopf.sekundaer:hover:not(:disabled) { background: var(--fuell-2); } }
 .knopf.geist { background: transparent; color: var(--akzent-text); padding: 0 12px; }
-.knopf.geist:hover:not(:disabled) { background: var(--akzent-hell); }
+@media (hover: hover) and (pointer: fine) { .knopf.geist:hover:not(:disabled) { background: var(--akzent-hell); } }
 .knopf.leise { background: transparent; color: var(--text-2); padding: 0 12px; }
-.knopf.leise:hover:not(:disabled) { background: var(--fuell); color: var(--text); }
+@media (hover: hover) and (pointer: fine) { .knopf.leise:hover:not(:disabled) { background: var(--fuell); color: var(--text); } }
 .knopf.gefahr { background: var(--fehler-bg); color: var(--fehler); box-shadow: inset 0 0 0 1px var(--fehler-rand); }
-.knopf.gefahr:hover:not(:disabled) { background: var(--fehler); color: var(--auf-fehler); box-shadow: none; }
+@media (hover: hover) and (pointer: fine) { .knopf.gefahr:hover:not(:disabled) { background: color-mix(in oklab, var(--fehler-bg), var(--fehler) 14%); } } /* dezent wie alle: ein Ton dunkler, nicht vollrot */
 .knopf.klein { min-height: 36px; padding: 0 14px; font-size: 14px; gap: 6px; }
 .knopf.voll { width: 100%; }
 .knopf .symbol { width: 18px; height: 18px; }
@@ -348,8 +351,8 @@ img { display: block; max-width: 100%; }
   border: 0; border-radius: var(--rund); background: transparent; color: var(--text-2);
   transition: background-color var(--t-kurz) var(--raus), color var(--t-kurz), transform var(--t-kurz) var(--raus);
 }
-.rund-knopf:hover:not(:disabled) { background: var(--fuell); color: var(--text); }
-.rund-knopf:active:not(:disabled) { transform: scale(0.94); }
+@media (hover: hover) and (pointer: fine) { .rund-knopf:hover:not(:disabled) { background: var(--fuell); color: var(--text); } }
+.rund-knopf:active:not(:disabled) { transform: scale(0.97); }
 .rund-knopf.flaeche { background: var(--fuell); }
 .rund-knopf.klein { width: 32px; height: 32px; }
 .rund-knopf.klein .symbol { width: 16px; height: 16px; }
@@ -374,7 +377,7 @@ img { display: block; max-width: 100%; }
   font-size: 14px; font-weight: 500; line-height: 1.2; white-space: nowrap; text-decoration: none;
   transition: background-color var(--t-kurz) var(--raus), box-shadow var(--t-kurz), color var(--t-kurz), transform var(--t-kurz) var(--raus);
 }
-.chip:hover:not(:disabled) { background: var(--akzent-hell); box-shadow: inset 0 0 0 1px var(--akzent-rand); color: var(--akzent-text); }
+@media (hover: hover) and (pointer: fine) { .chip:hover:not(:disabled) { background: var(--akzent-hell); box-shadow: inset 0 0 0 1px var(--akzent-rand); color: var(--akzent-text); } }
 .chip:active:not(:disabled) { transform: scale(0.97); }
 .chip:disabled { opacity: 0.45; cursor: default; }
 .chip .symbol { width: 16px; height: 16px; color: var(--akzent-ton); }
@@ -436,6 +439,9 @@ mark.unklar { background: var(--warn-bg); color: var(--warn-text); border-radius
   background: var(--glas-kopf); -webkit-backdrop-filter: var(--glas-filter); backdrop-filter: var(--glas-filter);
   border-bottom: 1px solid transparent; transition: border-color var(--t) var(--raus);
 }
+/* v2.9: genau so hoch wie --kopf-h (die Marke allein machte sie 62 px – die Seite war darunter 2 px zu lang und ließ sich
+   am Handy ein winziges Stück schieben). Ab 1024 px ist die Kopfzeile die Seitenleiste. */
+@media (max-width: 1023.98px) { .kopf { height: calc(var(--kopf-h) + env(safe-area-inset-top)); } }
 .kopf.mit-linie { border-bottom-color: var(--linie); }
 .marke { display: inline-flex; flex-direction: column; text-decoration: none; line-height: 1; padding: 4px 2px; border-radius: var(--r-s); }
 .marke-wort { font-family: var(--schrift-titel); font-size: 23px; font-weight: 700; letter-spacing: -0.02em; color: var(--titel); }
@@ -449,6 +455,10 @@ mark.unklar { background: var(--warn-bg); color: var(--warn-text); border-radius
 .kopf-platz { flex: 1; }
 .navi { display: none; }
 .kopf-knopf .beschriftung { display: none; }
+/* v2.9: am Handy zeigt der Wechsel-Knopf nur sein Symbol – dann sieht er aus wie seine Nachbarn (kein grauer Kreis) */
+@media (max-width: 439.98px) {
+  #kopf-wechsel { width: 40px; height: 40px; min-height: 40px; padding: 0; justify-content: center; background: transparent; color: var(--text-2); }
+}
 .seiten-fuss, .seiten-patienten { display: none; }
 
 .titel-block { display: grid; gap: 4px; min-width: 0; }
@@ -473,8 +483,9 @@ mark.unklar { background: var(--warn-bg); color: var(--warn-text); border-radius
 
 /* Inhalt */
 .haupt { position: relative; }
-/* Einblenden nur beim ersten Erscheinen nach dem Ladekreis (app.js setzt .einblenden) – nie beim Wechsel der Bereiche */
-.ansicht.einblenden { animation: einblenden var(--t-lang) var(--raus); }
+/* v2.9: Jede neue Seite blendet einmal kurz ein – nur die Deckkraft, nichts darin bewegt sich zusätzlich (app.js:
+   seiteEinblenden). Schon Gezeigtes (Nachrichten, Häkchen) blendet dabei nicht noch einmal ein (app.js: beruhigen). */
+.ansicht.einblenden, .seite-wechsel { animation: einblenden var(--t) var(--raus); }
 .spalte { width: 100%; max-width: var(--spalte); margin: 0 auto; padding: 0 var(--rand); }
 
 /* 5 Zugang ----------------------------------------------------------------- */
@@ -553,10 +564,10 @@ mark.unklar { background: var(--warn-bg); color: var(--warn-text); border-radius
   background: var(--glas); -webkit-backdrop-filter: var(--glas-filter); backdrop-filter: var(--glas-filter);
   box-shadow: inset 0 0 0 1px var(--glas-kante), inset 0 1px 0 var(--glas-glanz), 0 0 0 1px var(--ring), var(--glas-schatten);
   color: var(--text);
-  transition: transform var(--t) var(--raus), box-shadow var(--t) var(--raus);
+  transition: box-shadow var(--t-kurz) var(--raus);
 }
-.vorschlag:hover { transform: translateY(-2px); box-shadow: inset 0 0 0 1px var(--glas-kante), inset 0 1px 0 var(--glas-glanz), 0 0 0 1px var(--ring), var(--glas-schatten-hoch); }
-.vorschlag:active { transform: scale(0.98); }
+.vorschlag:active { box-shadow: inset 0 0 0 1px var(--glas-kante), inset 0 1px 0 var(--glas-glanz), 0 0 0 1px var(--akzent-rand), var(--glas-schatten); }
+@media (hover: hover) and (pointer: fine) { .vorschlag:hover { box-shadow: inset 0 0 0 1px var(--glas-kante), inset 0 1px 0 var(--glas-glanz), 0 0 0 1px var(--akzent-rand), var(--glas-schatten); } }
 .vorschlag-symbol { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: var(--akzent-hell-2); color: var(--akzent-symbol); }
 .vorschlag-symbol .symbol { width: 19px; height: 19px; }
 .vorschlag-text { display: block; }
@@ -565,7 +576,7 @@ mark.unklar { background: var(--warn-bg); color: var(--warn-text); border-radius
 
 .nachrichten { display: flex; flex-direction: column; gap: 22px; }
 .nachrichten:empty { display: none; }
-.nachricht { display: flex; gap: 10px; align-items: flex-start; animation: auftauchen var(--t-lang) var(--raus) both; }
+.nachricht { display: flex; gap: 10px; align-items: flex-start; animation: auftauchen var(--t) var(--raus) both; }
 .nachricht.von-nutzer { justify-content: flex-end; }
 /* eigene Nachricht: deckende Blase (kein Glas im Verlauf – Scrollen bleibt leicht) */
 .blase {
@@ -592,10 +603,11 @@ mark.unklar { background: var(--warn-bg); color: var(--warn-text); border-radius
 .nachricht-text ol { padding-left: 20px; }
 .nachricht-text strong { font-weight: 650; color: var(--titel); }
 .nachricht-text.laeuft > :last-child::after { content: ""; display: inline-block; width: 7px; height: 1em; margin-left: 2px; vertical-align: -0.15em; border-radius: 2px; background: var(--akzent-ton); animation: blinken 1s steps(2) infinite; }
-.nachricht-aktionen { display: flex; gap: 2px; margin-left: -8px; opacity: 0.75; transition: opacity var(--t); }
-.nachricht:hover .nachricht-aktionen, .nachricht-aktionen:focus-within { opacity: 1; }
-.nachricht-aktionen .rund-knopf { width: 34px; height: 34px; color: var(--text-3); }
-.nachricht-aktionen .rund-knopf[aria-pressed="true"] { color: var(--akzent-text); background: var(--akzent-hell); }
+.nachricht-aktionen { display: flex; flex-wrap: wrap; gap: 2px; margin-left: -10px; }
+/* v2.9: „Kopieren“ und „Vorlesen“ mit Wort – ein einzelnes Symbol unter jeder Antwort sah aus wie ein Fehler */
+.nachricht-aktionen .knopf { min-height: 32px; padding: 0 10px; gap: 6px; font-size: 13px; color: var(--text-3); }
+.nachricht-aktionen .knopf .symbol { width: 15px; height: 15px; }
+.nachricht-aktionen .knopf[aria-pressed="true"] { color: var(--akzent-text); background: var(--akzent-hell); }
 
 .tippen { display: flex; align-items: center; gap: 12px; min-height: 30px; }
 .punkte-tippen { display: inline-flex; gap: 5px; }
@@ -613,7 +625,7 @@ mark.unklar { background: var(--warn-bg); color: var(--warn-text); border-radius
   font-size: 12.5px; font-weight: 500; text-decoration: none; white-space: nowrap;
   transition: background-color var(--t-kurz), color var(--t-kurz);
 }
-.quelle:hover { background: var(--akzent-hell-2); color: var(--akzent-text); }
+@media (hover: hover) and (pointer: fine) { .quelle:hover { background: var(--akzent-hell-2); color: var(--akzent-text); } }
 .quelle .symbol { width: 13px; height: 13px; }
 
 .hinweis-box { display: grid; gap: 10px; padding: 14px 16px; border-radius: var(--r-karte); background: var(--fehler-bg); box-shadow: inset 0 0 0 1px var(--fehler-rand); color: var(--text); font-size: 14.5px; }
@@ -653,7 +665,7 @@ mark.unklar { background: var(--warn-bg); color: var(--warn-text); border-radius
 .modus-pill .symbol { width: 16px; height: 16px; }
 #modus-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .modus-pill .rund-knopf { width: 26px; height: 26px; color: inherit; }
-.modus-pill .rund-knopf:hover { background: var(--akzent-hell); }
+@media (hover: hover) and (pointer: fine) { .modus-pill .rund-knopf:hover { background: var(--akzent-hell); } }
 
 /* Eingabefeld: helle Glas-Pille auf dem Band (das Band rechnet die Unschärfe), feine Innenkante, flacher Schatten */
 .eingabe {
@@ -679,11 +691,11 @@ mark.unklar { background: var(--warn-bg); color: var(--warn-text); border-radius
   transition: background-color var(--t-kurz) var(--raus), color var(--t-kurz), transform var(--t-kurz) var(--raus), opacity var(--t-kurz);
 }
 .mikro { background: var(--akzent-hell-2); color: var(--akzent-symbol); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-.mikro:hover:not(:disabled) { background: var(--akzent-rand); }
+@media (hover: hover) and (pointer: fine) { .mikro:hover:not(:disabled) { background: var(--akzent-rand); } }
 .mikro.lockt::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; box-shadow: 0 0 0 2px var(--akzent-ton); opacity: 0; animation: locken 2s var(--raus) infinite; }
 .senden { background: var(--akzent); color: var(--akzent-auf); box-shadow: var(--glanz-fuellung); }
-.senden:hover:not(:disabled) { background: var(--senden-hover); }
-.senden:active:not(:disabled), .mikro:active:not(:disabled) { transform: scale(0.94); }
+@media (hover: hover) and (pointer: fine) { .senden:hover:not(:disabled) { background: var(--senden-hover); } }
+.senden:active:not(:disabled), .mikro:active:not(:disabled) { transform: scale(0.97); }
 .senden:disabled { background: var(--fuell); color: var(--text-4); box-shadow: none; cursor: default; }
 .mikro:disabled { opacity: 0.45; cursor: default; }
 .mikro .symbol, .senden .symbol { width: 20px; height: 20px; }
@@ -741,7 +753,7 @@ mark.unklar { background: var(--warn-bg); color: var(--warn-text); border-radius
 .karte-titel { font-family: var(--schrift-titel); font-size: 16px; font-weight: 700; letter-spacing: -0.01em; color: var(--titel); }
 .karte-meta { font-size: 13px; color: var(--text-3); }
 .karte-kopf > .rund-knopf { flex: none; margin: -6px -8px 0 0; color: var(--text-3); }
-.karte-kopf > .rund-knopf:hover { color: var(--fehler); background: var(--fehler-bg); }
+@media (hover: hover) and (pointer: fine) { .karte-kopf > .rund-knopf:hover { color: var(--fehler); background: var(--fehler-bg); } }
 .karte-kachel { flex: none; width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; background: var(--akzent-hell-2); color: var(--akzent-symbol); }
 .karte-kachel .symbol { width: 19px; height: 19px; }
 .abschnitte { display: grid; gap: 14px; }
@@ -755,7 +767,7 @@ mark.unklar { background: var(--warn-bg); color: var(--warn-text); border-radius
 .karte-fuss { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .karte-fuss .rechts { margin-left: auto; }
 .karte-fuss .rund-knopf { color: var(--text-3); }
-.karte-fuss .rund-knopf:hover { color: var(--fehler); background: var(--fehler-bg); }
+@media (hover: hover) and (pointer: fine) { .karte-fuss .rund-knopf:hover { color: var(--fehler); background: var(--fehler-bg); } }
 .ergebnis-kopf { display: flex; align-items: center; gap: 12px; justify-content: space-between; flex-wrap: wrap; }
 .ergebnis-kopf .sortierung select { height: 38px; font-size: 13.5px; }
 /* schmal immer zweizeilig (Text, darunter Sortierung): gleiche Höhe für jede Trefferzahl – der Platzhalter rutscht nicht */
@@ -771,7 +783,7 @@ mark.unklar { background: var(--warn-bg); color: var(--warn-text); border-radius
 .haken { flex: none; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: var(--akzent); color: var(--akzent-auf); }
 .haken svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 .haken path { stroke-dasharray: 20; stroke-dashoffset: 0; } /* fertig gezeichnet: Neuaufbau, Wechsel, Rückkehr */
-.haken.zeichnet path { stroke-dashoffset: 20; animation: zeichnen var(--t-lang) var(--raus) 80ms forwards; } /* einmal, direkt nach dem Speichern (app.js: hakenZeichnen) */
+.haken.zeichnet path { stroke-dashoffset: 20; animation: zeichnen var(--t) var(--raus) 80ms forwards; } /* einmal, direkt nach dem Speichern (app.js: hakenZeichnen) */
 .karte-entwurf.erledigt .abschnitte, .karte-entwurf.erledigt .karte-fuss { display: none; }
 .gespraechs-karte .original summary { padding: 0; }
 /* verworfen: zurückgenommen über Fläche und Farben statt über opacity – die Schrift bleibt ≥ 4,5:1 */
@@ -810,7 +822,7 @@ mark.unklar { background: var(--warn-bg); color: var(--warn-text); border-radius
 .abschnitt.pruefen.alles-erledigt { background: var(--akzent-hell); }
 .abschnitt.pruefen.alles-erledigt .augenbraue, .abschnitt.pruefen.alles-erledigt .pruefen-zaehler { color: var(--akzent-text); }
 /* Hover nur mit echtem Zeiger – am Handy bliebe der Kasten nach dem Tippen stehen */
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .pruef-haken:hover { background: var(--warn-bg); }
   .pruefpunkt.auto .pruef-haken:hover { background: transparent; }
   .abschnitt.pruefen.alles-erledigt .pruef-haken:hover { background: var(--akzent-hell-2); }
@@ -865,10 +877,10 @@ ins mark.diff-teil { background: var(--flaeche); color: var(--akzent-text); font
 .patient-karte {
   display: flex; align-items: center; gap: 14px; padding: 16px; text-decoration: none; color: inherit;
   border-radius: var(--r-karte); background: var(--flaeche); box-shadow: var(--schatten);
-  transition: transform var(--t) var(--raus), box-shadow var(--t) var(--raus);
+  transition: box-shadow var(--t-kurz) var(--raus);
 }
-.patient-karte:hover { transform: translateY(-2px); box-shadow: var(--schatten-hoch); }
-.patient-karte:active { transform: scale(0.99); }
+.patient-karte:active { box-shadow: var(--schatten), 0 0 0 1px var(--akzent-rand); }
+@media (hover: hover) and (pointer: fine) { .patient-karte:hover { box-shadow: var(--schatten), 0 0 0 1px var(--akzent-rand); } }
 .patient-kachel { flex: none; width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center; background: var(--akzent-hell-2); color: var(--akzent-text); font-size: 15px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .patient-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .patient-text strong { font-family: var(--schrift-titel); font-size: 16px; font-weight: 700; letter-spacing: -0.005em; color: var(--titel); }
@@ -876,25 +888,24 @@ ins mark.diff-teil { background: var(--flaeche); color: var(--akzent-text); font
 .patient-text small { font-size: 12.5px; color: var(--text-3); font-variant-numeric: tabular-nums; }
 .patient-karte > .symbol { color: var(--text-4); }
 .neu-karte { justify-content: center; color: var(--akzent-text); font-weight: 500; background: transparent; box-shadow: inset 0 0 0 1.5px var(--linie-2); border: 0; font-size: 15px; min-height: 78px; }
-.neu-karte:hover { background: var(--akzent-hell); box-shadow: inset 0 0 0 1.5px var(--akzent-rand); }
+@media (hover: hover) and (pointer: fine) { .neu-karte:hover { background: var(--akzent-hell); box-shadow: inset 0 0 0 1.5px var(--akzent-rand); } }
 
 .notiz-liste { display: grid; gap: 10px; }
 #ordner-inhalt { display: grid; gap: 16px; align-content: start; min-width: 0; }
 .notiz-karte {
   display: grid; gap: 6px; padding: 16px 18px; text-decoration: none; color: inherit;
   border-radius: var(--r-karte); background: var(--flaeche); box-shadow: var(--schatten);
-  transition: transform var(--t) var(--raus), box-shadow var(--t) var(--raus);
+  transition: box-shadow var(--t-kurz) var(--raus);
 }
-.notiz-karte:hover { transform: translateY(-2px); box-shadow: var(--schatten-hoch); }
+.notiz-karte:active { box-shadow: var(--schatten), 0 0 0 1px var(--akzent-rand); }
+@media (hover: hover) and (pointer: fine) { .notiz-karte:hover { box-shadow: var(--schatten), 0 0 0 1px var(--akzent-rand); } }
 .notiz-karte-kopf { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .notiz-karte-kopf strong { font-size: 14.5px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--titel); }
 .notiz-karte-kopf .badge.warn { margin-left: auto; }
 .notiz-karte p { font-size: 14.5px; color: var(--text-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-/* Karten tauchen nur beim ersten Betreten einer Ansicht auf (app.js: erstesMal) – Aktualisierungen erscheinen ruhig */
-.raster.einblenden > .patient-karte, .notiz-liste.einblenden > .notiz-karte { animation: auftauchen var(--t-lang) var(--raus) backwards; }
 
 .zurueck { display: inline-flex; align-items: center; gap: 4px; margin-left: -8px; height: 36px; padding: 0 12px 0 6px; border-radius: var(--rund); color: var(--text-2); text-decoration: none; font-size: 14px; font-weight: 500; transition: background-color var(--t-kurz); }
-.zurueck:hover { background: var(--fuell); color: var(--text); }
+@media (hover: hover) and (pointer: fine) { .zurueck:hover { background: var(--fuell); color: var(--text); } }
 
 .leser { display: grid; gap: 16px; }
 .leser-kopf { display: grid; gap: 12px; }
@@ -924,8 +935,10 @@ dialog.dialog {
   background: var(--glas-stark); -webkit-backdrop-filter: var(--glas-filter); backdrop-filter: var(--glas-filter);
   box-shadow: inset 0 0 0 1px var(--glas-kante), inset 0 1px 0 var(--glas-glanz), var(--schatten-dialog);
 }
-dialog.dialog[open] { animation: aufploppen var(--t-lang) var(--raus); }
-dialog.dialog::backdrop { background: rgba(7, 45, 83, 0.3); }
+dialog.dialog[open] { animation: aufploppen var(--t) var(--raus); }
+dialog.dialog.schliesst { animation: abtauchen var(--t-zu) var(--rein) forwards; } /* app.js: dialogZu */
+dialog.dialog::backdrop { background: rgba(7, 45, 83, 0.3); animation: einblenden var(--t) var(--raus); }
+dialog.dialog.schliesst::backdrop { animation: ausblenden var(--t-zu) var(--rein) forwards; }
 dialog:focus-visible { outline: none; } /* Safari fokussiert nach einer Rückfrage oder beim Tab-Umlauf den Dialog selbst – kein Rahmen ums Ganze */
 .dialog-form { display: grid; gap: 16px; padding: 24px; }
 .dialog-form h2 { font-size: 19px; }
@@ -941,9 +954,9 @@ dialog:focus-visible { outline: none; } /* Safari fokussiert nach einer Rückfra
   border-radius: var(--r-l); color: var(--text);
   background: var(--glas-stark); -webkit-backdrop-filter: var(--glas-filter); backdrop-filter: var(--glas-filter);
   box-shadow: inset 0 0 0 1px var(--glas-kante), var(--schatten-toast);
-  font-size: 14px; line-height: 1.4; animation: toast-rein var(--t-lang) var(--raus);
+  font-size: 14px; line-height: 1.4; animation: toast-rein var(--t) var(--raus);
 }
-.toast.weg { animation: toast-raus var(--t-kurz) var(--rein) forwards; }
+.toast.weg { animation: toast-raus var(--t-zu) var(--rein) forwards; }
 .toast .knopf { pointer-events: auto; } /* nur der Knopf (z. B. „Rückgängig“) fängt Tipps – sonst geht der Tipp durch */
 dialog .toast { pointer-events: auto; } /* im Dialog nichts durchtippen (darunter liegen Knöpfe des Dialogs) */
 dialog.schublade .toasts { position: absolute; top: auto; bottom: calc(12px + env(safe-area-inset-bottom)); left: 12px; right: 12px; width: auto; transform: none; }
@@ -963,7 +976,7 @@ dialog.schublade .toasts { position: absolute; top: auto; bottom: calc(12px + en
 .gespraeche-gruppe + .gespraeche-gruppe { margin-top: 12px; }
 .gespraeche-gruppe-titel { padding: 4px 12px 4px; font-size: 12px; font-weight: 500; letter-spacing: 0; color: var(--text-3); }
 .gespraech-eintrag { --eintrag-bg: var(--bg); position: relative; display: flex; align-items: center; min-width: 0; border-radius: var(--r-m); transition: background-color var(--t-kurz); }
-.gespraech-eintrag:hover { --eintrag-bg: var(--fuell); background: var(--fuell); }
+@media (hover: hover) and (pointer: fine) { .gespraech-eintrag:hover { --eintrag-bg: var(--fuell); background: var(--fuell); } }
 .gespraech-eintrag:focus-within { --eintrag-bg: var(--fuell); background: var(--fuell); } /* Tastatur: Stift/Papierkorb auf deckender Fläche (auf Glas passt --bg nicht) */
 .gespraech-eintrag.aktiv { --eintrag-bg: var(--eintrag-aktiv); background: var(--eintrag-aktiv); }
 .gespraech-link {
@@ -971,7 +984,8 @@ dialog.schublade .toasts { position: absolute; top: auto; bottom: calc(12px + en
   color: var(--text-2); text-decoration: none; font-size: 14px; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .gespraech-link:focus-visible { outline-offset: -2px; }
-.gespraech-eintrag:hover .gespraech-link, .gespraech-eintrag.aktiv .gespraech-link { color: var(--text); }
+.gespraech-eintrag.aktiv .gespraech-link { color: var(--text); }
+@media (hover: hover) and (pointer: fine) { .gespraech-eintrag:hover .gespraech-link { color: var(--text); } }
 .gespraech-eintrag.aktiv .gespraech-link { font-weight: 500; }
 /* Stift und Papierkorb: am Laptop beim Zeigen (oder mit Tastatur-Fokus), über dem Titelende mit weichem Übergang */
 .gespraech-aktionen {
@@ -979,11 +993,12 @@ dialog.schublade .toasts { position: absolute; top: auto; bottom: calc(12px + en
   background: linear-gradient(to right, transparent, var(--eintrag-bg) 16px); border-radius: 0 var(--r-m) var(--r-m) 0;
   opacity: 0; pointer-events: none; transition: opacity var(--t-kurz);
 }
-.gespraech-eintrag:hover .gespraech-aktionen, .gespraech-eintrag:focus-within .gespraech-aktionen { opacity: 1; pointer-events: auto; }
+.gespraech-eintrag:focus-within .gespraech-aktionen { opacity: 1; pointer-events: auto; }
+@media (hover: hover) and (pointer: fine) { .gespraech-eintrag:hover .gespraech-aktionen { opacity: 1; pointer-events: auto; } }
 .gespraech-aktionen .rund-knopf { width: 28px; height: 28px; color: var(--text-3); }
 .gespraech-aktionen .rund-knopf .symbol { width: 15px; height: 15px; }
-.gespraech-aktionen .rund-knopf:hover { color: var(--text); background: var(--fuell-2); }
-.gespraech-aktionen [data-gespraech-aktion="loeschen"]:hover { color: var(--fehler); background: var(--fehler-bg); }
+@media (hover: hover) and (pointer: fine) { .gespraech-aktionen .rund-knopf:hover { color: var(--text); background: var(--fuell-2); } }
+@media (hover: hover) and (pointer: fine) { .gespraech-aktionen [data-gespraech-aktion="loeschen"]:hover { color: var(--fehler); background: var(--fehler-bg); } }
 .gespraech-eintrag.benennt { --eintrag-bg: var(--feld); background: var(--feld); box-shadow: inset 0 0 0 2px var(--fokus); }
 .gespraech-eintrag.benennt .gespraech-aktionen { display: none; }
 .gespraech-feld { flex: 1; min-width: 0; height: 38px; padding: 0 12px; border: 0; border-radius: inherit; background: transparent; color: var(--text); font-size: 14px; }
@@ -994,9 +1009,10 @@ dialog.schublade .toasts { position: absolute; top: auto; bottom: calc(12px + en
 .gespraeche-leer span { display: block; }
 .gespraeche-fuss { display: grid; justify-items: start; gap: 4px; margin-top: 14px; padding: 12px 4px 4px 12px; border-top: 1px solid var(--linie); font-size: 12px; line-height: 1.4; color: var(--text-3); }
 .gespraeche-fuss .knopf { margin-left: -12px; color: var(--text-3); }
-.gespraeche-fuss .knopf:hover:not(:disabled) { color: var(--fehler); background: var(--fehler-bg); }
-/* Touch ohne Zeiger: Knöpfe immer sichtbar und groß genug, der Titel macht Platz */
-@media (hover: none) {
+@media (hover: hover) and (pointer: fine) { .gespraeche-fuss .knopf:hover:not(:disabled) { color: var(--fehler); background: var(--fehler-bg); } }
+/* Touch ohne Zeiger: Knöpfe immer sichtbar und groß genug, der Titel macht Platz (v2.9: überall ohne feinen Zeiger –
+   genau umgekehrt zum Hover-Tor, sonst blieben Stift und Papierkorb auf Geräten mit grobem Zeiger unsichtbar) */
+@media not all and (hover: hover) and (pointer: fine) {
   .gespraech-aktionen { position: static; transform: none; padding-left: 0; background: none; opacity: 1; pointer-events: auto; }
   .gespraech-aktionen .rund-knopf { width: 40px; height: 40px; }
   .gespraech-aktionen .rund-knopf .symbol { width: 17px; height: 17px; }
@@ -1013,10 +1029,10 @@ dialog.schublade {
   color: var(--text); border-radius: 0 var(--r-xl) var(--r-xl) 0;
   box-shadow: inset -1px 0 0 var(--glas-kante), var(--schatten-dialog);
 }
-dialog.schublade[open] { animation: schublade-rein var(--t-lang) var(--raus); }
-dialog.schublade.schliesst { animation: schublade-raus 180ms var(--rein) forwards; }
-dialog.schublade::backdrop { background: rgba(7, 45, 83, 0.3); animation: einblenden var(--t-lang) var(--raus); }
-dialog.schublade.schliesst::backdrop { animation: ausblenden 180ms var(--rein) forwards; }
+dialog.schublade[open] { animation: schublade-rein var(--t) var(--raus); }
+dialog.schublade.schliesst { animation: schublade-raus var(--t-zu) var(--rein) forwards; }
+dialog.schublade::backdrop { background: rgba(7, 45, 83, 0.3); animation: einblenden var(--t) var(--raus); }
+dialog.schublade.schliesst::backdrop { animation: ausblenden var(--t-zu) var(--rein) forwards; }
 html[data-thema="dunkel"] dialog.dialog::backdrop, html[data-thema="dunkel"] dialog.schublade::backdrop { background: rgba(1, 12, 26, 0.55); } /* ::backdrop erbt die Tokens nicht überall */
 html:has(dialog.schublade[open]) { overflow: hidden; }
 .schublade-innen {
@@ -1025,7 +1041,8 @@ html:has(dialog.schublade[open]) { overflow: hidden; }
 }
 .schublade-kopf { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-left: 8px; min-height: 44px; }
 .schublade-kopf h2 { font-size: 18px; letter-spacing: -0.015em; }
-.schublade-neu { justify-content: flex-start; padding: 0 16px; }
+.schublade-neu, .schublade-ziel { justify-content: flex-start; padding: 0 16px; }
+.schublade-ziel { margin-top: -4px; } /* Notizen und Brain stehen als Paar etwas enger beisammen */
 .schublade .gespraeche-liste { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0 -4px; padding: 2px 4px 8px; }
 
 /* 10b Einstellungen (v2.4) ---------------------------------------------------- */
@@ -1055,7 +1072,7 @@ dialog.einstellungen { width: min(520px, calc(100% - 24px)); overflow-y: auto; o
 }
 .segment-wahl input:checked + span { background: var(--flaeche); color: var(--titel); font-weight: 600; box-shadow: var(--schatten); }
 .segment-wahl input:focus-visible + span { outline: 2px solid var(--fokus); outline-offset: 2px; }
-.segment-wahl:hover input:not(:checked) + span { color: var(--text); }
+@media (hover: hover) and (pointer: fine) { .segment-wahl:hover input:not(:checked) + span { color: var(--text); } }
 /* Schalter „Glas-Effekt“: ein echtes Kontrollkästchen mit role="switch" */
 .schalter {
   appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 48px; height: 28px; margin: 0; border: 0; border-radius: var(--rund);
@@ -1119,7 +1136,7 @@ dialog.einstellungen { width: min(520px, calc(100% - 24px)); overflow-y: auto; o
     color: var(--text-2); text-decoration: none; font-size: 14.5px; font-weight: 500;
     transition: background-color var(--t-kurz), color var(--t-kurz);
   }
-  .navi a:hover { background: var(--fuell); color: var(--text); }
+  @media (hover: hover) and (pointer: fine) { .navi a:hover { background: var(--fuell); color: var(--text); } }
   .navi a[aria-current="page"] { background: var(--flaeche); color: var(--titel); box-shadow: var(--schatten); }
   .navi a[aria-current="page"] .symbol { color: var(--akzent-ton); }
   .kopf-menue { display: none; }
@@ -1132,7 +1149,7 @@ dialog.einstellungen { width: min(520px, calc(100% - 24px)); overflow-y: auto; o
   .seiten-patienten a { min-width: 0; }
   .seiten-patienten .augenbraue { padding: 0 12px 6px; }
   .seiten-patienten a { display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 12px; border-radius: var(--r-m); text-decoration: none; color: var(--text-2); font-size: 14px; }
-  .seiten-patienten a:hover { background: var(--fuell); color: var(--text); }
+  @media (hover: hover) and (pointer: fine) { .seiten-patienten a:hover { background: var(--fuell); color: var(--text); } }
   .seiten-patienten a b { font-weight: 600; color: var(--titel); font-variant-numeric: tabular-nums; }
   .seiten-patienten a span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--text-3); }
   .seiten-patienten a .badge { flex: none; height: 20px; padding: 0 7px; font-size: 11px; color: var(--text-3); }
@@ -1181,10 +1198,11 @@ dialog.einstellungen { width: min(520px, calc(100% - 24px)); overflow-y: auto; o
 
 /* 12 Bewegung -------------------------------------------------------------- */
 @keyframes einblenden { from { opacity: 0; } to { opacity: 1; } }
-@keyframes auftauchen { from { opacity: 0; transform: translateY(6px) scale(0.985); } to { opacity: 1; transform: none; } }
-@keyframes aufploppen { from { opacity: 0; transform: translateY(6px) scale(0.96); } to { opacity: 1; transform: none; } }
-@keyframes toast-rein { from { opacity: 0; transform: translateY(-8px) scale(0.98); } to { opacity: 1; transform: none; } }
-@keyframes toast-raus { to { opacity: 0; transform: translateY(-4px) scale(0.98); } }
+@keyframes auftauchen { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes aufploppen { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes abtauchen { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(8px); } }
+@keyframes toast-rein { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+@keyframes toast-raus { to { opacity: 0; transform: translateY(-8px); } }
 @keyframes ausblenden { to { opacity: 0; } }
 @keyframes schublade-rein { from { transform: translateX(-100%); } to { transform: none; } }
 @keyframes schublade-raus { to { transform: translateX(-100%); } }
@@ -1202,10 +1220,10 @@ dialog.einstellungen { width: min(520px, calc(100% - 24px)); overflow-y: auto; o
   *, *::before, *::after { animation-duration: 120ms !important; animation-iteration-count: 1 !important; transition: none !important; scroll-behavior: auto !important; }
   /* nur ein- und ausblenden statt bewegen – bewusst ohne !important: „schon gezeigt“ (animation: none am Element) muss
      gewinnen, sonst blendet z. B. eine laufende Antwort bei jedem Bild neu ein (das blinkte) */
-  .nachricht, .raster.einblenden > .patient-karte, .notiz-liste.einblenden > .notiz-karte, .ansicht.einblenden, .toast, .modus-pill, .status-zeile, .eingabe-fuss.hinweis,
+  .nachricht, .ansicht.einblenden, .seite-wechsel, .toast, .modus-pill, .status-zeile, .eingabe-fuss.hinweis,
   dialog.dialog[open], dialog.schublade[open] { animation-name: einblenden; }
-  .toast.weg { animation-name: ausblenden; }
-  .knopf:active, .chip:active, .vorschlag:hover, .vorschlag:active, .patient-karte:hover, .notiz-karte:hover, .rund-knopf:active, .senden:active, .mikro:active { transform: none !important; }
+  .toast.weg, dialog.dialog.schliesst, dialog.schublade.schliesst { animation-name: ausblenden; }
+  .knopf:active, .chip:active, .rund-knopf:active, .senden:active, .mikro:active { transform: none !important; }
   .punkte-tippen i, .aufnahme-punkt, .drehen, .skelett::after, .mikro.lockt::after, .nachricht-text.laeuft > :last-child::after { animation: none !important; }
   .eingabe.nimmt-auf .mikro::after { animation: none !important; opacity: 0; }
   .haken.zeichnet path { animation: none; stroke-dashoffset: 0; } /* Häkchen steht gleich fertig da – kein Zeichnen, keine Lücke */
@@ -1244,8 +1262,9 @@ dialog.einstellungen { width: min(520px, calc(100% - 24px)); overflow-y: auto; o
   .notaus { padding: 0 10px 0 9px; gap: 5px; }
 }
 
-/* fünf Schnellaktionen: Handy 2+2+1 (die letzte breit), ab 640 px 3+2 */
-.vorschlaege .vorschlag:last-child:nth-child(odd) { grid-column: 1 / -1; min-height: 0; }
+/* fünf Schnellaktionen: Handy 2+2+1 (die letzte breit), ab 640 px 3+2 – v2.9: „letzte breit“ nur am Handy (sie gewann
+   bisher auch am Laptop: „Bericht erstellen“ stand allein, „Was steht heute an?“ über die ganze Breite) */
+@media (max-width: 639.98px) { .vorschlaege .vorschlag:last-child:nth-child(odd) { grid-column: 1 / -1; min-height: 0; } }
 @media (min-width: 640px) {
   .vorschlaege { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .vorschlaege .vorschlag { grid-column: span 2; }
@@ -1322,7 +1341,7 @@ dialog.einstellungen { width: min(520px, calc(100% - 24px)); overflow-y: auto; o
 .punkte.mit-quellen li { line-height: 1.55; }
 .quellen-s { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-left: 6px; vertical-align: 1px; }
 .quelle-s { font-size: 11.5px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: var(--akzent-hell-2); color: var(--akzent-text); text-decoration: none; white-space: nowrap; }
-.quelle-s:hover { background: var(--akzent-rand); }
+@media (hover: hover) and (pointer: fine) { .quelle-s:hover { background: var(--akzent-rand); } }
 
 /* Dialog der Akte */
 .dialog-akte .akte-felder { display: grid; gap: 12px; max-height: min(62vh, 560px); overflow: auto; padding: 2px; }

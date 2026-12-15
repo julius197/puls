@@ -3,7 +3,7 @@
    Gleiche Sprache wie style.css (v2.4: PhysioWorks-Stil mit Glas): Farben aus den Tokens von style.css, Leisten und
    Panels über dem Graphen aus Glas, Karten mit 10 px Ecken, Red Hat Display/DM Sans, ruhige Bewegung. Mobile first,
    Hell und Dunkel über data-thema am <html> (darstellung.js). Alle Klassen beginnen mit „brain-“.
-   1 Farben · 2 Rahmen und Kopf · 3 Leiste und Filter · 4 Bühne und Graph · 5 Liste, Lücken, Fähigkeiten
+   1 Farben · 2 Rahmen und Kopf · 3 Leiste und Filter · 4 Bühne und Graph · 5 Übersicht, Liste, offene Fragen, Fähigkeiten
    6 Detail (Laptop: Spalte rechts, Handy: Blatt von unten) · 7 Formular · 8 Dialoge · 9 Im Gespräch · 10 Laptop
    11 Touch · 12 Bewegung
    ========================================================================== */
@@ -74,43 +74,14 @@
 .brain-kopf { display: grid; gap: 12px; }
 .brain-titel-zeile { display: flex; align-items: center; gap: 10px; }
 .brain-titel h1 { font-size: 28px; letter-spacing: -0.035em; }
-.brain-titel p { display: none; color: var(--text-2); font-size: 14.5px; }
-.brain-gesundheit { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px 12px; min-height: 52px; }
-.brain-ring-block { display: flex; align-items: center; gap: 10px; }
-.brain-ring { width: 44px; height: 44px; flex: none; }
-.brain-ring circle { fill: none; stroke-width: 5; }
-.brain-ring-spur { stroke: var(--fuell-2); }
-.brain-ring-wert { stroke: var(--akzent-ton); stroke-linecap: round; }
-.brain-ring-text { display: grid; line-height: 1.15; }
-.brain-ring-text strong { font-size: 18px; font-weight: 650; letter-spacing: -0.02em; }
-.brain-ring-text span { font-size: 12px; color: var(--text-3); }
-/* schmal: eine Zeile zum Wischen (wie die Arten darunter) – nichts bricht mitten im Wort um */
-.brain-kennzahlen {
-  grid-column: 1 / -1; grid-row: 2; display: flex; gap: 6px; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
-  margin: -3px calc(-1 * var(--rand)); padding: 3px var(--rand);
-}
-.brain-kennzahlen::-webkit-scrollbar { display: none; }
-.brain-kennzahl {
-  flex: none; display: inline-flex; align-items: baseline; gap: 6px; min-height: 38px; padding: 0 12px; border: 0; border-radius: var(--rund);
-  background: var(--flaeche); box-shadow: var(--schatten); color: var(--text); text-align: left; line-height: 38px;
-  transition: background-color var(--t-kurz) var(--raus), transform var(--t-kurz) var(--raus);
-}
-.brain-kennzahl strong { font-size: 15.5px; font-weight: 650; letter-spacing: -0.02em; }
-.brain-kennzahl span { font-size: 12.5px; color: var(--text-3); white-space: nowrap; }
-.brain-kennzahl:hover:not(:disabled) { background: var(--akzent-hell); }
-.brain-kennzahl:active:not(:disabled) { transform: scale(0.97); }
-.brain-kennzahl:disabled { cursor: default; box-shadow: inset 0 0 0 1px var(--linie); background: transparent; }
-.brain-kennzahl:disabled strong { color: var(--text-3); }
-.brain-kennzahl.warn strong { color: var(--warn-text); }
-.brain-fuellen { grid-column: 2; grid-row: 1; }
+/* v2.9: Titel und ein Satz, was das Brain ist – auch am Handy. Keine Kennzahlen mehr (sie sagten nicht, was zu tun ist). */
+.brain-titel { display: grid; gap: 4px; }
+.brain-titel p { color: var(--text-2); font-size: 14.5px; line-height: 1.45; }
 .brain-hinweis .hinweis-box { font-size: 14px; }
-/* Platzhalter beim Laden: derselbe Aufbau wie der echte Kopf und die echte Arten-Zeile (Ring, Kennzahlen, „Brain füllen“,
-   Chips) – also dieselbe Höhe und derselbe Umbruch bei jeder Breite. Die Texte sind unsichtbar und halten nur den Platz. */
-.brain-gesundheit .skelett, .brain-filter .chip.skelett { color: transparent; background: var(--fuell); box-shadow: none; -webkit-user-select: none; user-select: none; }
-.brain-gesundheit .skelett *, .brain-filter .chip.skelett * { visibility: hidden; }
-.brain-skelett-ring { flex: none; width: 44px; height: 44px; border-radius: 50%; }
-.brain-ring-text.skelett { border-radius: var(--r-s); }
-.brain-fuellen.skelett, .brain-filter .chip.skelett { border-radius: var(--rund); }
+/* Platzhalter beim Laden: dieselbe Arten-Zeile wie echt – dieselbe Höhe bei jeder Breite. Die Texte halten nur den Platz. */
+.brain-filter .chip.skelett { color: transparent; background: var(--fuell); box-shadow: none; -webkit-user-select: none; user-select: none; }
+.brain-filter .chip.skelett * { visibility: hidden; }
+.brain-filter .chip.skelett { border-radius: var(--rund); }
 /* Fehlerzustand: nichts lädt mehr – die Platzhalter stehen still */
 .brain.fehler .skelett::after { content: none; }
 
@@ -158,7 +129,8 @@
   background: transparent; color: var(--text); font-size: 14.5px; text-align: left;
 }
 .brain-menue-punkt .symbol { width: 18px; height: 18px; color: var(--text-3); }
-.brain-menue-punkt:hover:not(:disabled), .brain-menue-punkt:focus-visible { background: var(--fuell); }
+.brain-menue-punkt:focus-visible { background: var(--fuell); }
+@media (hover: hover) and (pointer: fine) { .brain-menue-punkt:hover:not(:disabled) { background: var(--fuell); } }
 .brain-menue-punkt:disabled { opacity: 0.45; cursor: default; }
 
 .brain-filter { display: grid; gap: 8px; }
@@ -249,8 +221,65 @@
 .brain-zeichen.fest { position: relative; background: var(--brain-praxiswissen); }
 .brain-zeichen.fest::after { content: ""; position: absolute; top: -2px; right: -2px; width: 7px; height: 7px; border-radius: 50%; background: var(--brain-g-text-leise, var(--text-3)); box-shadow: 0 0 0 1.5px var(--brain-g-platte, var(--flaeche)); }
 
-/* 5 Liste, Lücken, Fähigkeiten ------------------------------------------------ */
+/* 5 Übersicht, Liste, offene Fragen, Fähigkeiten ----------------------------------- */
 .brain-liste, .brain-luecken, .brain-faehigkeiten { display: grid; gap: 16px; align-content: start; }
+/* Übersicht (v2.9): ein Satz beim ersten Mal, zwei große Wege, „Was noch fehlt“, „Was Puls über eure Praxis weiß“ */
+.brain-uebersicht { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-content: start; }
+.brain-uebersicht > * { max-width: 860px; }
+.brain-erklaerung { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; padding: 10px 10px 10px 16px; border-radius: var(--r-l); background: var(--akzent-hell); color: var(--text); font-size: 14.5px; line-height: 1.45; }
+.brain-erklaerung > .symbol { width: 18px; height: 18px; color: var(--akzent-ton); }
+@media (max-width: 639.98px) {
+  /* schmal: „Verstanden“ unter den Satz (bündig mit dem Text) – der Satz behält die ganze Breite */
+  .brain-erklaerung { grid-template-columns: 18px minmax(0, 1fr); padding: 12px 14px 6px 16px; }
+  .brain-erklaerung > .symbol { align-self: start; margin-top: 2px; }
+  .brain-erklaerung .knopf { grid-column: 2; justify-self: start; margin-left: -12px; }
+}
+.brain-wege { display: grid; gap: 10px; }
+.brain-weg {
+  display: flex; align-items: center; gap: 14px; min-height: 76px; padding: 14px 16px; border: 0; border-radius: var(--r-karte); text-align: left;
+  background: var(--glas); -webkit-backdrop-filter: var(--glas-filter); backdrop-filter: var(--glas-filter);
+  box-shadow: inset 0 0 0 1px var(--glas-kante), inset 0 1px 0 var(--glas-glanz), 0 0 0 1px var(--ring), var(--glas-schatten);
+  color: var(--text); transition: box-shadow var(--t-kurz) var(--raus);
+}
+.brain-weg:active:not(:disabled) { box-shadow: inset 0 0 0 1px var(--glas-kante), inset 0 1px 0 var(--glas-glanz), 0 0 0 1px var(--akzent-rand), var(--glas-schatten); }
+@media (hover: hover) and (pointer: fine) { .brain-weg:hover:not(:disabled) { box-shadow: inset 0 0 0 1px var(--glas-kante), inset 0 1px 0 var(--glas-glanz), 0 0 0 1px var(--akzent-rand), var(--glas-schatten); } }
+.brain-weg:disabled { cursor: default; background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: inset 0 0 0 1px var(--linie); }
+.brain-weg:disabled .kachel { background: var(--fuell); color: var(--text-3); }
+.brain-weg .kachel { flex: none; width: 44px; height: 44px; border-radius: 12px; }
+.brain-weg .kachel .symbol { width: 22px; height: 22px; }
+.brain-weg-text { display: grid; gap: 2px; min-width: 0; }
+.brain-weg-text strong { font-family: var(--schrift-titel); font-size: 16px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.25; color: var(--titel); }
+.brain-weg-text > span { font-size: 13.5px; line-height: 1.35; color: var(--text-2); }
+.brain-weg:disabled .brain-weg-text strong { color: var(--text-2); }
+.brain-abschnitt { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.brain-abschnitt-kopf h2 { font-size: 19px; letter-spacing: -0.02em; }
+.brain-abschnitt-kopf h2 .zahl { margin-left: 4px; font-size: 15px; font-weight: 500; color: var(--text-3); }
+.brain-fehlt-liste { list-style: none; display: grid; border-radius: var(--r-karte); background: var(--flaeche); box-shadow: var(--schatten); overflow: hidden; }
+.brain-fehlt { position: relative; display: flex; align-items: center; }
+.brain-fehlt + .brain-fehlt { box-shadow: inset 0 1px 0 var(--linie); }
+.brain-fehlt-knopf {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 11px 14px; border: 0; background: transparent;
+  color: var(--text); text-align: left; transition: background-color var(--t-kurz) var(--raus);
+}
+@media (hover: hover) and (pointer: fine) { .brain-fehlt-knopf:hover { background: var(--flaeche-2); } }
+.brain-fehlt-knopf:active { background: var(--flaeche-2); }
+.brain-fehlt-knopf:focus-visible { outline-offset: -2px; border-radius: 12px; }
+.brain-fehlt-knopf > .symbol:first-child { flex: none; width: 18px; height: 18px; color: var(--warn-text); }
+.brain-fehlt-knopf > .symbol:last-child { flex: none; width: 16px; height: 16px; color: var(--text-4); }
+.brain-fehlt-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.brain-fehlt-text strong { font-weight: 550; font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; }
+.brain-fehlt-text > span { font-size: 13px; font-weight: 500; color: var(--akzent-tief); }
+.brain-fehlt-weg { flex: none; margin-right: 8px; }
+.brain-alle { justify-self: start; }
+.brain-thema { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.brain-thema + .brain-thema { margin-top: 6px; }
+.brain-thema > h3.augenbraue { padding: 0 4px; }
+.brain-thema > h3 .zahl { margin-left: 2px; }
+.brain-zeile.brain-wissen { min-height: 60px; }
+.brain-wissen .brain-zeile-text { grid-template-columns: minmax(0, 1fr); }
+.brain-wissen .brain-zeile-text .stumm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.brain-wissen > .symbol { flex: none; width: 16px; height: 16px; color: var(--text-4); }
+@media (min-width: 560px) { .brain-wege { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .brain-liste-kopf { display: flex; align-items: center; justify-content: space-between; gap: 8px 10px; flex-wrap: wrap; }
 .brain-liste-kopf .suche-hinweis { flex: 1 1 auto; min-width: 0; }
 .brain-liste-wahl { display: flex; gap: 6px; min-width: 0; flex: 1 1 260px; justify-content: flex-end; }
@@ -261,7 +290,7 @@
 .brain-zeilen { list-style: none; display: grid; gap: 1px; border-radius: var(--r-karte); background: var(--flaeche); box-shadow: var(--schatten); overflow: hidden; }
 .brain-zeilen li + li { box-shadow: inset 0 1px 0 var(--linie); }
 .brain-zeile { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 9px 14px; color: var(--text); text-decoration: none; transition: background-color var(--t-kurz); }
-.brain-zeile:hover { background: var(--flaeche-2); }
+@media (hover: hover) and (pointer: fine) { .brain-zeile:hover { background: var(--flaeche-2); } }
 .brain-zeile.aktiv { background: var(--eintrag-aktiv); }
 .brain-zeile:focus-visible { outline-offset: -2px; border-radius: 12px; }
 .brain-zeile-text { flex: 1; min-width: 0; display: grid; gap: 1px; }
@@ -270,7 +299,7 @@
 .brain-schloss { flex: none; color: var(--text-4); }
 .brain-tag { display: inline; padding: 0; border: 0; background: none; color: var(--akzent-tief); font-size: inherit; }
 button.brain-tag { padding: 3px 8px; border-radius: var(--rund); background: var(--akzent-hell); font-size: 13px; }
-button.brain-tag:hover { background: var(--akzent-hell-2); }
+@media (hover: hover) and (pointer: fine) { button.brain-tag:hover { background: var(--akzent-hell-2); } }
 .brain-abschnitt-kopf { display: grid; gap: 3px; }
 .brain-abschnitt-kopf.mit-knopf { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .brain-abschnitt-kopf p { color: var(--text-2); font-size: 14.5px; max-width: 64ch; }
@@ -324,8 +353,18 @@ button.brain-tag:hover { background: var(--akzent-hell-2); }
 .brain-status button[aria-checked="true"] { background: var(--flaeche); color: var(--text); box-shadow: var(--schatten); }
 .brain-status button[aria-checked="true"][data-wert="bestaetigt"] { color: var(--akzent-tief); }
 .brain-status button[aria-checked="true"][data-wert="zu_klaeren"] { color: var(--warn-text); }
-.brain-detail-aktionen { display: flex; flex-wrap: wrap; gap: 6px; }
-.brain-loeschen:hover:not(:disabled) { background: var(--fehler-bg); color: var(--fehler); }
+.brain-detail-aktionen { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.brain-detail-aktionen > .brain-loeschen { margin-left: auto; color: var(--text-3); } /* Papierkorb rechts außen, weg vom Hauptknopf */
+.brain-status-satz { color: var(--text-2); font-size: 14.5px; }
+/* „Weitere Angaben“: Status von Hand, Zusammenhänge, Angaben, Verbindungen, Versionsverlauf – zugeklappt */
+.brain-weitere { border-top: 1px solid var(--linie); padding-top: 4px; }
+.brain-weitere > summary { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; list-style: none; font-size: 14px; font-weight: 500; color: var(--text-2); border-radius: var(--r-m); }
+.brain-weitere > summary::-webkit-details-marker { display: none; }
+.brain-weitere > summary .symbol { width: 16px; height: 16px; transition: transform var(--t-kurz) var(--raus); }
+.brain-weitere[open] > summary { color: var(--text); }
+.brain-weitere[open] > summary .symbol { transform: rotate(90deg); }
+.brain-weitere-inhalt { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 6px 0 4px; }
+@media (hover: hover) and (pointer: fine) { .brain-loeschen:hover:not(:disabled) { background: var(--fehler-bg); color: var(--fehler); } }
 .brain-leer-text { color: var(--text-2); font-size: 14.5px; }
 .brain-md { font-size: 15px; }
 .brain-md h3, .brain-md h4, .brain-md h5 { margin: 14px 0 6px; font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
@@ -337,7 +376,7 @@ button.brain-tag:hover { background: var(--akzent-hell-2); }
 .brain-md hr { margin: 14px 0; border: 0; border-top: 1px solid var(--linie); }
 .brain-md a { color: var(--akzent-tief); text-underline-offset: 2px; }
 .brain-verweis { color: var(--akzent-tief); font-weight: 500; text-decoration: none; border-radius: 5px; padding: 0 2px; background: var(--akzent-hell); }
-a.brain-verweis:hover { background: var(--akzent-hell-2); }
+@media (hover: hover) and (pointer: fine) { a.brain-verweis:hover { background: var(--akzent-hell-2); } }
 .brain-verweis.fehlt { color: var(--text-2); background: none; box-shadow: inset 0 -1px 0 var(--text-4); border-radius: 0; cursor: help; }
 .brain-meta { display: grid; gap: 8px; font-size: 14px; }
 .brain-meta div { display: grid; grid-template-columns: 118px minmax(0, 1fr); gap: 10px; align-items: baseline; }
@@ -380,7 +419,8 @@ textarea.brain-inhalt { min-height: 190px; resize: vertical; font-size: 16px; li
 .brain-vorschau { min-height: 190px; padding: 12px 14px; border-radius: var(--r-m); box-shadow: inset 0 0 0 1px var(--linie-2); }
 .brain-vorschlaege { display: grid; gap: 2px; padding: 5px; border-radius: var(--r-m); background: var(--flaeche); box-shadow: var(--schatten-schwebe); }
 .brain-vorschlag { display: flex; align-items: center; gap: 9px; min-height: 40px; padding: 0 10px; border: 0; border-radius: var(--r-s); background: transparent; color: var(--text); font-size: 14.5px; text-align: left; }
-.brain-vorschlag[aria-selected="true"], .brain-vorschlag:hover { background: var(--akzent-hell); color: var(--akzent-tief); }
+.brain-vorschlag[aria-selected="true"] { background: var(--akzent-hell); color: var(--akzent-tief); }
+@media (hover: hover) and (pointer: fine) { .brain-vorschlag:hover { background: var(--akzent-hell); color: var(--akzent-tief); } }
 .brain-form small code { padding: 0 4px; border-radius: 5px; background: var(--fuell); }
 .brain-form-knoepfe { margin-top: 4px; }
 
@@ -395,7 +435,8 @@ dialog.brain-palette { width: min(560px, calc(100% - 24px)); margin-top: max(16p
 .brain-palette-punkt .brain-punkt + span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .brain-palette-punkt .stumm { flex: none; font-size: 12.5px; }
 .brain-palette-punkt .symbol { width: 18px; height: 18px; color: var(--text-3); }
-.brain-palette-punkt[aria-selected="true"], .brain-palette-punkt:hover { background: var(--akzent-hell); }
+.brain-palette-punkt[aria-selected="true"] { background: var(--akzent-hell); }
+@media (hover: hover) and (pointer: fine) { .brain-palette-punkt:hover { background: var(--akzent-hell); } }
 .brain-palette-leer, .brain-palette-fuss { padding: 6px 12px; }
 dialog.brain-import, dialog.brain-papierkorb { width: min(620px, calc(100% - 24px)); }
 dialog.brain-import .dialog-form, dialog.brain-papierkorb .dialog-form { max-height: min(44rem, calc(100dvh - 32px)); overflow-y: auto; overscroll-behavior: contain; }
@@ -433,43 +474,41 @@ kbd { display: inline-block; min-width: 24px; padding: 2px 6px; border-radius: 6
 .brain-vorher-nachher { display: grid; gap: 8px; }
 .brain-vorher-nachher .brain-diff-alt, .brain-vorher-nachher .brain-diff-neu { max-height: 220px; }
 .brain-karte textarea.eingabefeld { min-height: 120px; font-size: 16px; }
+/* schmal (v2.9): „Übernehmen“ über die ganze Breite, darunter die leiseren Knöpfe – nie „Verwerfen“ allein in einer Zeile */
+.brain-umbruch { display: none; }
+@media (max-width: 559.98px) {
+  .brain-vorschlag-knoepfe:not(.paare) > .knopf.primaer { flex: 1 1 100%; }
+  /* beim Beantworten vier Knöpfe: zwei Paare – „Übernehmen · Bearbeiten“ und darunter „Überspringen · Später“ */
+  .brain-vorschlag-knoepfe.paare > .brain-umbruch { display: block; flex-basis: 100%; height: 0; }
+}
 .brain-karte .brain-zeilen { box-shadow: inset 0 0 0 1px var(--linie); border-radius: var(--r-l); }
 .brain-karte .brain-zeile { min-height: 48px; }
-.brain-karte .brain-gesundheit { min-height: 0; }
-.brain-karte .brain-kennzahl { box-shadow: inset 0 0 0 1px var(--linie); }
 .brain-start-hinweis { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 14px; padding: 12px 14px; border-radius: var(--r-karte); background: var(--flaeche); box-shadow: var(--schatten); text-align: left; }
 .brain-start-hinweis .kachel { width: 40px; height: 40px; border-radius: 12px; }
 .brain-start-hinweis .kachel .symbol { width: 20px; height: 20px; }
 .brain-start-hinweis-text { flex: 1 1 180px; min-width: 0; display: grid; gap: 1px; font-size: 14px; }
 .brain-start-hinweis-text strong { font-weight: 600; font-size: 14.5px; }
 .brain-start-hinweis-text span { color: var(--text-2); }
-.schublade-brain { justify-content: flex-start; padding: 0 16px; }
-.chips-leiste.mit-brain { gap: 6px; }
-.chips-leiste.mit-brain .chip { padding: 0 10px; gap: 6px; font-size: 13px; }
-.chips-leiste.mit-brain .chip .symbol { width: 15px; height: 15px; }
 
 /* 10 Laptop ------------------------------------------------------------------- */
 @media (max-width: 559.98px) {
-  /* schmal: nur der gewählte Reiter zeigt seinen Namen, die anderen ihr Symbol (der Name bleibt als aria-label) */
-  .brain-reiter-knopf:not([aria-selected="true"]) > span:not(.badge) { display: none; }
-  .brain-reiter-knopf .symbol { width: 18px; height: 18px; }
+  /* schmal (v2.9): drei Reiter, jeder mit Wort – ohne Symbol und so breit wie ihr Wort, damit „Zusammenhänge“ auch bei
+     320 px ganz passt */
+  .brain-reiter-knopf, .brain-reiter-knopf[aria-selected="true"] { flex: 1 1 auto; padding: 0 8px; font-size: 13px; }
+  .brain-reiter-knopf .symbol { display: none; }
   /* Arten in einer Zeile zum Wischen statt in drei Zeilen */
   .brain-filter-arten { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; margin: -3px calc(-1 * var(--rand)); padding: 3px var(--rand); }
   .brain-filter-arten::-webkit-scrollbar { display: none; }
   .brain-filter-arten > * { flex: none; }
 }
+@media (max-width: 359.98px) {
+  .brain-reiter-knopf, .brain-reiter-knopf[aria-selected="true"] { padding: 0 5px; font-size: 12.5px; }
+}
 @media (min-width: 560px) {
   .brain-reiter-knopf { font-size: 14px; padding: 0 12px; flex: 1 1 auto; }
   .brain-reiter-knopf[aria-selected="true"] { flex: 1 1 auto; }
-  .brain-gesundheit { display: flex; flex-wrap: wrap; gap: 10px 14px; }
-  .brain-kennzahlen { flex-wrap: wrap; flex: 1 1 auto; overflow: visible; margin: 0; padding: 0; }
-  .brain-kennzahl { display: grid; justify-items: start; gap: 1px; min-width: 62px; min-height: 0; padding: 6px 12px; border-radius: var(--r-m); line-height: 1.2; }
-  .brain-kennzahl strong { font-size: 17px; }
-  .brain-kennzahl span { font-size: 12px; }
-  .brain-fuellen { flex: none; }
 }
 @media (min-width: 640px) {
-  .brain-titel p { display: block; }
   /* Reiter so breit wie ihr Inhalt, die Suche bekommt den Rest (9999 : 1). Stehen die Reiter allein in ihrer Zeile
      (kein Platz für 220 px Suche daneben), füllen sie sie wie am Handy. */
   .brain-reiter { flex: 1 1 auto; }
@@ -484,11 +523,8 @@ kbd { display: inline-block; min-width: 24px; padding: 2px 6px; border-radius: 6
 @media (min-width: 1024px) {
   .brain { height: 100vh; height: 100dvh; }
   .brain-rahmen { height: 100%; min-height: 0; gap: 14px; padding: 28px var(--rand) 22px; }
-  .brain-kopf { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 28px; }
-  .brain-gesundheit { justify-content: flex-end; }
-  .brain-kennzahlen { flex: 0 1 auto; }
   .brain-buehne { overflow: hidden; }
-  .brain-liste, .brain-luecken, .brain-faehigkeiten { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 2px 4px 24px 2px; margin: -2px -4px 0 -2px; }
+  .brain-uebersicht, .brain-liste, .brain-luecken, .brain-faehigkeiten { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 2px 4px 24px 2px; margin: -2px -4px 0 -2px; }
   .brain-luecken, .brain-faehigkeiten { max-width: 980px; }
   .brain-graph { min-height: 0; padding: 14px 14px 14px 68px; }
   .brain.mit-detail .brain-graph { padding-right: calc(var(--brain-detail-b) + 14px); } /* Einblendungen bleiben links neben der Detail-Spalte */
@@ -502,7 +538,7 @@ kbd { display: inline-block; min-width: 24px; padding: 2px 6px; border-radius: 6
   }
   .brain-detail.gross { max-height: none; height: auto; }
   .brain.mit-detail .brain-rahmen { padding-bottom: 22px; }
-  .brain.mit-detail .brain-liste { margin-right: calc(var(--brain-detail-b) + 12px); }
+  .brain.mit-detail .brain-liste, .brain.mit-detail .brain-uebersicht { margin-right: calc(var(--brain-detail-b) + 12px); }
   .brain.mit-detail .brain-graph-karte { right: calc(var(--brain-detail-b) + 14px); }
   .brain-griff { display: none; }
   .brain-detail-kopf { padding-top: 12px; }
@@ -511,12 +547,11 @@ kbd { display: inline-block; min-width: 24px; padding: 2px 6px; border-radius: 6
 
 /* 11 Touch: Ziele mindestens 44 px, Felder mit 16 px (iPhone zoomt sonst hinein) ----- */
 @media (pointer: coarse) {
-  .brain .knopf.klein, .brain .chip, .brain-reiter-knopf, .brain-status button, .brain-menue-punkt, .brain-vorschlag, .brain-kennzahl,
+  .brain .knopf.klein, .brain .chip, .brain-reiter-knopf, .brain-status button, .brain-menue-punkt, .brain-vorschlag,
   dialog.brain-import .knopf.klein, dialog.brain-papierkorb .knopf.klein, .brain-karte .knopf.klein, .brain-luecke-hinweis .knopf.klein, .brain-start-hinweis .knopf.klein { min-height: 44px; }
   .brain-reiter-knopf, .brain-status button { height: 44px; }
-  /* Brain-Bedienelemente im Gespräch: Quellen-Chips, Interview („Überspringen“, „Später“), „Ansehen“ nach dem Eintragen,
-     „Hinweis ausblenden“ – und die Leiste über dem Eingabefeld: mit dem fünften Chip „Brain füllen“ sind alle fünf 44 px hoch */
-  .quelle.brain-quelle, .chip[data-aktion^="brain-"], .chips-leiste.mit-brain .chip, .karte-zustand .knopf.klein[href^="#/brain"] { min-height: 44px; }
+  /* Brain-Bedienelemente im Gespräch: Quellen-Chips, Fragen („Überspringen“, „Später“), „Ansehen“ nach dem Eintragen */
+  .quelle.brain-quelle, .chip[data-aktion^="brain-"], .karte-zustand .knopf.klein[href^="#/brain"], .brain-gesundheit-knoepfe .knopf.klein { min-height: 44px; }
   .brain-start-hinweis .rund-knopf.klein { width: 44px; height: 44px; }
   .brain-fokus-tiefe .chip { min-width: 44px; }
   /* Aus v2.1 mitbenutzt („Rückgängig“/„Ansehen“ im Hinweis, „Modus beenden“ an der Interview-Pille): Trefferfläche 44 px.
@@ -543,13 +578,17 @@ kbd { display: inline-block; min-width: 24px; padding: 2px 6px; border-radius: 6
 }
 
 /* 12 Bewegung: Blatt und Spalte gleiten einmal herein, sonst steht alles ruhig ---------- */
-@keyframes brain-blatt { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
-@keyframes brain-spalte { from { transform: translateX(16px); opacity: 0; } to { transform: none; opacity: 1; } }
-.brain-detail.oeffnet { animation: brain-blatt var(--t-lang) var(--raus); }
-@media (min-width: 1024px) { .brain-detail.oeffnet { animation-name: brain-spalte; } }
+/* v2.9: Blatt (Handy) und Spalte (Laptop) gehen im selben Takt auf und zu wie Dialoge – zu nicht mehr schlagartig */
+@keyframes brain-blatt { from { transform: translateY(16px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes brain-spalte { from { transform: translateX(12px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes brain-blatt-zu { from { transform: none; opacity: 1; } to { transform: translateY(16px); opacity: 0; } }
+@keyframes brain-spalte-zu { from { transform: none; opacity: 1; } to { transform: translateX(12px); opacity: 0; } }
+.brain-detail.oeffnet { animation: brain-blatt var(--t) var(--raus); }
+.brain-detail.schliesst { animation: brain-blatt-zu var(--t-zu) var(--rein) forwards; pointer-events: none; }
+@media (min-width: 1024px) { .brain-detail.oeffnet { animation-name: brain-spalte; } .brain-detail.schliesst { animation-name: brain-spalte-zu; } }
 @media (prefers-reduced-motion: reduce) {
-  .brain-detail.oeffnet { animation: none; }
-  .brain-kennzahl:active, .brain .chip:active { transform: none !important; }
+  .brain-detail.oeffnet, .brain-detail.schliesst { animation: none; }
+  .brain .chip:active { transform: none !important; }
 }
 
 /* Graph – Prüfrunde 1 ---------------------------------------------------------------------
@@ -577,7 +616,9 @@ kbd { display: inline-block; min-width: 24px; padding: 2px 6px; border-radius: 6
   background: var(--glas-stark); -webkit-backdrop-filter: var(--glas-filter); backdrop-filter: var(--glas-filter);
   box-shadow: inset 0 0 0 1px var(--glas-kante), var(--schatten-dialog);
 }
-.brain-kennzahl, .brain-filter-mehr { background: var(--glas); box-shadow: inset 0 0 0 1px var(--glas-kante), var(--glas-schatten); }
+.brain-filter-mehr { background: var(--glas); box-shadow: inset 0 0 0 1px var(--glas-kante), var(--glas-schatten); }
 @media (max-width: 1023.98px) {
   .brain-graph-knoepfe, .brain-legende, .brain-fokus, .brain-graph-stand, .brain-graph-karte { -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
+/* die zwei Wege der Übersicht: wie die Startkacheln am Handy Glas ohne Unschärfe (style.css Abschnitt 11) */
+@media (max-width: 639.98px) { .brain-weg { -webkit-backdrop-filter: none; backdrop-filter: none; } }

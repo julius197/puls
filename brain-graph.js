@@ -1160,7 +1160,7 @@
         frei.length = 0;
         layout = erstelleLayout({ knoten: d.knoten, kanten: d.kanten }, d.optionen);
         w.postMessage({ typ: "bereit", nr, ids: layout.ids });
-        if (d.sofort) layout.bisRuhe(MAX_TICKS, 4000);
+        if (d.sofort) layout.bisRuhe(MAX_TICKS, d.budget || 4000); // v2.9: der Graph geht in Ruhe auf (Rest, falls zu groß, im Bild)
         else layout.vorrechnen(0.35, 300);
         wartet = false;
         senden();
@@ -1210,7 +1210,7 @@
   const R_MIN = 2.4;          // kleinster Knoten im Bild (px)
   const DIMM_HOVER = 0.16;    // Rest beim Zeigen auf einen Knoten
   const DIMM_TREFFER = 0.22;  // Rest bei Suchtreffern
-  const FLUG_MS = 260;
+  const FLUG_MS = 200; // v2.9: derselbe Takt wie Dialoge und Seiten (--t)
   const DOPPEL_MS = 320;      // zwei Tipps an derselben Stelle in dieser Zeit = Doppeltipp
   const DOPPEL_PX = 24;
   const HALTEN_MS = 250;      // Finger so lange still auf einem Knoten = gegriffen (kürzer als ein Doppeltipp – ein gehaltener Tipp ist nie dessen zweiter)
@@ -1265,7 +1265,7 @@
     flaeche.tabIndex = 0;
     flaeche.setAttribute("role", "application");
     flaeche.setAttribute("aria-roledescription", "Wissensgraph");
-    flaeche.setAttribute("aria-label", "Wissensgraph. Pfeiltasten springen zum nächsten verbundenen Knoten, Eingabe öffnet die Details, Plus und Minus zoomen, 0 zeigt alles.");
+    flaeche.setAttribute("aria-label", "Zusammenhänge im Brain. Pfeiltasten springen zum nächsten verbundenen Eintrag, Eingabe öffnet die Details, Plus und Minus zoomen, 0 zeigt alles.");
     flaeche.style.touchAction = "none";
     flaeche.style.webkitTouchCallout = "none"; // Halten greift einen Knoten – kein Auswahlmenü des Systems
     const ersatz = dok.createElement("ul"); // Ersatzinhalt für Hilfstechnik: dieselben Knoten als Liste
@@ -1611,9 +1611,9 @@
       let layout = null;
       return {
         art: "hauptfaden",
-        start(eingabe, { sofort }) {
+        start(eingabe, { sofort, budget }) {
           layout = erstelleLayout(eingabe, layoutOptionen());
-          if (sofort) layout.bisRuhe(MAX_TICKS, 2500);
+          if (sofort) layout.bisRuhe(MAX_TICKS, budget || 2500);
           else layout.vorrechnen(0.35, 30);
           lagenAnwenden(layout.lagen());
           layoutTicks = layout.ticks;
@@ -1688,7 +1688,7 @@
           eingang = null;
           fenster.clearTimeout(wache);
           wache = fenster.setTimeout(() => { if (!bereit) ausfall(); }, 3000);
-          senden({ typ: "start", knoten: eingabe.knoten, kanten: eingabe.kanten, optionen: layoutOptionen(), sofort: Boolean(extra.sofort) });
+          senden({ typ: "start", knoten: eingabe.knoten, kanten: eingabe.kanten, optionen: layoutOptionen(), sofort: Boolean(extra.sofort), budget: extra.budget || 0 });
         },
         /** Neuer Datenstand: der Worker behält seine Lagen und rechnet nur rund um das Geänderte. */
         neu(eingabe, extra) {
@@ -1731,7 +1731,10 @@
       ersteLagen = !K.some((_, i) => hatLage[i]) || ersteLagen;
       const erster = !treiber;
       if (!treiber) treiber = (opt.workerUrl && typeof fenster.Worker === "function" && treiberWorker(opt.workerUrl)) || treiberLokal();
-      if (erster) treiber.start(layoutEingabe(), { sofort: wenig() });
+      // v2.9: Der Graph öffnet schon in Ruhe – die Punkte rutschten sonst nach dem Öffnen noch 1,6 s in ihre Lage (wirkte
+      // wackelig). Im Worker darf das bis 1,2 s dauern (die Seite bleibt frei), im Hauptfaden höchstens 150 ms; ein Rest, falls
+      // der Graph sehr groß ist, läuft wie bisher im Bild. Änderungen (neu) bewegen sich weiter sichtbar – das ist Information.
+      if (erster) treiber.start(layoutEingabe(), { sofort: true, budget: wenig() ? 0 : treiber.art === "hauptfaden" ? 150 : 1200 });
       else treiber.neu(layoutEingabe(), { sofort: wenig() });
     }
 
@@ -2552,7 +2555,7 @@
         }
         ziel = j === null ? -1 : j;
       }
-      if (ziel < 0) { rufe("ansage", "Kein weiterer Knoten in dieser Richtung."); return; }
+      if (ziel < 0) { rufe("ansage", "Kein weiterer Eintrag in dieser Richtung."); return; }
       auswahlSetzen(ziel);
       sichtbarMachen(ziel);
       rufe("beiAuswahl", K[ziel].id, { quelle: "tastatur" });

@@ -45,7 +45,7 @@
   const GESUNDHEIT = /wie\s+(?:vollständig|vollstaendig|gut|aktuell|gesund|voll)\s+ist\s+(?:mein|das|unser|dein)\s+brain|brain[- ]?(?:stand|status|gesundheit)\b|was\s+fehlt\s+(?:noch\s+)?im\s+brain|wie\s+steht\s+es\s+um\s+(?:mein|das|unser)\s+brain/i;
   // „Was ist noch offen?“ · „Welche Fragen sind noch offen?“ · „Offene Punkte“ – die Liste der „Zu klären“-Einträge
   const OFFEN = /^\s*(?:puls[,:]?\s+)?(?:was\s+ist\s+(?:denn\s+)?(?:noch\s+)?(?:alles\s+)?(?:offen|zu\s+kl(?:ä|ae)ren|ungekl(?:ä|ae)rt)|welche\s+(?:fragen|punkte)\s+sind\s+(?:denn\s+)?(?:noch\s+)?(?:offen|zu\s+kl(?:ä|ae)ren)|(?:zeig(?:e)?\s+(?:mir\s+)?)?(?:die\s+)?offenen?\s+(?:fragen|punkte))(?:\s+im\s+brain)?\s*[?.!]?\s*$/i;
-  const INTERVIEW = /^\s*(?:puls[,:]?\s+)?(?:brain\s+f(?:ü|ue)llen|interview\s+(?:starten|beginnen)|frag\s+mich\s+(?:die\s+)?(?:offenen\s+)?(?:fragen|punkte)(?:\s+ab)?|stell\s+mir\s+die\s+offenen\s+fragen)\s*[.!]?\s*$/i;
+  const INTERVIEW = /^\s*(?:puls[,:]?\s+)?(?:brain\s+f(?:ü|ue)llen|(?:die\s+)?(?:offenen\s+)?fragen\s+beantworten|interview\s+(?:starten|beginnen)|frag\s+mich\s+(?:die\s+)?(?:offenen\s+)?(?:fragen|punkte)(?:\s+ab)?|stell\s+mir\s+die\s+offenen\s+fragen)\s*[.!]?\s*$/i;
 
   /**
    * Erkennt Brain-Befehle im Gespräch. Ergebnis: { art: "merken" | "aendern" | "wissen" | "gesundheit" | "offen" | "interview", text }
@@ -166,22 +166,21 @@
     return teile.join("\n\n");
   }
 
-  const prozent = (teil, ganz) => (ganz > 0 ? Math.round((teil / ganz) * 100) : 0);
 
   /** Antwort auf „Wie vollständig ist mein Brain?“ – nur Zahlen aus dem Brain. */
   function gesundheitText(g) {
     const s = g || {};
     const n = Number(s.knoten) || 0;
-    if (!n) return "Dein Brain ist noch leer. Leg im Bereich **Brain** den ersten Eintrag an oder sag „Merke dir: …“.";
+    if (!n) return "Das Brain ist noch leer. Sag „Merke dir: …“ – zum Beispiel eure Telefonzeiten – oder leg im Bereich **Brain** den ersten Eintrag an.";
+    // v2.9: in Worten, ohne Prozent und ohne „nie verwendet“ (klang wie ein Fehler) – nur, was jemand tun kann
     const punkte = [];
     const zeile = (zahl, eins, viele) => { if (zahl > 0) punkte.push(`- ${zahl === 1 ? eins : viele.replace("#", String(zahl))}`); };
-    zeile(Number(s.zuKlaeren) || 0, "1 Punkt ist noch zu klären", "# Punkte sind noch zu klären");
+    zeile(Number(s.zuKlaeren) || 0, "1 Frage zur Praxis kann ich noch nicht beantworten", "# Fragen zur Praxis kann ich noch nicht beantworten");
     zeile(Number(s.entwurf) || 0, "1 Entwurf wartet auf deine Bestätigung", "# Entwürfe warten auf deine Bestätigung");
-    zeile(Number(s.veraltet) || 0, "1 Eintrag ist älter als 90 Tage", "# Einträge sind älter als 90 Tage");
-    zeile(Number(s.nieVerwendet) || 0, "1 bestätigten Eintrag habe ich noch nie gebraucht", "# bestätigte Einträge habe ich noch nie gebraucht");
-    zeile(Number(s.luecken) || 0, "1 Frage konnte ich nicht aus dem Brain beantworten", "# Fragen konnte ich nicht aus dem Brain beantworten");
-    const kopf = `Dein Brain hat ${n === 1 ? "einen Eintrag" : `${n} Einträge`}, ${Number(s.bestaetigt) || 0} davon bestätigt (**${prozent(Number(s.bestaetigt) || 0, n)} %**).`;
-    const schluss = (Number(s.zuKlaeren) || 0) > 0 ? "Am schnellsten geht es mit „Brain füllen“ – ich stelle dir die offenen Fragen nacheinander." : punkte.length ? "" : "Alles bestätigt und aktuell.";
+    zeile(Number(s.veraltet) || 0, "1 Eintrag ist älter als 90 Tage – stimmt er noch?", "# Einträge sind älter als 90 Tage – stimmen sie noch?");
+    zeile(Number(s.luecken) || 0, "1 Frage aus einem Gespräch ist noch offen", "# Fragen aus Gesprächen sind noch offen");
+    const kopf = `Im Brain ${n === 1 ? "steht **ein Eintrag**" : `stehen **${n} Einträge**`} über eure Praxis.`;
+    const schluss = (Number(s.zuKlaeren) || 0) > 0 ? "Am schnellsten geht es mit „Fragen beantworten“ – ich stelle dir die offenen Fragen nacheinander." : punkte.length ? "" : "Alles ist beantwortet und aktuell.";
     return [kopf, punkte.join("\n"), schluss].filter(Boolean).join("\n\n");
   }
 

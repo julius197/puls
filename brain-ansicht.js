@@ -1,5 +1,7 @@
-/* Puls Brain – Ansicht: der Bereich „Brain“ (#/brain). Graph und gleichwertige Liste, Detail mit Editor, Suche und
-   Filter, Gesundheit, Wissenslücken, Fähigkeiten, Import/Export, Papierkorb, Befehlspalette. Wird nur geladen, wenn der
+/* Puls Brain – Ansicht: der Bereich „Brain“ (#/brain). v2.9: Standard ist die Übersicht in Worten („Was Puls über eure
+   Praxis weiß“, „Was noch fehlt“, zwei große Wege) – Liste („Alle Einträge“) und Graph („Zusammenhänge“) sind Reiter für
+   Fortgeschrittene. Dazu Detail mit Editor, Suche und Filter, offene Fragen aus Gesprächen, Fähigkeiten, Import/Export,
+   Papierkorb, Befehlspalette. Wird nur geladen, wenn der
    Brain-Schalter an ist. Kein Inline-Stil (CSP), jeder Text geht durch esc(). Modell: brain.js · Graph: brain-graph.js ·
    Brücke zum Gespräch: brain-gespraech.js. Formen: BRAIN-BAUPLAN.md. */
 (function (wurzel, fabrik) {
@@ -21,13 +23,21 @@
     <symbol id="i-hoch" viewBox="0 0 24 24"><path d="M12 15V4M7 9l5-5 5 5M5 20h14"/></symbol>
     <symbol id="i-frage" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17v.2"/></symbol>
     <symbol id="i-wiederholen" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.4-5.7L20 8.5"/><path d="M20 4v4.5h-4.5"/></symbol>
+    <symbol id="i-ueberblick" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.8"/><rect x="13" y="4" width="7" height="7" rx="1.8"/><rect x="4" y="13" width="7" height="7" rx="1.8"/><rect x="13" y="13" width="7" height="7" rx="1.8"/></symbol>
     <symbol id="i-graph" viewBox="0 0 24 24"><circle cx="6" cy="7" r="2.5"/><circle cx="18" cy="9" r="2.5"/><circle cx="10" cy="18" r="2.5"/><path d="M8.4 7.6l7.2 1M7 9.3l2.2 6.4M16.2 10.8l-4.6 5.6"/></symbol>`;
 
-  const REITER = [["graph", "Graph", "graph"], ["liste", "Liste", "liste"], ["luecken", "Lücken", "frage"], ["faehigkeiten", "Fähigkeiten", "funke"]];
-  const SONDER = [["zuKlaeren", "Zu klären"], ["veraltet", "Veraltet (über 90 Tage)"], ["nieVerwendet", "Nie verwendet"], ["verwendet", "Von Puls verwendet"]];
+  // v2.9: drei Reiter in Alltagssprache. „luecken“ (offene Fragen aus Gesprächen) und „faehigkeiten“ (Was Puls kann) bleiben
+  // als Adressen erreichbar (Menü „Mehr“, alte Links), stehen aber nicht mehr in der Leiste – die offenen Fragen zeigt die
+  // Übersicht unter „Was noch fehlt“.
+  const REITER = [["uebersicht", "Übersicht", "ueberblick"], ["liste", "Alle Einträge", "liste"], ["graph", "Zusammenhänge", "graph"]];
+  const NEBEN = [["luecken", "Offene Fragen aus Gesprächen", "frage"], ["faehigkeiten", "Was Puls kann", "funke"]];
+  const ALLE_REITER = [...REITER, ...NEBEN];
+  const HAUPT = ["uebersicht", "liste", "graph"]; // Ansichten, in denen ein Eintrag (Detail) aufgeht
+  const SO_ARBEITET = ["persona", "regel", "vorlage"]; // Arten, die in der Übersicht unter „So arbeitet Puls“ stehen
+  const SONDER = [["zuKlaeren", "Offene Fragen"], ["veraltet", "Älter als 90 Tage"], ["nieVerwendet", "Noch nicht verwendet"], ["verwendet", "Von Puls verwendet"]];
   const SORTIERUNG = [["titel", "Titel A–Z"], ["geaendert", "Zuletzt geändert"], ["grad", "Meiste Verbindungen"], ["nutzung", "Von Puls verwendet"]];
   const GRUPPIERUNG = [["art", "Nach Art"], ["status", "Nach Status"], ["keine", "Ohne Gruppen"]];
-  const GRUND = { bearbeitet: "Bearbeitet", status: "Status geändert", wiederhergestellt: "Wiederhergestellt", import: "Import", interview: "Brain-Interview", vorschlag: "Vorschlag von Puls", seed: "Aus der Wissensdatei", umbenannt: "Verweis umbenannt", rueckgaengig: "Rückgängig gemacht", wiederholt: "Wiederholt", luecke: "Aus einer Lücke", neu: "Angelegt" };
+  const GRUND = { bearbeitet: "Bearbeitet", status: "Status geändert", wiederhergestellt: "Wiederhergestellt", import: "Import", interview: "Frage beantwortet", vorschlag: "Vorschlag von Puls", seed: "Aus der Wissensdatei", umbenannt: "Verweis umbenannt", rueckgaengig: "Rückgängig gemacht", wiederholt: "Wiederholt", luecke: "Aus einer offenen Frage", neu: "Angelegt" };
   const STUFEN = {
     lesen: ["Lesen", "Puls liest nur – sie ändert nichts."],
     vorschlagen: ["Vorschlagen", "Puls schlägt etwas vor – du entscheidest per Knopf."],
@@ -43,8 +53,9 @@
     const SEED = W.PulsBrainSeed || null;
     const { K, esc, symbol, toast, frage, ersetzen } = app;
     const wurzel = app.el.ansicht;
-    const artName = (id) => (B.ARTEN.find((a) => a.id === id) || { name: id }).name;
-    const artMehrzahl = (id) => (B.ARTEN.find((a) => a.id === id) || { mehrzahl: id }).mehrzahl;
+    const ART_ALLTAG = { persona: "So spricht Puls" }; // v2.9: Alltagswort statt Fachwort (das Modell behält seine Namen)
+    const artName = (id) => ART_ALLTAG[id] || (B.ARTEN.find((a) => a.id === id) || { name: id }).name;
+    const artMehrzahl = (id) => ART_ALLTAG[id] || (B.ARTEN.find((a) => a.id === id) || { mehrzahl: id }).mehrzahl;
     const statusName = (id) => (B.STATUS.find((s) => s.id === id) || { name: id }).name;
     const vorsatz = () => (z.demo ? "puls.demo." : "puls.");
     const schmal = window.matchMedia("(max-width: 479.98px)");
@@ -58,7 +69,8 @@
 
     const z = {
       brain: null, ablage: null, kanal: null, notfall: null, demo: null, laedt: null, fehler: "", fehlerText: "", fehlerKnopf: "",
-      reiter: "graph", letzteHaupt: "graph", auswahl: "", bearbeitung: null, vorschau: false,
+      reiter: "uebersicht", letzteHaupt: "uebersicht", auswahl: "", bearbeitung: null, vorschau: false,
+      weitereOffen: false, fehltAlle: false, themenAuf: new Set(), // Übersicht und Detail (v2.9)
       suche: "", treffer: null,
       filter: { arten: [], status: [], tag: "", zuKlaeren: false, veraltet: false, nieVerwendet: false, verwendet: false },
       filterOffen: false, sortierung: "titel", gruppierung: "art",
@@ -172,7 +184,8 @@
       schliessen();
       z.demo = demo;
       const v = lokal.lesen("brain.ansicht") || {};
-      if (v.reiter === "liste" || v.reiter === "graph") { z.reiter = v.reiter; z.letzteHaupt = v.reiter; }
+      // erst ab v2.9 gemerkt (version 2): Vorher war der Graph Standard – jetzt beginnt jede und jeder einmal mit der Übersicht
+      if (v.version === 2 && HAUPT.includes(v.reiter)) { z.reiter = v.reiter; z.letzteHaupt = v.reiter; }
       if (SORTIERUNG.some(([s]) => s === v.sortierung)) z.sortierung = v.sortierung;
       if (GRUPPIERUNG.some(([s]) => s === v.gruppierung)) z.gruppierung = v.gruppierung;
       z.mitPatienten = v.patienten === true;
@@ -288,9 +301,8 @@
           <header class="brain-kopf">
             <div class="brain-titel">
               <div class="brain-titel-zeile"><h1>Brain<span class="marke-punkt">.</span></h1><span class="badge" id="brain-badge" hidden></span></div>
-              <p>Das Gedächtnis deiner Praxis – daraus antwortet Puls.</p>
+              <p id="brain-unterzeile">Das Wissen eurer Praxis. Daraus antwortet Puls.</p>
             </div>
-            <div class="brain-gesundheit" id="brain-gesundheit" role="group" aria-label="Brain-Gesundheit"></div>
           </header>
           <div class="brain-hinweis" id="brain-hinweis" hidden></div>
           <div class="brain-leiste">
@@ -302,7 +314,7 @@
             </div>
             <div class="brain-werkzeuge">
               <button class="knopf sekundaer klein" type="button" data-brain="filter-auf" id="brain-filter-knopf" aria-expanded="false" aria-controls="brain-filter-mehr">${symbol("filter")}<span>Filter</span></button>
-              <button class="knopf primaer klein" type="button" data-brain="neu">${symbol("plus")}<span>Neu</span></button>
+              <button class="knopf primaer klein" type="button" data-brain="neu" aria-label="Neuer Eintrag">${symbol("plus")}<span>Neu</span></button>
               <div class="brain-mehr">
                 <button class="rund-knopf flaeche" type="button" data-brain="mehr" id="brain-mehr" aria-haspopup="menu" aria-expanded="false" aria-controls="brain-menue" aria-label="Mehr">${symbol("mehr")}</button>
                 <div class="brain-menue" id="brain-menue" role="menu" aria-label="Mehr" hidden></div>
@@ -313,24 +325,25 @@
           <div class="brain-buehne" id="brain-buehne">
             <div class="brain-graph" id="brain-graph" hidden>
               <div class="brain-graph-flaeche-rahmen" id="brain-graph-rahmen"></div>
-              <div class="brain-graph-knoepfe" role="group" aria-label="Ansicht des Graphen">
+              <div class="brain-graph-knoepfe" role="group" aria-label="Zusammenhänge: Ansicht">
                 <button class="rund-knopf" type="button" data-brain="zoom" data-wert="rein" aria-label="Vergrößern" title="Vergrößern (+)">${symbol("plus")}</button>
                 <button class="rund-knopf" type="button" data-brain="zoom" data-wert="raus" aria-label="Verkleinern" title="Verkleinern (−)">${symbol("minus")}</button>
                 <button class="rund-knopf" type="button" data-brain="einpassen" aria-label="Alles zeigen" title="Alles zeigen (0)">${symbol("rahmen")}</button>
-                <button class="rund-knopf" type="button" data-brain="anordnen" aria-label="Neu anordnen – löst auch festgesetzte Knoten" title="Neu anordnen (löst auch festgesetzte Knoten)">${symbol("anordnen")}</button>
+                <button class="rund-knopf" type="button" data-brain="anordnen" aria-label="Neu anordnen – auch verschobene Punkte" title="Neu anordnen (auch verschobene Punkte)">${symbol("anordnen")}</button>
               </div>
               <div class="brain-fokus" id="brain-fokus" hidden></div>
               <details class="brain-legende" id="brain-legende"><summary>Legende</summary>
                 <ul>
-                  <li><span class="brain-zeichen punkt"></span>Farbe = Art, Größe = Verbindungen</li>
-                  <li><span class="brain-zeichen klaeren">?</span>Zu klären</li>
-                  <li><span class="brain-zeichen entwurf"></span>Entwurf (gestrichelt)</li>
-                  <li><span class="brain-zeichen schloss">${symbol("schloss", "klein")}</span>Geschützt (nur lesen)</li>
-                  <li><span class="brain-zeichen fest"></span>${grob.matches ? "Von dir festgesetzt (kurz halten, dann ziehen)" : "Von dir festgesetzt (gezogen)"}</li>
+                  <li><span class="brain-zeichen punkt"></span>Jeder Punkt ist ein Eintrag, Linien zeigen, was zusammengehört</li>
+                  <li><span class="brain-zeichen klaeren">?</span>Offene Frage</li>
+                  <li><span class="brain-zeichen entwurf"></span>Entwurf, noch nicht bestätigt</li>
+                  <li><span class="brain-zeichen schloss">${symbol("schloss", "klein")}</span>Nur lesen</li>
+                  <li><span class="brain-zeichen fest"></span>${grob.matches ? "Von dir verschoben (kurz halten, dann ziehen)" : "Von dir verschoben"}</li>
                 </ul>
               </details>
               <p class="unsichtbar" id="brain-ansage" aria-live="polite"></p>
             </div>
+            <div class="brain-uebersicht" id="brain-uebersicht" hidden></div>
             <div class="brain-liste" id="brain-liste" hidden></div>
             <div class="brain-luecken" id="brain-luecken" hidden></div>
             <div class="brain-faehigkeiten" id="brain-faehigkeiten" hidden></div>
@@ -372,7 +385,7 @@
       if (!z.brain) {
         // Laden oder Fehler: alles steht schon an seinem Platz und in seiner Höhe – die Reiter echt, Kopf, Arten-Zeile und
         // Bühne als Platzhalter mit demselben Aufbau. Nichts springt, wenn der Inhalt kommt. Der Fehler wird angesagt.
-        for (const id of ["brain-graph", "brain-liste", "brain-luecken", "brain-faehigkeiten", "brain-detail"]) $(`#${id}`).hidden = true;
+        for (const id of ["brain-graph", "brain-uebersicht", "brain-liste", "brain-luecken", "brain-faehigkeiten", "brain-detail"]) $(`#${id}`).hidden = true;
         zustand.hidden = false;
         ersetzen(zustand, z.fehler
           ? `<div class="leer" role="alert"><div class="kachel warn">${symbol("warn")}</div><h2>${esc(z.fehler)}</h2><p>${esc(z.fehlerText || "Bitte versuch es noch einmal. Deine Notizen und Gespräche sind davon nicht betroffen.")}</p><button class="knopf primaer" type="button" data-brain="neu-laden">${symbol("zuruecksetzen")}${esc(z.fehlerKnopf || "Nochmal versuchen")}</button></div>`
@@ -388,51 +401,30 @@
       leisteZeichnen();
       filterZeichnen();
       standZeichnen(); // Trefferzahl und leerer Zustand im Graphen (Einblendung in der Fläche), Ansage für Screenreader
-      for (const [id] of REITER) $(`#brain-${id}`).hidden = z.reiter !== id;
+      for (const [id] of ALLE_REITER) $(`#brain-${id}`).hidden = z.reiter !== id;
       detailZeichnen(); // vor dem Graphen: Er rechnet mit dem Bereich, den Panel oder Blatt frei lassen
       if (z.reiter === "graph") graphZeichnen();
       else if (z.graph) z.graph.aktiv(false);
+      if (z.reiter === "uebersicht") uebersichtZeichnen();
       if (z.reiter === "liste") listeZeichnen();
       if (z.reiter === "luecken") lueckenZeichnen();
       if (z.reiter === "faehigkeiten") faehigkeitenZeichnen();
       if (z.wiederherstellbar) notfallAnbieten();
     }
 
-    // ---------- Kopf: Gesundheit ----------
-    /** Platzhalter für den Kopf: derselbe Aufbau wie die echte Gesundheit (Ring, fünf Kennzahlen, „Brain füllen“) – also
-        dieselbe Höhe und derselbe Umbruch bei jeder Breite. Die Texte sind unsichtbar und halten nur den Platz. */
-    const KOPF_PLATZHALTER = `
-        <div class="brain-ring-block" aria-hidden="true"><span class="skelett brain-skelett-ring"></span><div class="brain-ring-text skelett"><strong class="zahl">00 %</strong><span>bestätigt</span></div></div>
-        <div class="brain-kennzahlen" aria-hidden="true">${["Einträge", "zu klären", "veraltet", "nie verwendet", "Lücken"].map((t) => `<span class="brain-kennzahl skelett"><strong class="zahl">00</strong><span>${t}</span></span>`).join("")}</div>
-        <span class="knopf klein brain-fuellen skelett" aria-hidden="true">${symbol("funke")}Brain füllen</span>`;
+    // ---------- Kopf ----------
+    // v2.9: Titel und ein Satz. Kein Ring, keine Kennzahlen („80 % bestätigt“, „29 nie verwendet“ sagten nicht, was zu tun
+    // ist) – was zu tun ist, steht in der Übersicht als zwei große Wege und unter „Was noch fehlt“.
     function kopfZeichnen() {
       const gem = istGemeinsam() && !app.demo();
       const badge = $("#brain-badge");
-      badge.hidden = !gem && !app.demo();
-      badge.textContent = gem ? "Gemeinsam" : "Beispiel";
-      badge.title = gem ? "Alle mit dem Zugangscode sehen und ändern dasselbe Brain" : "Demo: das Brain mit erfundenen Beispielen, nur in diesem Browser";
-      const ziel = $("#brain-gesundheit");
-      if (!z.brain) { ersetzen(ziel, KOPF_PLATZHALTER); $("#brain-hinweis").hidden = true; return; }
-      const g = z.brain.gesundheit();
-      const umfang = 2 * Math.PI * 18;
-      const voll = (umfang * g.prozent) / 100;
-      const zahl = (wert, n, eins, viele, extra = "") => `<button class="brain-kennzahl${n ? "" : " leer"}${extra}" type="button" data-brain="kennzahl" data-wert="${wert}"${n ? "" : " disabled"}><strong class="zahl">${n}</strong><span>${n === 1 ? eins : viele}</span></button>`;
-      mitFokus(ziel, `
-        <div class="brain-ring-block">
-          <svg class="brain-ring" viewBox="0 0 44 44" role="img" aria-label="${g.prozent} Prozent bestätigt">
-            <circle class="brain-ring-spur" cx="22" cy="22" r="18"/>
-            <circle class="brain-ring-wert" cx="22" cy="22" r="18" stroke-dasharray="${voll.toFixed(1)} ${(umfang - voll + 0.1).toFixed(1)}" transform="rotate(-90 22 22)"/>
-          </svg>
-          <div class="brain-ring-text"><strong class="zahl">${g.prozent} %</strong><span>bestätigt</span></div>
-        </div>
-        <div class="brain-kennzahlen">
-          ${zahl("alle", g.knoten, "Eintrag", "Einträge")}
-          ${zahl("zuKlaeren", g.zuKlaeren, "zu klären", "zu klären", g.zuKlaeren ? " warn" : "")}
-          ${zahl("veraltet", g.veraltet, "veraltet", "veraltet")}
-          ${zahl("nieVerwendet", g.nieVerwendet, "nie verwendet", "nie verwendet")}
-          ${zahl("luecken", g.luecken, "Lücke", "Lücken", g.luecken ? " warn" : "")}
-        </div>
-        ${g.zuKlaeren ? `<button class="knopf sekundaer klein brain-fuellen" type="button" data-brain="interview">${symbol("funke")}Brain füllen</button>` : ""}`);
+      badge.hidden = !app.demo();
+      badge.textContent = "Beispiel";
+      badge.title = "Demo: ein Brain mit erfundenen Beispielen, nur in diesem Browser";
+      const unter = $("#brain-unterzeile");
+      if (unter) unter.textContent = app.demo() ? "Beispiel-Wissen zum Ausprobieren. Daraus antwortet Puls."
+        : gem ? "Das Wissen eurer Praxis – für alle im Team gleich. Daraus antwortet Puls." : "Das Wissen eurer Praxis. Daraus antwortet Puls.";
+      if (!z.brain) { $("#brain-hinweis").hidden = true; return; }
       // Hinweis, wenn die Ablage gerade nicht (dauerhaft) speichert – die Kennzeichen setzt brain-speicher.js
       const hinweis = $("#brain-hinweis");
       const a = z.ablage || {};
@@ -453,31 +445,39 @@
         Solange das Brain lädt, sieht alles aus wie immer und bleibt bedienbar: ein Tipp wirkt, sobald es da ist (siehe
         klick). Sichtbar gesperrt wird erst im Fehlerzustand – beim Laden gäbe das nur ein kurzes Aufblitzen. */
     function leisteGrund() {
-      const offen = z.brain ? z.brain.luecken().length : 0;
       const zu = !z.brain && Boolean(z.fehler);
-      mitFokus($("#brain-reiter"), REITER.map(([id, name, sym]) => `<button class="brain-reiter-knopf" type="button" role="tab" data-brain="reiter" data-wert="${id}" aria-label="${name}${id === "luecken" && offen ? ` (${offen})` : ""}" aria-selected="${z.reiter === id}" aria-controls="brain-${id}"${z.reiter === id ? "" : ' tabindex="-1"'}${zu ? " disabled" : ""}>${symbol(sym)}<span>${name}</span>${id === "luecken" && offen ? `<span class="badge warn zahl">${offen}</span>` : ""}</button>`).join(""));
+      // Reiter mit Wort (auch am Handy) – ein Nebenreiter (offene Fragen, Was Puls kann) markiert keinen davon
+      mitFokus($("#brain-reiter"), REITER.map(([id, name, sym]) => `<button class="brain-reiter-knopf" type="button" role="tab" data-brain="reiter" data-wert="${id}" aria-selected="${z.reiter === id}" aria-controls="brain-${id}"${z.reiter === id || (id === "uebersicht" && !HAUPT.includes(z.reiter)) ? "" : ' tabindex="-1"'}${zu ? " disabled" : ""}>${symbol(sym)}<span>${name}</span></button>`).join(""));
       $("#brain-suche-leer").hidden = !z.suche;
       $("#brain-suche").placeholder = schmal.matches ? "Suchen …" : "Im Brain suchen …";
-      const tief = z.reiter === "luecken" || z.reiter === "faehigkeiten"; // dort gibt es nichts zu suchen oder zu filtern
+      const tief = !HAUPT.includes(z.reiter); // offene Fragen, Was Puls kann: dort gibt es nichts zu suchen oder zu filtern
+      const fortgeschritten = z.reiter === "liste" || z.reiter === "graph"; // Filter und „Neu“ nur bei allen Einträgen und Zusammenhängen
       wurzel.querySelector(".brain-suche").classList.toggle("aus", tief || zu);
       $("#brain-filter-knopf").disabled = tief || zu;
+      $("#brain-filter-knopf").hidden = !fortgeschritten;
       $("#brain-suche").disabled = tief || zu;
-      for (const k of wurzel.querySelectorAll('.brain-werkzeuge [data-brain="neu"], #brain-mehr')) k.disabled = zu;
+      const neu = wurzel.querySelector('.brain-werkzeuge [data-brain="neu"]');
+      neu.hidden = !fortgeschritten;
+      for (const k of [neu, $("#brain-mehr")]) k.disabled = zu;
     }
     function leisteZeichnen() {
       leisteGrund();
       const papierkorb = z.brain.papierkorb().length;
+      // v2.9: kurze, klare Punkte. Was nur in einer Ansicht Sinn hat, steht nur dort (Netz, Tastenkürzel nur mit Maus).
+      const imNetz = z.reiter === "graph";
       ersetzen($("#brain-menue"), [
-        ["interview", "funke", "Brain füllen (Interview)", !z.brain.gesundheit().zuKlaeren],
+        ["neu", "plus", "Eintrag von Hand anlegen", false],
         ["rueckgaengig", "zuruecksetzen", "Rückgängig", !z.brain.kannRueckgaengig],
         ["wiederholen", "wiederholen", "Wiederholen", !z.brain.kannWiederholen],
-        ["import", "hoch", "Importieren …", false],
-        ["export-zip", "pdf", "Exportieren (ZIP, eine Datei je Eintrag)", !z.brain.eigene().length],
-        ["export-datei", "dokument", "Exportieren (eine Markdown-Datei)", !z.brain.eigene().length],
         ["papierkorb", "muell", `Papierkorb${papierkorb ? ` (${papierkorb})` : ""}`, false],
-        ["patienten", "notizen", z.mitPatienten ? "Test-Patienten und Notizen: eingeblendet" : "Test-Patienten und Notizen einblenden", false],
-        ["physik", "graph", lokal.lesen("brain.physik") === false ? "Physik beim Ziehen: aus" : "Physik beim Ziehen: an", false],
-        ["tasten", "info", "Tastenkürzel", false],
+        ["luecken-seite", "frage", "Offene Fragen aus Gesprächen", false],
+        ["faehigkeiten-seite", "funke", "Was Puls kann", false],
+        ["export-datei", "dokument", "Als Datei sichern", !z.brain.eigene().length],
+        ["export-zip", "pdf", "Als ZIP sichern (eine Datei je Eintrag)", !z.brain.eigene().length],
+        ["import", "hoch", "Aus Datei laden …", false],
+        ...(z.reiter !== "uebersicht" ? [["patienten", "notizen", z.mitPatienten ? "Test-Patienten ausblenden" : "Test-Patienten und Notizen zeigen", false]] : []),
+        ...(imNetz ? [["physik", "graph", lokal.lesen("brain.physik") === false ? "Beim Verschieben: nur der Punkt" : "Beim Verschieben: Nachbarn federn mit", false]] : []),
+        ...(grob.matches ? [] : [["tasten", "info", "Tastenkürzel", false]]),
       ].map(([a, sym, name, aus]) => `<button class="brain-menue-punkt" type="button" role="menuitem" data-brain="${a}"${aus ? " disabled" : ""}>${symbol(sym)}<span>${esc(name)}</span></button>`).join(""));
     }
 
@@ -486,13 +486,13 @@
         gleicher Umbruch wie danach. Berichte fehlen: die Art gibt es erst, wenn ein Gespräch einen Bericht hat. */
     function filterPlatzhalter() {
       const ziel = $("#brain-filter");
-      const aus = z.reiter === "luecken" || z.reiter === "faehigkeiten";
+      const aus = z.reiter !== "liste" && z.reiter !== "graph"; // die Übersicht kommt ohne Arten und Filter aus
       ziel.hidden = aus;
       if (!aus) ersetzen(ziel, `<div class="brain-filter-arten" aria-hidden="true">${B.ARTEN.filter((a) => a.id !== "bericht").map((a) => `<span class="chip brain-art-chip skelett"><span class="brain-punkt"></span>${esc(a.mehrzahl)}<span class="stumm zahl">00</span></span>`).join("")}</div>`);
     }
     function filterZeichnen() {
       const ziel = $("#brain-filter");
-      const aus = z.reiter === "luecken" || z.reiter === "faehigkeiten";
+      const aus = z.reiter !== "liste" && z.reiter !== "graph";
       ziel.hidden = aus;
       if (aus) return;
       const alle = z.brain.knoten();
@@ -504,10 +504,10 @@
         <div class="brain-filter-mehr" id="brain-filter-mehr">
           <div class="chip-gruppe" role="group" aria-label="Status">${B.STATUS.map((s) => `<button class="chip" type="button" data-brain="filter-status" data-wert="${s.id}" aria-pressed="${z.filter.status.includes(s.id)}">${esc(s.name)}</button>`).join("")}</div>
           <div class="chip-gruppe" role="group" aria-label="Besondere Filter">${SONDER.map(([k, name]) => `<button class="chip" type="button" data-brain="filter-sonder" data-wert="${k}" aria-pressed="${Boolean(z.filter[k])}">${esc(name)}</button>`).join("")}</div>
-          ${tags.length ? `<label class="brain-auswahl"><span class="unsichtbar">Tag</span><select id="brain-filter-tag" data-brain-wahl="tag"><option value="">Alle Tags</option>${tags.map((t) => `<option value="${esc(t)}"${z.filter.tag === t ? " selected" : ""}>#${esc(t)}</option>`).join("")}</select>${symbol("runter")}</label>` : ""}
+          ${tags.length ? `<label class="brain-auswahl"><span class="unsichtbar">Stichwort</span><select id="brain-filter-tag" data-brain-wahl="tag"><option value="">Alle Stichworte</option>${tags.map((t) => `<option value="${esc(t)}"${z.filter.tag === t ? " selected" : ""}>#${esc(t)}</option>`).join("")}</select>${symbol("runter")}</label>` : ""}
         </div>` : "";
       const aktiv = filterAktiv();
-      mitFokus(ziel, `<div class="brain-filter-arten" role="group" aria-label="Arten (Legende und Filter)">${arten}${aktiv ? `<button class="knopf geist klein" type="button" data-brain="filter-weg">${symbol("x", "klein")}Filter zurücksetzen</button>` : ""}</div>${mehr}`);
+      mitFokus(ziel, `<div class="brain-filter-arten" role="group" aria-label="Nach Art filtern">${arten}${aktiv ? `<button class="knopf geist klein" type="button" data-brain="filter-weg">${symbol("x", "klein")}Filter zurücksetzen</button>` : ""}</div>${mehr}`);
       const knopf = $("#brain-filter-knopf");
       knopf.setAttribute("aria-expanded", String(z.filterOffen));
       knopf.classList.toggle("aktiv", aktiv);
@@ -521,12 +521,12 @@
       if (filterAktiv()) return `${n === 1 ? "1 Eintrag" : `${n} Einträge`} (gefiltert)`;
       const eigene = z.brain.eigene().length;
       const notizen = z.brain.knoten().filter((k) => k.abgeleitet && k.art !== "regel").length;
-      return `${eigene === 1 ? "1 Eintrag" : `${eigene} Einträge`} und die festen Regeln von Puls${notizen ? ` · ${notizen} aus dem Notizordner (nur lesen)` : ""}`;
+      return `${eigene === 1 ? "1 Eintrag" : `${eigene} Einträge`} und die festen Regeln von Puls${notizen ? ` · ${notizen} aus den Notizen (nur lesen)` : ""}`;
     };
     const leerSatz = () => (z.treffer ? "Dazu steht nichts im Brain." : "Kein Eintrag passt zu diesen Filtern.");
     /** Leerer Zustand als Block; "" = es gibt etwas zu zeigen. */
     function leerHtml(anzahl) {
-      if (!z.brain.knoten().length) return `<div class="leer"><div class="kachel">${symbol("graph")}</div><h2>Dein Brain ist noch leer</h2><p>Leg den ersten Eintrag an oder importiere Markdown-Dateien.</p><div class="knopf-reihe"><button class="knopf primaer" type="button" data-brain="neu">${symbol("plus")}Ersten Eintrag anlegen</button><button class="knopf sekundaer" type="button" data-brain="import">${symbol("hoch")}Importieren</button></div></div>`;
+      if (!z.brain.knoten().length) return `<div class="leer"><div class="kachel">${symbol("graph")}</div><h2>Das Brain ist noch leer</h2><p>Leg den ersten Eintrag an oder lade eine Datei.</p><div class="knopf-reihe"><button class="knopf primaer" type="button" data-brain="neu">${symbol("plus")}Ersten Eintrag anlegen</button><button class="knopf sekundaer" type="button" data-brain="import">${symbol("hoch")}Aus Datei laden</button></div></div>`;
       if (anzahl) return "";
       return `<div class="leer"><div class="kachel">${symbol("suche")}</div><h2>Nichts gefunden</h2><p>${leerSatz()}</p>${filterAktiv() ? `<button class="knopf sekundaer" type="button" data-brain="filter-weg">Filter zurücksetzen</button>` : ""}</div>`;
     }
@@ -591,7 +591,7 @@
      */
     function verdeckt() {
       const d = $("#brain-detail");
-      if (!d || d.hidden) return {};
+      if (!d || d.hidden || d.classList.contains("schliesst")) return {}; // geht gerade zu: die Kamera darf schon zurück
       const g = $("#brain-graph").getBoundingClientRect();
       const lage = detailLage(d);
       if (app.laptop.matches) return { offen: true, rechts: Math.max(0, g.right - lage.links) };
@@ -665,7 +665,7 @@
     function neuAnordnen() {
       if (!z.graph || z.reiter !== "graph") return;
       z.graph.neuAnordnen({ auchFeste: true });
-      ansage("Graph neu angeordnet. Festgesetzte Knoten sind wieder frei.");
+      ansage("Neu angeordnet. Verschobene Punkte sind wieder frei.");
       if (z.auswahl && !z.bearbeitung && !$("#brain-detail").hidden) detailZeichnen();
     }
 
@@ -765,18 +765,138 @@
       return [...liste].sort(f);
     }
     function zeileHtml(k) {
-      const n = z.brain.nutzung(k.id);
-      const grad = z.brain.grad(k.id);
-      const teile = [];
-      if (k.geaendert) teile.push(tagWann(k.geaendert));
-      teile.push(grad === 1 ? "1 Verbindung" : `${grad} Verbindungen`);
-      if (n.anzahl) teile.push(`${n.anzahl}× von Puls verwendet`);
+      // v2.9: eine ruhige zweite Zeile – Anfang des Inhalts statt „3 Verbindungen #tag #tag“
+      const vorschau = kurzText(k.inhalt, 90, k.titel) || (k.geaendert ? `Geändert ${tagWann(k.geaendert)}` : "");
       return `<li><a class="brain-zeile${k.id === z.auswahl ? " aktiv" : ""}" href="#/brain/${esc(k.id)}"${k.id === z.auswahl ? ' aria-current="true"' : ""}>
         <span class="brain-punkt" data-art="${esc(k.art)}" data-status="${esc(k.status)}"></span>
-        <span class="brain-zeile-text"><strong>${esc(k.titel)}</strong><span class="stumm">${esc(teile.join(" · "))}${(k.tags || []).slice(0, 3).map((t) => ` <span class="brain-tag">#${esc(t)}</span>`).join("")}</span></span>
+        <span class="brain-zeile-text"><strong>${esc(k.titel)}</strong>${vorschau ? `<span class="stumm">${esc(vorschau)}</span>` : ""}</span>
         ${k.geschuetzt ? `<span class="brain-schloss" title="Geschützt">${symbol("schloss", "klein")}<span class="unsichtbar">Geschützt</span></span>` : ""}
-        ${k.status !== "bestaetigt" ? `<span class="badge ${k.status === "zu_klaeren" ? "warn" : ""}">${esc(statusName(k.status))}</span>` : ""}
+        ${k.status !== "bestaetigt" ? `<span class="badge ${k.status === "zu_klaeren" ? "warn" : ""}">${esc(statusWort(k.status))}</span>` : ""}
       </a></li>`;
+    }
+    /** Status in Alltagssprache: „Offene Frage“ statt „Zu klären“. */
+    const statusWort = (id) => (id === "zu_klaeren" ? "Offene Frage" : statusName(id));
+    /** Inhalt als kurzer Klartext: ohne Markdown, Verweis-Klammern und Zeilen wie „Gehört zu: …“. Listenzeilen werden mit
+        „·“ verbunden. Beginnt der Text mit dem Titel („Osteopathie: …“), fällt der Titel weg – er steht schon darüber. */
+    function kurzText(md, max, titel = "") {
+      let t = "";
+      for (const roh of String(md || "").split("\n")) {
+        const x = roh.trim().replace(/^(?:[-–•*]|\d+[.)])\s+/, "").replace(/^#{1,6}\s+/, "");
+        if (!x || /^(?:betrifft|siehe(?: auch)?|gehört zu|quelle)\s*:/i.test(x)) continue;
+        t += t ? (/[.!?:]$/.test(t) ? " " : " · ") + x : x;
+      }
+      t = t.replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, "$2").replace(/\[\[([^\]]+)\]\]/g, "$1").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+        .replace(/[*_`#>]+/g, "").replace(/\s+/g, " ").trim();
+      const n = String(titel || "").trim();
+      if (n && t.toLowerCase().startsWith(n.toLowerCase())) {
+        const rest = t.slice(n.length).replace(/^\s*[:–-]\s+/, "");
+        if (rest && rest !== t.slice(n.length)) t = rest.charAt(0).toUpperCase() + rest.slice(1);
+      }
+      if (t.length <= max) return t;
+      const stueck = t.slice(0, max - 1).replace(/\s+\S*$/, "");
+      return `${stueck.replace(/[\s,.;:–-]+$/u, "")} …`;
+    }
+
+    // ==========================================================
+    // 4b Übersicht (v2.9): „Was noch fehlt“ und „Was Puls über eure Praxis weiß“ – in Worten, nach Themen
+    // ==========================================================
+    const ERKLAERT = "brain.erklaert"; // der eine Satz beim ersten Öffnen ist weggeklickt
+    const MEHR_AB = 6; // längere Themen zeigen erst 5 Einträge und „Alle n zeigen“
+    /** Themen: Einträge mit dem Tag „übersicht“ sind Themen (Standorte, Leistungen …); ein Eintrag gehört zu dem Thema, zu
+        dem ihn „gehört zu“-Verbindungen führen. Persona und Regeln stehen unter „So arbeitet Puls“, der Rest unter „Über die
+        Praxis“. Offene Fragen stehen nicht hier, sondern unter „Was noch fehlt“. */
+    function themen() {
+      const eigene = z.brain.eigene().filter((k) => k.status !== "zu_klaeren");
+      const istThema = (k) => (k.tags || []).some((t) => /^(?:übersicht|uebersicht)$/i.test(t));
+      const thema = new Map(eigene.filter(istThema).map((k) => [k.id, { id: k.id, titel: k.titel, kopf: k, liste: [] }]));
+      const oben = new Map();
+      for (const k of z.brain.kanten()) if (k.art === "gehoert_zu" && !oben.has(k.von)) oben.set(k.von, k.nach);
+      const themaVon = (id) => { let x = id; for (let i = 0; i < 6 && x; i++) { if (thema.has(x)) return thema.get(x); x = oben.get(x); } return null; };
+      const praxis = { id: "praxis", titel: "Über die Praxis", liste: [] };
+      const arbeit = { id: "puls", titel: "So arbeitet Puls", liste: [] };
+      for (const k of eigene) {
+        if (thema.has(k.id)) continue;
+        if (SO_ARBEITET.includes(k.art)) { arbeit.liste.push(k); continue; }
+        (themaVon(k.id) || praxis).liste.push(k);
+      }
+      const nachTitel = (a, b) => String(a.titel).localeCompare(String(b.titel), "de");
+      // „Über die Praxis“: Einträge, unter denen Themen hängen (die Praxis selbst), zuerst
+      const traegt = new Set(oben.values());
+      praxis.liste.sort((a, b) => Number(traegt.has(b.id)) - Number(traegt.has(a.id)) || nachTitel(a, b));
+      arbeit.liste.sort((a, b) => Number(b.art === "persona") - Number(a.art === "persona") || nachTitel(a, b));
+      const mitte = [...thema.values()].sort((a, b) => nachTitel(a, b));
+      for (const t of mitte) t.liste.sort(nachTitel);
+      return [praxis, ...mitte, arbeit].filter((t) => t.kopf || t.liste.length);
+    }
+    /** Was noch fehlt: offene Fragen im Brain (zuerst die ältesten – wie beim Beantworten) und Fragen aus Gesprächen. */
+    function fehlt() {
+      const reihe = W.PulsBrainInterview ? W.PulsBrainInterview.reihenfolge(z.brain.eigene()) : z.brain.eigene().filter((k) => k.status === "zu_klaeren").map((k) => k.id);
+      const fragen = reihe.map((id) => z.brain.hol(id)).filter(Boolean).map((k) => ({ art: "frage", id: k.id, text: k.titel, k }));
+      const luecken = z.brain.luecken().map((l) => ({ art: "luecke", id: l.id, text: l.frage, l }));
+      return [...fragen, ...luecken];
+    }
+    function eintragZeile(k, { titel = "" } = {}) {
+      const vorschau = kurzText(k.inhalt, 110, k.titel);
+      return `<li><a class="brain-zeile brain-wissen${k.id === z.auswahl ? " aktiv" : ""}" href="#/brain/${esc(k.id)}"${k.id === z.auswahl ? ' aria-current="true"' : ""}>
+        <span class="brain-zeile-text"><strong>${esc(titel || k.titel)}</strong>${vorschau ? `<span class="stumm">${esc(vorschau)}</span>` : ""}</span>
+        ${k.status === "entwurf" ? '<span class="badge">Entwurf</span>' : ""}
+        ${symbol("rechts", "klein")}
+      </a></li>`;
+    }
+    /** Eine offene Frage: Die ganze Zeile führt zum Beantworten (Puls fragt im Gespräch nach). Fragen aus Gesprächen lassen
+        sich daneben verwerfen. */
+    function fehltZeile(x) {
+      const frage = x.art === "frage";
+      const unter = frage ? "Jetzt beantworten" : `Im Gespräch gefragt${x.l.anzahl > 1 ? ` (${x.l.anzahl}×)` : ""} · Jetzt beantworten`;
+      return `<li class="brain-fehlt" data-fehlt="${esc(x.id)}">
+        <button class="brain-fehlt-knopf" type="button" data-brain="${frage ? "beantworten" : "luecke-beantworten"}" data-id="${esc(x.id)}">
+          ${symbol("frage")}<span class="brain-fehlt-text"><strong>${esc(x.text)}</strong><span>${esc(unter)}</span></span>${symbol("rechts", "klein")}
+        </button>
+        ${frage ? "" : `<button class="rund-knopf klein brain-fehlt-weg" type="button" data-brain="luecke-verwerfen" data-id="${esc(x.id)}" aria-label="Frage „${esc(x.text)}“ verwerfen" title="Verwerfen">${symbol("x", "klein")}</button>`}
+      </li>`;
+    }
+    function uebersichtZeichnen() {
+      const ziel = $("#brain-uebersicht");
+      if (z.treffer) { // Suche: eine flache Liste der Treffer – dieselben Zeilen wie unten
+        const liste = z.treffer.map((id) => z.brain.hol(id)).filter((k) => k && (!k.abgeleitet || k.art === "regel"));
+        mitFokusListe(ziel, `<p class="suche-hinweis">${esc(zaehlText(liste.length))}</p>${liste.length ? `<ul class="brain-zeilen">${liste.map((k) => eintragZeile(k)).join("")}</ul>` : `<div class="leer"><div class="kachel">${symbol("suche")}</div><h2>Nichts gefunden</h2><p>Dazu steht nichts im Brain. Bring es Puls bei – dann weiß Puls es beim nächsten Mal.</p><button class="knopf primaer" type="button" data-brain="beibringen">${symbol("plus")}Puls etwas beibringen</button></div>`}`);
+        return;
+      }
+      const offen = fehlt();
+      const fragen = offen.filter((x) => x.art === "frage").length;
+      const erklaert = lokal.lesen(ERKLAERT) === true;
+      const erklaerung = erklaert ? "" : `<div class="brain-erklaerung" role="note">${symbol("info")}<p>Hier musst du nichts pflegen: Beantworte ab und zu eine offene Frage oder bring Puls etwas Neues bei.</p><button class="knopf leise klein" type="button" data-brain="erklaert">Verstanden</button></div>`;
+      const wege = `<div class="brain-wege">
+          <button class="brain-weg" type="button" data-brain="interview"${fragen ? "" : " disabled"}>
+            <span class="kachel">${symbol("funke")}</span>
+            <span class="brain-weg-text"><strong>Fragen beantworten</strong><span>${fragen ? (fragen === 1 ? "Eine Frage ist noch offen" : `${fragen} Fragen sind noch offen`) : "Gerade ist keine Frage offen"}</span></span>
+          </button>
+          <button class="brain-weg" type="button" data-brain="beibringen">
+            <span class="kachel">${symbol("plus")}</span>
+            <span class="brain-weg-text"><strong>Puls etwas beibringen</strong><span>Sag oder schreib: „Merke dir: …“</span></span>
+          </button>
+        </div>`;
+      const sichtbar = z.fehltAlle || offen.length <= 4 ? offen : offen.slice(0, 3);
+      const fehltTeil = offen.length ? `<section class="brain-abschnitt" aria-labelledby="brain-fehlt-titel">
+          <div class="brain-abschnitt-kopf"><h2 id="brain-fehlt-titel">Was noch fehlt <span class="zahl stumm">${offen.length}</span></h2><p>Das kann Puls noch nicht beantworten.</p></div>
+          <ul class="brain-fehlt-liste">${sichtbar.map(fehltZeile).join("")}</ul>
+          ${sichtbar.length < offen.length ? `<button class="knopf geist klein brain-alle" type="button" data-brain="fehlt-alle">Alle ${offen.length} zeigen</button>` : ""}
+        </section>` : "";
+      const gruppen = themen();
+      const wissenTeil = `<section class="brain-abschnitt" aria-labelledby="brain-wissen-titel">
+          <div class="brain-abschnitt-kopf"><h2 id="brain-wissen-titel">Was Puls über eure Praxis weiß</h2><p>Tippe auf einen Eintrag, um ihn zu lesen oder zu ändern.</p></div>
+          ${gruppen.length ? gruppen.map((t) => {
+            const zeilen = [...(t.kopf ? [{ k: t.kopf, titel: "Überblick" }] : []), ...t.liste.map((k) => ({ k }))];
+            const auf = z.themenAuf.has(t.id) || zeilen.length <= MEHR_AB;
+            const zeigen = auf ? zeilen : zeilen.slice(0, MEHR_AB - 1);
+            return `<div class="brain-thema" aria-labelledby="brain-thema-${esc(t.id)}">
+              <h3 class="augenbraue" id="brain-thema-${esc(t.id)}">${esc(t.titel)} <span class="zahl">${zeilen.length}</span></h3>
+              <ul class="brain-zeilen">${zeigen.map((x) => eintragZeile(x.k, { titel: x.titel })).join("")}</ul>
+              ${zeigen.length < zeilen.length ? `<button class="knopf geist klein brain-alle" type="button" data-brain="thema-alle" data-wert="${esc(t.id)}">Alle ${zeilen.length} zeigen</button>` : ""}
+            </div>`;
+          }).join("") : `<div class="leer"><p>Noch steht nichts im Brain. Bring Puls etwas bei – zum Beispiel eure Telefonzeiten.</p></div>`}
+        </section>`;
+      mitFokusListe(ziel, erklaerung + wege + fehltTeil + wissenTeil);
     }
     function listeZeichnen() {
       const ziel = $("#brain-liste");
@@ -817,16 +937,17 @@
     function lueckenZeichnen() {
       const liste = z.brain.luecken();
       mitFokus($("#brain-luecken"), liste.length ? `
-        <div class="brain-abschnitt-kopf"><h2>Wissenslücken</h2><p>Fragen, die Puls nicht aus dem Brain beantworten konnte${z.gemeinsam ? " – gesammelt von allen im Team" : ". Sie liegen nur auf diesem Gerät"}.</p></div>
+        <div class="brain-abschnitt-kopf"><h2>Offene Fragen aus Gesprächen</h2><p>Fragen, die Puls nicht beantworten konnte${z.gemeinsam ? " – gesammelt von allen im Team" : ". Sie liegen nur auf diesem Gerät"}.</p></div>
         <ul class="brain-karten">${liste.map((l) => `
           <li class="karte brain-luecke" tabindex="-1">
             <div class="brain-luecke-text"><strong>${esc(l.frage)}</strong><span class="stumm">${l.anzahl === 1 ? "1× gefragt" : `${l.anzahl}× gefragt`} · zuletzt ${esc(tagWann(l.zuletzt))}</span></div>
             <div class="knopf-reihe links">
-              <button class="knopf primaer klein" type="button" data-brain="luecke-eintragen" data-id="${esc(l.id)}">${symbol("plus")}Ins Brain eintragen</button>
+              <button class="knopf primaer klein" type="button" data-brain="luecke-beantworten" data-id="${esc(l.id)}">${symbol("funke")}Beantworten</button>
+              <button class="knopf sekundaer klein" type="button" data-brain="luecke-eintragen" data-id="${esc(l.id)}">${symbol("plus")}Als offene Frage eintragen</button>
               <button class="knopf leise klein" type="button" data-brain="luecke-verwerfen" data-id="${esc(l.id)}">Verwerfen</button>
             </div>
           </li>`).join("")}</ul>` : `
-        <div class="leer"><div class="kachel">${symbol("haken")}</div><h2>Keine offenen Lücken</h2><p>Kann Puls eine Praxisfrage nicht aus dem Brain beantworten, landet die Frage hier – mit einem Tipp trägst du sie ein.</p></div>`);
+        <div class="leer"><div class="kachel">${symbol("haken")}</div><h2>Nichts offen</h2><p>Kann Puls eine Frage zur Praxis nicht beantworten, landet sie hier – mit einem Tipp beantwortest du sie.</p></div>`);
     }
 
     // ==========================================================
@@ -878,18 +999,41 @@
       if (z.notfall) z.notfall.loeschen();
     }
 
+    let detailZuUhr = 0;
     function detailZeichnen() {
       const d = $("#brain-detail");
       const b = z.bearbeitung;
       const k = !b && z.auswahl ? z.brain.hol(z.auswahl) : null;
-      const zeigen = Boolean(b || k) && (z.reiter === "graph" || z.reiter === "liste");
-      const warZu = d.hidden;
-      const fokusDrin = !warZu && d.contains(document.activeElement); // merken, bevor das Detail versteckt oder neu gebaut wird
-      d.hidden = !zeigen;
-      d.classList.toggle("gross", z.blattGross);
-      wurzel.classList.toggle("mit-detail", zeigen);
+      const zeigen = Boolean(b || k) && HAUPT.includes(z.reiter);
+      // v2.9: Zu geht das Detail im selben Takt wie Dialoge (150 ms) – bisher verschwand es schlagartig. Solange es zugeht,
+      // ist es nicht bedienbar (inert); geht es in der Zeit wieder auf, bleibt es einfach stehen.
+      const schloss = d.classList.contains("schliesst");
+      if (schloss) { clearTimeout(detailZuUhr); d.classList.remove("schliesst"); d.inert = false; }
+      const warZu = d.hidden || schloss;
+      const fokusDrin = !d.hidden && d.contains(document.activeElement); // merken, bevor das Detail versteckt oder neu gebaut wird
+      const sanftZu = !zeigen && !d.hidden && !schloss && !app.wenigBewegung.matches && !document.hidden;
+      d.hidden = !zeigen && !sanftZu;
+      if (!sanftZu) d.classList.toggle("gross", z.blattGross); // beim Zugehen behält das Blatt seine Höhe
+      wurzel.classList.toggle("mit-detail", zeigen || sanftZu);
       if (!zeigen) {
         d.classList.remove("oeffnet");
+        if (sanftZu) {
+          d.classList.add("schliesst");
+          d.inert = true;
+          const fertig = () => {
+            clearTimeout(detailZuUhr);
+            d.removeEventListener("animationend", ende);
+            if (!d.classList.contains("schliesst")) return; // inzwischen wieder auf
+            d.classList.remove("schliesst");
+            d.inert = false;
+            d.hidden = true;
+            d.classList.toggle("gross", z.blattGross);
+            wurzel.classList.remove("mit-detail");
+          };
+          const ende = (e) => { if (e.target === d) fertig(); };
+          d.addEventListener("animationend", ende);
+          detailZuUhr = setTimeout(fertig, 300); // falls kein animationend kommt
+        }
         // Das Detail ging zu, während der Fokus darin stand (Rückgängig nahm den Eintrag weg, Zurück-Taste …): nicht auf body
         // fallen lassen. Erst nach der laufenden Aktion – setzt sie den Fokus selbst (Schließen, Löschen), bleibt es dabei.
         if (fokusDrin) queueMicrotask(() => { const a = document.activeElement; if (!a || a === document.body) fokusNachDetail(d.dataset.knoten || ""); });
@@ -909,7 +1053,7 @@
       const kopf = `
         <div class="brain-detail-kopf">
           <button class="brain-griff" type="button" data-brain="blatt" aria-label="${z.blattGross ? "Verkleinern" : "Vergrößern"}"><span></span></button>
-          <span class="brain-art"><span class="brain-punkt" data-art="${esc(k.art)}"></span>${esc(artName(k.art))}</span>
+          <span class="brain-art"><span class="brain-punkt" data-art="${esc(k.art)}"></span>${esc(k.status === "zu_klaeren" ? "Offene Frage" : artName(k.art))}</span>
           ${k.geschuetzt ? `<span class="badge">${symbol("schloss", "klein")}Nur lesen</span>` : ""}
           <span class="brain-platz"></span>
           <button class="rund-knopf" type="button" data-brain="detail-zu" aria-label="Details schließen" title="Schließen (Esc)">${symbol("x")}</button>
@@ -918,36 +1062,46 @@
       let rumpf;
       if (k.abgeleitet && k.art !== "regel") rumpf = abgeleitetHtml(k);
       else {
-        const status = k.geschuetzt ? "" : `<div class="brain-status" role="radiogroup" aria-label="Status">${B.STATUS.map((s) => `<button type="button" role="radio" aria-checked="${k.status === s.id}" data-brain="status" data-wert="${s.id}"${k.status === s.id ? "" : ' tabindex="-1"'}>${esc(s.name)}</button>`).join("")}</div>`;
+        // v2.9: oben, was man lesen will (Titel, Inhalt) und die zwei, drei Dinge, die man tun kann. Alles Weitere – Status von
+        // Hand, Zusammenhänge, Angaben, Verbindungen, Versionsverlauf – steht zugeklappt unter „Weitere Angaben“.
+        const frage = k.status === "zu_klaeren" && !k.geschuetzt;
+        const status = k.geschuetzt ? "" : `<div class="brain-status" role="radiogroup" aria-label="Status von Hand">${B.STATUS.map((s) => `<button type="button" role="radio" aria-checked="${k.status === s.id}" data-brain="status" data-wert="${s.id}"${k.status === s.id ? "" : ' tabindex="-1"'}>${esc(statusWort(s.id))}</button>`).join("")}</div>`;
         const aktionen = `<div class="brain-detail-aktionen">
+            ${frage ? `<button class="knopf primaer klein" type="button" data-brain="beantworten" data-id="${esc(k.id)}">${symbol("funke")}Beantworten</button>` : ""}
+            ${k.status === "entwurf" && !k.geschuetzt ? `<button class="knopf primaer klein" type="button" data-brain="status" data-wert="bestaetigt">${symbol("haken")}Stimmt so</button>` : ""}
             ${k.geschuetzt ? "" : `<button class="knopf sekundaer klein" type="button" data-brain="bearbeiten">${symbol("stift")}Bearbeiten</button>`}
-            <button class="knopf sekundaer klein" type="button" data-brain="fokus-an">${symbol("fokus")}Fokus</button>
-            ${z.reiter === "liste" ? `<button class="knopf sekundaer klein" type="button" data-brain="im-graph">${symbol("graph")}Im Graph zeigen</button>` : ""}
-            ${z.reiter === "graph" && z.graph && z.graph.istFest(k.id) ? `<button class="knopf sekundaer klein" type="button" data-brain="loesen" title="Im Graph festgesetzt – wieder frei anordnen lassen">${symbol("pin")}Lösen</button>` : ""}
-            ${k.geschuetzt ? "" : `<button class="knopf leise klein brain-loeschen" type="button" data-brain="loeschen">${symbol("muell")}Löschen</button>`}
+            ${k.geschuetzt ? "" : `<button class="rund-knopf brain-loeschen" type="button" data-brain="loeschen" aria-label="Löschen" title="Löschen">${symbol("muell")}</button>`}
+          </div>`;
+        const satz = frage ? '<p class="brain-status-satz">Puls kennt die Antwort noch nicht.</p>'
+          : k.status === "entwurf" && !k.geschuetzt ? '<p class="brain-status-satz">Entwurf – noch nicht bestätigt. Stimmt alles, tippe auf „Stimmt so“.</p>' : "";
+        const netz = `<div class="brain-detail-aktionen">
+            <button class="knopf sekundaer klein" type="button" data-brain="fokus-an">${symbol("fokus")}Nur das Umfeld zeigen</button>
+            ${z.reiter !== "graph" ? `<button class="knopf sekundaer klein" type="button" data-brain="im-graph">${symbol("graph")}In den Zusammenhängen zeigen</button>` : ""}
+            ${z.reiter === "graph" && z.graph && z.graph.istFest(k.id) ? `<button class="knopf sekundaer klein" type="button" data-brain="loesen" title="Von dir verschoben – wieder frei anordnen lassen">${symbol("pin")}Wieder frei anordnen</button>` : ""}
           </div>`;
         const inhalt = String(k.inhalt || "").trim()
           ? `<div class="brain-md nachricht-text">${B.markdownHtml(k.inhalt, { aufloesen: z.brain.aufloesen })}</div>`
-          : `<p class="brain-leer-text">${k.status === "zu_klaeren" ? "Noch keine Antwort. Trag sie über „Bearbeiten“ ein – oder lass dich von Puls fragen („Brain füllen“)." : "Noch kein Inhalt."}</p>`;
+          : `<p class="brain-leer-text">${frage ? "Noch keine Antwort. Tippe auf „Beantworten“ – Puls fragt nach und macht daraus einen Vorschlag." : "Noch kein Inhalt."}</p>`;
         const meta = `<dl class="brain-meta">
-            ${(k.tags || []).length ? `<div><dt>Tags</dt><dd>${k.tags.map((t) => `<button class="brain-tag" type="button" data-brain="tag" data-wert="${esc(t)}">#${esc(t)}</button>`).join(" ")}</dd></div>` : ""}
-            ${k.quelle ? `<div><dt>Quelle</dt><dd>${esc(k.quelle)}</dd></div>` : ""}
             ${k.geaendert ? `<div><dt>Zuletzt geändert</dt><dd>${esc(K.datumLang(k.geaendert))}${S.istVeraltet(k) ? ' <span class="badge warn">über 90 Tage</span>' : ""}</dd></div>` : ""}
-            ${S.KONTEXT_ARTEN.includes(k.art) ? `<div><dt>Puls</dt><dd>${n.anzahl ? `${n.anzahl}× für Antworten verwendet, zuletzt ${esc(tagWann(n.zuletzt))}` : "noch nie für eine Antwort verwendet"}</dd></div>` : ""}
+            ${k.quelle ? `<div><dt>Quelle</dt><dd>${esc(k.quelle)}</dd></div>` : ""}
+            ${S.KONTEXT_ARTEN.includes(k.art) ? `<div><dt>Puls</dt><dd>${n.anzahl ? `${n.anzahl}× für Antworten verwendet, zuletzt ${esc(tagWann(n.zuletzt))}` : "noch nicht für Antworten verwendet"}</dd></div>` : ""}
+            ${(k.tags || []).length ? `<div><dt>Stichworte</dt><dd>${k.tags.map((t) => `<button class="brain-tag" type="button" data-brain="tag" data-wert="${esc(t)}">#${esc(t)}</button>`).join(" ")}</dd></div>` : ""}
           </dl>`;
         const fehlt = aus.filter((v) => v.fehlt);
-        const verweise = aus.length ? `<section class="brain-teil"><h3 class="augenbraue">Verweist auf</h3><div class="quellen">${aus.filter((v) => !v.fehlt).map((v) => chip(z.brain.hol(v.id))).join("")}${fehlt.map((v) => `<button class="quelle fehlt" type="button" data-brain="fehlend" data-wert="${esc(v.titel)}" title="Diesen Eintrag gibt es noch nicht – anlegen">${symbol("plus", "klein")}${esc(v.titel)}</button>`).join("")}</div>${fehlt.length ? '<p class="brain-klein stumm">Gestrichelt: fehlender Eintrag – antippen zum Anlegen.</p>' : ""}</section>` : "";
-        const rueck = ein.length ? `<section class="brain-teil"><h3 class="augenbraue">Wird erwähnt von</h3><div class="quellen">${ein.map((x) => chip(x.knoten)).join("")}</div></section>` : "";
-        const verbindungen = k.geschuetzt ? "" : `<section class="brain-teil"><h3 class="augenbraue">Verbindungen von Hand</h3>
+        const verweise = aus.length ? `<section class="brain-teil"><h3 class="augenbraue">Nennt</h3><div class="quellen">${aus.filter((v) => !v.fehlt).map((v) => chip(z.brain.hol(v.id))).join("")}${fehlt.map((v) => `<button class="quelle fehlt" type="button" data-brain="fehlend" data-wert="${esc(v.titel)}" title="Diesen Eintrag gibt es noch nicht – anlegen">${symbol("plus", "klein")}${esc(v.titel)}</button>`).join("")}</div>${fehlt.length ? '<p class="brain-klein stumm">Gestrichelt: Diesen Eintrag gibt es noch nicht – antippen zum Anlegen.</p>' : ""}</section>` : "";
+        const rueck = ein.length ? `<section class="brain-teil"><h3 class="augenbraue">Wird genannt in</h3><div class="quellen">${ein.map((x) => chip(x.knoten)).join("")}</div></section>` : "";
+        const verbindungen = k.geschuetzt ? "" : `<section class="brain-teil"><h3 class="augenbraue">Mit anderen Einträgen verbinden</h3>
             ${hand.length ? `<ul class="brain-verbindungen">${hand.map((v) => `<li><span class="stumm">${esc(KANTE_NAME[v.kante.art] || v.kante.art)}${v.kante.von === k.id ? " →" : " ←"}</span> <a href="#/brain/${esc(v.knoten.id)}">${esc(v.knoten.titel)}</a><button class="rund-knopf klein" type="button" data-brain="kante-weg" data-id="${esc(v.kante.id)}" aria-label="Verbindung zu ${esc(v.knoten.titel)} entfernen">${symbol("x", "klein")}</button></li>`).join("")}</ul>` : ""}
             <form class="brain-kante-form" data-brain-form="kante" novalidate>
               <label class="unsichtbar" for="brain-kante-ziel">Mit welchem Eintrag verbinden?</label>
               <input class="eingabefeld" id="brain-kante-ziel" name="ziel" list="brain-titel-liste" placeholder="Eintrag suchen …" autocomplete="off">
-              <label class="brain-auswahl"><span class="unsichtbar">Art der Verbindung</span><select name="art"><option value="verweis">Verweis</option><option value="gehoert_zu">Gehört zu</option></select>${symbol("runter")}</label>
+              <label class="brain-auswahl"><span class="unsichtbar">Art der Verbindung</span><select name="art"><option value="verweis">Hängt zusammen mit</option><option value="gehoert_zu">Gehört zu</option></select>${symbol("runter")}</label>
               <button class="knopf sekundaer klein" type="submit">${symbol("link")}Verbinden</button>
             </form></section>`;
         const verlauf = k.geschuetzt ? "" : `<details class="brain-verlauf" id="brain-verlauf"${z.verlaufVon === k.id ? " open" : ""}><summary>${symbol("uhr", "klein")}Versionsverlauf</summary><div id="brain-verlauf-inhalt">${z.verlaufVon === k.id ? verlaufHtml(k) : ""}</div></details>`;
-        rumpf = status + aktionen + inhalt + meta + verweise + rueck + verbindungen + verlauf;
+        const weitere = `<details class="brain-weitere" id="brain-weitere"${z.weitereOffen ? " open" : ""}><summary>${symbol("rechts", "klein")}Weitere Angaben</summary><div class="brain-weitere-inhalt">${status}${netz}${meta}${verweise}${rueck}${verbindungen}${verlauf}</div></details>`;
+        rumpf = frage ? satz + aktionen + inhalt + weitere : inhalt + satz + aktionen + weitere;
       }
       // Wird derselbe Eintrag nur neu gezeichnet (Status, Verbindung, Fassung …), bleibt die Leseposition – sonst spränge
       // das Detail an den Anfang. Ein anderer Eintrag (und die Ansicht nach dem Bearbeiten) beginnt oben.
@@ -960,6 +1114,8 @@
         if (liste) ersetzen(liste, z.brain.knoten().filter((x) => x.id !== k.id).slice(0, 600).map((x) => `<option value="${esc(x.titel)}"></option>`).join(""));
         const v = d.querySelector("#brain-verlauf");
         if (v) v.addEventListener("toggle", () => { if (v.open) verlaufLaden(k.id); else { z.verlaufVon = ""; z.verlauf = null; } });
+        const w = d.querySelector("#brain-weitere");
+        if (w) w.addEventListener("toggle", () => { z.weitereOffen = w.open; });
         if (lage) d.querySelector(".brain-detail-rumpf").scrollTop = lage;
       }
       if (warZu || z.fokusAufDetail) {
@@ -1026,7 +1182,7 @@
         return `<li>
           <div class="brain-version-kopf"><span><strong>${esc(tagWann(v.zeit))}</strong> <span class="stumm">· ${esc(GRUND[v.grund] || "Geändert")}</span></span>
             <span class="brain-version-knoepfe"><button class="knopf geist klein" type="button" data-brain="version-zeigen" data-wert="${v.nr}" aria-expanded="${offen}">${offen ? "Zuklappen" : "Ansehen"}</button><button class="knopf sekundaer klein" type="button" data-brain="version-holen" data-wert="${v.nr}">Wiederherstellen</button></span></div>
-          ${offen ? `<div class="brain-version-inhalt"><p class="stumm brain-klein">${felder.length ? `Anders als heute: ${felder.map((f) => ({ titel: "Titel", status: "Status", art: "Art", quelle: "Quelle", tags: "Tags", inhalt: "Inhalt" })[f]).join(", ")}` : "Gleich wie die heutige Fassung."}</p><p><strong>${esc(v.titel)}</strong> <span class="badge">${esc(statusName(v.status))}</span></p><div class="brain-md nachricht-text">${B.markdownHtml(v.inhalt, { aufloesen: z.brain.aufloesen }) || "<p>(ohne Inhalt)</p>"}</div></div>` : ""}
+          ${offen ? `<div class="brain-version-inhalt"><p class="stumm brain-klein">${felder.length ? `Anders als heute: ${felder.map((f) => ({ titel: "Titel", status: "Status", art: "Art", quelle: "Quelle", tags: "Stichworte", inhalt: "Inhalt" })[f]).join(", ")}` : "Gleich wie die heutige Fassung."}</p><p><strong>${esc(v.titel)}</strong> <span class="badge">${esc(statusName(v.status))}</span></p><div class="brain-md nachricht-text">${B.markdownHtml(v.inhalt, { aufloesen: z.brain.aufloesen }) || "<p>(ohne Inhalt)</p>"}</div></div>` : ""}
         </li>`;
       }).join("")}</ul>`;
     }
@@ -1074,7 +1230,7 @@
             <small id="brain-inhalt-hilfe">Einfacher Text oder Markdown. Mit <code>[[</code> verweist du auf einen anderen Eintrag.</small>
           </div>
           <p class="meldung" id="brain-fehler-inhalt" data-fehler="inhalt" role="alert" hidden></p>
-          <label class="feld"><span>Tags</span><input class="eingabefeld" name="tags" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="z. B. standort, preise" aria-describedby="brain-fehler-tags" value="${esc((f.tags || []).join(", "))}"><small>Mit Komma trennen.</small></label>
+          <label class="feld"><span>Stichworte</span><input class="eingabefeld" name="tags" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="z. B. standort, preise" aria-describedby="brain-fehler-tags" value="${esc((f.tags || []).join(", "))}"><small>Mit Komma trennen.</small></label>
           <p class="meldung" id="brain-fehler-tags" data-fehler="tags" role="alert" hidden></p>
           <label class="feld"><span>Quelle</span><input class="eingabefeld" name="quelle" maxlength="80" list="brain-quellen" autocomplete="off" placeholder="Von wem stammt das?" aria-describedby="brain-fehler-quelle" value="${esc(f.quelle)}"></label>
           <p class="meldung" id="brain-fehler-quelle" data-fehler="quelle" role="alert" hidden></p>
@@ -1403,7 +1559,7 @@
           if (wert === "luecken") { location.hash = "#/brain/luecken"; break; }
           z.filter = { arten: [], status: [], tag: "", zuKlaeren: wert === "zuKlaeren", veraltet: wert === "veraltet", nieVerwendet: wert === "nieVerwendet", verwendet: false };
           z.filterOffen = wert !== "alle";
-          if (z.reiter === "luecken" || z.reiter === "faehigkeiten") location.hash = `#/brain/${z.letzteHaupt}`;
+          if (!HAUPT.includes(z.reiter)) location.hash = `#/brain/${z.letzteHaupt}`;
           zeichnen();
           break;
         }
@@ -1411,7 +1567,7 @@
         case "einpassen": if (z.graph) z.graph.einpassen({ verdeckt: verdeckt() }); break;
         case "anordnen": neuAnordnen(); break;
         case "loesen": if (z.graph && k) { z.graph.fixieren(k.id, false); ansage(`${k.titel} ist wieder frei.`); detailZeichnen(); const f = $("#brain-detail [data-brain='fokus-an']"); if (f) f.focus(); } break;
-        case "fokus-an": if (k) { z.fokus = { id: k.id, tiefe: (z.fokus && z.fokus.id === k.id ? z.fokus.tiefe : 1) }; hauptSetzen("graph"); zeichnen(); } break;
+        case "fokus-an": if (k) { z.fokus = { id: k.id, tiefe: (z.fokus && z.fokus.id === k.id ? z.fokus.tiefe : 1) }; hauptSetzen("graph"); app.adresseSetzen(`#/brain/${k.id}`, { ersetzen: true }); zeichnen(); } break;
         case "fokus-tiefe": if (z.fokus) { z.fokus.tiefe = Number(wert) || 1; zeichnen(); } break;
         case "fokus-aus": z.fokus = null; zeichnen(); if (z.graph) z.graph.einpassen({ verdeckt: verdeckt() }); break;
         case "im-graph": hauptSetzen("graph"); zeichnen(); if (z.graph && k) z.graph.zentrieren(k.id); break;
@@ -1436,7 +1592,7 @@
         case "konflikt-meine": if (z.bearbeitung) { z.bearbeitung.konflikt = false; speichern({ erzwingen: true }); } break;
         case "korb-meine": if (z.bearbeitung) speichern({ ausKorb: true }); break;
         case "konflikt-andere": bearbeitungEnde(); zeichnen(); break;
-        case "status": if (k && wert !== k.status) { const r = await z.brain.statusSetzen(k.id, wert); if (!r.ok) toast(fehlerText(r), { art: "warn", dauer: 6000 }); else toast(`Status: ${statusName(wert)}.`, { art: "erfolg", dauer: 3000, aktion: { text: "Rückgängig", tun: rueckgaengig } }); } break;
+        case "status": if (k && wert !== k.status) { const r = await z.brain.statusSetzen(k.id, wert); if (!r.ok) toast(fehlerText(r), { art: "warn", dauer: 6000 }); else toast(`Status: ${statusWort(wert)}.`, { art: "erfolg", dauer: 3000, aktion: { text: "Rückgängig", tun: rueckgaengig } }); } break;
         case "loeschen": {
           if (!k || k.geschuetzt) break;
           if (!(await frage("Eintrag löschen?", `„${k.titel}“ kommt in den Papierkorb und lässt sich 30 Tage lang wiederherstellen.`, { ja: "Löschen", gefahr: true }))) break;
@@ -1481,23 +1637,38 @@
           }
           break;
         }
-        case "luecke-eintragen": { const r = await z.brain.lueckeEintragen(ziel.dataset.id); if (!r.ok) toast(fehlerText(r), { art: "warn" }); else { z.reiter = z.letzteHaupt; oeffnen(r.knoten.id, { fokus: true }); toast("Als „zu klären“ eingetragen.", { art: "erfolg" }); } break; }
+        case "luecke-eintragen": { const r = await z.brain.lueckeEintragen(ziel.dataset.id); if (!r.ok) toast(fehlerText(r), { art: "warn" }); else { z.reiter = z.letzteHaupt; oeffnen(r.knoten.id, { fokus: true }); toast("Als offene Frage eingetragen.", { art: "erfolg" }); } break; }
         case "luecke-verwerfen": {
           const karte = ziel.closest("li");
           const platz = karte ? [...karte.parentNode.children].indexOf(karte) : 0;
           await z.brain.lueckeVerwerfen(ziel.dataset.id);
           zeichnen();
-          const rest = [...wurzel.querySelectorAll("#brain-luecken .brain-luecke")];
+          const rest = [...wurzel.querySelectorAll("#brain-luecken .brain-luecke, #brain-uebersicht .brain-fehlt")];
           if (rest.some((x) => x.querySelector(`[data-id="${CSS.escape(ziel.dataset.id)}"]`))) break; // nicht verworfen (Speicher): alles bleibt, wo es ist
           // die Karte ist weg: Fokus auf die Karte, die jetzt an ihrer Stelle steht (nicht auf ihr „Verwerfen“ – ein zweites
           // Enter soll nicht noch eine verwerfen); war es die letzte, auf den Reiter
-          app.fokusSetzen(rest[Math.min(platz, rest.length - 1)] || wurzel.querySelector('.brain-reiter-knopf[aria-selected="true"]'));
-          melden(rest.length ? `Lücke verworfen. Noch ${rest.length} offen.` : "Lücke verworfen. Keine offenen Lücken mehr.");
+          const naechste = rest[Math.min(platz, rest.length - 1)];
+          app.fokusSetzen((naechste && naechste.matches(".brain-fehlt") ? naechste.querySelector("button") : naechste) || wurzel.querySelector('.brain-reiter-knopf[aria-selected="true"]'));
+          melden(rest.length ? `Frage verworfen. Noch ${rest.length} offen.` : "Frage verworfen. Nichts mehr offen.");
           break;
         }
         case "audit-leeren": if (await frage("Verlauf löschen?", "Die Liste „Zuletzt genutzt“ wird auf diesem Gerät geleert.", { ja: "Löschen", gefahr: true })) await z.brain.auditLeeren(); break;
         case "mehr": { const m = $("#brain-menue"); m.hidden = !m.hidden; ziel.setAttribute("aria-expanded", String(!m.hidden)); if (!m.hidden) { const erster = m.querySelector("button:not(:disabled)"); if (erster) erster.focus(); } break; }
         case "interview": app.interviewStarten(); break;
+        case "beantworten": if (await verlassenOk()) app.interviewStarten({ ab: ziel.dataset.id || "" }); break;
+        case "beibringen": if (await verlassenOk()) app.beibringen(); break;
+        case "erklaert": lokal.schreiben(ERKLAERT, true); zeichnen(); app.fokusSetzen(wurzel.querySelector('#brain-uebersicht [data-brain="interview"]:not(:disabled), #brain-uebersicht [data-brain="beibringen"]')); break;
+        case "fehlt-alle": z.fehltAlle = true; zeichnen(); break;
+        case "thema-alle": z.themenAuf.add(wert); zeichnen(); break;
+        case "luecken-seite": location.hash = "#/brain/luecken"; break;
+        case "faehigkeiten-seite": location.hash = "#/brain/faehigkeiten"; break;
+        case "luecke-beantworten": {
+          // aus der Frage im Gespräch wird eine offene Frage im Brain – und Puls fragt gleich danach
+          const r = await z.brain.lueckeEintragen(ziel.dataset.id);
+          if (!r.ok) { toast(fehlerText(r), { art: "warn" }); break; }
+          app.interviewStarten({ ab: r.knoten.id });
+          break;
+        }
         case "rueckgaengig": rueckgaengig(); break;
         case "wiederholen": wiederholen(); break;
         case "import": $("#brain-datei").click(); break;
@@ -1506,7 +1677,7 @@
         case "physik": {
           const an = lokal.lesen("brain.physik") === false;
           lokal.schreiben("brain.physik", an);
-          toast(an ? "Physik an: Beim Ziehen federn die Nachbarn mit." : "Physik aus: Beim Ziehen bewegt sich nur der Knoten.");
+          toast(an ? "Beim Verschieben federn die Nachbarn mit." : "Beim Verschieben bewegt sich nur der eine Punkt.");
           if (z.brain) leisteZeichnen(); // Menütext nachziehen
           break;
         }
@@ -1520,7 +1691,7 @@
           }
           await abgeleitetAuffrischen(true);
           zeichnen();
-          melden(z.mitPatienten ? "Test-Patienten und Notizen eingeblendet – nur lesen, nur Kürzel und Datum." : "Nur noch Praxiswissen.");
+          melden(z.mitPatienten ? "Test-Patienten und Notizen werden gezeigt – nur lesen, nur Kürzel und Datum." : "Nur noch Praxiswissen.");
           break;
         }
         case "alt-ansehen": altbestandZeigen(); break;
@@ -1555,7 +1726,7 @@
       d.setAttribute("aria-labelledby", titelId);
       document.body.append(d);
       app.dialogAnmelden(d);
-      d.addEventListener("click", (e) => { if (e.target === d) d.close(); }); // Tipp neben den Dialog schließt
+      d.addEventListener("click", (e) => { if (e.target === d) app.dialogZu(d); }); // Tipp neben den Dialog schließt – sanft wie alle
       // Fokus nach dem Schließen zurück auf das gemerkte Element (siehe dialogAuf) – nur wenn er sonst verloren wäre und
       // kein anderer Dialog offen ist (der Papierkorb schließt kurz für seine Rückfrage)
       d.addEventListener("close", () => setTimeout(() => {
@@ -1573,7 +1744,7 @@
       const a = document.activeElement;
       d.zurueck = a && a !== document.body && !a.closest("dialog") ? a : null;
       if (d.zurueck) d.zurueck.blur();
-      d.showModal();
+      app.dialogAuf(d);
     }
 
     // ---------- Befehlspalette (Cmd/Strg+K) ----------
@@ -1582,15 +1753,17 @@
     function befehle() {
       return [
         { name: "Neuer Eintrag", sym: "plus", tun: () => bearbeitenStarten(null) },
-        { name: "Ansicht: Graph", sym: "graph", tun: () => { location.hash = "#/brain/graph"; } },
-        { name: "Ansicht: Liste", sym: "liste", tun: () => { location.hash = "#/brain/liste"; } },
-        { name: "Graph neu anordnen", sym: "anordnen", tun: () => { if (z.reiter !== "graph") location.hash = "#/brain/graph"; setTimeout(neuAnordnen, 0); } },
-        { name: "Ansicht: Wissenslücken", sym: "frage", tun: () => { location.hash = "#/brain/luecken"; } },
-        { name: "Ansicht: Fähigkeiten", sym: "funke", tun: () => { location.hash = "#/brain/faehigkeiten"; } },
-        { name: "Zu klären anzeigen", sym: "warn", tun: () => { z.filter = { arten: [], status: [], tag: "", zuKlaeren: true, veraltet: false, nieVerwendet: false, verwendet: false }; z.filterOffen = true; if (location.hash === "#/brain/liste") { z.auswahl = ""; zeichnenBald(); } else location.hash = "#/brain/liste"; } },
-        { name: "Brain füllen (Interview)", sym: "funke", tun: () => app.interviewStarten() },
-        { name: "Exportieren (ZIP)", sym: "pdf", tun: () => exportieren("zip") },
-        { name: "Importieren …", sym: "hoch", tun: () => $("#brain-datei").click() },
+        { name: "Ansicht: Übersicht", sym: "ueberblick", tun: () => { location.hash = "#/brain/uebersicht"; } },
+        { name: "Ansicht: Alle Einträge", sym: "liste", tun: () => { location.hash = "#/brain/liste"; } },
+        { name: "Ansicht: Zusammenhänge", sym: "graph", tun: () => { location.hash = "#/brain/graph"; } },
+        { name: "Zusammenhänge neu anordnen", sym: "anordnen", tun: () => { if (z.reiter !== "graph") location.hash = "#/brain/graph"; setTimeout(neuAnordnen, 0); } },
+        { name: "Offene Fragen aus Gesprächen", sym: "frage", tun: () => { location.hash = "#/brain/luecken"; } },
+        { name: "Was Puls kann", sym: "funke", tun: () => { location.hash = "#/brain/faehigkeiten"; } },
+        { name: "Offene Fragen anzeigen", sym: "warn", tun: () => { z.filter = { arten: [], status: [], tag: "", zuKlaeren: true, veraltet: false, nieVerwendet: false, verwendet: false }; z.filterOffen = true; if (location.hash === "#/brain/liste") { z.auswahl = ""; zeichnenBald(); } else location.hash = "#/brain/liste"; } },
+        { name: "Fragen beantworten", sym: "funke", tun: () => app.interviewStarten() },
+        { name: "Puls etwas beibringen", sym: "plus", tun: () => app.beibringen() },
+        { name: "Als ZIP sichern", sym: "pdf", tun: () => exportieren("zip") },
+        { name: "Aus Datei laden …", sym: "hoch", tun: () => $("#brain-datei").click() },
         { name: "Papierkorb", sym: "muell", tun: () => papierkorbZeigen() },
         { name: "Rückgängig", sym: "zuruecksetzen", tun: rueckgaengig },
         { name: "Wiederholen", sym: "wiederholen", tun: wiederholen },
@@ -1640,7 +1813,7 @@
       liste.addEventListener("click", (e) => { const p = e.target.closest("[data-palette]"); if (p) nehmen(Number(p.dataset.palette)); });
       paletteAktiv = 0;
       fuellen();
-      if (!d.open) d.showModal();
+      app.dialogAuf(d);
       feld.focus();
     }
 
@@ -1666,7 +1839,7 @@
     function importZeigen(vergleich, fehler, { titel = "Import prüfen", fertig = null } = {}) {
       const d = dialog("import", "brain-import", "brain-import-titel");
       const zahl = (art) => vergleich.filter((v) => v.art === art).length;
-      const FELD = { titel: "Titel", art: "Art", status: "Status", tags: "Tags", quelle: "Quelle", inhalt: "Inhalt" };
+      const FELD = { titel: "Titel", art: "Art", status: "Status", tags: "Stichworte", quelle: "Quelle", inhalt: "Inhalt" };
       const zeile = (v, i) => {
         const wahl = v.art === "neu" || v.art === "geaendert";
         const marke = { neu: ["Neu", "akzent"], geaendert: ["Geändert", "warn"], gleich: ["Unverändert", ""], ungueltig: ["Nicht möglich", ""] }[v.art];
@@ -1756,7 +1929,7 @@
           const k = e.target.closest("[data-korb]");
           if (!k) return;
           const id = k.dataset.id;
-          if (k.dataset.korb === "zu") { d.close(); return; }
+          if (k.dataset.korb === "zu") { app.dialogZu(d); return; }
           if (k.dataset.korb === "holen") { const r = await z.brain.wiederherstellen(id); toast(r.ok ? `„${r.knoten.titel}“ ist wieder da.` : fehlerText(r), { art: r.ok ? "erfolg" : "warn" }); }
           if (k.dataset.korb === "weg" || k.dataset.korb === "leeren") {
             // die Rückfrage ist ein eigener Dialog: erst diesen schließen, danach wieder zeigen
@@ -1850,7 +2023,7 @@
       if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "k") {
         if (offenerDialog && offenerDialog !== dialoge.palette) return;
         e.preventDefault();
-        if (dialoge.palette && dialoge.palette.open) dialoge.palette.close(); else paletteZeigen();
+        if (dialoge.palette && dialoge.palette.open) app.dialogZu(dialoge.palette); else paletteZeigen();
         return;
       }
       if (offenerDialog) return;
@@ -1897,7 +2070,7 @@
     // ==========================================================
     // 11 Für app.js: Adresse, Zeigen, Abmelden
     // ==========================================================
-    /** Graph oder Liste als Hauptansicht wählen und merken (#/brain öffnet die zuletzt genutzte). */
+    /** Übersicht, Liste oder Graph als Hauptansicht wählen und merken (#/brain öffnet die zuletzt genutzte). */
     function hauptSetzen(reiter) {
       z.reiter = reiter;
       if (z.letzteHaupt === reiter) return;
@@ -1905,15 +2078,15 @@
       ansichtMerken();
     }
     function ansichtMerken() {
-      lokal.schreiben("brain.ansicht", { reiter: z.letzteHaupt, sortierung: z.sortierung, gruppierung: z.gruppierung, ...(z.mitPatienten ? { patienten: true } : {}) });
+      lokal.schreiben("brain.ansicht", { version: 2, reiter: z.letzteHaupt, sortierung: z.sortierung, gruppierung: z.gruppierung, ...(z.mitPatienten ? { patienten: true } : {}) });
     }
-    /** #/brain (zuletzt genutzte Hauptansicht) · #/brain/graph · /liste · /luecken · /faehigkeiten · #/brain/<id> */
+    /** #/brain (zuletzt genutzte Hauptansicht) · #/brain/uebersicht · /liste · /graph · /luecken · /faehigkeiten · #/brain/<id> */
     function route(hash) {
       let teil = "";
       try { teil = decodeURIComponent(String(hash || "").split("/")[2] || "").trim(); } catch { teil = ""; }
-      if (REITER.some(([r]) => r === teil)) { z.auswahl = ""; if (teil === "graph" || teil === "liste") hauptSetzen(teil); else z.reiter = teil; } else if (teil && B.ID_MUSTER.test(teil)) {
+      if (ALLE_REITER.some(([r]) => r === teil)) { z.auswahl = ""; if (HAUPT.includes(teil)) hauptSetzen(teil); else z.reiter = teil; } else if (teil && B.ID_MUSTER.test(teil)) {
         z.auswahl = teil;
-        if (z.reiter !== "graph" && z.reiter !== "liste") z.reiter = z.letzteHaupt;
+        if (!HAUPT.includes(z.reiter)) z.reiter = z.letzteHaupt;
       } else { z.auswahl = ""; z.reiter = z.letzteHaupt; }
       z.verlaufVon = ""; z.verlauf = null; z.versionOffen = 0;
       if (z.brain && z.auswahl && !z.brain.hol(z.auswahl)) {

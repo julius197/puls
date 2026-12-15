@@ -1199,8 +1199,8 @@
   // 3 Browser – zeichnen und bedienen
   // ==========================================================
   const ARTEN_REIHE = ["notiz", "bericht", "patient", "vorlage", "regel", "persona", "frage", "praxiswissen"]; // Zeichenreihenfolge: Wissen liegt oben
-  const ART_NAMEN = { praxiswissen: "Praxiswissen", regel: "Regel", persona: "Persona", patient: "Test-Patient", notiz: "Notiz", bericht: "Bericht", frage: "Frage", vorlage: "Vorlage" };
-  const STATUS_NAMEN = { bestaetigt: "bestätigt", entwurf: "Entwurf", zu_klaeren: "zu klären" };
+  const ART_NAMEN = { praxiswissen: "Praxiswissen", regel: "Regel", persona: "So spricht Puls", patient: "Test-Patient", notiz: "Notiz", bericht: "Bericht", frage: "Frage", vorlage: "Vorlage" };
+  const STATUS_NAMEN = { bestaetigt: "bestätigt", entwurf: "Entwurf", zu_klaeren: "offene Frage" }; // v2.9: Alltagswörter auch im Vorlesetext
   // Ersatz, falls brain.css nicht lesbar ist – dieselbe Palette wie dort (Hell, v2.4 PhysioWorks)
   const FARBEN_STANDARD = {
     hintergrund: "#f8fafd", platte: "#ffffff", text: "#1b1e21", textLeise: "#4a586a",

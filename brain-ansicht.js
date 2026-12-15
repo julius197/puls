@@ -56,7 +56,8 @@
     const ART_ALLTAG = { persona: "So spricht Puls" }; // v2.9: Alltagswort statt Fachwort (das Modell behält seine Namen)
     const artName = (id) => ART_ALLTAG[id] || (B.ARTEN.find((a) => a.id === id) || { name: id }).name;
     const artMehrzahl = (id) => ART_ALLTAG[id] || (B.ARTEN.find((a) => a.id === id) || { mehrzahl: id }).mehrzahl;
-    const statusName = (id) => (B.STATUS.find((s) => s.id === id) || { name: id }).name;
+    // v2.9: überall Alltagswörter – „Offene Frage“ statt „Zu klären“ (auch in Verlauf, Import und Gruppen der Liste)
+    const statusName = (id) => (id === "zu_klaeren" ? "Offene Frage" : (B.STATUS.find((s) => s.id === id) || { name: id }).name);
     const vorsatz = () => (z.demo ? "puls.demo." : "puls.");
     const schmal = window.matchMedia("(max-width: 479.98px)");
     const grob = window.matchMedia("(pointer: coarse)"); // Touch-Gerät: Fokus nie von selbst in ein Textfeld (klappte die Tastatur auf); Knoten im Graphen greift man mit dem Finger durch kurzes Halten
@@ -490,7 +491,7 @@
       const ziel = $("#brain-filter");
       const aus = z.reiter !== "liste" && z.reiter !== "graph"; // die Übersicht kommt ohne Arten und Filter aus
       ziel.hidden = aus;
-      if (!aus) ersetzen(ziel, `<div class="brain-filter-arten" aria-hidden="true">${B.ARTEN.filter((a) => a.id !== "bericht").map((a) => `<span class="chip brain-art-chip skelett"><span class="brain-punkt"></span>${esc(a.mehrzahl)}<span class="stumm zahl">00</span></span>`).join("")}</div>`);
+      if (!aus) ersetzen(ziel, `<div class="brain-filter-arten" aria-hidden="true">${B.ARTEN.filter((a) => a.id !== "bericht").map((a) => `<span class="chip brain-art-chip skelett"><span class="brain-punkt"></span>${esc(artMehrzahl(a.id))}<span class="stumm zahl">00</span></span>`).join("")}</div>`);
     }
     function filterZeichnen() {
       const ziel = $("#brain-filter");
@@ -500,11 +501,11 @@
       const alle = z.brain.knoten();
       const jeArt = new Map();
       for (const k of alle) jeArt.set(k.art, (jeArt.get(k.art) || 0) + 1);
-      const arten = B.ARTEN.filter((a) => jeArt.get(a.id)).map((a) => `<button class="chip brain-art-chip" type="button" data-brain="filter-art" data-wert="${a.id}" aria-pressed="${z.filter.arten.includes(a.id)}"><span class="brain-punkt" data-art="${a.id}"></span>${esc(a.mehrzahl)}<span class="stumm zahl">${jeArt.get(a.id)}</span></button>`).join("");
+      const arten = B.ARTEN.filter((a) => jeArt.get(a.id)).map((a) => `<button class="chip brain-art-chip" type="button" data-brain="filter-art" data-wert="${a.id}" aria-pressed="${z.filter.arten.includes(a.id)}"><span class="brain-punkt" data-art="${a.id}"></span>${esc(artMehrzahl(a.id))}<span class="stumm zahl">${jeArt.get(a.id)}</span></button>`).join("");
       const tags = z.brain.alleTags();
       const mehr = z.filterOffen ? `
         <div class="brain-filter-mehr" id="brain-filter-mehr">
-          <div class="chip-gruppe" role="group" aria-label="Status">${B.STATUS.map((s) => `<button class="chip" type="button" data-brain="filter-status" data-wert="${s.id}" aria-pressed="${z.filter.status.includes(s.id)}">${esc(s.name)}</button>`).join("")}</div>
+          <div class="chip-gruppe" role="group" aria-label="Status">${B.STATUS.map((s) => `<button class="chip" type="button" data-brain="filter-status" data-wert="${s.id}" aria-pressed="${z.filter.status.includes(s.id)}">${esc(statusName(s.id))}</button>`).join("")}</div>
           <div class="chip-gruppe" role="group" aria-label="Besondere Filter">${SONDER.map(([k, name]) => `<button class="chip" type="button" data-brain="filter-sonder" data-wert="${k}" aria-pressed="${Boolean(z.filter[k])}">${esc(name)}</button>`).join("")}</div>
           ${tags.length ? `<label class="brain-auswahl"><span class="unsichtbar">Stichwort</span><select id="brain-filter-tag" data-brain-wahl="tag"><option value="">Alle Stichworte</option>${tags.map((t) => `<option value="${esc(t)}"${z.filter.tag === t ? " selected" : ""}>#${esc(t)}</option>`).join("")}</select>${symbol("runter")}</label>` : ""}
         </div>` : "";
@@ -932,7 +933,7 @@
       if (!rumpf && (z.treffer || z.gruppierung === "keine")) {
         rumpf = `<ul class="brain-zeilen">${liste.map(zeileHtml).join("")}</ul>`;
       } else if (!rumpf) {
-        const gruppen = z.gruppierung === "status" ? B.STATUS.map((s) => [s.id, s.name, (k) => k.status === s.id]) : B.ARTEN.map((a) => [a.id, a.mehrzahl, (k) => k.art === a.id]);
+        const gruppen = z.gruppierung === "status" ? B.STATUS.map((s) => [s.id, s.id === "zu_klaeren" ? "Offene Fragen" : statusName(s.id), (k) => k.status === s.id]) : B.ARTEN.map((a) => [a.id, artMehrzahl(a.id), (k) => k.art === a.id]);
         rumpf = gruppen.map(([id, name, passt]) => {
           const teil = liste.filter(passt);
           return teil.length ? `<section class="brain-gruppe" aria-labelledby="brain-gruppe-${id}"><h2 class="augenbraue" id="brain-gruppe-${id}">${esc(name)} <span class="zahl">${teil.length}</span></h2><ul class="brain-zeilen">${teil.map(zeileHtml).join("")}</ul></section>` : "";
@@ -1244,8 +1245,8 @@
           <label class="feld"><span>Titel</span><input class="eingabefeld" name="titel" maxlength="120" autocomplete="off" required aria-describedby="brain-fehler-titel" value="${esc(f.titel)}"></label>
           <p class="meldung" id="brain-fehler-titel" data-fehler="titel" role="alert" hidden></p>
           <div class="brain-form-zeile">
-            <label class="feld"><span>Art</span><span class="brain-auswahl voll"><select name="art">${B.ARTEN.filter((a) => a.eigen).map((a) => `<option value="${a.id}"${f.art === a.id ? " selected" : ""}>${esc(a.name)}</option>`).join("")}</select>${symbol("runter")}</span></label>
-            <label class="feld"><span>Status</span><span class="brain-auswahl voll"><select name="status" aria-describedby="brain-fehler-status">${B.STATUS.map((s) => `<option value="${s.id}"${f.status === s.id ? " selected" : ""}>${esc(s.name)}</option>`).join("")}</select>${symbol("runter")}</span></label>
+            <label class="feld"><span>Art</span><span class="brain-auswahl voll"><select name="art">${B.ARTEN.filter((a) => a.eigen).map((a) => `<option value="${a.id}"${f.art === a.id ? " selected" : ""}>${esc(artName(a.id))}</option>`).join("")}</select>${symbol("runter")}</span></label>
+            <label class="feld"><span>Status</span><span class="brain-auswahl voll"><select name="status" aria-describedby="brain-fehler-status">${B.STATUS.map((s) => `<option value="${s.id}"${f.status === s.id ? " selected" : ""}>${esc(statusName(s.id))}</option>`).join("")}</select>${symbol("runter")}</span></label>
           </div>
           <p class="meldung" id="brain-fehler-status" data-fehler="status" role="alert" hidden></p>
           <div class="feld">
@@ -1889,7 +1890,7 @@
       d.innerHTML = `
         <form class="dialog-form" method="dialog">
           <h2 id="brain-import-titel">${esc(titel)}</h2>
-          <p>${vergleich.length ? `${zahl("neu")} neu · ${zahl("geaendert")} geändert · ${zahl("gleich")} unverändert${zahl("ungueltig") ? ` · ${zahl("ungueltig")} nicht möglich` : ""}. Übernommen wird erst nach deinem Tipp. Regeln und Persona kommen immer als Entwurf an.` : "In den Dateien steht nichts, was sich übernehmen lässt."}</p>
+          <p>${vergleich.length ? `${zahl("neu")} neu · ${zahl("geaendert")} geändert · ${zahl("gleich")} unverändert${zahl("ungueltig") ? ` · ${zahl("ungueltig")} nicht möglich` : ""}. Übernommen wird erst nach deinem Tipp. Regeln und „So spricht Puls“ kommen immer als Entwurf an.` : "In den Dateien steht nichts, was sich übernehmen lässt."}</p>
           ${fehler.length ? `<div class="hinweis-box warn"><div class="hinweis-box-kopf">${symbol("warn")}<span>${fehler.length === 1 ? "Ein Hinweis" : `${fehler.length} Hinweise`}</span></div><ul class="brain-import-fehler">${fehler.slice(0, 8).map((f) => `<li>${f.datei ? `<strong>${esc(f.datei)}:</strong> ` : ""}${esc(f.text)}</li>`).join("")}</ul></div>` : ""}
           ${wichtig.length ? `<ul class="brain-import-liste">${wichtig.map(([v, i]) => zeile(v, i)).join("")}</ul>` : ""}
           ${gleich.length ? `<details class="brain-diff brain-import-gleich"><summary>${gleich.length === 1 ? "1 unveränderter Eintrag" : `${gleich.length} unveränderte Einträge`}</summary><ul class="brain-import-liste">${gleich.map(([v, i]) => zeile(v, i)).join("")}</ul></details>` : ""}

@@ -1781,6 +1781,161 @@ knappe Mindestgrenze in der Glas-Probe. Beide Tests sind korrigiert.
 Nicht geprüft: die Anmeldung auf https://puls.automatilabs.de selbst (den Code gibt nur Julius ein; Dateien und Worker sind dieselben
 wie im Test) und ein echtes Handy mit echtem Mikrofon – siehe Offen 3 und 53. Wer Puls beim Livegang offen hatte, lädt einmal neu.
 
+## v2.9 – Einfach und ruhig (15.12.2026, Branch `puls-v2-9`, nicht live)
+
+Auftrag (Julius, 15.12., 13:08): Er hat Puls selbst durchgeklickt und ist nicht zufrieden: „Es gibt viele Sachen, die schlecht
+sind, so wie Hover-Effekte, Animationen, rein und raus. Das Brain ist zu kompliziert zum Verstehen für jemand, der sich nicht
+auskennt.“ Philipp bekommt Puls erst, wenn es sich gut anfühlt. Grenzen: **nicht live schalten** (Julius sieht erst die
+Vorher/Nachher-Bilder), nur Testdaten, keine Secrets, Namens-Wächter grün, Diktat, Rezept-Foto, Bericht und Brain-Vorschläge
+mit „Übernehmen“ dürfen nicht kaputtgehen. Volltext: `Chat-Notizen/Puls/Prompts/2026-12-15 1308 ULTRA v2.9 Einfach und ruhig.md`.
+
+### Durchgang
+Mängelliste im Brain: `Handoffs/Puls/UX-Durchgang 15.12.md` – 22 Punkte in einfacher Sprache, nach Wirkung sortiert
+(A Brain versteht man nicht · B Bewegung · C Gespräch und Alltag). Grundlage: v2.8 genau wie live, 134 Bilder (Handy 390 px und
+Laptop 1440 px, hell und dunkel), 11 Videos der Übergänge, jede Bewegung Bild für Bild gemessen.
+
+### Was neu ist
+**Bewegung – ein Takt für alles** (`style.css` Abschnitt 1 und 12, `brain.css`, `app.js`)
+- Drei Dauern, zwei Kurven: `--t-kurz` 120 ms (Rückmeldung), `--t` 200 ms (öffnen), `--t-zu` 150 ms (schließen); `--raus`
+  `cubic-bezier(0.16, 1, 0.3, 1)` zum Erscheinen, `--rein` `cubic-bezier(0.4, 0, 1, 1)` zum Verschwinden. Vorher fünf Takte
+  (0,12–0,39 s) und drei Kurven.
+- **Rein und raus gleich weich:** Dialoge, der Eintrag im Brain (Blatt am Handy, Spalte am Laptop) und Meldungen schließen jetzt
+  in 150 ms, statt schlagartig zu verschwinden (`dialogZu()` mit Klasse `.schliesst`, Ende über `animationend` mit Zeit-Netz;
+  `dialogAuf()` bricht ein laufendes Schließen ab). Die Schublade läuft im selben Takt.
+- **Seitenwechsel ohne zweite Bewegung:** wie seit v2.1 steht eine Seite sofort da (nur das erste Erscheinen nach dem Laden blendet
+  ein). Neu: Die Karten blenden danach nicht mehr einzeln ein – das war die doppelte Bewegung.
+- **Hover nur mit Maus** (`@media (hover: hover) and (pointer: fine)`; alle 40 `:hover`-Regeln in `style.css` und `brain.css`
+  stehen darin, nachgezählt), überall gleich: einen Ton dunkler bzw. ein feiner Ring. Karten heben sich nicht mehr (vorher 2 px hoch mit großem Schatten). Am Handy bleibt nach dem Tippen nichts hängen.
+- **Drücken überall 97 %** (vorher 94–99 %).
+- **Das Netz steht beim Öffnen still:** Das Layout läuft vor dem ersten Bild (bis 150 ms im Hauptthread, bis 1,2 s im Worker),
+  der Flug zu einem Eintrag dauert 200 ms (vorher 1,6 s Nachrutschen).
+- **„Bewegung reduzieren“:** nichts bewegt sich, Ein- und Ausblenden in 120 ms, Drücken ohne Skalieren.
+
+**Brain für Laien** (`brain-ansicht.js`, `brain-gespraech.js`, `brain-interview.js`, `brain.css`)
+- **Neue Standardansicht „Übersicht“:** beim ersten Öffnen ein Satz („Hier musst du nichts pflegen: Beantworte ab und zu eine
+  offene Frage oder bring Puls etwas Neues bei.“ · „Verstanden“). Darunter zwei große Wege **„Fragen beantworten“** (mit Zahl)
+  und **„Puls etwas beibringen“**, dann **„Was noch fehlt“** (offene Fragen und Fragen aus Gesprächen, je „Jetzt beantworten“)
+  und **„Was Puls über eure Praxis weiß“**, nach Themen (Über die Praxis, Standorte, Kontakt und Zeiten, Leistungen, Partner, Team,
+  So arbeitet Puls), je Eintrag eine Zeile Vorschau.
+- **Reiter in Alltagssprache:** Übersicht · Alle Einträge · Zusammenhänge (das Netz nur noch auf Wunsch). „Offene Fragen aus
+  Gesprächen“ und „Was Puls kann“ stehen im Menü ⋯. Die gespeicherte Ansicht hat Version 2: Alle starten einmal mit der Übersicht.
+- **Kopf ohne Kennzahlen:** kein Ring, kein Prozent, keine Zähler; die Unterzeile sagt in Worten „Das Wissen eurer Praxis – für alle
+  im Team gleich. Daraus antwortet Puls.“ (Demo: Kennzeichen „Beispiel“).
+- **Eintrag:** zuerst der Inhalt, darunter nur „Beantworten“ bzw. „Stimmt so“ und „Bearbeiten“ und der Papierkorb. Alles andere
+  (Status von Hand, Stichworte, Verweise, Verbinden, Umfeld, Verlauf, Angaben) steht unter „Weitere Angaben“.
+- **Wörter:** Lücke → offene Frage · zu klären → Offene Frage · Brain füllen → Fragen beantworten · Tags → Stichworte · Graph →
+  Zusammenhänge · Persona → So spricht Puls · Knoten/Kanten → Einträge/Verbindungen. „Wie vollständig ist mein Brain?“ antwortet in
+  Worten ohne Prozent und ohne „nie verwendet“. Auch im Register „Was Puls kann“ (`worker/src/faehigkeiten.js` → `brain-seed.js`
+  neu erzeugt; der Worker selbst liest das Register nicht).
+- **„Puls etwas beibringen“** öffnet das Gespräch im Modus „etwas beibringen“: Was man sagt oder tippt, geht als „Merke dir: …“
+  hinaus – dieselbe Karte mit „Übernehmen“ wie bisher. **Eine offene Frage antippen** → Puls stellt genau diese zuerst
+  („Fragen beantworten · 1 von 7“). „Fragen beantworten“ und „Offene Fragen beantworten“ gehen auch als Satz.
+
+**Gespräch und Alltag**
+- Unter Antworten „Kopieren“ und „Vorlesen“ mit Wort (vorher ein einzelnes Symbol, am Handy immer sichtbar).
+- Kopfzeile am Handy: drei gleiche Symbole ohne grauen Kreis, genau 60 px hoch (vorher 62 px – beim Diktat ließ sich die Seite 2 px
+  schieben). Die Schublade hat „Notizen“ neben „Brain“.
+- Startseite: am Laptop zwei ordentliche Reihen (3 + 2) statt 3 + 1 + eine breite Karte; der Chip „Brain füllen“ über der Eingabe ist weg (fünf Chips),
+  die Chips springen nach dem Antippen an den Anfang zurück (vorher stand dort „…dlung diktieren“).
+- Vorschlagskarte: „Übernehmen“ am Handy über die ganze Breite, beim Beantworten zwei Paare (Übernehmen · Bearbeiten /
+  Überspringen · Später) statt eines einsamen Knopfs in der letzten Zeile; Verweise in Vorher/Nachher ohne `[[…]]`.
+- Meldungen mit „Ansehen“ stehen 4 s statt 6,5 s (mit „Rückgängig“ weiter 6,5 s).
+
+### Entscheidungen
+1. **Das Netz bleibt**, als dritte Ansicht „Zusammenhänge“ – für die, die es mögen; niemand muss es verstehen.
+2. **Seitenwechsel bleiben sofort.** Meine erste Fassung blendete jede Seite 200 ms ein; die Prüfung „ruhige Wechsel“ aus v2.1 schlug
+   an (170–182 halb durchsichtige Bilder in 10 schnellen Runden). Sofort und ohne nachlaufende Karten ist ruhiger.
+3. **Chip „Brain füllen“ entfernt:** Der Weg steht groß in der Übersicht und im Hinweis auf der Startseite; der Satz geht weiter.
+4. **Keine neue Funktion zum Erklären:** Beide Wege nutzen, was es gab (Interview, „Merke dir“).
+5. **Der Status-Schalter bleibt**, aber unter „Weitere Angaben“; vorne steht nur „Stimmt so“ für Entwürfe.
+6. **Im Netz erst das Blatt, dann der Ausschnitt:** Schließt man einen Eintrag, gleitet erst das Blatt weg (150 ms), dann stehen
+   Seite und Kamera in einem Bild wie vorher. Beides gleichzeitig ging nicht sauber – Fläche und Seite werden erst frei, wenn das
+   Blatt weg ist (Fund 9).
+
+### Beim Testen gefunden und behoben
+1. **Kopfzeile am Handy 62 statt 60 px** (die Marke machte sie höher): Beim Diktat ließ sich die Seite 2 px schieben. Jetzt genau
+   `--kopf-h` hoch (bis 1023 px; darüber ist der Kopf die Seitenleiste).
+2. **Jede Seite blendete ein** (meine erste Fassung): Die Prüfung „ruhige Wechsel“ aus v2.1 schlug an (170–182 halb durchsichtige
+   Bilder in 10 schnellen Runden, Einblenden bei jedem Besuch). Zurück zur v2.1-Regel: nur das erste Erscheinen nach dem Laden.
+3. **„Offene Fragen beantworten“** als Satz startete das Beantworten nicht (nur „Fragen beantworten“) – Muster erweitert.
+4. **„Später“ beim Beantworten** verwies noch auf „Zu klären“ – jetzt „Was noch fehlt“.
+5. **Register „Was Puls kann“** sprach noch von Lücken und Interview – in Alltagssprache, Seed neu erzeugt.
+6. **Beantworten-Karte:** ein einsamer „Später“-Knopf in der letzten Zeile und `[[…]]` in Vorher/Nachher – jetzt zwei Paare und
+   Klartext (im Bearbeiten-Feld bleiben die Verweise, wie sie gespeichert werden).
+7. **Tastatur in der Übersicht:** Ein Eintrag aus der Übersicht nahm den Fokus nicht mit ins Detail, Esc brachte ihn auf den
+   Reiter statt zurück auf die Zeile (`brain-ansicht.js`: Zeilen der Übersicht wie die der Liste).
+8. **⌘K, während ein Dialog zugeht (150 ms):** ging ins Leere bzw. schloss die zugehende Befehlspalette ein zweites Mal. Ein
+   zugehender Dialog zählt jetzt nirgends mehr als offen – wie schon in `app.js`.
+9. **Zusammenhänge nach dem weichen Schließen eines Eintrags (Handy und Laptop):** Die Kamera flog zurück, solange Blatt und Seite
+   noch standen; danach blieb die Seite verschoben (bis 164 px bei 320 px), ein eigener Ausschnitt ging verloren, ein Doppeltipp
+   zentrierte nur 6 von 13 Knoten, und das nächste Öffnen rückte die Seite nicht mehr. Jetzt verdeckt das Detail, bis es weg ist;
+   danach stehen Seite und Kamera in **einem** Bild wie vorher – wie bis v2.8 im Moment des Schließens.
+   Dabei ein alter Zweischritt mitbehoben, den v2.8 nur zufällig nicht zeigte (der Test traf dort einen anderen Knoten): Sprang am
+   Handy die Seite zurück, glitt das Bild danach noch 200 ms nach. Jetzt springt die Kamera im selben Bild mit
+   (`blickZurueck(sofort)` – so beschrieb es der Code schon, `brain-graph.js`).
+10. **Fokus nach „Neu“ und Esc** landete auf nichts, weil das Detail in dem Moment noch zuging; alle Stellen fragen jetzt
+    `detailOffen()` (offen und nicht am Zugehen).
+11. **Chips über dem Eingabefeld:** Ihre Größe hing in v2.8 an der Klasse `.mit-brain`, die mit dem Brain-Chip kam. Ohne ihn waren
+    sie am Handy nur 34 statt 44 px hoch und am Laptop so breit, dass „Was steht heute an?“ abgeschnitten war. Jetzt gilt die
+    kompakte Größe von live immer, bei Touch 44 px hoch – von Anfang an (nichts wächst, wenn das Brain nachlädt).
+12. **Frage in der Übersicht verwerfen:** Die Ansage zählte die verborgene Liste mit („Noch 5 offen“ statt 2), der Fokus fiel ins
+    Leere. Jetzt zählt nur die sichtbare Ansicht, die Zahl kommt aus den Daten (die Übersicht zeigt nur die ersten drei).
+
+13. **Brain verlassen, während ein Eintrag zugeht:** Kam man schnell zurück (unter 300 ms), lief das Zugehen ein zweites Mal – die
+    versteckte Ansicht bricht die Animation ab, das Zeigen startet sie neu. Am Handy rollte nach 300 ms sogar die Seite, auf der man
+    inzwischen war (Gespräch von 120 auf 0 px). Jetzt beendet `verstecken()` ein laufendes Zugehen sofort und ohne Bewegung. Gefunden
+    von `brain.mjs` („genau einmal je Schließen“: 21 bei 10), belegt mit einer Probe gegen den Stand davor (Chromium und WebKit).
+14. **„Persona“ und „Zu klären“ in den Nebenansichten:** Filter-Chips in „Alle Einträge“ und „Zusammenhänge“, die Gruppen der Liste,
+    das Bearbeiten-Formular, Verlauf, Import und der Vorlesetext des Netzes zeigten noch die Namen aus den Daten. Beim Gegenlesen
+    der Wörter gefunden; jetzt überall „So spricht Puls“ und „Offene Frage(n)“ (die Daten heißen weiter `persona`, `zu_klaeren`).
+
+Die Funde 7–10, 12 und 13 kamen aus den angepassten Brain-Suiten (drei Helfer haben sie parallel an v2.9 angepasst und die Fehler
+gemeldet, statt sie im Test wegzudrücken); den abgeschnittenen Chip am Laptop (11) zeigten erst die Vergleichsbilder.
+
+### Getestet (am Endstand, Momentaufnahme des Branches, lokale Server mit Code „test“ bzw. Demo, nur Testdaten)
+| Was | Ergebnis |
+|---|---|
+| Unit (`cd worker && npx vitest run`) | **1030 von 1030** |
+| Brain-Suiten, Chromium + WebKit (Zahlen beider Engines zusammen) | brain **794** (493 + 301) · Netz `brain-r1-graph` **278** · Handy `brain-r1-handy` **323** · Daten **174** · Antwort **66** · Sicherheit **100** · Thema **20** · Physik **64** · Labels/Zoom **24** – alle grün |
+| Zwei Geräte (`tests/brain-server.mjs`) | **110 von 110** |
+| Puls-Suiten, Chromium + WebKit | v2 **564** · v25 **134** · v26-Aufnahme **392** · v26-Abläufe **316** · Einstellungen **86** · Eingabefelder **133** · Namens-Wächter **270** · Umzug **88** – alle grün |
+| Design (320–1440 px, hell/dunkel, Kontraste, Glas, Brain-Ansichten) | **715 von 715** |
+| Leistung | Netz mit 100–500 Einträgen: **60 Bilder/s** beim Verschieben, Zoomen und Ziehen, Chromium und WebKit, Laptop und Handy-Format; das Layout ist in 0,04–0,1 s fertig, bevor das erste Bild steht (v2.8: 1,8 s Nachrutschen); 0 Bilder in Ruhe · Scrollen mit Glas (51 Nachrichten, 390 und 1440 px, hell und dunkel): **kein Bild über 34 ms**. Der erste Lauf hatte ein einzelnes Bild mit 83 ms (1 von 1391, Last 4–6 durch andere Sitzungen); die Wiederholung allein war sauber |
+| Bewegung, Bild für Bild gemessen (Chromium, 60 Bilder/s; Zeiten ab Klick, darin etwa 0,1 s bis zum ersten geänderten Bild) | Dialog zu: 93 ms schlagartig → **243 ms weich** · Eintrag im Brain zu: 95 ms schlagartig → **273 ms weich** · Schublade auf/zu: 379/296 → **314/278 ms** · Karten nach dem Seitenwechsel: 267 ms nachlaufend → **0** · Netz ruhig nach 1582 → **14 ms** · neue Antwort: 267 → 237 ms |
+| Probe „Eintrag schließen und sofort das Brain verlassen“ (Handy 390 px, Chromium + WebKit, gegen den Stand davor) | vorher: Gespräch sprang von 120 auf 0 px, Zugehen lief zweimal · jetzt: Gespräch bleibt stehen, Zugehen genau einmal |
+
+Alle Zahlen sind vom Endstand oder von einem Stand, der sich davon nur in Dingen unterscheidet, die die Suite nicht berührt: Fund 14
+(Wörter in den Nebenansichten des Brain) kam nach den Puls-Suiten, der Design-Suite, v2, Labels/Zoom und Leistung – danach liefen
+alle Suiten, die diese Ansichten prüfen, noch einmal: brain 794, Netz 278, Handy 323, Thema 20, Design Teil H (Brain-Ansichten)
+162, Unit 1030 – alle grün. Die zeitkritischen Läufe (v2, Labels/Zoom, Leistung) liefen einzeln ohne andere eigene Last.
+Vor dem Endstand rot und behoben: die Funde 2, 7–10, 12 und 13 oben. Mehrere Suiten und ein Unit-Test prüften noch v2.8-Wörter
+und den Graph als Start – angepasst, die alten Prüfungen gelten weiter für den Reiter „Zusammenhänge“.
+
+### Vorher/Nachher-Bilder (`screenshots/v29/`, siehe `LIESMICH.md` dort)
+Am Endstand aufgenommen, beide Fassungen frisch gestartet, gleicher Ablauf, gleiche Tageszeit (Gruß „Guten Abend“ links und rechts):
+`vergleich/` 16 Gegenüberstellungen, `videos/` 11 Übergänge nebeneinander, `vorher/` 134 und `nachher/` 150 Einzelbilder (Handy
+390 px und Laptop 1440 px, hell und dunkel). Werkzeug: Playwright mit Chromium, Videos mit ffmpeg zusammengesetzt (H.264, ohne Ton).
+
+### Testgrenzen
+- **Echte Handys:** Hover-Weiche, Drücken und das weiche Schließen in echtem Safari (iPhone) und Chrome (Android) nicht angefasst –
+  geprüft mit echten Engines (WebKit, Chromium) und Touch-Emulation.
+- **Ältere Kolleginnen:** Ob „Fragen beantworten“ und „Puls etwas beibringen“ ohne Erklärung verstanden werden, zeigt erst ein
+  Versuch mit jemandem aus dem Team.
+- **Echtes Claude:** nicht nötig – am Worker hat sich nichts geändert; „Puls etwas beibringen“ schickt denselben Satz „Merke dir: …“.
+
+### Livegang v2.9 (erst nach Julius' Ja)
+Nur die Oberfläche (GitHub Pages) – kein Worker, keine Datenbank.
+1. `git checkout main && git merge --ff-only puls-v2-9 && git push origin main` – Pages ist nach etwa einer Minute fertig.
+2. Live prüfen ohne Anmeldung, wie bei v2.8: die ausgelieferten Dateien byte-gleich mit main, interne Pfade liefern 404; dann ein
+   Testbrowser ohne Code (Chromium + WebKit, Handy + Laptop) mit abgebrochenen Worker-Anfragen außer `/api/status`: `app.js?v=2.9.0`,
+   Übersicht im Demo-Brain, kein alter Name im DOM, keine Konsolenfehler. **Keine Suite gegen die Live-Adresse** – sie melden sich
+   mit „test“ an und probieren falsche Codes; `tests/ziel.mjs` bricht dann ab, jeder Versuch zählte sonst als Fehlversuch der eigenen IP.
+3. Wer Puls offen hat, lädt einmal neu. Der Worker meldet weiter 2.8.0 – die Oberfläche vergleicht das nicht.
+
+### Rückweg v2.9
+`git checkout main && git rm -rq . && git checkout 0c2b5d1 -- . && git commit -m "Zurück zu v2.8" && git push origin main`
+(`PULS-LOG.md` danach vom neuesten Stand nehmen). Worker und Datenbank bleiben, wie sie sind.
+
 ## Offen
 
 1. ~~**Echte Claude-Antworten live erproben**~~ – erledigt am 14.12.2026 (v2.8): Gespräch mit Werkzeugen, Bericht, Diktat (getippt und
@@ -1975,6 +2130,7 @@ wie im Test) und ein echtes Handy mit echtem Mikrofon – siehe Offen 3 und 53. 
 54. **v2.8: Sieben offene Fragen für Philipp.** „Brain füllen“ stellt sie eine nach der anderen: Abrechnung und Kassen, Öffnungszeiten
     der Praxen, Leistung je Standort, übrige Preise und Rezept, Parken und Barrierefreiheit, Youngster Training, Akupunktur. Bis dahin
     sagt Puls „im Brain noch offen“. Ersetzt Offen 4: Seit v2.8 gilt das Brain, nicht mehr `knowledge/physioworks.md`.
+    → v2.9: Der Weg heißt jetzt „Fragen beantworten“ (groß in der Übersicht des Brain).
 55. **v2.8: Wer darf das Brain ändern?** Heute jede Person mit dem Zugangscode; Vorher/Nachher, Verlauf und Papierkorb fangen Versehen
     ab. Wer etwas geändert hat, steht nicht dabei. Rollen (Admin/Mitarbeit) brauchen Benutzerkonten; die Vorlage steht
     auskommentiert in der Migration.
@@ -1983,3 +2139,11 @@ wie im Test) und ein echtes Handy mit echtem Mikrofon – siehe Offen 3 und 53. 
     fern; von Hand eintragen ließe sich eines. Vor echten Patientendaten noch einmal ansehen.
 57. **v2.8: Sehr großes Brain.** Supabase gibt je Abruf höchstens 1000 Zeilen zurück. Ab 1000 Einträgen oder Verbindungen müsste
     der Worker blättern (heute 41 und 33). Ab 60 000 Zeichen wählt er die Einträge je Frage aus (heute rund 10 000).
+58. **v2.9: Auf echten Handys ansehen.** Hover nur mit Maus, Drücken auf 97 %, weiches Schließen (150 ms) und die Übersicht im Brain
+    sind mit echten Engines (WebKit, Chromium) und Touch-Emulation geprüft, nicht auf einem echten iPhone oder Android-Handy. Beim
+    nächsten Handy-Test (Offen 53) mit darauf achten: Bleibt nach dem Tippen etwas grau hängen? Ruckelt ein Schließen?
+59. **v2.9: Einmal mit einer Kollegin aus Philipps Team ausprobieren.** Ob „Fragen beantworten“ und „Puls etwas beibringen“ ohne
+    Erklärung gefunden und verstanden werden, zeigt nur ein echter Versuch: ohne Anleitung zuschauen, wo sie hängen bleibt.
+60. **v2.9: Themen in der Übersicht.** Themen sind Einträge mit dem Stichwort „übersicht“ (Standorte, Leistungen, Team …); ein Eintrag
+    steht unter dem Thema, zu dem seine Verbindung „gehört zu“ führt, sonst unter „Über die Praxis“, Regeln, Vorlagen und
+    „So spricht Puls“ unter „So arbeitet Puls“. Wächst das Brain, die Einteilung einmal mit Philipp ansehen.

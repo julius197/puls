@@ -272,14 +272,16 @@
       const ziel = $(z.reiter === "graph" ? "#brain-ansage" : "#brain-meldung");
       if (ziel) ziel.textContent = text;
     }
-    const listenZeilen = () => [...wurzel.querySelectorAll("#brain-liste a.brain-zeile")];
+    // v2.9: die Übersicht hat dieselben Zeilen wie die Liste – gemeint sind immer die der offenen Hauptansicht
+    const listenZeilen = () => [...wurzel.querySelectorAll(z.reiter === "uebersicht" ? "#brain-uebersicht a.brain-zeile" : "#brain-liste a.brain-zeile")];
     /** An welcher Stelle der Liste ein Eintrag steht (−1 = nicht in der Liste) – gemerkt, bevor er verschwindet. */
     const zeilenPlatz = (id) => listenZeilen().findIndex((a) => a.getAttribute("href") === `#/brain/${id}`);
-    /** Das Detail ist zu oder sein Eintrag ist weg: in der Liste auf seine Zeile (sie wird beim Zeichnen neu gebaut, also
-        erst jetzt suchen) – gibt es sie nicht mehr, auf die Zeile an ihrer Stelle; im Graphen in die Zeichenfläche. */
+    /** Das Detail ist zu oder sein Eintrag ist weg: in der Liste und der Übersicht auf seine Zeile (sie wird beim Zeichnen
+        neu gebaut, also erst jetzt suchen) – gibt es sie nicht mehr, auf die Zeile an ihrer Stelle; im Graphen in die
+        Zeichenfläche. */
     function fokusNachDetail(id, platz = -1) {
       let ziel = null;
-      if (z.reiter === "liste") {
+      if (z.reiter === "liste" || z.reiter === "uebersicht") {
         const zeilen = listenZeilen();
         ziel = zeilen.find((a) => a.getAttribute("href") === `#/brain/${id}`) || (platz >= 0 ? zeilen[Math.min(platz, zeilen.length - 1)] : null);
       } else if (z.reiter === "graph") ziel = wurzel.querySelector(".brain-graph-flaeche");
@@ -591,13 +593,20 @@
      */
     function verdeckt() {
       const d = $("#brain-detail");
-      if (!d || d.hidden || d.classList.contains("schliesst")) return {}; // geht gerade zu: die Kamera darf schon zurück
+      // Geht es gerade zu (v2.9, 150 ms), verdeckt es weiter, bis es weg ist – erst dann meldet detailZeichnen() den freien
+      // Platz. Sonst flöge die Kamera zurück, während Blatt und Seite noch stehen, und sprünge, wenn die Fläche danach wächst.
+      if (!d || d.hidden) return {};
       const g = $("#brain-graph").getBoundingClientRect();
       const lage = detailLage(d);
       if (app.laptop.matches) return { offen: true, rechts: Math.max(0, g.right - lage.links) };
       const rollt = rollZiel === null ? 0 : rollZiel - window.scrollY;
       // einpassen: false – das Blatt liegt nur über der Fläche: „Alles zeigen“ nimmt sie ganz, der gewählte Knoten steht im freien Streifen
       return { offen: true, oben: Math.max(0, kopfUnten() - (g.top - rollt)), unten: Math.max(0, g.bottom - rollt - lage.oben), einpassen: false };
+    }
+    /** Das Detail ist da und bedienbar – nicht, solange es zugeht (v2.9: Klasse .schliesst, 150 ms; dann ist es inert). */
+    function detailOffen() {
+      const d = $("#brain-detail");
+      return Boolean(d && !d.hidden && !d.classList.contains("schliesst"));
     }
     /** Was über der Graphfläche schwebt (Minimap, Knöpfe, Legende, Fokus-Leiste) – „Alles zeigen“ legt keinen Knoten darunter. */
     function hindernisse() {
@@ -627,18 +636,20 @@
      * Handy: Geht das Blatt über dem Graphen auf, läge er ganz darunter. Die Seite rückt ihn deshalb einmal direkt unter
      * den Kopf (danach bestimmt wieder die Hand); geht das Blatt zu, steht sie wieder, wo sie war. warDa: Der Graph stand
      * eben schon im Bild (sonst erscheint er gleich an der richtigen Stelle – nichts rollt sichtbar).
+     * Gibt true zurück, wenn die Seite dabei zurückgesprungen ist (dann springt die Kamera mit – siehe graphZuMelden).
      */
     function blattPlatz(warDa) {
       const d = $("#brain-detail");
       if (!warDa) blatt = null; // inzwischen woanders gewesen: Der gemerkte Stand gilt nicht mehr
       if (d.hidden || app.laptop.matches) {
-        if (!blatt) return;
+        if (!blatt) return false;
         const b = blatt;
         blatt = null;
         rollLauf++;
         rollZiel = null;
-        if (b.ziel !== b.vorher) window.scrollTo(0, b.vorher);
-        return;
+        if (b.ziel === b.vorher) return false;
+        window.scrollTo(0, b.vorher);
+        return true;
       }
       if (blatt) return;
       const g = $("#brain-graph").getBoundingClientRect();
@@ -649,6 +660,14 @@
       if (ziel <= start + 1 || detailLage(d).oben - kopf - ABSTAND_KOPF < FREI_MIN) ziel = start; // steht schon hoch genug – oder es bliebe kaum etwas zu sehen
       blatt = { vorher: start, ziel };
       if (ziel !== start || !warDa) rollen(ziel, !warDa || app.wenigBewegung.matches);
+    }
+    /**
+     * Dem Graphen den freien Bereich melden (und am Handy die Seite an ihren Platz). Springt die Seite beim Schließen
+     * zurück, springt die Kamera im selben Bild mit – ein Bild, dann Ruhe, statt eines Sprungs mit Gleiten hinterher.
+     */
+    function graphZuMelden(warDa) {
+      const sprang = blattPlatz(warDa);
+      z.graph.verdeckt(sprang ? { ...verdeckt(), sofort: true } : verdeckt());
     }
     /**
      * Knoten per Tipp oder Klick geöffnet: Für die Spanne eines Doppeltipps nimmt alles, was über dem Graphen liegt, keine
@@ -666,7 +685,7 @@
       if (!z.graph || z.reiter !== "graph") return;
       z.graph.neuAnordnen({ auchFeste: true });
       ansage("Neu angeordnet. Verschobene Punkte sind wieder frei.");
-      if (z.auswahl && !z.bearbeitung && !$("#brain-detail").hidden) detailZeichnen();
+      if (z.auswahl && !z.bearbeitung && detailOffen()) detailZeichnen();
     }
 
     function graphZeichnen() {
@@ -684,7 +703,7 @@
           workerUrl: `brain-graph.js?v=${encodeURIComponent(app.version)}`,
           positionen: { lesen: () => lokal.lesen("brain.positionen") || {}, schreiben: (p) => lokal.schreiben("brain.positionen", p) },
           beiAuswahl: (id, info) => {
-            if (info && info.quelle === "tastatur" && id && !$("#brain-detail").hidden && !ungespeichert()) app.adresseSetzen(`#/brain/${id}`, { ersetzen: true });
+            if (info && info.quelle === "tastatur" && id && detailOffen() && !ungespeichert()) app.adresseSetzen(`#/brain/${id}`, { ersetzen: true });
           },
           beiOeffnen: (id, info) => {
             if (!id) return;
@@ -693,15 +712,14 @@
           },
           beiHover: () => {},
           // gezogen = festgesetzt: das offene Detail bekommt den Knopf „Lösen“ (nur wenn gerade nicht bearbeitet wird)
-          beiFixiert: (id) => { if (id === z.auswahl && !z.bearbeitung && !$("#brain-detail").hidden) detailZeichnen(); },
+          beiFixiert: (id) => { if (id === z.auswahl && !z.bearbeitung && detailOffen()) detailZeichnen(); },
           hindernisse,
           ansage,
         });
         z.graphSignatur = "";
       }
       z.graph.aktiv(true);
-      blattPlatz(warDa);
-      z.graph.verdeckt(verdeckt()); // vor allem, was die Kamera bewegt: Sie rechnet mit dem freien Bereich
+      graphZuMelden(warDa); // vor allem, was die Kamera bewegt: Sie rechnet mit dem freien Bereich
       if (PROBE_KNOTEN) {
         // Leistungsmessung: erfundener Graph (nur die Zeichnung – das Brain selbst bleibt unberührt)
         if (!z.graphSignatur) { z.graphSignatur = "probe"; z.graph.setzen(G.testDaten(PROBE_KNOTEN, 7)); z.graph.einpassen({}); }
@@ -734,7 +752,7 @@
         if (ids.length) setTimeout(() => { if (z.graph) z.graph.hervorheben(ids, { dauer: 1800 }); }, 260);
       }
       // eben erst angelegt: Jetzt weiß der Graph, welche Knoten festgesetzt sind – das offene Detail bekommt seinen Knopf „Lösen“
-      if (neu && !$("#brain-detail").hidden && !z.bearbeitung) detailZeichnen();
+      if (neu && detailOffen() && !z.bearbeitung) detailZeichnen();
     }
 
     function fokusLeiste() {
@@ -1008,6 +1026,7 @@
       // v2.9: Zu geht das Detail im selben Takt wie Dialoge (150 ms) – bisher verschwand es schlagartig. Solange es zugeht,
       // ist es nicht bedienbar (inert); geht es in der Zeit wieder auf, bleibt es einfach stehen.
       const schloss = d.classList.contains("schliesst");
+      if (schloss && !zeigen) return; // geht schon zu: so lassen – fertig() meldet danach den freien Platz
       if (schloss) { clearTimeout(detailZuUhr); d.classList.remove("schliesst"); d.inert = false; }
       const warZu = d.hidden || schloss;
       const fokusDrin = !d.hidden && d.contains(document.activeElement); // merken, bevor das Detail versteckt oder neu gebaut wird
@@ -1029,6 +1048,9 @@
             d.hidden = true;
             d.classList.toggle("gross", z.blattGross);
             wurzel.classList.remove("mit-detail");
+            // jetzt ist der Platz wirklich frei: die Seite zurück, wo sie war, und die Kamera rechnet wieder mit der ganzen
+            // Fläche – genau das, was bis v2.8 im Moment des Schließens geschah
+            if (z.reiter === "graph" && z.graph) graphZuMelden(true);
           };
           const ende = (e) => { if (e.target === d) fertig(); };
           d.addEventListener("animationend", ende);
@@ -1457,7 +1479,7 @@
       if (!(await verlassenOk())) return;
       zeichnen();
       const titel = $("#brain-detail-titel");
-      app.fokusSetzen(titel && !$("#brain-detail").hidden ? titel : $('.brain-werkzeuge [data-brain="neu"]'));
+      app.fokusSetzen(titel && detailOffen() ? titel : $('.brain-werkzeuge [data-brain="neu"]'));
     }
     async function rueckgaengig() {
       const r = await z.brain.rueckgaengig();
@@ -1643,13 +1665,16 @@
           const platz = karte ? [...karte.parentNode.children].indexOf(karte) : 0;
           await z.brain.lueckeVerwerfen(ziel.dataset.id);
           zeichnen();
-          const rest = [...wurzel.querySelectorAll("#brain-luecken .brain-luecke, #brain-uebersicht .brain-fehlt")];
+          // nur die sichtbare Ansicht – die verborgene hat noch den alten Stand
+          const imUeberblick = z.reiter === "uebersicht";
+          const rest = [...wurzel.querySelectorAll(imUeberblick ? "#brain-uebersicht .brain-fehlt" : "#brain-luecken .brain-luecke")];
           if (rest.some((x) => x.querySelector(`[data-id="${CSS.escape(ziel.dataset.id)}"]`))) break; // nicht verworfen (Speicher): alles bleibt, wo es ist
           // die Karte ist weg: Fokus auf die Karte, die jetzt an ihrer Stelle steht (nicht auf ihr „Verwerfen“ – ein zweites
           // Enter soll nicht noch eine verwerfen); war es die letzte, auf den Reiter
           const naechste = rest[Math.min(platz, rest.length - 1)];
           app.fokusSetzen((naechste && naechste.matches(".brain-fehlt") ? naechste.querySelector("button") : naechste) || wurzel.querySelector('.brain-reiter-knopf[aria-selected="true"]'));
-          melden(rest.length ? `Frage verworfen. Noch ${rest.length} offen.` : "Frage verworfen. Nichts mehr offen.");
+          const noch = imUeberblick ? fehlt().length : z.brain.luecken().length; // die Übersicht zeigt nur die ersten drei
+          melden(noch ? `Frage verworfen. Noch ${noch} offen.` : "Frage verworfen. Nichts mehr offen.");
           break;
         }
         case "audit-leeren": if (await frage("Verlauf löschen?", "Die Liste „Zuletzt genutzt“ wird auf diesem Gerät geleert.", { ja: "Löschen", gefahr: true })) await z.brain.auditLeeren(); break;
@@ -1999,15 +2024,15 @@
         melden(`Mit „${ziel.titel}“ verbunden.`);
       }
     });
-    // Liste: eine Zeile aktivieren (Klick, Enter, Screenreader – alle lösen click aus) nimmt den Fokus mit ins Detail,
-    // auf den Titel – wie Enter im Graphen. Sonst läge das Detail hinter der ganzen Liste (53 Tab-Schritte).
+    // Liste und Übersicht: eine Zeile aktivieren (Klick, Enter, Screenreader – alle lösen click aus) nimmt den Fokus mit
+    // ins Detail, auf den Titel – wie Enter im Graphen. Sonst läge das Detail hinter der ganzen Liste (53 Tab-Schritte).
     wurzel.addEventListener("click", (e) => {
-      const zeile = e.target instanceof Element ? e.target.closest("#brain-liste a.brain-zeile") : null;
+      const zeile = e.target instanceof Element ? e.target.closest("#brain-liste a.brain-zeile, #brain-uebersicht a.brain-zeile") : null;
       if (!zeile || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; // neuer Tab oder neues Fenster: hier ändert sich nichts
       if (zeile.getAttribute("href") !== location.hash) { z.fokusAufDetail = true; return; }
       // dieser Eintrag ist schon offen: die Adresse ändert sich nicht, es wird nicht neu gezeichnet – gleich hin
       const titel = $("#brain-detail-titel");
-      if (titel && !$("#brain-detail").hidden && !z.bearbeitung) app.fokusSetzen(titel);
+      if (titel && detailOffen() && !z.bearbeitung) app.fokusSetzen(titel);
     }, true);
     // Quellen-Chips im Gespräch: die genutzten Knoten leuchten gleich im Graph auf
     document.addEventListener("click", (e) => {
@@ -2018,12 +2043,14 @@
     }, true);
     document.addEventListener("keydown", (e) => {
       if (wurzel.hidden || !z.brain) return;
-      const offenerDialog = document.querySelector("dialog[open]");
+      // ein Dialog, der gerade zugeht (.schliesst, 150 ms), zählt nicht mehr als offen – wie in app.js: sonst ginge ⌘K in
+      // dieser Zeit ins Leere oder schlösse die zugehende Befehlspalette ein zweites Mal, statt sie wieder zu öffnen
+      const offenerDialog = document.querySelector("dialog[open]:not(.schliesst)");
       const tippt = e.target instanceof Element && e.target.matches("input, textarea, select, [contenteditable]");
       if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "k") {
         if (offenerDialog && offenerDialog !== dialoge.palette) return;
         e.preventDefault();
-        if (dialoge.palette && dialoge.palette.open) app.dialogZu(dialoge.palette); else paletteZeigen();
+        if (offenerDialog === dialoge.palette) app.dialogZu(dialoge.palette); else paletteZeigen();
         return;
       }
       if (offenerDialog) return;
@@ -2045,7 +2072,7 @@
         // dem Browser als „Dialog abbrechen“) – nur hier, wo wirklich bearbeitet wird
         if (z.bearbeitung) { e.preventDefault(); bearbeitenBeenden(); return; }
         if (z.fokus) { z.fokus = null; zeichnen(); if (z.graph) z.graph.einpassen({ verdeckt: verdeckt() }); return; }
-        if (!$("#brain-detail").hidden) { detailZu(); return; }
+        if (detailOffen()) { detailZu(); return; }
       }
       // Reiter mit den Pfeiltasten (Tablist)
       if ((e.key === "ArrowRight" || e.key === "ArrowLeft") && e.target instanceof Element && e.target.matches(".brain-reiter-knopf")) {

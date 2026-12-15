@@ -39,7 +39,7 @@ async function messung(browser, motor, knoten, { handy = false } = {}) {
   const page = await ctx.newPage();
   const fehler = [];
   page.on("pageerror", (e) => fehler.push(e.message));
-  await page.goto(`${basis}/?demo=1&brainknoten=${knoten}#/brain`);
+  await page.goto(`${basis}/?demo=1&brainknoten=${knoten}#/brain/graph`); // v2.9: #/brain öffnet die Übersicht
   await page.waitForFunction(() => window.PulsBrainAnsicht && window.PulsBrainAnsicht.aktuell && window.PulsBrainAnsicht.aktuell.messen() && window.PulsBrainAnsicht.aktuell.messen().knoten > 0, null, { timeout: 30000 });
   const start = await page.evaluate(() => performance.now());
   await page.waitForFunction(() => window.PulsBrainAnsicht.aktuell.messen().ruht, null, { timeout: 60000 });

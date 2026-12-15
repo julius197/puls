@@ -64,7 +64,9 @@ Adresse: **https://puls.automatilabs.de** (Branch `main`; die alte Adresse leite
 
 ```
 index.html, style.css           Oberfläche (mobile first, Hell/Dunkel/System in den Einstellungen, Deutsch) – GitHub Pages; Look im
-                                PhysioWorks-Stil mit Glas, alle Farben als Tokens oben in style.css (Abschnitt 1)
+                                PhysioWorks-Stil mit Glas, alle Farben als Tokens oben in style.css (Abschnitt 1). Bewegung seit
+                                v2.9 ein Takt: --t-kurz 120 ms (Rückmeldung), --t 200 ms (auf), --t-zu 150 ms (zu), Kurven --raus/--rein;
+                                Hover nur bei @media (hover: hover) and (pointer: fine); Dialoge schließen über dialogZu() (app.js)
 notizlogik.js                   v2.5: Prüfliste („Bitte prüfen“ abhaken, im Text korrigiert = erledigt) und Änderungsvorschläge –
                                 dieselbe Datei in Oberfläche, Demo und Worker (worker/src/notiz.js importiert sie)
 darstellung.js                  Hell/Dunkel/System und Glas-Effekt vor dem ersten Bild (data-thema, data-glas, theme-color)
@@ -165,24 +167,31 @@ npm run brain                  # dasselbe auf http://localhost:8790 (für die Br
 Test prüft das). Dazu `BRAIN_SPEICHER = ""` in `wrangler.toml` + Deploy → Puls antwortet wieder aus dem eingebauten Wissen.
 
 **Was es kann:**
-- **Graph** (eigene Umsetzung, keine Bibliothek): Kraft-Layout im Web Worker, Zoomen (Rad, Pinch), Verschieben, Knoten
+- **Übersicht** (Standard seit v2.9, für Laien): beim ersten Öffnen ein Satz („Hier musst du nichts pflegen …“), zwei große
+  Wege **„Fragen beantworten“** und **„Puls etwas beibringen“** (geht als „Merke dir: …“ ins Gespräch), **„Was noch fehlt“**
+  (offene Fragen und Fragen aus Gesprächen, je „Jetzt beantworten“) und **„Was Puls über eure Praxis weiß“** nach Themen.
+  Reiter: Übersicht · Alle Einträge · Zusammenhänge (der Graph, nur auf Wunsch). Im Kopf keine Kennzahlen, nur ein Satz.
+- **Zusammenhänge – der Graph** (eigene Umsetzung, keine Bibliothek): Kraft-Layout im Web Worker, Zoomen (Rad, Pinch), Verschieben, Knoten
   ziehen und fixieren (die Nachbarn federn mit und schwingen aus wie in Obsidian, dann schläft die Physik ein; im Menü
   „Mehr“ abschaltbar, bei „Bewegung reduzieren“ aus), Klick öffnet das Detail, Doppelklick zentriert, Fokus-Modus (Nachbarn bis Tiefe 1–3), Minimap,
   Legende (= Filter nach Art). Tastatur: Pfeile springen zum Nachbarn, `/` Suche, ⌘/Strg+K Befehlspalette, Esc schließt.
   Die Lage der Knoten wird lokal gemerkt – beim Wiederöffnen liegt der Graph ruhig.
-- **Liste** als gleichwertige Alternative (gruppiert, sortierbar) – auch für Handy und Hilfstechnik.
-- **Detail** (Laptop: Spalte rechts, Handy: Blatt von unten): Status-Schalter, Markdown-Vorschau und Editor,
-  `[[`-Vorschläge, Rückverweise, Tags, Quelle, Nutzung durch Puls, Versionsverlauf (letzte 20) mit Wiederherstellen,
-  Papierkorb (30 Tage), Rückgängig/Wiederholen.
-- **Gesundheit** im Kopf (Anteil bestätigt, zu klären, veraltet > 90 Tage, nie verwendet, Lücken), **Wissenslücken**
-  (Fragen, die Puls nicht beantworten konnte → per Tipp ein Entwurfsknoten), **Fähigkeiten** (Register mit Stufe,
-  „Was darf Puls damit?“, Roadmap-Phase, lokale Nutzungs-Spur ohne Inhalte).
+- **Alle Einträge – die Liste** (gruppiert, sortierbar, Filter) – auch für Handy und Hilfstechnik.
+- **Detail** (Laptop: Spalte rechts, Handy: Blatt von unten): vorne der Inhalt, „Beantworten“ bzw. „Stimmt so“, „Bearbeiten“
+  und der Papierkorb; unter **„Weitere Angaben“** Status-Schalter, Stichworte (Tags), Verweise und Rückverweise,
+  Verbinden, Umfeld, Quelle, Nutzung durch Puls, Versionsverlauf (letzte 20) mit Wiederherstellen. Markdown-Vorschau
+  und Editor mit `[[`-Vorschlägen, Papierkorb (30 Tage), Rückgängig/Wiederholen.
+- **Vollständigkeit** in Worten („Wie vollständig ist mein Brain?“ – seit v2.9 ohne Ring und Prozent). Im Menü ⋯:
+  **Offene Fragen aus Gesprächen** (Fragen, die Puls nicht beantworten konnte – intern „Lücken“ – → beantworten oder als
+  offene Frage eintragen) und **Was Puls kann** (Register mit Stufe, „Was darf Puls damit?“, Roadmap-Phase, lokale
+  Nutzungs-Spur ohne Inhalte).
 - **Import/Export:** Markdown mit Frontmatter und `[[Verweisen]]` als ZIP (ohne Bibliothek) oder eine Datei; Import mit
   Bereinigung (kein HTML/Skript), Grenzen und Vorschau (Vorher/Nachher). Importierte Regeln und Persona kommen immer
   als Entwurf an.
 - **Im Gespräch:** Claude bekommt bei jeder Frage das ganze Brain (nie Patienten oder Notizen) – so findet Puls auch, was
   anders heißt („Faxnummer“ ↔ „Fax“). Puls nennt die Quellen (Chips unter der Antwort, Klick springt in den Graphen) und
-  meldet Lücken („Dazu steht noch nichts im Brain.“). **Chip „Brain füllen“**: Puls stellt die offenen Fragen nacheinander, macht aus der Antwort einen Vorschlag
+  meldet Lücken („Dazu steht noch nichts im Brain.“). **„Fragen beantworten“** (seit v2.9 statt des Chips „Brain füllen“:
+  in der Übersicht, im Hinweis auf der Startseite oder als Satz): Puls stellt die offenen Fragen nacheinander, macht aus der Antwort einen Vorschlag
   (Vorher/Nachher) und speichert erst nach „Übernehmen“. Befehle: „Merke dir: …“, „Ändere …“ (bei einem offenen Punkt
   gilt er mit „Übernehmen“ als geklärt), „Was weißt du über …?“, „Wie vollständig ist mein Brain?“, „Was ist noch
   offen?“.
@@ -458,7 +467,7 @@ Prüfen: `https://puls-api.<konto>.workers.dev/api/status` zeigt `"bereit": true
   Größenlimits (Aufnahme ≤ 5 Minuten, JSON ≤ 300 KB, Gespräch ≤ 40 Nachrichten, höchstens 6 Werkzeug-Runden),
   Eingaben werden auf Typ geprüft.
 
-## Was geht · was fehlt (Stand v2.8)
+## Was geht · was fehlt (Stand v2.9)
 **Geht:** Gesprächsverlauf (mehrere Gespräche, nur auf dem Gerät, eigene Adressen, Umbenennen, Löschen, Limit 50),
 Gesprächs-erste Oberfläche mit Schnellaktionen, Push-to-Talk (Finger, Maus, Leertaste; Wegziehen verwirft),
 Antworten live mit Tipp-Animation, Quellen, Kopieren, Vorlesen, Stopp, Wiederholen; Diktat → Entwurf → Bearbeiten →

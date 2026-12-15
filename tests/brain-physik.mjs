@@ -52,7 +52,7 @@ async function lauf(browser, motor, schema, reduziert) {
   const page = await ctx.newPage();
   const konsole = [];
   page.on("pageerror", (e) => konsole.push(e.message));
-  await page.goto(`${basis}/?demo=1#/brain`);
+  await page.goto(`${basis}/?demo=1#/brain/graph`); // v2.9: #/brain öffnet die Übersicht, der Graph ist „Zusammenhänge“
   await page.waitForFunction(() => { const m = window.PulsBrainAnsicht && window.PulsBrainAnsicht.aktuell && window.PulsBrainAnsicht.aktuell.messen(); return m && m.ruht; }, null, { timeout: 30000 });
   // erst ziehen, wenn alles still ist: Nach dem ersten Ordnen pulsieren die „Zu klären“-Knoten 6 s lang
   await warte(6500);

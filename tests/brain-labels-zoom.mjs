@@ -18,7 +18,7 @@ for (const motor of ["chromium", "webkit"]) {
     await ctx.addInitScript(MIT_PATIENTEN);
     await ctx.addInitScript(() => { try { Object.defineProperty(window, "speechSynthesis", { value: { speak() {}, cancel() {}, getVoices: () => [], addEventListener() {}, removeEventListener() {} }, configurable: true }); } catch {} });
     const page = await ctx.newPage();
-    await page.goto(`${basis}/?demo=1#/brain`);
+    await page.goto(`${basis}/?demo=1#/brain/graph`); // v2.9: #/brain öffnet die Übersicht, der Graph ist „Zusammenhänge“
     await page.waitForFunction(() => { const m = window.PulsBrainAnsicht && window.PulsBrainAnsicht.aktuell && window.PulsBrainAnsicht.aktuell.messen(); return m && m.ruht && m.labelInfo && m.labelInfo.length > 5; }, null, { timeout: 30000 });
     const f = await page.locator("canvas.brain-graph-flaeche").boundingBox();
     await page.mouse.move(f.x + f.width * 0.45, f.y + f.height * 0.5);

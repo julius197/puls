@@ -55,7 +55,7 @@ async function stumm(ctx) {
     try { Object.defineProperty(window, "speechSynthesis", { value: attrappe, configurable: true }); } catch { /* egal */ }
   });
 }
-async function kontext(browser, { geraet = "laptop", wenigBewegung = false, breite = 0, hoehe = 0, dichte = 0 } = {}) {
+async function kontext(browser, { geraet = "laptop", wenigBewegung = false, breite = 0, hoehe = 0, dichte = 0, zuletzt = "" } = {}) {
   const mobil = geraet === "handy";
   const o = { viewport: { width: breite || (mobil ? 390 : 1440), height: hoehe || (mobil ? 844 : 900) }, isMobile: mobil, hasTouch: mobil, reducedMotion: wenigBewegung ? "reduce" : "no-preference" };
   if (dichte) o.deviceScaleFactor = dichte;
@@ -74,11 +74,15 @@ async function kontext(browser, { geraet = "laptop", wenigBewegung = false, brei
     d.verordnungen = (d.verordnungen || []).filter((v) => ids.has(v.patient_id));
     localStorage.setItem("puls.demo.v1", JSON.stringify(d));
   });
+  // v2.9: #/brain öffnet die Übersicht; eine Adresse #/brain/<id> öffnet den Eintrag in der zuletzt genutzten Hauptansicht.
+  // Wer zuletzt die Zusammenhänge (den Graphen) offen hatte, bekommt ihn wieder – so gemerkt wie von der App selbst.
+  if (zuletzt) await p.evaluate((r) => localStorage.setItem("puls.demo.brain.ansicht", JSON.stringify({ version: 2, reiter: r })), zuletzt);
   await p.close();
   return ctx;
 }
 const BEREIT = () => Boolean(window.PulsBrainAnsicht && window.PulsBrainAnsicht.aktuell && window.PulsBrainAnsicht.aktuell.brain);
-async function demoSeite(ctx, hash = "#/brain") {
+// v2.9: #/brain öffnet die Übersicht – dieser Test prüft den Graphen und öffnet darum die Zusammenhänge ausdrücklich
+async function demoSeite(ctx, hash = "#/brain/graph") {
   const page = await ctx.newPage();
   const konsole = konsoleBeobachten(page);
   await page.goto(`${basis}/?demo=1${hash}`);
@@ -105,6 +109,8 @@ const detailOffen = (page) => page.waitForFunction(() => { const d = document.qu
 const detailZu = (page) => page.waitForFunction(() => document.querySelector("#brain-detail").hidden, null, { timeout: 6000 });
 const detailTitel = (page) => page.evaluate(() => { const d = document.querySelector("#brain-detail"); const t = d && !d.hidden ? d.querySelector("#brain-detail-titel") : null; return t ? t.textContent.trim() : ""; });
 const rollY = (page) => page.evaluate(() => Math.round(window.scrollY));
+/** v2.9: Alles außer Inhalt und den Hauptknöpfen steht im Eintrag unter „Weitere Angaben“ (zu) – aufklappen, falls zu. */
+const weitereAuf = async (page) => { if (await page.evaluate(() => { const d = document.querySelector("#brain-weitere"); return Boolean(d && !d.open); })) { await page.click("#brain-weitere > summary"); await page.waitForFunction(() => document.querySelector("#brain-weitere")?.open); } };
 /** Wie viele Knoten liegen in der Graphfläche? */
 async function imBild(page) {
   const f = await rechteck(page, "#brain-graph-rahmen");
@@ -376,9 +382,23 @@ async function fund1Handy(browser, motor, { breite = 390, hoehe = 844, wenigBewe
 
 async function fund1Wege(browser, motor) {
   const name = `Fund 1 · ${motor} Handy 390×844`;
-  // --- Deep-Link beim ersten Öffnen: Das Blatt ist schon beim ersten Einpassen offen ---
+  // --- v2.9: Deep-Link ohne gemerkte Ansicht – der Eintrag öffnet über der Übersicht, kein Graph wird gebaut ---
   {
     const ctx = await kontext(browser, { geraet: "handy" });
+    const page = await ctx.newPage();
+    const konsole = konsoleBeobachten(page);
+    await page.goto(`${basis}/?demo=1#/brain/s-standorte`);
+    await page.waitForFunction(BEREIT, null, { timeout: 20000 });
+    await detailOffen(page);
+    await warte(600);
+    const t = await page.evaluate(() => ({ uebersicht: !document.querySelector("#brain-uebersicht").hidden, graph: !document.querySelector("#brain-graph").hidden, titel: document.querySelector("#brain-detail-titel")?.textContent.trim(), reiter: document.querySelector('.brain-reiter-knopf[aria-selected="true"]')?.textContent.trim() }));
+    pruefe(t.uebersicht && !t.graph && t.titel === "Standorte" && /Übersicht/.test(t.reiter || ""), `${name}: Deep-Link ohne gemerkte Ansicht – „${t.titel}“ öffnet über der Übersicht (Reiter „${t.reiter}“, Graph ${t.graph ? "sichtbar" : "aus"})`);
+    pruefe(konsole.length === 0, `${name}: Deep-Link (Übersicht) – keine Fehler in der Konsole${konsole.length ? ` (${konsole.slice(0, 3).join(" | ")})` : ""}`);
+    await ctx.close();
+  }
+  // --- Deep-Link beim ersten Öffnen (zuletzt Zusammenhänge): Das Blatt ist schon beim ersten Einpassen offen ---
+  {
+    const ctx = await kontext(browser, { geraet: "handy", zuletzt: "graph" });
     const page = await ctx.newPage();
     const konsole = konsoleBeobachten(page);
     await page.goto(`${basis}/?demo=1#/brain/s-standorte`);
@@ -490,7 +510,7 @@ async function fund1Laptop(browser, motor) {
   const nachher = await ort(page, ziel.id);
   pruefe(Math.hypot(nachher.x - vorher.x, nachher.y - vorher.y) < 2 && (await messen(page)).zoom === zoomVorher, `${name}: nach dem Schließen steht die Kamera wieder wie vorher (Knoten x ${rund(vorher.x)} → ${rund(nachher.x)})`);
   // Sprung per Adresse am Laptop (Deep-Link): eingepasst wird in den Bereich neben dem Panel
-  const ctx2 = await kontext(browser);
+  const ctx2 = await kontext(browser, { zuletzt: "graph" }); // v2.9: zuletzt Zusammenhänge offen gehabt
   const page2 = await ctx2.newPage();
   await page2.goto(`${basis}/?demo=1#/brain/s-standorte`);
   await page2.waitForFunction(BEREIT, null, { timeout: 20000 });
@@ -698,16 +718,22 @@ async function fund3(browser, motor, { breite = 390, hoehe = 844 } = {}) {
   const maxY = Math.min(hoehe - 60, Math.max(...orte.map((k) => k.y)));
   let gezogen = 0;
   let verschoben = 0;
+  let aufKnoten = 0;
   for (let zeile = 0; zeile < 6; zeile++) for (let spalte = 0; spalte < 4; spalte++) {
     const x = minX + ((spalte + 0.5) / 4) * (maxX - minX);
     const y = minY + ((zeile + 0.5) / 6) * (maxY - minY);
     if (!(await aufFlaeche(page, { x, y })) || !(await aufFlaeche(page, { x: x + 40, y: y + 20 }))) continue;
+    // v2.9: Seit das Layout schon vor dem ersten Bild steht, liegen die Rasterpunkte anders auf den Knoten. Ein Punkt
+    // direkt auf einem Knoten (Rand-Abstand unter 2 px = Greif-Radius r + 2, brain-graph.js trefferRadius) zieht ihn mit
+    // Absicht (Teil e) – er zählt hier nicht. Geprüft wird jeder Wisch daneben: Er darf nie einen Knoten ziehen.
+    const rand = await page.evaluate(({ px, py }) => { const a = window.PulsBrainAnsicht.aktuell; let m = Infinity; for (const k of a.brain.knoten()) { const o = a.ort(k.id); if (o && o.sichtbar) m = Math.min(m, Math.hypot(o.x - px, o.y - py) - o.r); } return m; }, { px: x, py: y });
+    if (rand < 2.5) { aufKnoten++; continue; }
     const vor = (await messen(page)).fest;
     await wisch(page, x, y, 40, 20);
     await warte(120);
     if ((await messen(page)).fest > vor) { gezogen++; await zurueck(); } else { verschoben++; await einpassen(page); }
   }
-  pruefe(gezogen + verschoben >= 14 && gezogen <= 2, `${name}: Stichprobe – ${gezogen + verschoben} Wischer im Raster über die Knoten: ${verschoben} verschieben den Ausschnitt, ${gezogen} ziehen einen Knoten (vorher etwa jeder zweite)`);
+  pruefe(gezogen + verschoben >= 14 && gezogen === 0, `${name}: Stichprobe – ${gezogen + verschoben} Wischer im Raster neben den Knoten: ${verschoben} verschieben den Ausschnitt, ${gezogen} ziehen einen Knoten (vorher etwa jeder zweite; ${aufKnoten} Rasterpunkte lagen direkt auf einem Knoten und zählen nicht)`);
   pruefe(await page.evaluate(() => /kurz halten/.test(document.querySelector("#brain-legende").textContent)), `${name}: die Legende sagt, wie man am Handy greift („${await page.evaluate(() => [...document.querySelectorAll("#brain-legende li")].pop().textContent.trim())}“)`);
   pruefe(konsole.length === 0, `${name}: keine Fehler in der Konsole${konsole.length ? ` (${konsole.slice(0, 3).join(" | ")})` : ""}`);
   await ctx.close();
@@ -729,7 +755,8 @@ async function fund3Maus(browser, motor) {
   await warte(300);
   const b = await ort(page, id);
   pruefe((await messen(page)).fest === fest0 + 1 && Math.hypot(b.x - a.x - 60, b.y - a.y + 40) < 6, `${name}: für die Maus bleibt alles – 4 px neben dem Rand angesetzt zieht den Knoten (${rund(b.x - a.x)}, ${rund(b.y - a.y)})`);
-  pruefe(await page.evaluate(() => /\(gezogen\)/.test(document.querySelector("#brain-legende").textContent)), `${name}: Legende am Laptop wie bisher („Von dir festgesetzt (gezogen)“)`);
+  // v2.9: Legende in Alltagssprache – „Von dir verschoben“ statt „Von dir festgesetzt (gezogen)“; der Handy-Zusatz fehlt am Laptop
+  pruefe(await page.evaluate(() => { const t = [...document.querySelectorAll("#brain-legende li")].pop().textContent.trim(); return t === "Von dir verschoben"; }), `${name}: Legende am Laptop: „${await page.evaluate(() => [...document.querySelectorAll("#brain-legende li")].pop().textContent.trim())}“ (ohne Handy-Hinweis)`);
   await ctx.close();
 }
 
@@ -844,6 +871,8 @@ async function fund4(browser, motor) {
   // --- d) Fokus-Modus: der eigene Zoom bleibt beim Neuzeichnen und beim Klick auf einen Nachbarn ---
   await page.evaluate((id) => { location.hash = `#/brain/${id}`; }, standorte);
   await warte(600);
+  // v2.9: „Nur das Umfeld zeigen“ steckt unter „Weitere Angaben“ – erst aufklappen
+  await weitereAuf(page);
   await page.click('#brain-detail [data-brain="fokus-an"]');
   await page.waitForSelector("#brain-fokus:not([hidden])");
   await warte(800);
@@ -973,7 +1002,8 @@ async function fund5und7(browser, motor) {
         pruefe(s.gezeichnet === s.geschuetzt && s.geschuetzt === 10, `Fund 7 · ${name}: Standardansicht (Zoom ${s.zoom}) – alle geschützten Knoten tragen ihr Schloss (${s.gezeichnet} von ${s.geschuetzt}, kleinster Radius ${s.kleinster} px; vorher erst ab Zoom 0,95)`);
         pruefe(s.zuSehen >= s.geschuetzt - 1, `Fund 7 · ${name}: … und es ist im Bild zu sehen (Pixelprobe am Schloss-Körper: ${s.zuSehen} von ${s.geschuetzt})`);
       }
-      if (b === 1440 && h === 790) pruefe(await page.evaluate(() => /Geschützt \(nur lesen\)/.test(document.querySelector("#brain-legende").textContent) && Boolean(document.querySelector("#brain-legende .brain-zeichen.schloss svg"))), `Fund 7 · ${name}: die Legende nennt das Schloss weiter („Geschützt (nur lesen)“)`);
+      // v2.9: „Nur lesen“ statt „Geschützt (nur lesen)“
+      if (b === 1440 && h === 790) pruefe(await page.evaluate(() => [...document.querySelectorAll("#brain-legende li")].some((li) => li.textContent.trim() === "Nur lesen" && li.querySelector(".brain-zeichen.schloss svg"))), `Fund 7 · ${name}: die Legende nennt das Schloss weiter („Nur lesen“)`);
     }
     pruefe(konsole.length === 0, `Fund 5/7 · ${name}: keine Fehler in der Konsole${konsole.length ? ` (${konsole.slice(0, 3).join(" | ")})` : ""}`);
     await ctx.close();

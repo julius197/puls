@@ -77,7 +77,7 @@ for (const motor of MOTOREN) {
     const page = await ctx.newPage();
     const konsole = [];
     page.on("pageerror", (e) => konsole.push(e.message));
-    await page.goto(`${basis}/?demo=1#/brain`);
+    await page.goto(`${basis}/?demo=1#/brain/graph`); // v2.9: #/brain öffnet die Übersicht, der Graph ist „Zusammenhänge“
     await page.waitForFunction(() => { const m = window.PulsBrainAnsicht && window.PulsBrainAnsicht.aktuell && window.PulsBrainAnsicht.aktuell.messen(); return m && m.ruht && m.labelInfo && m.labelInfo.filter((l) => l.ziel === 1 && l.a >= 0.95).length >= 2; }, null, { timeout: 30000 });
     await warte(400);
     await page.evaluate(() => { window.__ohneNeuladen = true; });

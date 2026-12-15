@@ -1863,7 +1863,7 @@
           m.kamera = ziel;
           if (flug) flug.nach = { ...ziel }; else fliegen(ziel, FLUG_MS, m.i);
         }
-      } else if (war && zurueck) blickZurueck(andereGroesse);
+      } else if (war && zurueck) blickZurueck(andereGroesse || Boolean(v && v.sofort)); // sofort: die Seite ist eben zurückgesprungen
     }
 
     // ---------- Zeichnen ----------
@@ -2727,7 +2727,8 @@
       /**
        * Ränder, die Panel oder Blatt verdecken ({ links, rechts, oben, unten } in px; offen: true = das Detail ist da;
        * einpassen: false = die Ränder gelten nur für den Blick auf einen Knoten, „Alles zeigen“ nimmt die ganze Fläche).
-       * Die Kamera bewegt das nicht – außer das Detail ist wieder zu: dann steht sie wie vorher.
+       * Die Kamera bewegt das nicht – außer das Detail ist wieder zu: dann steht sie wie vorher (sofort: true = ohne Flug,
+       * weil die Seite am Handy im selben Moment zurückspringt).
        */
       verdeckt(v) { verdecktSetzen(v, true); },
       /** Wird gerade gezeichnet (Ansicht im Bild)? */

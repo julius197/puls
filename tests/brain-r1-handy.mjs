@@ -71,6 +71,9 @@ const aktiv = (page) => page.evaluate(() => {
   if (!a || a === document.body) return "BODY";
   return `${a.tagName.toLowerCase()}${a.id ? `#${a.id}` : ""}${typeof a.className === "string" && a.className ? `.${a.className.trim().split(/\s+/)[0]}` : ""} „${(a.getAttribute("aria-label") || a.textContent || "").trim().slice(0, 24)}“`;
 });
+/** v2.9: Alles außer Inhalt und den Hauptknöpfen steht im Eintrag unter „Weitere Angaben“ (zu) – aufklappen, falls zu.
+ *  Die Ansicht merkt sich den Zustand, solange die Seite offen ist: Danach geht jeder Eintrag aufgeklappt auf. */
+const weitereAuf = async (page) => { if (await page.evaluate(() => { const d = document.querySelector("#brain-detail:not([hidden]) #brain-weitere"); return Boolean(d && !d.open); })) { await page.click("#brain-weitere > summary"); await page.waitForFunction(() => document.querySelector("#brain-weitere")?.open); } };
 const fokusAuf = (page, sel) => page.evaluate((s) => Boolean(document.activeElement && document.activeElement !== document.body && document.activeElement.matches(s)), sel);
 const mitRing = (page) => page.evaluate(() => Boolean(document.activeElement && document.activeElement !== document.body && document.activeElement.matches(":focus-visible")));
 const seitenBreite = (page) => page.evaluate(() => document.documentElement.scrollWidth);
@@ -126,6 +129,7 @@ async function fund1(browser, motor) {
     for (const k of alle) {
       await page.evaluate((id) => { location.hash = `#/brain/${id}`; }, k.id);
       await detailOffen(page, k.titel);
+      await weitereAuf(page); // v2.9: Chips und Verbindungen stehen unter „Weitere Angaben“ – aufgeklappt mitmessen
       const m = await page.evaluate(() => {
         const r = document.querySelector("#brain-detail .brain-detail-rumpf");
         const rr = r.getBoundingClientRect();
@@ -233,18 +237,20 @@ async function fund3(browser, motor) {
     m = await masse(page, "#nachrichten .quelle.brain-quelle");
     pruefe(gross(m), `${name}: Quellen-Chips unter der Antwort (${zeig(m)})`);
     m = await masse(page, "#chips-leiste .chip");
-    pruefe(m.length === 6 && gross(m), `${name}: die Leiste über dem Eingabefeld – alle sechs Chips (v2.6: + „Rezept fotografieren“), auch „Brain füllen“ (${zeig(m.slice(-2))})`);
+    // v2.9: kein sechster Chip „Brain füllen“ mehr – der Weg steht im Brain als große Karte („Fragen beantworten“)
+    pruefe(m.length === 5 && gross(m) && !m.some((x) => /Brain füllen|Fragen beantworten/.test(x.name)), `${name}: die Leiste über dem Eingabefeld – alle fünf Chips, ohne „Brain füllen“ (${zeig(m.slice(-2))})`);
     await fragen(page, "Habt ihr einen Wickeltisch?");
     await antwortFertig(page);
     await page.waitForSelector('.nachricht:last-child [data-aktion="brain-luecke-eintragen"]');
     await page.click('.nachricht:last-child [data-aktion="brain-luecke-eintragen"]');
-    await page.waitForSelector(".nachricht:last-child .karte-zustand a.knopf");
+    // v2.9: „Jetzt beantworten“ trägt die Frage ein und fragt sie gleich als erste – die Nachricht mit „Ansehen“ ist danach
+    // nicht mehr die letzte
+    await page.waitForSelector("#nachrichten .karte-zustand a.knopf");
+    await page.waitForFunction(() => /^Fragen beantworten · 1 von \d+$/.test(document.querySelector("#modus-text").textContent.trim()));
     await warte(450);
-    m = await masse(page, "#nachrichten .nachricht:last-child .karte-zustand a");
-    pruefe(gross(m), `${name}: „Ansehen“ nach „Ins Brain eintragen“ (${zeig(m)})`);
-    await page.evaluate(() => document.querySelector('#chips-leiste [data-brain-start="interview"]').click());
-    await page.waitForFunction(() => /Frage 1 von/.test(document.querySelector("#modus-text").textContent));
-    await warte(450);
+    m = await masse(page, "#nachrichten .karte-zustand a");
+    pruefe(gross(m), `${name}: „Ansehen“ nach „Jetzt beantworten“ (${zeig(m)})`);
+    pruefe(await page.evaluate(() => /Wickeltisch/.test([...document.querySelectorAll("#nachrichten .von-puls")].pop().textContent)), `${name}: „Jetzt beantworten“ fragt gleich die eben eingetragene Frage („${await page.evaluate(() => document.querySelector("#modus-text").textContent.trim())}“)`);
     m = await masse(page, "#nachrichten .nachricht:last-child .chip-gruppe .chip");
     pruefe(m.length === 2 && gross(m), `${name}: Interview-Chips „Überspringen“ und „Später“ (${zeig(m)})`);
     m = await masse(page, "#modus-weg");
@@ -306,8 +312,9 @@ async function fund6(browser, motor) {
     await detailOffen(page, "Akupunktur");
     await warte(200);
     pruefe(await fokusAuf(page, "#brain-detail-titel"), `${name}: Enter auf einer Zeile öffnet das Detail, der Fokus steht auf dem Titel (${await aktiv(page)})`);
-    // der Fokus steht im Detail (hier bewusst auf „Fokus“ gesetzt): Esc führt zurück auf dieselbe Zeile
-    await page.focus('#brain-detail [data-brain="fokus-an"]');
+    // der Fokus steht im Detail (hier bewusst auf einen Knopf gesetzt – v2.9: „Bearbeiten“, der Fokus-Knopf steht unter
+    // „Weitere Angaben“): Esc führt zurück auf dieselbe Zeile
+    await page.focus('#brain-detail [data-brain="bearbeiten"]');
     await page.keyboard.press("Escape");
     await detailZu(page);
     await warte(200);
@@ -412,6 +419,7 @@ async function fund7(browser, motor) {
     // --- Detail: Leseposition und Fokus bleiben, wenn derselbe Eintrag neu gezeichnet wird ---
     await page.evaluate((i) => { location.hash = `#/brain/${i}`; }, id);
     await detailOffen(page, "Probe Fokus");
+    await weitereAuf(page); // v2.9: Verbinden, Verlauf und Status von Hand stehen unter „Weitere Angaben“
     await warte(350);
     // Verbindung anlegen (Enter im Feld bzw. auf „Verbinden“)
     await page.fill("#brain-kante-ziel", "Leistungen");
@@ -466,11 +474,17 @@ async function fund7(browser, motor) {
     // Status ändern (von unten): das Detail springt nicht an den Anfang
     await nachUnten(page);
     vor = await rumpf(page);
-    await page.evaluate(() => document.querySelector('#brain-detail [data-brain="status"][data-wert="bestaetigt"]').click());
-    await page.waitForFunction(() => document.querySelector('#brain-detail [data-brain="status"][data-wert="bestaetigt"]').getAttribute("aria-checked") === "true");
+    // v2.9: wo die Status-Wahl im sichtbaren Teil des Blatts steht (oben fallen beim Bestätigen „Stimmt so“ und der
+    // Entwurf-Satz weg – scrollTop sinkt dann um genau so viel, die Stelle selbst darf sich nicht bewegen)
+    const statusLage = () => page.evaluate(() => { const r = document.querySelector("#brain-detail .brain-detail-rumpf").getBoundingClientRect(); return Math.round(document.querySelector('#brain-weitere [data-brain="status"][data-wert="bestaetigt"]').getBoundingClientRect().top - r.top); });
+    const lageVor = await statusLage();
+    // v2.9: „Status von Hand“ unter „Weitere Angaben“ (oben steht für Entwürfe zusätzlich „Stimmt so“ mit demselben Wert)
+    await page.evaluate(() => document.querySelector('#brain-weitere [data-brain="status"][data-wert="bestaetigt"]').click());
+    await page.waitForFunction(() => document.querySelector('#brain-weitere [data-brain="status"][data-wert="bestaetigt"]').getAttribute("aria-checked") === "true");
     await warte(200);
     nach = await rumpf(page);
-    pruefe(vor.top > 100 && nach.top >= vor.top - 2, `${name}: Status ändern – das Detail springt nicht an den Anfang (scrollTop ${vor.top} → ${nach.top})`);
+    const lageNach = await statusLage();
+    pruefe(vor.top > 100 && nach.top > 100 && Math.abs(lageNach - lageVor) <= 2, `${name}: Status ändern – das Detail springt nicht an den Anfang, die Status-Wahl bleibt an ihrer Stelle im Blatt (${lageVor} → ${lageNach} px; scrollTop ${vor.top} → ${nach.top})`);
     await toastsWeg(page);
     // ein anderer Eintrag beginnt oben; ein Verweis-Chip im Detail nimmt den Fokus mit auf den neuen Titel
     await page.evaluate(() => { location.hash = "#/brain/s-telefonzeiten"; });
@@ -516,7 +530,8 @@ async function fund7(browser, motor) {
     await page.keyboard.press("Enter");
     await page.waitForFunction((n) => document.querySelectorAll("#brain-luecken .brain-luecke").length < n, vorher);
     await warte(250);
-    pruefe((await fokusAuf(page, "#brain-luecken .brain-luecke")) && /Lücke verworfen/.test(await ansagen(page)) && (await toastTexte(page)).length === 0, `${name}: Lücke verwerfen (${vorher} → ${vorher - 1}) – Fokus auf der nächsten Karte (${await aktiv(page)}), angesagt ohne Toast („${await ansagen(page)}“)`);
+    // v2.9: „Frage verworfen. Noch n offen.“ statt „Lücke verworfen“
+    pruefe((await fokusAuf(page, "#brain-luecken .brain-luecke")) && new RegExp(`Frage verworfen\\. Noch ${vorher - 1} offen\\.`).test(await ansagen(page)) && (await toastTexte(page)).length === 0, `${name}: offene Frage verwerfen (${vorher} → ${vorher - 1}) – Fokus auf der nächsten Karte (${await aktiv(page)}), angesagt ohne Toast („${await ansagen(page)}“)`);
     // --- Löschen im Graphen: Fokus in die Zeichenfläche ---
     const id2 = await probeEintrag(page, "Probe Graph");
     await page.evaluate(() => { location.hash = "#/brain/graph"; });
@@ -544,6 +559,7 @@ async function fund7(browser, motor) {
     const id = await probeEintrag(page, "Probe Handy");
     await page.evaluate((i) => { location.hash = `#/brain/${i}`; }, id);
     await detailOffen(page, "Probe Handy");
+    await weitereAuf(page); // v2.9: „Mit anderen Einträgen verbinden“ steht unter „Weitere Angaben“
     await warte(450);
     await page.fill("#brain-kante-ziel", "Leistungen");
     await nachUnten(page);
@@ -651,6 +667,8 @@ async function fund9(browser, motor) {
     const name = `${motor} Fund 9 · ${schema === "dark" ? "Dunkel" : "Hell"}`;
     const ctx = await kontext(browser, { breite: 1440, schema });
     const { page } = await demoSeite(ctx, "#/brain/s-telefonzeiten");
+    await page.waitForSelector('#brain-detail:not([hidden]) [data-brain="bearbeiten"]');
+    await weitereAuf(page); // v2.9: das Feld „Mit anderen Einträgen verbinden“ steht unter „Weitere Angaben“
     await page.waitForSelector("#brain-detail:not([hidden]) #brain-kante-ziel");
     await warte(350);
     const felder = await page.evaluate(KONTRAST);
@@ -747,6 +765,8 @@ async function fund10(browser, motor) {
     // Fokus-Modus und Suche zugleich: Leiste und Trefferzahl stehen untereinander
     const id = await idVon(page, "Gibt es an den Standorten Parkplätze – und sind die Praxen barrierefrei?");
     await page.evaluate((i) => { location.hash = `#/brain/${i}`; }, id);
+    await page.waitForSelector('#brain-detail:not([hidden]) [data-brain="bearbeiten"]');
+    await weitereAuf(page); // v2.9: „Nur das Umfeld zeigen“ steht unter „Weitere Angaben“
     await page.waitForSelector('#brain-detail:not([hidden]) [data-brain="fokus-an"]');
     await page.evaluate(() => document.querySelector('#brain-detail [data-brain="fokus-an"]').click());
     await page.waitForSelector("#brain-fokus:not([hidden])");
@@ -770,7 +790,8 @@ async function fund10(browser, motor) {
     await page.waitForSelector("#brain-graph:not([hidden]) canvas.brain-graph-flaeche");
     const id = await idVon(page, "Gibt es an den Standorten Parkplätze – und sind die Praxen barrierefrei?");
     await page.evaluate((i) => { location.hash = `#/brain/${i}`; }, id);
-    await page.waitForSelector('#brain-detail:not([hidden]) [data-brain="fokus-an"]');
+    await page.waitForSelector('#brain-detail:not([hidden]) [data-brain="bearbeiten"]');
+    await weitereAuf(page); // v2.9: „Nur das Umfeld zeigen“ steht unter „Weitere Angaben“
     await page.click('#brain-detail [data-brain="fokus-an"]');
     await page.waitForSelector("#brain-fokus:not([hidden])");
     await page.fill("#brain-suche", "praxis");
@@ -809,7 +830,8 @@ const LADEN_MESSEN = () => {
     if (ansicht && !ansicht.hidden && q("#brain-buehne")) {
       const neu = q('.brain-werkzeuge [data-brain="neu"]');
       const skelett = q("#brain-zustand .brain-skelett");
-      window.__bilder.push({ buehne: Math.round(q("#brain-buehne").getBoundingClientRect().top), kopf: h(q("#brain-gesundheit")), reiter: h(q("#brain-reiter")), filter: h(q("#brain-filter")), laedt: Boolean(skelett && skelett.getClientRects().length), neuBlass: neu.disabled || Number(getComputedStyle(neu).opacity) < 1 });
+      // v2.9: Kopf = Titel und ein Satz (#brain-gesundheit mit Ring und Kennzahlen gibt es nicht mehr)
+      window.__bilder.push({ buehne: Math.round(q("#brain-buehne").getBoundingClientRect().top), kopf: h(q(".brain-kopf")), reiter: h(q("#brain-reiter")), filter: h(q("#brain-filter")), laedt: Boolean(skelett && skelett.getClientRects().length), neuBlass: neu.disabled || Number(getComputedStyle(neu).opacity) < 1 });
     }
     requestAnimationFrame(bild);
   };
@@ -864,7 +886,8 @@ async function fund11(browser, motor) {
     if (reiter) await page2.click('#brain-reiter [data-wert="liste"]');
     await page2.waitForFunction(BEREIT, null, { timeout: 30000 });
     await warte(500);
-    pruefe(reiter === 4 && (await page2.evaluate(() => location.hash === "#/brain/liste" && !document.querySelector("#brain-liste").hidden)), `${name}: die Reiter stehen schon beim Laden da (${reiter}); „Liste“ angeklickt – nach dem Laden ist die Liste offen`);
+    // v2.9: drei Reiter (Übersicht, Alle Einträge, Zusammenhänge)
+    pruefe(reiter === 3 && (await page2.evaluate(() => location.hash === "#/brain/liste" && !document.querySelector("#brain-liste").hidden)), `${name}: die Reiter stehen schon beim Laden da (${reiter}); „Alle Einträge“ angeklickt – nach dem Laden ist die Liste offen`);
     await ctx2.close();
   }
   {
@@ -880,7 +903,7 @@ async function fund11(browser, motor) {
     const f = await page.evaluate(() => {
       const q = (s) => document.querySelector(s);
       const z = q("#brain-zustand .leer");
-      const sk = q("#brain-gesundheit .skelett");
+      const sk = q("#brain-filter .chip.skelett"); // v2.9: der Kopf hat keinen Platzhalter mehr – die Arten-Zeile schon
       const nach = sk ? getComputedStyle(sk, "::after") : null;
       return {
         alert: Boolean(z.closest('[role="alert"]')), text: z.innerText.replace(/\n+/g, " "),
@@ -889,7 +912,8 @@ async function fund11(browser, motor) {
       };
     });
     pruefe(f.alert && /ließ sich nicht laden/.test(f.text), `${name}: die Meldung wird angesagt (role=alert: ${f.alert})`);
-    pruefe(f.gesperrt.length === 8 && f.gesperrt.every(Boolean) && !f.schimmert, `${name}: Suche, Filter, „Neu“, „Mehr“ und die Reiter sind sichtbar gesperrt (${f.gesperrt.filter(Boolean).length} von ${f.gesperrt.length}), der Kopf-Platzhalter schimmert nicht weiter (${!f.schimmert})`);
+    // v2.9: drei Reiter statt vier
+    pruefe(f.gesperrt.length === 7 && f.gesperrt.every(Boolean) && !f.schimmert, `${name}: Suche, Filter, „Neu“, „Mehr“ und die Reiter sind sichtbar gesperrt (${f.gesperrt.filter(Boolean).length} von ${f.gesperrt.length}), der Platzhalter der Arten-Zeile schimmert nicht weiter (${!f.schimmert})`);
     await page.focus('[data-brain="neu-laden"]');
     await page.keyboard.press("Enter");
     await warte(60);

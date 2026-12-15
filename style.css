@@ -652,9 +652,12 @@ mark.unklar { background: var(--warn-bg); color: var(--warn-text); border-radius
 }
 .eingabe-innen { width: 100%; max-width: var(--spalte); margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .eingabe-innen > * { min-width: 0; }
-.chips-leiste { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 calc(-1 * var(--rand)); padding: 2px var(--rand); -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--rand), #000 calc(100% - var(--rand)), transparent); mask-image: linear-gradient(90deg, transparent, #000 var(--rand), #000 calc(100% - var(--rand)), transparent); }
+.chips-leiste { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 calc(-1 * var(--rand)); padding: 2px var(--rand); -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--rand), #000 calc(100% - var(--rand)), transparent); mask-image: linear-gradient(90deg, transparent, #000 var(--rand), #000 calc(100% - var(--rand)), transparent); }
 .chips-leiste::-webkit-scrollbar { display: none; }
-.chips-leiste .chip { min-height: 34px; font-size: 13.5px; padding: 0 12px; flex: none; }
+/* v2.9: die kompakte Größe, die live seit v2.8 galt (dort über .mit-brain mit dem Brain-Chip) – am Laptop passen alle Chips
+   in eine Reihe, am Handy schaut der dritte ein Stück herein und zeigt, dass es weitergeht */
+.chips-leiste .chip { min-height: 34px; font-size: 13px; padding: 0 10px; gap: 6px; flex: none; }
+.chips-leiste .chip .symbol { width: 15px; height: 15px; }
 /* Touch: Daumen-Ziele 44 px hoch – von Anfang an (bis v2.8 erst, wenn der Brain-Chip dazukam; v2.9 hat ihn nicht mehr) */
 @media (pointer: coarse) { .chips-leiste .chip { min-height: 44px; } }
 .modus-pill {

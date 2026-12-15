@@ -1018,6 +1018,7 @@
     }
 
     let detailZuUhr = 0;
+    let detailZuEnde = null; // beendet ein laufendes Zugehen sofort (verstecken)
     function detailZeichnen() {
       const d = $("#brain-detail");
       const b = z.bearbeitung;
@@ -1027,7 +1028,7 @@
       // ist es nicht bedienbar (inert); geht es in der Zeit wieder auf, bleibt es einfach stehen.
       const schloss = d.classList.contains("schliesst");
       if (schloss && !zeigen) return; // geht schon zu: so lassen – fertig() meldet danach den freien Platz
-      if (schloss) { clearTimeout(detailZuUhr); d.classList.remove("schliesst"); d.inert = false; }
+      if (schloss) { clearTimeout(detailZuUhr); detailZuEnde = null; d.classList.remove("schliesst"); d.inert = false; }
       const warZu = d.hidden || schloss;
       const fokusDrin = !d.hidden && d.contains(document.activeElement); // merken, bevor das Detail versteckt oder neu gebaut wird
       const sanftZu = !zeigen && !d.hidden && !schloss && !app.wenigBewegung.matches && !document.hidden;
@@ -1039,7 +1040,8 @@
         if (sanftZu) {
           d.classList.add("schliesst");
           d.inert = true;
-          const fertig = () => {
+          const fertig = (still) => {
+            detailZuEnde = null;
             clearTimeout(detailZuUhr);
             d.removeEventListener("animationend", ende);
             if (!d.classList.contains("schliesst")) return; // inzwischen wieder auf
@@ -1050,8 +1052,10 @@
             wurzel.classList.remove("mit-detail");
             // jetzt ist der Platz wirklich frei: die Seite zurück, wo sie war, und die Kamera rechnet wieder mit der ganzen
             // Fläche – genau das, was bis v2.8 im Moment des Schließens geschah
-            if (z.reiter === "graph" && z.graph) graphZuMelden(true);
+            // still: Die Ansicht ist eben verlassen worden – dann rollt hier nichts (sonst rollte die Seite, auf der man jetzt ist)
+            if (!still && !wurzel.hidden && z.reiter === "graph" && z.graph) graphZuMelden(true);
           };
+          detailZuEnde = fertig;
           const ende = (e) => { if (e.target === d) fertig(); };
           d.addEventListener("animationend", ende);
           detailZuUhr = setTimeout(fertig, 300); // falls kein animationend kommt
@@ -2135,6 +2139,9 @@
       zeichnen();
     }
     function verstecken() {
+      // Ging eben ein Eintrag zu: jetzt fertig, ohne Bewegung. Unsichtbar gibt es nichts zu zeigen – und käme man gleich zurück,
+      // liefe das Zugehen sonst ein zweites Mal (die versteckte Ansicht bricht die Animation ab, das Zeigen startet sie neu).
+      if (detailZuEnde) detailZuEnde(true);
       if (z.graph) z.graph.aktiv(false);
       menueSchliessen();
     }

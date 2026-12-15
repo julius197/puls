@@ -942,7 +942,9 @@ describe("Quelltext: läuft unter der strengen CSP und ohne Bibliothek", () => {
     const arten = ["praxiswissen", "regel", "persona", "patient", "notiz", "bericht", "frage", "vorlage"];
     expect(Object.keys(G.FARBEN_STANDARD.arten).sort()).toEqual([...arten].sort());
     expect(Object.keys(G.ART_NAMEN).sort()).toEqual([...arten].sort());
-    expect(G.STATUS_NAMEN).toEqual({ bestaetigt: "bestätigt", entwurf: "Entwurf", zu_klaeren: "zu klären" });
+    // v2.9: Alltagswörter auch im Vorlesetext des Netzes („offene Frage“ statt „zu klären“, „So spricht Puls“ statt „Persona“)
+    expect(G.STATUS_NAMEN).toEqual({ bestaetigt: "bestätigt", entwurf: "Entwurf", zu_klaeren: "offene Frage" });
+    expect(G.ART_NAMEN.persona).toBe("So spricht Puls");
     // Kontrast der Ersatzfarben zum hellen Hintergrund ≥ 3 : 1 (Knoten sind Bedienelemente)
     const lum = (hex) => {
       const v = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));

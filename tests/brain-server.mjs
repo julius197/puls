@@ -82,9 +82,11 @@ for (const motor of MOTOREN) {
     if (!TEILE.has("1")) return;
     for (const [wer, g] of [["Laptop", laptop], ["Handy", handy]]) {
       await brainAuf(g.page);
-      const t = await g.page.evaluate(() => ({ badge: document.querySelector("#brain-badge")?.textContent, titel: document.querySelector("#brain-badge")?.title, satz: document.querySelector("#brain-liste .suche-hinweis")?.textContent, kopf: document.querySelector('.brain-kennzahl[data-wert="alle"] strong')?.textContent, patienten: [...document.querySelectorAll("#brain-filter .chip")].map((c) => c.textContent), ueberstand: document.documentElement.scrollWidth - document.documentElement.clientWidth }));
-      pruefe(t.badge === "Gemeinsam" && /Alle mit dem Zugangscode/.test(t.titel), tag(`1 ${wer}: Kennzeichen „${t.badge}“`));
-      pruefe(new RegExp(`^${t.kopf} Einträge und die festen Regeln von Puls$`).test(t.satz || ""), tag(`1 ${wer}: Kopf und Liste zählen gleich („${t.satz}“)`));
+      // v2.9: kein Kennzeichen „Gemeinsam“ und keine Kennzahlen im Kopf mehr – das sagt jetzt die Unterzeile in Worten;
+      // gezählt wird gegen das Brain selbst (eigene Einträge, ohne Notizen und feste Regeln)
+      const t = await g.page.evaluate(() => { const b = document.querySelector("#brain-badge"); return { badgeSichtbar: Boolean(b && !b.hidden && b.getClientRects().length), unterzeile: document.querySelector("#brain-unterzeile")?.textContent, satz: document.querySelector("#brain-liste .suche-hinweis")?.textContent, kopf: String(window.PulsBrainAnsicht.aktuell.brain.eigene().length), patienten: [...document.querySelectorAll("#brain-filter .chip")].map((c) => c.textContent), ueberstand: document.documentElement.scrollWidth - document.documentElement.clientWidth }; });
+      pruefe(!t.badgeSichtbar && /für alle im Team gleich/.test(t.unterzeile || ""), tag(`1 ${wer}: gemeinsam – in Worten statt Kennzeichen („${t.unterzeile}“)`));
+      pruefe(new RegExp(`^${t.kopf} Einträge und die festen Regeln von Puls$`).test(t.satz || ""), tag(`1 ${wer}: die Liste zählt die Einträge im Brain („${t.satz}“)`));
       pruefe(!t.patienten.some((c) => /Test-Patienten|Notizen/.test(c)), tag(`1 ${wer}: nur Praxiswissen im Bild (${t.patienten.length} Arten)`));
       pruefe(t.ueberstand <= 0, tag(`1 ${wer}: nichts ragt seitlich heraus (${t.ueberstand} px)`));
       const dbs = await g.page.evaluate(async () => (indexedDB.databases ? (await indexedDB.databases()).map((d) => d.name) : []));
@@ -179,7 +181,7 @@ for (const motor of MOTOREN) {
     pruefe(/nichts im Brain|noch nicht im Brain/.test(await a.innerText()), tag("5 unbekannte Frage: ehrlich „steht noch nicht im Brain“"));
     await brainAuf(laptop.page, "luecken"); await zurueckkommen(laptop.page);
     const da = await laptop.page.waitForFunction((f) => [...document.querySelectorAll("#brain-luecken .brain-luecke strong")].some((x) => x.textContent.includes(f.slice(0, 25))), frage, { timeout: 12000 }).then(() => true, () => false);
-    pruefe(da, tag("5 die Lücke vom Handy steht am Laptop"));
+    pruefe(da, tag("5 die offene Frage vom Handy steht am Laptop"));
     pruefe(/gesammelt von allen im Team/.test(await laptop.page.locator("#brain-luecken").innerText()), tag("5 „gesammelt von allen im Team“"));
     if (bilder) await laptop.page.screenshot({ path: `${bilder}/${motor}-laptop-5-luecken.png` });
     // Die Antwort kommt als Vorschlag (so liefert sie echtes Claude: luecke = die offene Frage) → Übernehmen schließt die Lücke
@@ -190,19 +192,20 @@ for (const motor of MOTOREN) {
     const b = await fragen(handy.page, `Merke dir: Eine ${ding} gibt es nicht.`);
     await handy.page.unroute("**/api/chat");
     const karte = b.locator(".brain-karte");
-    pruefe((await karte.locator(".brain-schliesst").innerText()) === `Schließt die Lücke „${offen}“.`, tag("5 die Karte sagt, welche Lücke sie schließt"));
+    // v2.9: „Lücke“ heißt für alle „offene Frage“
+    pruefe((await karte.locator(".brain-schliesst").innerText()) === `Beantwortet die Frage „${offen}“.`, tag("5 die Karte sagt, welche offene Frage sie beantwortet"));
     if (bilder) { await karte.scrollIntoViewIfNeeded(); await warte(300); await handy.page.screenshot({ path: `${bilder}/${motor}-handy-5-karte-luecke.png` }); }
     await karte.locator('[data-aktion="brain-uebernehmen"]').click();
-    const zu = await handy.page.waitForFunction(() => /Die Lücke ist geschlossen/.test([...document.querySelectorAll(".brain-karte")].at(-1)?.textContent || ""), null, { timeout: 12000 }).then(() => true, () => false);
-    pruefe(zu, tag("5 „Übernehmen“: gespeichert, die Lücke ist geschlossen"));
+    const zu = await handy.page.waitForFunction(() => /Die offene Frage ist damit beantwortet/.test([...document.querySelectorAll(".brain-karte")].at(-1)?.textContent || ""), null, { timeout: 12000 }).then(() => true, () => false);
+    pruefe(zu, tag("5 „Übernehmen“: gespeichert, die offene Frage ist beantwortet"));
     const haken = await handy.page.evaluate(() => [...document.querySelectorAll(".von-puls .haken")].map((h) => { const r = h.getBoundingClientRect(); return Math.abs(r.width - r.height); }));
     pruefe(haken.length >= 2 && haken.every((d) => d < 0.6), tag(`5 Häkchen bleiben rund, auch neben zweizeiligem Text (${haken.map((d) => d.toFixed(1)).join(", ")})`));
     const chatText = await handy.page.locator("#nachrichten, .nachrichten").first().innerText();
-    pruefe(/Die Antwort steht jetzt im Brain/.test(chatText) && !/Puls hat sich die Frage als Lücke gemerkt/.test(chatText), tag("5 der Hinweis weiter oben im Gespräch stimmt wieder"));
+    pruefe(/Die Antwort steht jetzt im Brain/.test(chatText) && !/Das weiß Puls noch nicht/.test(chatText), tag("5 der Hinweis weiter oben im Gespräch stimmt wieder"));
     if (bilder) { await warte(300); await handy.page.screenshot({ path: `${bilder}/${motor}-handy-5-luecke-zu.png` }); }
     await zurueckkommen(laptop.page);
     const weg = await laptop.page.waitForFunction((f) => !window.PulsBrainAnsicht.aktuell.brain.luecken().some((l) => l.frage === f) && Boolean(window.PulsBrainAnsicht.aktuell.brain.findeTitel), offen, { timeout: 12000 }).then(() => true, () => false);
-    pruefe(weg && Boolean(await laptop.page.evaluate((t) => window.PulsBrainAnsicht.aktuell.brain.findeTitel(t), titel)), tag("5 am Laptop: Eintrag da, Lücke weg"));
+    pruefe(weg && Boolean(await laptop.page.evaluate((t) => window.PulsBrainAnsicht.aktuell.brain.findeTitel(t), titel)), tag("5 am Laptop: Eintrag da, offene Frage weg"));
   });
 
   if (TEILE.has("6")) await ablauf(tag("6"), async () => {
@@ -223,13 +226,13 @@ for (const motor of MOTOREN) {
   if (TEILE.has("7")) await ablauf(tag("7"), async () => {
     await brainAuf(handy.page);
     const menue = async (text) => { await handy.page.click("#brain-mehr"); await handy.page.locator("#brain-menue .brain-menue-punkt", { hasText: text }).click(); };
-    await menue("Test-Patienten und Notizen einblenden");
+    await menue("Test-Patienten und Notizen zeigen"); // v2.9: einfachere Wörter im Menü
     await handy.page.waitForFunction(() => [...document.querySelectorAll("#brain-filter .chip")].some((c) => /Test-Patienten/.test(c.textContent)), null, { timeout: 10000 });
     const satz = await handy.page.locator("#brain-liste .suche-hinweis").innerText();
-    pruefe(/aus dem Notizordner \(nur lesen\)/.test(satz), tag(`7 eingeblendet: „${satz}“`));
+    pruefe(/aus den Notizen \(nur lesen\)/.test(satz), tag(`7 eingeblendet: „${satz}“`));
     await handy.page.reload(); await brainAuf(handy.page);
     pruefe(await handy.page.waitForFunction(() => [...document.querySelectorAll("#brain-filter .chip")].some((c) => /Test-Patienten/.test(c.textContent)), null, { timeout: 10000 }).then(() => true, () => false), tag("7 nach dem Neuladen gemerkt"));
-    await menue("Test-Patienten und Notizen: eingeblendet");
+    await menue("Test-Patienten ausblenden");
     await warte(600);
     pruefe(!(await handy.page.evaluate(() => [...document.querySelectorAll("#brain-filter .chip")].some((c) => /Test-Patienten/.test(c.textContent)))), tag("7 wieder ausgeblendet"));
   });

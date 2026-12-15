@@ -21,7 +21,8 @@
 //     backdrop-filter (der @supports-not-Block aus style.css eingespielt): Glas ohne Unschärfe, Fläche deckend,
 //     ohne Übergänge
 //     v2.4: dazu der Schalter „Glas-Effekt“ aus den Einstellungen (data-glas="aus")
-//  H  v2.4 Brain (zweiter Server mit Schalter AN, PULS_BRAIN_BASIS): Graph, Detail, Mehr-Menü, Liste, Lücken, Fähigkeiten
+//  H  v2.4 Brain (zweiter Server mit Schalter AN, PULS_BRAIN_BASIS): Übersicht (v2.9, oben und unten), Graph, Detail,
+//     offene Frage mit „Weitere Angaben“ (v2.9), Mehr-Menü, Liste, offene Fragen aus Gesprächen, Fähigkeiten
 //     in Hell/Dunkel, 390 und 1440 px – Screenshot, Kontrast (Panels und Leisten über dem Graphen als Glas-Ebene),
 //     kein seitliches Scrollen
 //  G  Grund ohne Kante: Verlauf und Lichtflächen allein (App ausgeblendet), Zeilen und Spalten über den ganzen Bildschirm.
@@ -657,6 +658,16 @@ async function brainAnsichten(motor, schema, breite) {
     pruefe(ueber <= 0, `${name} ${nr}-${was}: kein seitliches Scrollen${ueber > 0 ? ` (${ueber} px zu breit)` : ""}`);
   };
   const reiter = async (r) => { await page.click(`[data-brain="reiter"][data-wert="${r}"]`); await page.waitForSelector(`#brain-${r}:not([hidden])`); };
+  // v2.9: „Offene Fragen aus Gesprächen“ und „Was Puls kann“ sind keine Reiter mehr – sie stehen im ⋯-Menü (und unter ihrer Adresse)
+  const seite = async (r) => { await page.evaluate((h) => { location.hash = h; }, `#/brain/${r}`); await page.waitForSelector(`#brain-${r}:not([hidden])`); };
+  // v2.9: die Übersicht ist die Standardansicht – oben (Hinweis, zwei Wege, was noch fehlt) und unten (was Puls weiß)
+  await page.goto(`${BRAIN_BASIS}/?demo=1#/brain`);
+  await page.waitForSelector("#brain-uebersicht:not([hidden]) .brain-wege", { timeout: 20000 });
+  await page.mouse.move(breite - 4, 4);
+  await ansicht("18", "brain-uebersicht");
+  await page.evaluate(() => { const u = document.querySelector("#brain-uebersicht"); if (u.scrollHeight > u.clientHeight + 2 && getComputedStyle(u).overflowY !== "visible") u.scrollTop = u.scrollHeight; else window.scrollTo(0, document.documentElement.scrollHeight); });
+  await ansicht("19", "brain-uebersicht-unten");
+  await page.evaluate(() => { window.scrollTo(0, 0); });
   await page.goto(`${BRAIN_BASIS}/?demo=1#/brain/graph`);
   await page.waitForSelector("#brain-graph:not([hidden]) canvas.brain-graph-flaeche", { timeout: 20000 });
   await ruht();
@@ -666,6 +677,12 @@ async function brainAnsichten(motor, schema, breite) {
   await page.waitForSelector("#brain-detail:not([hidden]) #brain-detail-titel");
   await ruht();
   await ansicht("21", "brain-detail");
+  // v2.9: eine offene Frage – Satz „Puls kennt die Antwort noch nicht.“, „Beantworten“ und die aufgeklappten „Weitere Angaben“
+  await page.evaluate(() => { location.hash = "#/brain/s-frage-parken"; });
+  await page.waitForFunction(() => /Parkpl/.test(document.querySelector("#brain-detail:not([hidden]) #brain-detail-titel")?.textContent || ""), null, { timeout: 10000 });
+  await page.evaluate(() => { const d = document.querySelector("#brain-weitere"); if (d) { d.open = true; d.scrollIntoView({ block: "start" }); } });
+  await ruht();
+  await ansicht("21b", "brain-frage-weitere");
   await page.evaluate(() => { location.hash = "#/brain/graph"; });
   await page.waitForFunction(() => document.querySelector("#brain-detail").hidden);
   await page.click("#brain-mehr");
@@ -676,9 +693,9 @@ async function brainAnsichten(motor, schema, breite) {
   await page.waitForSelector("#brain-menue", { state: "hidden" });
   await reiter("liste");
   await ansicht("23", "brain-liste");
-  await reiter("luecken");
+  await seite("luecken");
   await ansicht("24", "brain-luecken");
-  await reiter("faehigkeiten");
+  await seite("faehigkeiten");
   await ansicht("25", "brain-faehigkeiten");
   if (breite < 1024) {
     await page.click("#kopf-menue");

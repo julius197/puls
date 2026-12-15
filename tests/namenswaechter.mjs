@@ -3,7 +3,7 @@
 //   A  Worker-Bundle (wrangler deploy --dry-run, nichts wird hochgeladen): kein alter Name, „Du bist Puls“ ist drin
 //   B  Browser (Chromium + WebKit, Handy 390 px / Laptop 1440 px, Hell/Dunkel): das GANZE DOM (Text, versteckte Teile,
 //      Attribute, Titel) in diesen Zuständen – Anmeldung, Start, Antwort „Wer bist du?“ und Hilfe, Rezept-Karte,
-//      Therapiebericht + PDF (entpackt), Akte, Notizen, Einstellungen, Info, Brain (Graph, Liste, Fähigkeiten, Lücken),
+//      Therapiebericht + PDF (entpackt), Akte, Notizen, Einstellungen, Info, Brain (Übersicht, Graph, Liste, Fähigkeiten, offene Fragen),
 //      Offline-Seite, umzug.html direkt geöffnet. Dazu: „Puls“ steht sichtbar da, das runde Zeichen ist „P“, alle
 //      Speicher-Schlüssel und Datenbanken heißen „puls…“.
 // Aufruf: PLAYWRIGHT_MODUL=… node tests/namenswaechter.mjs [basis-url] [screenshot-ordner]
@@ -211,7 +211,7 @@ async function lauf(motor, browser, geraet, schema) {
     });
 
     await sicher(`${tag} 8 Brain`, async () => {
-      for (const teil of ["graph", "liste", "faehigkeiten", "luecken"]) {
+      for (const teil of ["uebersicht", "graph", "liste", "faehigkeiten", "luecken"]) { // v2.9: Übersicht ist die Standardansicht
         await page.goto(`${basis}/?demo=1#/brain/${teil}`);
         await page.waitForSelector("#ansicht-brain:not([hidden])", { timeout: 20000 });
         await warte(900);

@@ -374,7 +374,7 @@
         if (k.typ === "brain-interview") k.erledigt = true;
         else { k.verworfen = true; delete k.bearbeiten; }
         app.nachrichtNeuZeichnen(n);
-        interviewEnde(g, "Alles klar – wir machen später weiter. Die offenen Fragen findest du im Brain unter „Zu klären“.");
+        interviewEnde(g, "Alles klar – wir machen später weiter. Die offenen Fragen findest du im Brain unter „Was noch fehlt“.");
       }
     }
 

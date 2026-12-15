@@ -454,7 +454,10 @@
     }
     if (BRAIN && vorher === "brain" && name !== "brain") BRAIN.verstecken();
     const neu = ansichten[name];
-    if (vorher !== name && name !== "laden" && neu) seiteEinblenden(neu);
+    // Nur das erste Erscheinen nach dem Ladekreis blendet ein (v2.1 „ruhige Wechsel“, gemessen: jedes erneute Einblenden beim
+    // schnellen Hin und Her wirkte wie Blinken). Danach steht eine Seite sofort da – und seit v2.9 kommt auch nichts mehr
+    // hinterher (die Karten blenden nicht mehr einzeln ein): ein Wechsel ist genau eine ruhige Veränderung.
+    if (vorher === "laden" && name !== "laden" && neu) seiteEinblenden(neu);
     const mitKopf = name === "chat" || name === "notizen" || name === "brain";
     el.kopf.hidden = !mitKopf;
     el.app.classList.toggle("ohne-seite", !mitKopf);
@@ -943,9 +946,7 @@
         letzterHash = ziel;
         await notizenZeigen(ziel); // aus dem Zwischenspeicher sofort, sonst höchstens kurz warten (alter Inhalt bleibt so lange)
         if (jetzigerHash() !== ziel) return; // inzwischen woanders hin
-        const warNotizen = gezeigteAnsicht === "notizen";
         bereichZeigen(true);
-        if (warNotizen && seitenPfad(vorher) !== seitenPfad(ziel)) seiteEinblenden(el.notizen); // andere Unterseite
         if (!ziel.includes("/n/") || vorher !== ziel) window.scrollTo(0, 0); // Notiz: oben mit Datum und Patient
         return;
       }
@@ -3686,8 +3687,6 @@
   const sortierung = () => (speicher.lesen("lokal", SORTIERUNG) === "alt" ? "alt" : "neu");
   const sortiert = (liste) => [...liste].sort((a, b) => (sortierung() === "alt" ? 1 : -1) * (a.erstellt_am < b.erstellt_am ? -1 : a.erstellt_am > b.erstellt_am ? 1 : 0));
 
-  /** Seitenpfad ohne Suche/Sortierung: Nur ein Wechsel der Unterseite (Übersicht, Patient, Notiz) blendet ein. */
-  const seitenPfad = (h) => String(h || "").split("?")[0];
   /** Höchstens kurz auf Daten warten – so lange bleibt der alte Inhalt stehen; dauert es länger, kommt der Platzhalter. */
   function mitFrist(versprechen, platzhalter, ms = 150) {
     let uhr = null;

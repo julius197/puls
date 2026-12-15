@@ -132,6 +132,12 @@ const imKorb = (page, titel) => page.evaluate((t) => { const b = window.PulsBrai
 const toasts = (page) => page.evaluate(() => (window.__toasts || []).slice());
 const toastKommt = (page, muster, timeout = 5000) => page.waitForFunction((m) => (window.__toasts || []).some((t) => new RegExp(m).test(t)), muster, { timeout }).then(() => true, () => false);
 const detailOffen = (page, titel) => page.waitForFunction((t) => { const d = document.querySelector("#brain-detail"); const h = d && !d.hidden ? d.querySelector("#brain-detail-titel") : null; return Boolean(h && h.textContent.trim() === t); }, titel, { timeout: 8000 });
+/** v2.9: Status von Hand, Verbindungen, Verlauf … stehen im Detail unter „Weitere Angaben“ (zugeklappt) – wie ein Mensch aufklappen. */
+async function weitereAuf(page) {
+  await page.waitForSelector("#brain-detail:not([hidden]) #brain-weitere > summary");
+  if (!(await page.evaluate(() => document.querySelector("#brain-weitere").open))) await page.click("#brain-weitere > summary");
+  await page.waitForFunction(() => Boolean(document.querySelector("#brain-weitere") && document.querySelector("#brain-weitere").open), null, { timeout: 5000 });
+}
 const breiteOk = async (page) => (await page.evaluate(() => document.documentElement.scrollWidth)) <= page.viewportSize().width;
 const hinweisText = (page) => page.evaluate(() => { const h = document.querySelector("#brain-form-hinweis"); return h && !h.hidden ? h.textContent.trim().replace(/\s+/g, " ") : ""; });
 const formFehler = (page) => page.evaluate(() => [...document.querySelectorAll(".brain-form [data-fehler]")].filter((p) => !p.hidden).map((p) => p.textContent.trim()).join(" | "));
@@ -328,6 +334,7 @@ async function fund3(browser, motor) {
     });
     await page.evaluate((id) => { location.hash = `#/brain/${id}`; }, quelle.gast);
     await detailOffen(page, "Gastzugang");
+    await weitereAuf(page);
     await page.fill("#brain-kante-ziel", "WLAN für Patienten");
     await page.selectOption('.brain-kante-form [name="art"]', "gehoert_zu");
     await page.click('.brain-kante-form button[type="submit"]');
@@ -367,7 +374,8 @@ async function fund3(browser, motor) {
     pruefe(stand.geaendertWlan === quelle.geaendertWlan && stand.geaendertGast === quelle.geaendertGast, `${name}: „zuletzt geändert“ der importierten Einträge stammt aus der Datei, nicht vom Zeitpunkt des Imports`);
     await page.evaluate((id) => { location.hash = `#/brain/${id}`; }, stand.gast);
     await detailOffen(page, "Gastzugang").catch(() => {});
-    pruefe(/Gehört zu/.test((await page.textContent("#brain-detail .brain-verbindungen").catch(() => "")) || "") && /WLAN für Patienten/.test((await page.textContent("#brain-detail .brain-verbindungen").catch(() => "")) || ""), `${name}: im Detail steht die Verbindung wieder unter „Verbindungen von Hand“`);
+    await weitereAuf(page).catch(() => {});
+    pruefe(await page.isVisible("#brain-detail .brain-verbindungen").catch(() => false) && /Gehört zu/.test((await page.textContent("#brain-detail .brain-verbindungen").catch(() => "")) || "") && /WLAN für Patienten/.test((await page.textContent("#brain-detail .brain-verbindungen").catch(() => "")) || ""), `${name}: im Detail steht die Verbindung wieder bei den Verbindungen von Hand (unter „Weitere Angaben“)`);
     // ein Schritt zurück: Einträge und Verbindungen sind wieder weg
     const zurueck = await page.evaluate(async () => { const br = window.PulsBrainAnsicht.aktuell.brain; const r = await br.rueckgaengig(); return { name: r.ok ? r.name : r.fehler.allgemein, vonHand: br.kanten().filter((k) => !k.auto).length, gast: Boolean(br.findeTitel("Gastzugang")) }; });
     pruefe(/Import \(2 Einträge\)/.test(zurueck.name) && !zurueck.gast && zurueck.vonHand === quelle.vonHand.length - 2, `${name}: EIN Rückgängig-Schritt nimmt Einträge und Verbindungen zurück (${zurueck.name}, ${zurueck.vonHand} Verbindungen von Hand)`);
@@ -446,6 +454,7 @@ async function fund5(browser, motor) {
       await page.click('.brain-form [data-brain="bearbeiten-abbrechen"]');
       await page.waitForSelector("#dialog-frage[open]");
       await page.click("#frage-ja");
+      await weitereAuf(page);
       await page.waitForSelector(".brain-status");
       await page.click('.brain-status [data-wert="entwurf"]');
       pruefe(await toastKommt(page, "Der Speicher dieses Browsers ist voll"), `${name}: auch der Status-Schalter nennt den Grund (Toast)`);
@@ -461,6 +470,7 @@ async function fund5(browser, motor) {
       await page.evaluate(() => localStorage.removeItem("__probe_voll"));
       await page.click(zeile("Kontakt"));
       await detailOffen(page, "Kontakt");
+      await weitereAuf(page);
       await page.click('.brain-status [data-wert="entwurf"]');
       await page.waitForFunction(() => window.PulsBrainAnsicht.aktuell.brain.findeTitel("Kontakt").status === "entwurf", null, { timeout: 5000 }).catch(() => {});
       await warte(300);

@@ -109,6 +109,15 @@ async function fragen(page, text, { timeout = 20000 } = {}) {
     return { text: n.innerText.replace(/\s+/g, " ").trim(), karte: Boolean(n.querySelector(".brain-karte")), uebernehmen: Boolean(n.querySelector('[data-aktion="brain-uebernehmen"]')), luecke: Boolean(n.querySelector(".brain-luecke-hinweis")) };
   });
 }
+// v2.9: Den Chip „Brain füllen“ gibt es nicht mehr. Im laufenden Gespräch startet der Satz „Fragen beantworten“ dasselbe
+// (ohne Server); die Modus-Pille heißt dann „Fragen beantworten · 1 von n“ (vorher „Frage 1 von n“).
+const ERSTE_FRAGE = /^Fragen beantworten · 1 von \d+$/;
+const modusText = (page) => page.evaluate(() => (document.querySelector("#modus-text") || { textContent: "" }).textContent.trim());
+async function fragenBeantwortenStarten(page) {
+  const a = await fragen(page, "Fragen beantworten");
+  await page.waitForFunction((m) => new RegExp(m).test((document.querySelector("#modus-text") || { textContent: "" }).textContent.trim()), ERSTE_FRAGE.source, { timeout: 8000 });
+  return a;
+}
 const brainStand = (page) => page.evaluate(() => {
   const b = window.PulsBrainAnsicht.aktuell.brain;
   return { luecken: b.luecken({ alle: true }).map((l) => l.frage), patientenKnoten: b.knoten().filter((k) => k.art === "patient").length, titel: b.eigene().map((k) => k.titel), inhalte: b.eigene().map((k) => k.inhalt).join("\n") };
@@ -167,8 +176,8 @@ async function teil2(browser, motor) {
   await page.click('.nachricht:last-child .brain-karte [data-aktion="brain-verwerfen"]');
 
   // Brain-Interview über den Worker: eine Antwort, die einen Test-Patienten nennt, wird kein Vorschlag
-  await page.click('#chips-leiste [data-brain-start="interview"]');
-  await page.waitForFunction(() => /Frage 1 von/.test(document.querySelector("#modus-text").textContent));
+  const start2 = await fragenBeantwortenStarten(page);
+  pruefe(/(^|\s)Frage 1 von \d+:/.test(start2.text) && !start2.karte, `${name}: „Fragen beantworten“ im Gespräch stellt die erste offene Frage („${start2.text.slice(0, 50)}…“)`);
   const mitKuerzel = await fragen(page, "TP 1 parkt immer im Hof");
   pruefe(!mitKuerzel.karte && /Das gehört in eine Notiz, nicht ins Brain: Es geht um TP-01\./.test(mitKuerzel.text), `${name}: Interview-Antwort mit Kürzel („TP 1 …“) wird keine Karte – Puls sagt: „${mitKuerzel.text.slice(0, 70)}…“`);
   const ohneKuerzel = await fragen(page, "nur privat und für Selbstzahler");
@@ -319,10 +328,10 @@ async function teil5(browser, motor, geraet) {
   await page.waitForFunction(() => Boolean(window.PulsBrainAnsicht.aktuell.brain.findeTitel("Hofparkplatz")), null, { timeout: 8000 }).catch(() => {});
   pruefe((await brainStand(page)).titel.includes("Hofparkplatz"), `${name}: nach „Übernehmen“ steht „Hofparkplatz“ im Brain`);
   // Brain-Interview: eine Antwort mit Kürzel wird kein Vorschlag, die Frage bleibt offen
-  await page.click('#chips-leiste [data-brain-start="interview"]');
-  await page.waitForFunction(() => /Frage 1 von/.test(document.querySelector("#modus-text").textContent));
+  const start5 = await fragenBeantwortenStarten(page);
+  pruefe(/(^|\s)Frage 1 von \d+:/.test(start5.text) && !start5.karte, `${name}: „Fragen beantworten“ im Gespräch stellt die erste offene Frage („${start5.text.slice(0, 50)}…“)`);
   const interview = await fragen(page, "TP 2 zahlt immer bar");
-  pruefe(!interview.karte && ABSAGE.test(interview.text) && /Frage 1 von/.test(await page.textContent("#modus-text")), `${name}: Interview-Antwort mit Kürzel wird keine Karte, die Frage bleibt offen („${interview.text.slice(0, 60)}…“)`);
+  pruefe(!interview.karte && ABSAGE.test(interview.text) && ERSTE_FRAGE.test(await modusText(page)), `${name}: Interview-Antwort mit Kürzel wird keine Karte, die Frage bleibt offen („${interview.text.slice(0, 60)}…“)`);
   const weiter = await fragen(page, "nur privat und für Selbstzahler");
   pruefe(weiter.karte && weiter.uebernehmen, `${name}: die nächste Antwort ohne Kürzel wird wie bisher ein Vorschlag`);
   await page.click('.nachricht:last-child .brain-karte [data-aktion="brain-spaeter"]');

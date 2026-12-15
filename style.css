@@ -485,7 +485,7 @@ mark.unklar { background: var(--warn-bg); color: var(--warn-text); border-radius
 .haupt { position: relative; }
 /* v2.9: Jede neue Seite blendet einmal kurz ein – nur die Deckkraft, nichts darin bewegt sich zusätzlich (app.js:
    seiteEinblenden). Schon Gezeigtes (Nachrichten, Häkchen) blendet dabei nicht noch einmal ein (app.js: beruhigen). */
-.ansicht.einblenden, .seite-wechsel { animation: einblenden var(--t) var(--raus); }
+.ansicht.einblenden { animation: einblenden var(--t) var(--raus); } /* nur das erste Erscheinen nach dem Laden */
 .spalte { width: 100%; max-width: var(--spalte); margin: 0 auto; padding: 0 var(--rand); }
 
 /* 5 Zugang ----------------------------------------------------------------- */
@@ -1220,7 +1220,7 @@ dialog.einstellungen { width: min(520px, calc(100% - 24px)); overflow-y: auto; o
   *, *::before, *::after { animation-duration: 120ms !important; animation-iteration-count: 1 !important; transition: none !important; scroll-behavior: auto !important; }
   /* nur ein- und ausblenden statt bewegen – bewusst ohne !important: „schon gezeigt“ (animation: none am Element) muss
      gewinnen, sonst blendet z. B. eine laufende Antwort bei jedem Bild neu ein (das blinkte) */
-  .nachricht, .ansicht.einblenden, .seite-wechsel, .toast, .modus-pill, .status-zeile, .eingabe-fuss.hinweis,
+  .nachricht, .ansicht.einblenden, .toast, .modus-pill, .status-zeile, .eingabe-fuss.hinweis,
   dialog.dialog[open], dialog.schublade[open] { animation-name: einblenden; }
   .toast.weg, dialog.dialog.schliesst, dialog.schublade.schliesst { animation-name: ausblenden; }
   .knopf:active, .chip:active, .rund-knopf:active, .senden:active, .mikro:active { transform: none !important; }

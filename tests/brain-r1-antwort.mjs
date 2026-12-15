@@ -124,21 +124,23 @@ async function teilA(browser, motor) {
   const offenVorher = await page.evaluate(() => window.PulsBrainAnsicht.aktuell.brain.gesundheit().zuKlaeren);
   t = await frag(page, "Was ist noch offen?");
   const zeilen = await page.$$eval(".nachricht:last-child .brain-karte .brain-zeile strong", (s) => s.map((x) => x.textContent));
-  pruefe(new RegExp(`sind noch ${offenVorher} Punkte offen`).test(t) && zeilen.length === Math.min(8, offenVorher) && zeilen.includes(OEFFNUNG) && /Brain füllen/.test(t),
-    `${name}: „Was ist noch offen?“ → ${offenVorher} offene Punkte als Liste mit Hinweis auf „Brain füllen“ (früher: ein einzelner, zufälliger Treffer)`);
+  // v2.9: der Weg heißt „Fragen beantworten“ (vorher „Brain füllen“) – das alte Wort darf nicht mehr vorkommen
+  pruefe(new RegExp(`sind noch ${offenVorher} Punkte offen`).test(t) && zeilen.length === Math.min(8, offenVorher) && zeilen.includes(OEFFNUNG) && /„Fragen beantworten“/.test(t) && !/Brain füllen/.test(t),
+    `${name}: „Was ist noch offen?“ → ${offenVorher} offene Punkte als Liste mit Hinweis auf „Fragen beantworten“ (früher: ein einzelner, zufälliger Treffer)`);
 
   // Fund A7: Änderung an einem offenen Punkt – der Wunsch ersetzt den Platzhalter, mit „Übernehmen“ ist er geklärt
   await frag(page, "Ändere die Öffnungszeiten: Mo–Fr 8–18 Uhr");
   await page.waitForSelector('.nachricht:last-child .brain-karte .brain-diff-neu');
-  const karte = await page.evaluate(() => { const k = [...document.querySelectorAll(".brain-karte")].pop(); return { alt: k.querySelector(".brain-diff-alt").textContent, neu: k.querySelector(".brain-diff-neu").textContent, meta: k.querySelector(".karte-meta").textContent, klaert: Boolean(k.querySelector(".brain-klaert")) }; });
+  const karte = await page.evaluate(() => { const k = [...document.querySelectorAll(".brain-karte")].pop(); const kl = k.querySelector(".brain-klaert"); return { alt: k.querySelector(".brain-diff-alt").textContent, neu: k.querySelector(".brain-diff-neu").textContent, meta: k.querySelector(".karte-meta").textContent, klaert: kl ? kl.textContent.trim() : "" }; });
   pruefe(/Wann sind die Praxen selbst geöffnet\?/.test(karte.meta) && /nicht angegeben/.test(karte.alt) && /^Mo–Fr 8–18 Uhr\./.test(karte.neu) && !/nicht angegeben/.test(karte.neu) && /Betrifft:/.test(karte.neu),
     `${name}: „Ändere die Öffnungszeiten: …“ trifft den offenen Punkt; der Wunsch ersetzt „nicht angegeben“, die Bezüge bleiben`);
-  pruefe(karte.klaert, `${name}: die Karte sagt, dass der Punkt mit „Übernehmen“ als geklärt gilt`);
+  // v2.9: in Alltagsworten – „Mit „Übernehmen“ ist die Frage beantwortet.“ (vorher „… gilt der Punkt als geklärt.“)
+  pruefe(/^Mit „Übernehmen“ ist die Frage beantwortet\.$/.test(karte.klaert), `${name}: die Karte sagt, dass die Frage mit „Übernehmen“ beantwortet ist („${karte.klaert}“)`);
   await page.click('.nachricht:last-child .brain-karte [data-aktion="brain-uebernehmen"]');
   await page.waitForFunction((titel) => { const k = window.PulsBrainAnsicht.aktuell.brain.findeTitel(titel); return k && k.status !== "zu_klaeren"; }, OEFFNUNG, { timeout: 8000 }).catch(() => {});
   const danach = await knoten(page, OEFFNUNG);
   pruefe(danach && danach.status === "bestaetigt" && danach.art === "praxiswissen" && /^Mo–Fr 8–18 Uhr\./.test(danach.inhalt), `${name}: nach „Übernehmen“ ist der Punkt bestätigtes Praxiswissen (früher: blieb „zu klären“)`);
-  pruefe(await page.evaluate((n) => window.PulsBrainAnsicht.aktuell.brain.gesundheit().zuKlaeren === n - 1, offenVorher), `${name}: der Zähler „zu klären“ sinkt um eins`);
+  pruefe(await page.evaluate((n) => window.PulsBrainAnsicht.aktuell.brain.gesundheit().zuKlaeren === n - 1, offenVorher), `${name}: die Zahl der offenen Fragen sinkt um eins`);
   t = await frag(page, "Wie sind die Öffnungszeiten?");
   pruefe(/Mo–Fr 8–18 Uhr/.test(t) && !/noch offen/.test(t) && !/nicht angegeben/.test(t), `${name}: danach beantwortet Puls die Öffnungszeiten – nicht mehr „noch offen … nicht angegeben“`);
   t = await frag(page, "Was ist noch offen?");

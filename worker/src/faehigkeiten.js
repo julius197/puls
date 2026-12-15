@@ -172,7 +172,7 @@ const FAEHIGKEITEN_ROH = [
   {
     id: "praxisfragen",
     name: "Praxisfragen aus dem Brain",
-    beschreibung: "Fragen zur Praxis beantwortet Puls nur aus dem Brain – mit Quellen. Fehlt etwas, sagt sie es und merkt die Lücke vor.",
+    beschreibung: "Fragen zur Praxis beantwortet Puls nur aus dem Brain – mit Quellen. Fehlt etwas, sagt sie es und merkt sich die Frage vor.",
     darf: "Puls liest das Brain und nennt, woraus die Antwort stammt. Dazuerfunden wird nichts.",
     stufe: "lesen",
     status: "aktiv",
@@ -216,7 +216,7 @@ const FAEHIGKEITEN_ROH = [
   },
   {
     id: "brain-interview",
-    name: "Brain füllen (Interview)",
+    name: "Fragen beantworten",
     beschreibung: "Puls stellt die offenen Fragen nacheinander. Aus deiner Antwort – gesprochen oder getippt – macht sie einen Vorschlag.",
     darf: "Puls fragt und formuliert. Ins Brain kommt jeder Punkt erst mit „Übernehmen“; „Überspringen“ und „Später“ gehen immer.",
     stufe: "vorschlagen",
@@ -247,7 +247,7 @@ const FAEHIGKEITEN_ROH = [
   {
     id: "brain-gesundheit",
     name: "„Wie vollständig ist mein Brain?“",
-    beschreibung: "Zahlen zum Brain: bestätigt, zu klären, veraltet, nie verwendet, offene Wissenslücken.",
+    beschreibung: "In Worten: wie viele Einträge im Brain stehen, welche Fragen noch offen sind, was auf Bestätigung wartet und was älter als 90 Tage ist.",
     darf: "Puls zählt nur. Es wird nichts geändert.",
     stufe: "lesen",
     status: "aktiv",

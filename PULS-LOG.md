@@ -3,8 +3,9 @@
 > **Seit v2.7 (10.12.2026) heißt die Assistentin Puls** (Philipp Engelhardt, 09.12.2026). Diese Datei hieß bis dahin
 > `GABI-V2-LOG.md`. Die Einträge bis v2.6 stehen unverändert da – mit dem damaligen Platzhalternamen und den damaligen
 > Branch-, Datei-, Worker- und Adressnamen (Befehle darin sind Geschichte, nicht mehr ausführen). Aktueller Stand:
-> Abschnitt „v2.8 – Das Brain ist an“ ganz unten vor „Offen“. **Live seit 14.12.2026: v2.6 + v2.7 (09:58) und v2.8 mit dem
-> gemeinsamen Brain (17:09).** Worker `13a91375`, Oberfläche main `7194e6c`.
+> Abschnitt „v2.9 – Einfach und ruhig“ ganz unten vor „Offen“. **Live seit 16.12.2026, 12:43: v2.9 (nur Oberfläche)** – davor
+> seit 14.12.2026 v2.6 + v2.7 (09:58) und v2.8 mit dem gemeinsamen Brain (17:09). Worker `13a91375` (seit v2.8 unverändert),
+> Oberfläche main `0abf493`.
 
 Auftrag vom 08.11.2026: Gabi vom „Notara-Klon“ (Aufnahme-Knopf + Notizordner) zu einer Mischung aus Diktat und
 persönlichem Assistenten umbauen, kompletter Redesign im Stil von automati-real-estate. Branch `gabi-v2`, nicht `main`.
@@ -1781,7 +1782,7 @@ knappe Mindestgrenze in der Glas-Probe. Beide Tests sind korrigiert.
 Nicht geprüft: die Anmeldung auf https://puls.automatilabs.de selbst (den Code gibt nur Julius ein; Dateien und Worker sind dieselben
 wie im Test) und ein echtes Handy mit echtem Mikrofon – siehe Offen 3 und 53. Wer Puls beim Livegang offen hatte, lädt einmal neu.
 
-## v2.9 – Einfach und ruhig (15.12.2026, Branch `puls-v2-9`, nicht live)
+## v2.9 – Einfach und ruhig (15.12.2026, Branch `puls-v2-9`, live seit 16.12.2026 12:43)
 
 Auftrag (Julius, 15.12., 13:08): Er hat Puls selbst durchgeklickt und ist nicht zufrieden: „Es gibt viele Sachen, die schlecht
 sind, so wie Hover-Effekte, Animationen, rein und raus. Das Brain ist zu kompliziert zum Verstehen für jemand, der sich nicht
@@ -1923,14 +1924,29 @@ Am Endstand aufgenommen, beide Fassungen frisch gestartet, gleicher Ablauf, glei
   Versuch mit jemandem aus dem Team.
 - **Echtes Claude:** nicht nötig – am Worker hat sich nichts geändert; „Puls etwas beibringen“ schickt denselben Satz „Merke dir: …“.
 
-### Livegang v2.9 (erst nach Julius' Ja)
-Nur die Oberfläche (GitHub Pages) – kein Worker, keine Datenbank.
-1. `git checkout main && git merge --ff-only puls-v2-9 && git push origin main` – Pages ist nach etwa einer Minute fertig.
-2. Live prüfen ohne Anmeldung, wie bei v2.8: die ausgelieferten Dateien byte-gleich mit main, interne Pfade liefern 404; dann ein
-   Testbrowser ohne Code (Chromium + WebKit, Handy + Laptop) mit abgebrochenen Worker-Anfragen außer `/api/status`: `app.js?v=2.9.0`,
-   Übersicht im Demo-Brain, kein alter Name im DOM, keine Konsolenfehler. **Keine Suite gegen die Live-Adresse** – sie melden sich
-   mit „test“ an und probieren falsche Codes; `tests/ziel.mjs` bricht dann ab, jeder Versuch zählte sonst als Fehlversuch der eigenen IP.
-3. Wer Puls offen hat, lädt einmal neu. Der Worker meldet weiter 2.8.0 – die Oberfläche vergleicht das nicht.
+### Livegang v2.9 (16.12.2026, auf Julius' „Ja, live schalten“)
+Nur die Oberfläche (GitHub Pages) – kein Worker, keine Datenbank. Befehl:
+`git checkout main && git merge --ff-only puls-v2-9 && git push origin main`.
+
+| Zeit (16.12.) | Schritt | Ergebnis |
+|---|---|---|
+| 12:40 | Vorab: `puls-v2-9` = `0abf493`, main = origin/main = `0c2b5d1` (Vorfahr), Arbeitsordner sauber; der Diff der 8 Commits ohne Schlüssel (Suche nach Schlüssel-Mustern), größte neue Datei 1,2 MB | bereit |
+| 12:41 | Bleiben Worker und Datenbank wirklich unberührt? `worker/src/faehigkeiten.js` lädt der Worker nicht (nur Tests und der Seed-Erzeuger). Die neue Seed-Kennung `06458e2225cb` (Datenbank: `fa67a530a8ee`) löst mit Code nichts aus: Das gemeinsame Brain spielt kein Grundwissen aus dem Browser ein (`gemeinsam: true` → `laden()` in `brain.js` überspringt Einspielen und Nachziehen); nur die Demo im Browser zieht nach | nur Oberfläche |
+| 12:42 | main `0c2b5d1` → **`0abf493`** (Fast-Forward), Push 12:42:47 | GitHub Pages fertig um 12:43:23 |
+| 12:44 | https://puls.automatilabs.de mit main verglichen (`?pruef=…` gegen Zwischenspeicher) | 33 von 33 Dateien und die Startseite byte-gleich, 1007 von 1007 internen Pfaden liefern 404 (auch `screenshots/v29`) |
+| 12:49 | Live-Blick ohne Code: Chromium + WebKit, Handy 390 px + Laptop 1440 px, hell + dunkel; Worker-Anfragen außer `GET /api/status` würden abgebrochen | **144 von 144**: `app.js?v=2.9.0`, Code-Bildschirm, Demo, Brain-Übersicht (zwei Wege, „Was noch fehlt“, „Was Puls über eure Praxis weiß“, der eine Satz + „Verstanden“, drei Reiter, keine Fachwörter), Eintrag öffnen und zurück, „Zusammenhänge“; kein alter Name sichtbar; keine Konsolenfehler; einzige Worker-Anfrage `GET /api/status`, abgebrochen werden musste nichts |
+
+Aus dem Live-Blick, eingeordnet:
+- WebKit meldet je Playwright-Screenshot einmal „Refused to apply a stylesheet …“ (CSP `style-src 'self'`). Gegenprobe im selben
+  Ablauf: ohne Screenshots 0 Meldungen, mit 5 Screenshots 5 – mit und ohne `caret: "initial"`. Das kommt vom Werkzeug, nicht von Puls.
+- Der alte Name steht nur unsichtbar in der CSP (`connect-src` mit der technischen Worker-Adresse, unverändert seit v2.7).
+- In WebKit-Bildern scheint die Übersicht scharf durch die Eintrags-Schublade am Handy: Playwright-WebKit zeichnet `backdrop-filter`
+  nicht (Testgrenze seit v2.3, Offen 15). Chromium zeigt die Unschärfe richtig; das Glas der Schublade hat v2.9 nicht verändert.
+
+Keine Suite lief gegen die Live-Adresse (sie melden sich mit „test“ an und probieren falsche Codes; jeder Versuch zählte als
+Fehlversuch der eigenen IP). Nicht geprüft: die Anmeldung mit Code auf https://puls.automatilabs.de (den Code gibt nur Julius ein;
+Dateien und Worker sind dieselben wie im Test) und echte Handys (Offen 58). Wer Puls beim Livegang offen hatte, lädt einmal neu.
+Der Worker meldet weiter 2.8.0 – die Oberfläche vergleicht das nicht.
 
 ### Rückweg v2.9
 `git checkout main && git rm -rq . && git checkout 0c2b5d1 -- . && git commit -m "Zurück zu v2.8" && git push origin main`

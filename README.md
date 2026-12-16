@@ -24,6 +24,11 @@ Alter oder andere Merkmale, die nicht in der Notiz stehen.
 Frage ganz, nennt die Quellen, merkt sich Lücken und macht aus „Merke dir …“ / „Ändere …“ einen Vorschlag; gespeichert wird
 erst mit „Übernehmen“. Der Schalter über die Adresse (`?brain=1`) ist weg. Einzelheiten: [Brain](#brain--das-gedächtnis-der-praxis-seit-v28-für-alle).
 
+**v2.9 – Einfach und ruhig (live seit 16.12.2026):** Ein ruhiger Takt für alle Bewegungen (Öffnen 0,2 s, Schließen 0,15 s
+und genauso weich), Hover nur mit Maus. Das Brain startet mit einer **Übersicht** in Alltagssprache („Fragen beantworten“,
+„Puls etwas beibringen“, „Was noch fehlt“, „Was Puls über eure Praxis weiß“); das Netz ist der Reiter „Zusammenhänge“.
+Nur die Oberfläche, Worker und Datenbank wie in v2.8. Einzelheiten: `PULS-LOG.md`, Abschnitt „v2.9“.
+
 **v2.7 (live seit 14.12.2026, zusammen mit v2.6):** Die Assistentin heißt **Puls** (Philipp,
 09.12.2026). Neuer Name überall: Oberfläche, Demo, PDF, KI-Anweisungen, Icon („P.“), Worker **`puls-api`**, Adresse
 **https://puls.automatilabs.de**, Speicher-Schlüssel `puls.…`, Kopfzeile `X-Puls-Zugang`, Secret `PULS_ZUGANGSCODE`, Log

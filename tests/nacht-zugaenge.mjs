@@ -127,6 +127,8 @@ async function lauf(browser, motor, geraet, schema) {
     await page.waitForFunction(() => /Philipp/.test(document.querySelector("#einstellungen-abmelden-text").textContent));
     await page.waitForSelector(".zugang-zeile");
     await ploppt(page, "2: als Philipp angemeldet, Liste erscheint");
+    const eigene = (await page.locator(".zugang-zeile").first().innerText()).replace(/\s+/g, " ");
+    pruefe(/Philipp \(du\)/.test(eigene) && /jetzt angemeldet/.test(eigene) && !/noch nie/.test(eigene), `${tag} 2: eigene Zeile „jetzt angemeldet“ (${eigene})`);
     pruefe(/Angemeldet als Philipp \(Inhaber\)/.test(await page.locator("#einstellungen-abmelden-text").innerText()), `${tag} 2: „Angemeldet als Philipp (Inhaber)“`);
     const zeile = (await page.locator(".zugang-zeile").first().innerText()).replace(/\s+/g, " ");
     pruefe(/Philipp \(du\)/.test(zeile) && !/Sperren/.test(zeile), `${tag} 2: Liste: „Philipp (du)“ ohne „Sperren“`);

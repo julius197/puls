@@ -841,7 +841,8 @@
   }
   function zugangZeileInnen(z) {
     const selbst = Boolean(ich && ich.person && ich.person.id === z.id);
-    const stand = z.gesperrt ? "gesperrt" : z.letzte_anmeldung ? `zuletzt angemeldet ${K.wann(z.letzte_anmeldung).replace(/^(Heute|Gestern)\b/, (w) => w.toLowerCase())}` : "noch nie angemeldet";
+    // die eigene Zeile: man ist gerade angemeldet (auch über „Hier als … anmelden“, das keine Anmeldezeit schreibt)
+    const stand = z.gesperrt ? "gesperrt" : selbst ? "jetzt angemeldet" : z.letzte_anmeldung ? `zuletzt angemeldet ${K.wann(z.letzte_anmeldung).replace(/^(Heute|Gestern)\b/, (w) => w.toLowerCase())}` : "noch nie angemeldet";
     const knoepfe = z.gesperrt
       ? `<button class="knopf sekundaer klein" type="button" data-zugang="entsperren" data-id="${esc(z.id)}">Entsperren</button>`
       : `<button class="knopf leise klein" type="button" data-zugang="neuer-code" data-id="${esc(z.id)}">Neuer Code</button>${selbst ? "" : `<button class="knopf sekundaer klein" type="button" data-zugang="sperren" data-id="${esc(z.id)}">Sperren</button>`}`;

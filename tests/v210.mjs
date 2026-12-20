@@ -19,6 +19,9 @@ import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { zielPruefen } from "./ziel.mjs";
+import { createRequire } from "node:module";
+// Reihenfolge der Bericht-Abschnitte nur an einer Stelle (praxislogik.js) – die Prüfung liest sie dort
+const { BERICHT_ABSCHNITTE } = createRequire(import.meta.url)("../praxislogik.js");
 
 const pw = await import(process.env.PLAYWRIGHT_MODUL || "playwright");
 const WURZEL = resolve(fileURLToPath(new URL("..", import.meta.url)));
@@ -155,7 +158,7 @@ async function lauf(motor, browser, geraet, schema) {
       pruefe(!/Pat\.:/.test(text), `${tag} 4: kein „Pat.:“`);
       pruefe(/Schmerz \(NRS\) 7\s*→\s*2/.test(text) && /40 cm\s*→\s*10 cm/.test(text), `${tag} 4: Verlauf Beginn → Ende (NRS 7 → 2, FBA 40 → 10 cm)`);
       const titel = await k.locator("h3.augenbraue").allTextContents();
-      const reihe = ["Befund bei Behandlungsbeginn", "Durchgeführte Therapie", "Therapieverlauf", "Befund zum Berichtszeitpunkt", "Eigenübungen", "Empfehlung"];
+      const reihe = BERICHT_ABSCHNITTE.map(([, t]) => t).filter((t) => t !== "Offene Punkte");
       const pos = reihe.map((r) => titel.findIndex((t) => t.trim() === r));
       pruefe(pos.every((p, i) => p >= 0 && (i === 0 || p > pos[i - 1])), `${tag} 4: Abschnitte in Arzt-Reihenfolge (${titel.map((t) => t.trim()).join(" · ")})`);
       pruefe(/Keine Empfehlung diktiert/.test(text), `${tag} 4: Empfehlung nicht erfunden – offener Punkt`);
@@ -178,7 +181,7 @@ async function lauf(motor, browser, geraet, schema) {
       await dl.saveAs(datei);
       const roh = (await readFile(datei)).toString("latin1");
       pruefe(/Therapiebericht_TP-04/.test(dl.suggestedFilename()) && roh.startsWith("%PDF"), `${tag} 5: PDF heruntergeladen (${dl.suggestedFilename()})`);
-      pruefe(roh.length > 5000 && /\/Count 2\b/.test(roh), `${tag} 5: PDF mit zwei Seiten (Inhalt prüft worker/test/v210.test.js)`);
+      pruefe(roh.length > 5000 && /\/Count 2\b/.test(roh), `${tag} 5: PDF: Bericht auf Seite 1, Belege als Anhang auf Seite 2 (Inhalt prüft worker/test/v210.test.js)`);
     });
     pruefe(fehlerSeite.length === 0, `${tag}: keine Skriptfehler (${fehlerSeite.join(" | ").slice(0, 200)})`);
   } finally { await ctx.close(); }

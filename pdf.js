@@ -45,8 +45,12 @@
   }
 
   /** Gemeinsames Gerüst: Kopf, Infobox, Überschriften, Stichpunkte, Fuß. */
-  function dokument({ jsPDF, art, laufkopf }) {
+  function dokument({ jsPDF, art, laufkopf, kompakt = false }) {
     const doc = new jsPDF({ unit: "mm", format: "a4", compress: true });
+    // Nacht 20.12.2026: der Therapiebericht (Format 3) setzt etwas dichter – damit er für die Ärztin auf eine Seite passt
+    const M = kompakt
+      ? { zeile: 4.75, punkt: 10, nachPunkt: 1.1, titel: 11, titelPlatz: 10, titelLinie: 2.1, titelNach: 4.9, kopfNach: 15 }
+      : { zeile: ZEILE, punkt: 10.5, nachPunkt: 1.5, titel: 12, titelPlatz: 12, titelLinie: 2.4, titelNach: 5.8, kopfNach: 20 };
     const { b: B, rand: R } = SEITE;
     const BREITE = B - 2 * R;
     const z = { y: SEITE.oben };
@@ -95,16 +99,28 @@
       doc.roundedRect(B - R - mb, y + 1.2, mb, 6.4, 3.2, 3.2, "F");
       farbe(FARBE.akzentTief);
       doc.text(marke, B - R - mb / 2, y + 5.5, { align: "center" });
-      z.y = y + 20;
+      z.y = y + M.kopfNach;
     }
 
-    /** Infobox mit Spalten [titel, wert, breite]. */
-    function infobox(spalten) {
+    /** Infobox mit Spalten [titel, wert, breite]; zweite = [titel, wert] als volle Zeile darunter (eine Box statt zwei). */
+    function infobox(spalten, { zweite = null } = {}) {
       schrift("bold", 11);
       const werte = spalten.map(([, wert, breite]) => doc.splitTextToSize(text(wert), breite - 7));
-      const boxH = 13 + Math.max(...werte.map((w) => w.length)) * 4.8;
+      const zweiteWert = zweite ? doc.splitTextToSize(text(zweite[1]), BREITE - 12) : [];
+      const ersteH = 13 + Math.max(...werte.map((w) => w.length)) * 4.8;
+      const boxH = ersteH + (zweite ? 9.5 + zweiteWert.length * 4.8 : 0);
       fuellung(FARBE.flaeche);
       doc.roundedRect(R, z.y, BREITE, boxH, 3.5, 3.5, "F");
+      if (zweite) {
+        strich(FARBE.linie, 0.3);
+        doc.line(R + 6, z.y + ersteH - 1.5, R + BREITE - 6, z.y + ersteH - 1.5);
+        schrift("bold", 7);
+        farbe(FARBE.text3);
+        doc.text(text(zweite[0].toUpperCase()), R + 6, z.y + ersteH + 4);
+        schrift("bold", 11);
+        farbe(FARBE.tinte);
+        doc.text(zweiteWert, R + 6, z.y + ersteH + 9.5);
+      }
       let x = R + 6;
       spalten.forEach(([titel, , breite], i) => {
         schrift("bold", 7);
@@ -145,39 +161,70 @@
       for (const roh of liste) {
         // v2.10: Punkt als Text oder { text, kursiv } (Angaben des Patienten)
         const p = typeof roh === "string" ? roh : roh.text;
-        schrift(roh && roh.kursiv ? "italic" : "normal", 10.5);
+        schrift(roh && roh.kursiv ? "italic" : "normal", M.punkt);
         const zeilen = doc.splitTextToSize(text(p), BREITE - 8 - einzug);
         zeilen.forEach((zeile, j) => {
-          platz(ZEILE);
-          if (hintergrund) { fuellung(hintergrund); doc.rect(R, z.y - 4.1, BREITE, ZEILE + 0.3, "F"); }
+          platz(M.zeile);
+          if (hintergrund) { fuellung(hintergrund); doc.rect(R, z.y - 4.1 * (M.zeile / ZEILE), BREITE, M.zeile + 0.3, "F"); }
           if (j === 0) {
             fuellung(punktFarbe);
             doc.circle(x0 + 2.3, z.y - 1.3, 0.8, "F");
           }
-          farbe(FARBE.tinte);
+          farbe(roh && roh.farbe ? roh.farbe : FARBE.tinte);
           zeileSchreiben(zeile, x0 + 6);
-          z.y += ZEILE;
+          z.y += M.zeile;
         });
-        z.y += 1.5;
+        z.y += M.nachPunkt;
       }
     }
 
+    /** Kurze Stichpunkte in zwei Spalten (z. B. Maßnahmen); passt einer nicht in eine halbe Zeile: normal untereinander. */
+    function punkteZweiSpaltig(liste, opt = {}) {
+      const halb = (BREITE - 4) / 2;
+      schrift("normal", M.punkt);
+      const passt = liste.length >= 4 && liste.every((x) => {
+        schrift(x && x.kursiv ? "italic" : "normal", M.punkt);
+        return doc.getTextWidth(text(typeof x === "string" ? x : x.text)) <= halb - 8;
+      });
+      if (!passt) { punkte(liste, opt); return; }
+      const reihen = Math.ceil(liste.length / 2);
+      for (let i = 0; i < reihen; i++) {
+        platz(M.zeile);
+        [liste[i], liste[i + reihen]].forEach((x, spalte) => {
+          if (x === undefined) return;
+          const x0 = R + spalte * (halb + 4);
+          fuellung(FARBE.ton);
+          doc.circle(x0 + 2.3, z.y - 1.3, 0.8, "F");
+          schrift(x && x.kursiv ? "italic" : "normal", M.punkt);
+          farbe(FARBE.tinte);
+          doc.text(text(typeof x === "string" ? x : x.text), x0 + 6, z.y);
+        });
+        z.y += M.zeile + M.nachPunkt;
+      }
+    }
+
+    /** Neue Seite mit kurzer Kopfzeile (z. B. für einen Anhang). */
+    function neueSeite() {
+      doc.addPage();
+      seitenkopf();
+    }
+
     function ueberschrift(titel, { f = FARBE.tinte, ersteZeilen = 1 } = {}) {
-      platz(12 + ersteZeilen * ZEILE); // Überschrift nie allein unten auf der Seite
-      schrift("bold", 12);
+      platz(M.titelPlatz + ersteZeilen * M.zeile); // Überschrift nie allein unten auf der Seite
+      schrift("bold", M.titel);
       farbe(f);
       doc.text(text(titel), R, z.y);
-      z.y += 2.4;
+      z.y += M.titelLinie;
       strich(FARBE.linie, 0.3);
       doc.line(R, z.y, B - R, z.y);
-      z.y += 5.8;
+      z.y += M.titelNach;
     }
 
     function leer(textLeer = "– nichts notiert –") {
       schrift("italic", 10);
       farbe(FARBE.text3);
       doc.text(textLeer, R + 6, z.y);
-      z.y += ZEILE + 3;
+      z.y += M.zeile + (kompakt ? 2 : 3);
     }
 
     function erstePunktZeilen(liste) {
@@ -203,7 +250,7 @@
       doc.setProperties({ title: text(titel), subject: FUSS, creator: `${MARKE.NAME} (PhysioWorks)` });
     }
 
-    return { doc, z, kopf, infobox, hinweis, punkte, ueberschrift, leer, erstePunktZeilen, fuss, platz, schrift, farbe, fuellung, strich, BREITE, R };
+    return { doc, z, M, kopf, infobox, hinweis, punkte, punkteZweiSpaltig, neueSeite, ueberschrift, leer, erstePunktZeilen, fuss, platz, schrift, farbe, fuellung, strich, BREITE, R };
   }
 
   /** Behandlungsnotiz als PDF – gibt das jsPDF-Dokument zurück (speichern macht der Aufrufer). */
@@ -296,18 +343,18 @@
     const titel = b.titel || "Therapiebericht";
     const v = b.verordnung || null;
     const iso = (x) => (x && /^\d{4}-\d{2}-\d{2}$/.test(x) ? `${x.slice(8, 10)}.${x.slice(5, 7)}.${x.slice(0, 4)}` : "");
-    const d = dokument({ jsPDF, art: titel, laufkopf: `PhysioWorks · ${titel} · ${b.kuerzel} · ${datum(erstellt)}` });
+    const d = dokument({ jsPDF, art: titel, laufkopf: `PhysioWorks · ${titel} · ${b.kuerzel} · ${datum(erstellt)}`, kompakt: true });
     const { doc, R, BREITE } = d;
     d.kopf();
+    // Nacht 20.12.2026 (Sicht der Ärztin): Patient und Diagnose in EINER Box – was sie zuerst sucht, steht oben beisammen
     d.infobox([
       ["Patient", b.patient ? b.patient.name : b.kuerzel || "–", 62],
       ["Geburtsdatum", b.patient && b.patient.geburtsdatum ? iso(b.patient.geburtsdatum) : "–", 34],
       ["Berichtsdatum", datum(erstellt), 36],
       [b.therapeut ? "Therapeut/in" : "Kürzel", b.therapeut || b.kuerzel || "–", 38],
-    ]);
-    d.infobox([["Diagnose laut Rezept", v && v.diagnose ? `${v.diagnose}${v.icd10 && v.icd10.length ? ` (${v.icd10.join(", ")})` : ""}` : "fehlt – bitte Rezept ergänzen", 170]]);
+    ], { zweite: ["Diagnose laut Rezept", v && v.diagnose ? `${v.diagnose}${v.icd10 && v.icd10.length ? ` (${v.icd10.join(", ")})` : ""}` : "fehlt – bitte Rezept ergänzen"] });
     // Behandlung: Rezepte mit ihren Sitzungen (abrechnungsrelevant)
-    d.z.y += 5;
+    d.z.y += 3;
     d.ueberschrift(`Behandlung · ${b.anzahl === 1 ? "1 Sitzung" : `${b.anzahl} Sitzungen`}, ${datum(new Date(b.von))} – ${datum(new Date(b.bis))}`, { ersteZeilen: 2 });
     const zeilen = (b.rezepte || []).map((r) => ({
       links: r.rezeptdatum ? `Rezept vom ${iso(r.rezeptdatum)}` : "Rezept ohne Datum",
@@ -326,14 +373,16 @@
       doc.text(doc.splitTextToSize(text(z.mitte), 70)[0], R + 42, d.z.y);
       d.schrift("bold", 10); d.farbe(z.warn ? FARBE.warn : FARBE.tinte);
       doc.text(text(z.rechts), R + BREITE - 2, d.z.y, { align: "right" });
-      d.z.y += 7.4;
+      d.z.y += 6.8;
     }
-    d.z.y += 4;
+    d.z.y += 2.5;
     const zitiert = PL.belegeListe(b);
     for (const a of b.abschnitte || []) {
       const warn = a.id === "offen";
-      if (warn && !a.punkte.length) continue;
-      const liste = a.punkte.map((pt) => (pt.patient ? { text: `„${pt.text}“`, kursiv: true } : pt.text));
+      // fehlt die Empfehlung, sagt das der Abschnitt „Empfehlung“ selbst (orange) – nicht noch einmal unter „Offene Punkte“
+      const punkteHier = warn ? a.punkte.filter((pt) => pt.art !== "empfehlung") : a.punkte;
+      if (warn && !punkteHier.length) continue;
+      const liste = punkteHier.map((pt) => (pt.patient ? { text: `„${pt.text}“`, kursiv: true } : pt.text));
       const mess = a.id === "verlauf" ? b.messwerte || [] : [];
       d.ueberschrift(a.titel, { ersteZeilen: mess.length ? 2 : d.erstePunktZeilen(liste.map((x) => (typeof x === "string" ? x : x.text))), ...(warn ? { f: FARBE.warn } : {}) });
       for (const m of mess) { // Messwerte: Name links, Beginn → Ende rechts, davor die Linie der Zwischenwerte
@@ -372,21 +421,26 @@
           d.fuellung(FARBE.ton); doc.circle(pkt[pkt.length - 1][0], pkt[pkt.length - 1][1], 0.6, "F");
         }
         d.strich(FARBE.linie, 0.2);
-        doc.line(R, d.z.y + 2.3, R + BREITE, d.z.y + 2.3);
-        d.z.y += 6.6;
+        doc.line(R, d.z.y + 2.1, R + BREITE, d.z.y + 2.1);
+        d.z.y += 6;
       }
-      if (mess.length) d.z.y += 2;
-      if (!liste.length) { if (!mess.length) d.leer(a.id === "empfehlung" ? "– keine Empfehlung diktiert –" : undefined); continue; }
-      d.punkte(liste, warn ? { punktFarbe: FARBE.warn, hintergrund: FARBE.warnHell } : {});
-      d.z.y += 3;
+      if (mess.length) d.z.y += 1.5;
+      if (!liste.length) {
+        if (a.id === "empfehlung") d.punkte([{ text: "Keine Empfehlung diktiert – bitte vor dem Versand ergänzen (Weiterbehandlung, Abschluss oder neues Rezept).", farbe: FARBE.warn }], { punktFarbe: FARBE.warn, hintergrund: FARBE.warnHell });
+        else if (!mess.length) d.leer();
+        d.z.y += 1.5;
+        continue;
+      }
+      if (a.id === "massnahmen") d.punkteZweiSpaltig(liste);
+      else d.punkte(liste, warn ? { punktFarbe: FARBE.warn, hintergrund: FARBE.warnHell } : {});
+      d.z.y += 2;
     }
-    if ((b.abschnitte || []).some((a) => a.punkte.some((p) => p.patient))) d.hinweis("Kursiv in Anführungszeichen = Angabe des Patienten.");
-    d.hinweis(`KI-Entwurf von ${MARKE.NAME} – nur aus den gespeicherten Notizen (${b.kuerzel}), ohne eigene Diagnosen oder Empfehlungen. Bitte vor dem Versand fachlich prüfen.`);
-    if (zitiert.length) { // klein und gruppiert – für Rückfragen, nicht zum Lesen
-      d.z.y += 5;
-      d.platz(16);
+    const patientAngaben = (b.abschnitte || []).some((a) => a.punkte.some((p) => p.patient));
+    d.hinweis(`${patientAngaben ? "Kursiv in Anführungszeichen = Angabe des Patienten. " : ""}KI-Entwurf von ${MARKE.NAME} – nur aus den gespeicherten Notizen (${b.kuerzel}), ohne eigene Diagnosen oder Empfehlungen. Bitte vor dem Versand fachlich prüfen.`);
+    if (zitiert.length) { // klein und gruppiert – für Rückfragen, nicht zum Lesen; eigene Seite: der Bericht endet auf Seite 1
+      d.neueSeite();
       d.schrift("bold", 9.5); d.farbe(FARBE.text3);
-      doc.text("Belege – aus welcher Sitzung jede Angabe stammt (S = Sitzung, älteste zuerst)", R, d.z.y);
+      doc.text("Anhang · Belege – aus welcher Sitzung jede Angabe stammt (S = Sitzung, älteste zuerst)", R, d.z.y);
       d.z.y += 2;
       d.strich(FARBE.linie, 0.3); doc.line(R, d.z.y, R + BREITE, d.z.y);
       d.z.y += 4.5;

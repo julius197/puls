@@ -18,6 +18,9 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { zielPruefen } from "./ziel.mjs";
+import { createRequire } from "node:module";
+// Reihenfolge der Bericht-Abschnitte nur an einer Stelle (praxislogik.js) – die Prüfung liest sie dort
+const { BERICHT_ABSCHNITTE } = createRequire(import.meta.url)("../praxislogik.js");
 
 const pw = await import(process.env.PLAYWRIGHT_MODUL || "playwright");
 const WURZEL = resolve(fileURLToPath(new URL("..", import.meta.url)));
@@ -200,7 +203,7 @@ async function lauf(motor, browser, geraet, schema) {
       pruefe(/Diagnose laut Rezept/i.test(text) && /Bandscheibenvorfall L4\/L5/.test(text) && /Rezept vom \d\d\.\d\d\.\d{4}/.test(text), `${tag} 5: Diagnose im Kopf, Rezepte mit Datum`);
       pruefe(/24 Sitzungen/i.test(text), `${tag} 5: 24 Sitzungen`);
       const abschnitte = (await k.locator(".abschnitt h3").allTextContents()).map((t) => t.trim());
-      pruefe(abschnitte.slice(1).join("|") === "Befund bei Behandlungsbeginn|Durchgeführte Therapie|Therapieverlauf|Befund zum Berichtszeitpunkt|Eigenübungen|Empfehlung|Offene Punkte", `${tag} 5: einheitliche Abschnitte (${abschnitte.join(", ")})`);
+      pruefe(abschnitte.slice(1).join("|") === BERICHT_ABSCHNITTE.map(([, t]) => t).join("|"), `${tag} 5: einheitliche Abschnitte (${abschnitte.join(", ")})`);
       pruefe(await k.locator(".quelle-s").count() === 0, `${tag} 5: keine Quellen im Text`);
       await k.locator('[data-aktion="bericht-belege"]').click();
       await warte(250);

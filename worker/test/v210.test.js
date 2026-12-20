@@ -196,6 +196,36 @@ describe("v2.10 PDF (Format 3): Arzt liest in 30 Sekunden", () => {
     expect(anhang).toBeGreaterThan(alles.indexOf("Offene Punkte"));
     expect(PDF.berichtDateiname(b)).toMatch(/^PhysioWorks_Therapiebericht_TP-04_\d{4}-\d\d-\d\d\.pdf$/);
   });
+
+  it("Nacht 20.12.: der Bericht selbst passt auf Seite 1 – Belege als Anhang ab Seite 2; fehlende Empfehlung steht nur einmal", () => {
+    const { patient, notizen, verordnungen } = tp04();
+    const b = P.berichtBauen({ patient, verordnung: verordnungen[0], verordnungen, notizen, inhalt: DEMO.demoBerichtInhalt({ notizen }), erstellt: JETZT });
+    const doc = PDF.berichtErstellen(b, { jsPDF });
+    const eins = seitenText(doc, 1);
+    for (const [, titel] of P.BERICHT_ABSCHNITTE) expect(eins, titel).toContain(titel);
+    expect(eins).toContain("Bitte vor dem Versand fachlich prüfen");
+    expect(eins).not.toContain("Belege");
+    expect(doc.getNumberOfPages()).toBe(2);
+    expect(seitenText(doc, 2)).toMatch(/^PhysioWorks · Therapiebericht · TP-04[\s\S]*Anhang · Belege/);
+    expect(eins.match(/Keine Empfehlung diktiert/g)).toHaveLength(1);
+    // die Reihenfolge im PDF folgt BERICHT_ABSCHNITTE
+    const pos = P.BERICHT_ABSCHNITTE.map(([, t]) => eins.indexOf(`\n${t}`));
+    expect([...pos].sort((x, y) => x - y)).toEqual(pos);
+  });
+
+  it("Nacht 20.12.: ohne Belege eine einzige Seite; sehr langer Bericht läuft sauber auf Seite 2 weiter", () => {
+    const { patient, notizen, verordnungen } = tp04();
+    const kurz = P.berichtBauen({ patient, verordnung: verordnungen[0], verordnungen, notizen, inhalt: { massnahmen: ["KG"] }, erstellt: JETZT });
+    expect(PDF.berichtErstellen(kurz, { jsPDF }).getNumberOfPages()).toBe(1);
+    const viel = {};
+    for (const [id] of P.BERICHT_ABSCHNITTE) viel[id] = Array.from({ length: 12 }, (_, i) => ({ text: `${id} Punkt ${i + 1} mit etwas längerem Text, damit die Zeile bricht und der Platz knapp wird`, quellen: [1] }));
+    const lang = P.berichtBauen({ patient, verordnung: verordnungen[0], verordnungen, notizen, inhalt: viel, erstellt: JETZT });
+    const doc = PDF.berichtErstellen(lang, { jsPDF });
+    const alles = Array.from({ length: doc.getNumberOfPages() }, (_, i) => seitenText(doc, i + 1)).join("\n");
+    expect(doc.getNumberOfPages()).toBeGreaterThan(2);
+    for (const [id] of P.BERICHT_ABSCHNITTE) expect(alles).toContain(`${id} Punkt 12`);
+    expect(alles.indexOf("Anhang · Belege")).toBeGreaterThan(alles.indexOf("offen Punkt 12"));
+  });
 });
 
 describe("v2.10 Klassik-Test: Demo-Assistent versteht schnelle Schreibweisen", () => {

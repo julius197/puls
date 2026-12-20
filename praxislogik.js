@@ -405,8 +405,8 @@
     ["massnahmen", "Durchgeführte Therapie"],
     ["verlauf", "Therapieverlauf"],
     ["aktueller_stand", "Befund zum Berichtszeitpunkt"],
+    ["empfehlung", "Empfehlung"], // Nacht 20.12.2026: direkt nach dem Befund – das fragt die Ärztin als Nächstes
     ["hausaufgaben", "Eigenübungen"],
-    ["empfehlung", "Empfehlung"],
     ["offen", "Offene Punkte"],
   ];
   const BERICHT_TITEL = "Therapiebericht";

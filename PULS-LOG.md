@@ -3,9 +3,8 @@
 > **Seit v2.7 (10.12.2026) heißt die Assistentin Puls** (Philipp Engelhardt, 09.12.2026). Diese Datei hieß bis dahin
 > `GABI-V2-LOG.md`. Die Einträge bis v2.6 stehen unverändert da – mit dem damaligen Platzhalternamen und den damaligen
 > Branch-, Datei-, Worker- und Adressnamen (Befehle darin sind Geschichte, nicht mehr ausführen). Aktueller Stand:
-> Abschnitt „v2.9 – Einfach und ruhig“ ganz unten vor „Offen“. **Live seit 16.12.2026, 12:43: v2.9 (nur Oberfläche)** – davor
-> seit 14.12.2026 v2.6 + v2.7 (09:58) und v2.8 mit dem gemeinsamen Brain (17:09). Worker `13a91375` (seit v2.8 unverändert),
-> Oberfläche main `0abf493`.
+> Abschnitt „v2.10“ ganz unten vor „Offen“. **Live seit 20.12.2026, 22:27: v2.10 (Oberfläche main `451544f` + Worker
+> `f11f4e4b`)** – davor v2.9 (16.12., nur Oberfläche), v2.6 + v2.7 und v2.8 mit dem gemeinsamen Brain (14.12.).
 
 Auftrag vom 08.11.2026: Gabi vom „Notara-Klon“ (Aufnahme-Knopf + Notizordner) zu einer Mischung aus Diktat und
 persönlichem Assistenten umbauen, kompletter Redesign im Stil von automati-real-estate. Branch `gabi-v2`, nicht `main`.
@@ -1952,7 +1951,7 @@ Der Worker meldet weiter 2.8.0 – die Oberfläche vergleicht das nicht.
 `git checkout main && git rm -rq . && git checkout 0c2b5d1 -- . && git commit -m "Zurück zu v2.8" && git push origin main`
 (`PULS-LOG.md` danach vom neuesten Stand nehmen). Worker und Datenbank bleiben, wie sie sind.
 
-## v2.10 – Bericht für die Ärztin, Rezept von Hand, Klassik-Test (17./18.12.2026, Branch `puls-v2-10`, nicht live)
+## v2.10 – Bericht für die Ärztin, Rezept von Hand, Klassik-Test (17.–20.12.2026, Branch `puls-v2-10`, live seit 20.12.2026 22:27)
 
 Auftrag (Julius, 17.12., 13:31): zwei Funde aus seinem eigenen Test – „Von Hand eintragen“ landete als Nachricht bei Puls
 („Ob man ein Rezept von Hand eintragen kann, weiß ich leider nicht.“), und der Therapiebericht TP-04 ist für eine Ärztin zu
@@ -2036,13 +2035,27 @@ prüfte Quellen im Berichtstext → jetzt hinter „Belege zeigen“; die Brain-
 (wie seit v2.8); der Zufalls-Test bestätigt die gewollte Rückfrage „Seite verlassen?“ bei offenem Entwurf und öffnet Puls wieder,
 wenn „Zurück“ über den Anfang hinaus führt; v2.10 prüft die Rezept-Zuordnung ohne festes Datum (die Demo datiert relativ zu heute).
 
-### Livegang (erst nach Julius' Ja) und Rückweg
-- **Reihenfolge:** zuerst die Oberfläche (sie zeigt Format 2 und 3), dann der Worker (`npx wrangler deploy` in `worker/`; neuer
+### Livegang v2.10 (20.12.2026, auf Julius' „Ja, live schalten“)
+| Zeit (20.12.) | Schritt | Ergebnis |
+|---|---|---|
+| 22:25 | Vorab: main = origin/main = `de28c3a`, `puls-v2-10` = `451544f` (Fast-Forward möglich), Worker live `13a91375` | bereit |
+| 22:25:49 | `git checkout main && git merge --ff-only puls-v2-10 && git push origin main` | GitHub Pages fertig um 22:26:44, `app.js?v=2.10.0` |
+| 22:27:07 | `cd worker && npx wrangler deploy` | Worker-Version **`f11f4e4b-83e9-44b3-b7ed-35044a381dce`**, `/api/status`: Puls 2.10.0, bereit, Brain „server“ |
+| 22:28 | Dateien mit main verglichen (`?pruef=` gegen Zwischenspeicher) | 33 von 33 Dateien und die Startseite byte-gleich, 1032 von 1032 internen Pfaden liefern 404 |
+| 22:30 | Live-Blick ohne Code: Chromium + WebKit, Handy 390 px + Laptop 1440 px, hell + dunkel; jede Worker-Anfrage außer `GET /api/status` abgebrochen | **80 von 80**: Code-Bildschirm, „Von Hand eintragen“ öffnet die leere Karte ohne Nachricht und nicht rot, Bericht TP-04 Format 3 (Kopf, Rezepte mit Sitzungen, „Ohne Rezept“, kein „Pat.:“, keine Quellen im Text), kein alter Name, keine Konsolenfehler, Worker nur `GET /api/status` |
+
+Datenbank unverändert (Registereintrag optional, Offen 63). Keine Suite lief gegen die Live-Adresse. Nicht geprüft: Anmeldung mit
+Code und echtes Claude (Bericht Format 3 vom Worker, Bedienungsfragen) – den Code gibt nur Julius ein (Offen 62); echte Handys.
+Wer Puls beim Livegang offen hatte, lädt einmal neu.
+
+### Rückweg v2.10
+- **Reihenfolge (so gemacht):** zuerst die Oberfläche (sie zeigt Format 2 und 3), dann der Worker (`npx wrangler deploy` in `worker/`; neuer
   Prompt, Schema, Bericht Format 3). Nur Oberfläche ginge auch: „Von Hand“, Bewegung und PDF-Laden sind dann live, der Bericht
   bleibt bis zum Worker im alten Format. Datenbank: nichts nötig (Registereintrag optional, Offen 63).
 - **Rückweg Oberfläche:** `git checkout main && git rm -rq . && git checkout de28c3a -- . && git commit -m "Zurück zu v2.9" && git push origin main`
-  (`PULS-LOG.md` vom neuesten Stand nehmen). **Rückweg Worker:** `cd worker && npx wrangler rollback 13a91375-2ee0-462e-92e3-cf8ffcdeaaff` (Kennung vor dem Deploy mit
-  `npx wrangler deployments list` notieren).
+  (`PULS-LOG.md` vom neuesten Stand nehmen). **Rückweg Worker:** `cd worker && npx wrangler rollback 13a91375-2ee0-462e-92e3-cf8ffcdeaaff`
+  (die Version vor dem Deploy, am 20.12. mit `npx wrangler deployments list` bestätigt). **Reihenfolge zurück: zuerst der Worker,
+  dann die Oberfläche** – v2.9 kennt Format 3 nicht und würde einen neuen Bericht vom v2.10-Worker nicht richtig zeigen.
 
 ## Offen
 

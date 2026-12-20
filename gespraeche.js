@@ -23,7 +23,7 @@
    */
   function istLeer(nachrichten) {
     const liste = Array.isArray(nachrichten) ? nachrichten : [];
-    return !liste.some((n) => istNutzerText(n) || (n && n.bewahren)) && !kartenVon(liste).some((k) => k && (k.typ === "entwurf" || k.typ === "aufnahme"));
+    return !liste.some((n) => istNutzerText(n) || (n && n.bewahren)) && !kartenVon(liste).some((k) => k && (k.typ === "entwurf" || k.typ === "aufnahme" || (k.typ === "rezept" && !k.verworfen)));
   }
 
   /** Auf höchstens max Zeichen kürzen – möglichst an einer Wortgrenze, mit „…“. */
@@ -48,6 +48,9 @@
     const e = kartenVon(liste).find((k) => k && k.typ === "entwurf");
     if (e) return kuerzen(`Entwurf ${e.kuerzel || ""}`.trim());
     if (kartenVon(liste).some((k) => k && k.typ === "aufnahme")) return "Aufnahme – noch nicht gesendet";
+    // v2.10: Rezept von Hand oder per Foto – ohne Nutzernachricht, der Titel kommt aus der Karte
+    const r = kartenVon(liste).find((k) => k && k.typ === "rezept" && !k.verworfen);
+    if (r) return r.gespeichert && r.gespeichert.kuerzel ? `Rezept ${r.gespeichert.kuerzel}` : r.hand ? "Rezept von Hand" : "Rezept";
     if (liste.some((n) => n && n.bewahren)) return "Diktat aus der Vorversion";
     return "Neues Gespräch";
   }

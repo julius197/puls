@@ -393,54 +393,214 @@
   // ------------------------------------------------------------------
   // (5) Einheitlicher Bericht
   // ------------------------------------------------------------------
-  /** Feste Abschnitte – gleich für jedes Krankheitsbild (Philipp: ein Format statt eines je Krankheitsbild). */
+  // v2.10 (Julius, 17.12.2026): Format 3 – für eine Ärztin, die 30 Sekunden draufschaut. Kopf mit Praxis, Berichtsdatum und
+  // allen Rezepten samt ihren Sitzungen (abrechnungsrelevant), Messwerte als Beginn → Ende, Patientenangaben ohne „Pat.:“,
+  // Empfehlung nur, wenn diktiert, Quellen nicht im Text (Belege getrennt). Format 2 (v2.6–v2.9) zeigt die App weiter an.
+  //
+  // ABSCHNITTE ÄNDERN: Reihenfolge und Überschriften stehen nur hier. Jeder Eintrag: [id, Überschrift]. Die id verbindet
+  // den Abschnitt mit dem Feld der Bericht-KI (worker/src/chat.js: BERICHT_SCHEMA) – eine neue id braucht dort ein Feld.
+  // Was die App selbst rechnet (Rezepte, Messwerte, offene Punkte), hängt an „verlauf“ bzw. „offen“.
   const BERICHT_ABSCHNITTE = [
-    ["ausgangsbefund", "Ausgangsbefund"],
-    ["verlauf", "Behandlungsverlauf"],
-    ["massnahmen", "Durchgeführte Maßnahmen"],
-    ["aktueller_stand", "Aktueller Stand"],
-    ["hausaufgaben", "Eigenübungen und Hausaufgaben"],
+    ["ausgangsbefund", "Befund bei Behandlungsbeginn"],
+    ["massnahmen", "Durchgeführte Therapie"],
+    ["verlauf", "Therapieverlauf"],
+    ["aktueller_stand", "Befund zum Berichtszeitpunkt"],
+    ["hausaufgaben", "Eigenübungen"],
+    ["empfehlung", "Empfehlung"],
     ["offen", "Offene Punkte"],
   ];
   const BERICHT_TITEL = "Therapiebericht";
+  /** Praxis im Kopf (später aus den Praxis-Einstellungen). */
+  const PRAXIS_KOPF = { name: "PhysioWorks", zusatz: "Physiotherapie · Nürnberg" };
+  const OHNE_EMPFEHLUNG = "Keine Empfehlung diktiert (Weiterbehandlung, Abschluss oder neues Rezept) – bitte vor dem Versand ergänzen.";
 
   /** Verordnung für Kopf und KI: nur, was gebraucht wird; ohne Rezept null. */
   function verordnungKurz(v) {
     if (!v) return null;
-    return { rezeptdatum: v.rezeptdatum || "", diagnose: glatt(v.diagnose), icd10: Array.isArray(v.icd10) ? v.icd10 : [], heilmittel: glatt(v.heilmittel), anzahl: v.anzahl ?? null, frequenz: glatt(v.frequenz), arzt: glatt(v.arzt), therapiebericht: v.therapiebericht ?? null };
+    return { rezeptdatum: v.rezeptdatum || "", diagnose: glatt(v.diagnose), icd10: Array.isArray(v.icd10) ? v.icd10 : [], heilmittel: glatt(v.heilmittel), anzahl: v.anzahl ?? null, frequenz: glatt(v.frequenz), arzt: glatt(v.arzt), therapiebericht: v.therapiebericht ?? null, dringlich: v.dringlich === true };
+  }
+
+  /** [1,2,3,5,7,8] → "1–3, 5, 7–8" */
+  function bereiche(nummern) {
+    const l = [...new Set(nummern)].filter(Number.isInteger).sort((a, b) => a - b);
+    const teile = [];
+    for (let i = 0; i < l.length; i++) {
+      let j = i;
+      while (j + 1 < l.length && l[j + 1] === l[j] + 1) j++;
+      teile.push(j > i ? `${l[i]}–${l[j]}` : String(l[i]));
+      i = j;
+    }
+    return teile.join(", ");
   }
 
   /**
-   * Antwort der Bericht-KI (oder der Demo) in den einheitlichen Bericht umformen. Daten, Patient, Rezept und Quellen
-   * kommen aus dem Code – die KI liefert nur Texte mit Sitzungsnummern; ungültige Nummern fallen weg.
+   * Welche Sitzung gehört zu welchem Rezept? Abrechnungsrelevant – deshalb im Code, nie von der KI. Sitzungen (alt → neu)
+   * werden der Reihe nach dem ältesten Rezept zugeordnet, das am Tag der Sitzung schon ausgestellt ist und noch Einheiten
+   * frei hat (ohne Anzahl: unbegrenzt). Was übrig bleibt, gehört zu keinem Rezept – das zeigt der Bericht als offenen Punkt.
+   * Rezepte ohne Datum bekommen keine Sitzungen (das Datum fehlt ohnehin als Pflichtfeld).
+   */
+  function sitzungenZuRezepten(notizen, verordnungen = []) {
+    const rezepte = (Array.isArray(verordnungen) ? verordnungen : []).filter(Boolean)
+      .map((v, i) => ({ v: verordnungKurz(v), i, sitzungen: [] }))
+      .sort((a, b) => (a.v.rezeptdatum || "9999").localeCompare(b.v.rezeptdatum || "9999") || a.i - b.i);
+    const ohneRezept = [];
+    notizen.forEach((n, i) => {
+      const tag = heuteIso(Date.parse(n.erstellt_am));
+      const r = rezepte.find((x) => x.v.rezeptdatum && x.v.rezeptdatum <= tag && (!Number.isInteger(x.v.anzahl) || x.sitzungen.length < x.v.anzahl));
+      if (r) r.sitzungen.push(i + 1); else ohneRezept.push(i + 1);
+    });
+    const datumVon = (nr) => notizen[nr - 1].erstellt_am;
+    return {
+      rezepte: rezepte.map(({ v, sitzungen }) => {
+        const erste = sitzungen.length ? heuteIso(Date.parse(datumVon(sitzungen[0]))) : "";
+        const frist = v.dringlich ? 14 : 28;
+        return {
+          ...v, sitzungen, von: sitzungen.length ? datumVon(sitzungen[0]) : null, bis: sitzungen.length ? datumVon(sitzungen[sitzungen.length - 1]) : null,
+          // Behandlungsbeginn später als 28 (dringlich 14) Tage nach dem Rezeptdatum: die Kasse zahlt sonst nicht
+          spaeterBeginn: Boolean(erste && v.rezeptdatum && istoTag(erste) - istoTag(v.rezeptdatum) > frist) ? frist : 0,
+        };
+      }),
+      ohneRezept,
+    };
+  }
+
+  // ---------- Messwerte ----------
+  const zahlAus = (s) => { const m = /-?\d+(?:[.,]\d+)?/.exec(String(s || "")); return m ? Number(m[0].replace(",", ".")) : null; };
+  const zahlenIn = (s) => (String(s || "").match(/\d+(?:[.,]\d+)?/g) || []).map((x) => x.replace(",", "."));
+  /** Volltext einer Sitzung (alle Abschnitte) – zum Nachprüfen, ob ein Wert wirklich dort steht. */
+  function sitzungText(n) {
+    const s = (n && n.strukturiert) || {};
+    return [...Object.values(s).flatMap((x) => (Array.isArray(x) ? x : typeof x === "string" ? [x] : [])), n && n.rohtext ? String(n.rohtext) : ""].map((x) => (typeof x === "string" ? x : x && x.punkt ? x.punkt : "")).join(" \n ");
+  }
+
+  /**
+   * Messwerte der KI (oder der Demo) prüfen: Jeder Wert gehört zu GENAU einer Sitzung, die es gibt, und seine Zahl muss in
+   * dieser Sitzung stehen – sonst fällt er weg (gezählt in `verworfen`). Je Sitzung höchstens ein Wert pro Messgröße.
+   * Ergebnis je Messgröße: { name, einheit, werte: [{ nr, datum, wert, zahl }], beginn, ende, aussage }.
+   */
+  function messwerteBauen(roh, notizen) {
+    const texte = notizen.map(sitzungText);
+    let verworfen = 0;
+    const liste = [];
+    for (const m of Array.isArray(roh) ? roh : []) {
+      const name = glatt(m && m.name).slice(0, 60);
+      if (!name || liste.some((x) => x.name.toLowerCase() === name.toLowerCase())) continue;
+      const einheit = glatt(m && m.einheit).slice(0, 12);
+      const proSitzung = new Map();
+      for (const w of Array.isArray(m && m.werte) ? m.werte : []) {
+        const nr = w && w.sitzung;
+        const wert = glatt(w && w.wert).replace(/^pat\.?:\s*/i, "").slice(0, 80);
+        if (!Number.isInteger(nr) || nr < 1 || nr > notizen.length || !wert || proSitzung.has(nr)) { verworfen++; continue; }
+        const zahlen = zahlenIn(wert);
+        // nachprüfbar: jede Zahl des Werts steht in der Notiz dieser Sitzung (sonst falsch zugeordnet oder erfunden)
+        const text = texte[nr - 1].replace(/(\d),(\d)/g, "$1.$2");
+        if (zahlen.some((z) => !new RegExp(`(^|[^\\d.])${z.replace(".", "\\.")}(?![\\d])`).test(text))) { verworfen++; continue; }
+        proSitzung.set(nr, { nr, datum: notizen[nr - 1].erstellt_am, wert, zahl: zahlAus(wert) });
+      }
+      const werte = [...proSitzung.values()].sort((a, b) => a.nr - b.nr);
+      if (!werte.length) continue;
+      const zahlen = werte.map((w) => w.zahl).filter((z) => z !== null);
+      // Zwischenwerte sagen nur etwas, wenn es mindestens 3 Zahlen gibt und sie nicht gerade durchlaufen (Linie im PDF/der Karte)
+      const aussage = zahlen.length >= 3 && werte.every((w) => w.zahl !== null);
+      liste.push({ name, einheit, werte, beginn: werte[0], ende: werte[werte.length - 1], linie: aussage });
+      if (liste.length >= 8) break;
+    }
+    return { messwerte: liste, verworfen };
+  }
+
+  /** Demo/ohne KI: übliche Messgrößen aus den Notizen lesen (NRS/VAS, FBA, Lasègue, Bewegungsausmaß in Grad). */
+  const MESS_MUSTER = [
+    { name: "Schmerz (NRS)", einheit: "", re: /\b(?:NRS|VAS)\s*:?\s*(\d+(?:[.,]\d+)?)/i, wert: (m) => m[1] },
+    { name: "Finger-Boden-Abstand", einheit: "cm", re: /\bFBA\s*:?\s*(\d+(?:[.,]\d+)?)\s*cm/i, wert: (m) => m[1] },
+    { name: "Lasègue", einheit: "", re: /Las[eè]gue\s+(?:(links|rechts|li\.?|re\.?|bds\.?)\s+)?(positiv|negativ|pos\.?|neg\.?)\s*(?:bei\s*)?(\d+)\s*°?/i, wert: (m) => `${/^p/i.test(m[2]) ? "positiv" : "negativ"} bei ${m[3]}°`, name2: (m) => `Lasègue${m[1] ? ` ${m[1].replace(/\.$/, "")}` : ""}` },
+    { name: "Flexion", einheit: "°", re: /\bFlexion(?:\s+[A-Za-zäöüÄÖÜß]+){0,2}\s+(?:bis\s+)?(\d+)\s*(?:°|Grad)/i, wert: (m) => m[1] },
+  ];
+  function demoMesswerte(notizen) {
+    const gruppen = new Map();
+    notizen.forEach((n, i) => {
+      const s = n.strukturiert || {};
+      const zeilen = [...liste(s.befund), ...liste(s.verlauf)];
+      for (const mu of MESS_MUSTER) {
+        for (const z of zeilen) {
+          const m = mu.re.exec(z);
+          if (!m) continue;
+          const name = mu.name2 ? mu.name2(m) : mu.name;
+          if (!gruppen.has(name)) gruppen.set(name, { name, einheit: mu.einheit, werte: [] });
+          const g = gruppen.get(name);
+          if (!g.werte.some((w) => w.sitzung === i + 1)) g.werte.push({ sitzung: i + 1, wert: mu.wert(m) + (/\(unklar\)/.test(z) ? " (unklar)" : "") });
+          break;
+        }
+      }
+    });
+    return [...gruppen.values()];
+  }
+
+  // ---------- Punkte ----------
+  const PAT = /^(?:pat(?:ient(?:in)?)?\.?|lt\.?\s*pat\.?)\s*:\s*/i;
+  /** KI-Punkt → { text, quellen, patient }: „Pat.: …“ wird zur Patientenangabe (ohne Präfix, anders dargestellt). */
+  function punktBauen(x, quelle) {
+    let text = glatt(typeof x === "string" ? x : x && x.text).replace(/^[-–•*]\s*/, "").replace(/\s*\[(?:S\d+(?:\s*[,–-]\s*S?\d+)*)\]\s*$/i, "");
+    let patient = Boolean(x && x.angabe_patient === true);
+    if (PAT.test(text)) { text = text.replace(PAT, ""); patient = true; }
+    text = text.replace(/;\s*pat\.?:\s*/gi, "; ");
+    const quellen = [...new Set((x && Array.isArray(x.quellen) ? x.quellen : []).filter(Number.isInteger))].map(quelle).filter(Boolean).sort((a, b) => a.nr - b.nr);
+    return { text: text.slice(0, 400), quellen, patient };
+  }
+
+  /**
+   * Antwort der Bericht-KI (oder der Demo) in den einheitlichen Bericht umformen. Daten, Patient, Rezepte, Sitzungen je
+   * Rezept und Quellen kommen aus dem Code – die KI liefert nur Texte mit Sitzungsnummern; ungültige Nummern fallen weg.
+   * verordnungen = alle Rezepte des Patienten (neueste zuerst wie in der Akte); verordnung = das aktuelle (Kopf).
    * Felder für ältere Oberflächen (bis v2.5): zusammenfassung, verlauf, hausaufgaben, offen als einfache Listen.
    */
-  function berichtBauen({ patient, verordnung = null, notizen, inhalt, erstellt, verdichtung = null }) {
+  function berichtBauen({ patient, verordnung = null, verordnungen = null, notizen, inhalt, erstellt, verdichtung = null, therapeut = "" }) {
     const d = inhalt && typeof inhalt === "object" ? inhalt : {};
     const quelle = (nr) => (Number.isInteger(nr) && nr >= 1 && nr <= notizen.length ? { nr, notiz_id: notizen[nr - 1].id, datum: notizen[nr - 1].erstellt_am } : null);
+    const alleRezepte = Array.isArray(verordnungen) ? verordnungen : verordnung ? [verordnung] : [];
+    const zuordnung = sitzungenZuRezepten(notizen, alleRezepte);
+    const { messwerte, verworfen } = messwerteBauen(d.messwerte, notizen);
     const abschnitte = BERICHT_ABSCHNITTE.map(([id, titel]) => {
       const punkte = [];
       const gesehen = new Set();
       for (const x of Array.isArray(d[id]) ? d[id] : []) {
-        const text = glatt(typeof x === "string" ? x : x && x.text).replace(/^[-–•*]\s*/, "");
-        if (!text || gesehen.has(text)) continue;
-        gesehen.add(text);
-        const quellen = [...new Set((x && Array.isArray(x.quellen) ? x.quellen : []).filter(Number.isInteger))].map(quelle).filter(Boolean).sort((a, b) => a.nr - b.nr).slice(0, 8);
-        punkte.push({ text: text.slice(0, 400), quellen });
+        const p = punktBauen(x, quelle);
+        if (!p.text || gesehen.has(p.text.toLowerCase())) continue;
+        gesehen.add(p.text.toLowerCase());
+        punkte.push(p);
         if (punkte.length >= 12) break;
       }
       return { id, titel, punkte };
     });
-    const texte = (id) => abschnitte.find((a) => a.id === id).punkte.map((p) => p.text);
-    const v = verordnungKurz(verordnung);
+    const abschnitt = (id) => abschnitte.find((a) => a.id === id) || { punkte: [] };
+    // offene Punkte, die der Code sieht (nie erfunden, immer nachprüfbar)
+    const offen = abschnitt("offen");
+    const vorne = [];
+    if (zuordnung.ohneRezept.length) {
+      const nrs = zuordnung.ohneRezept;
+      vorne.push({ text: `${nrs.length === 1 ? "Sitzung" : "Sitzungen"} ${bereiche(nrs)} (${datumKurz(notizen[nrs[0] - 1].erstellt_am)}${nrs.length > 1 ? `–${datumKurz(notizen[nrs[nrs.length - 1] - 1].erstellt_am)}` : ""}) ${alleRezepte.length ? "keinem Rezept zuzuordnen" : "ohne gespeichertes Rezept"} – bitte prüfen (abrechnungsrelevant).`, quellen: nrs.slice(0, 1).map(quelle).filter(Boolean), patient: false, art: "rezept" });
+    }
+    for (const r of zuordnung.rezepte) {
+      if (r.spaeterBeginn) vorne.push({ text: `Rezept vom ${datumDeutsch(r.rezeptdatum)}: Behandlungsbeginn mehr als ${r.spaeterBeginn} Tage nach dem Rezeptdatum – bitte prüfen (abrechnungsrelevant).`, quellen: [quelle(r.sitzungen[0])].filter(Boolean), patient: false, art: "rezept" });
+    }
+    const empfehlung = abschnitt("empfehlung");
+    if (!empfehlung.punkte.length && BERICHT_ABSCHNITTE.some(([id]) => id === "empfehlung")) vorne.push({ text: OHNE_EMPFEHLUNG, quellen: [], patient: false, art: "empfehlung" });
+    if (verworfen) vorne.push({ text: `${verworfen === 1 ? "Ein Messwert passte" : `${verworfen} Messwerte passten`} zu keiner Sitzung und ${verworfen === 1 ? "steht" : "stehen"} deshalb nicht im Bericht – bei Bedarf in den Notizen nachsehen.`, quellen: [], patient: false, art: "messwert" });
+    offen.punkte = [...vorne, ...offen.punkte].slice(0, 14);
+    const texte = (id) => abschnitt(id).punkte.map((p) => p.text);
+    const v = verordnungKurz(verordnung || alleRezepte[0] || null);
     return {
       art: "bericht",
-      format: 2,
+      format: 3,
       titel: BERICHT_TITEL,
       kuerzel: patient.kuerzel,
       pseudonym: patient.pseudonym || "",
       patient: hatStammdaten(patient) ? { name: [glatt(patient.vorname), glatt(patient.nachname)].filter(Boolean).join(" "), geburtsdatum: patient.geburtsdatum || "" } : null,
+      praxis: { ...PRAXIS_KOPF },
+      therapeut: glatt(therapeut).slice(0, 80),
       verordnung: v,
+      rezepte: zuordnung.rezepte,
+      ohne_rezept: zuordnung.ohneRezept,
+      messwerte,
       fehlt: pflichtfelderFehlen({ patient, verordnung: v }).filter((f) => ["Diagnose", "Rezeptdatum"].includes(f)),
       erstellt_am: new Date(erstellt).toISOString(),
       von: notizen[0].erstellt_am,
@@ -458,28 +618,94 @@
 
   /** Bericht ohne KI (Demo, lokal ohne Schlüssel): dieselbe Form wie die Antwort der Bericht-KI, nur aus den Notizen. */
   function demoBerichtInhalt({ notizen, offenePunkte = (s) => liste(s.unklar) }) {
-    // Diagnose steht im Kopf (aus dem Rezept), „Erstbefund“ allein sagt nichts – beides nicht als Punkt wiederholen
+    // Diagnose steht im Kopf (aus dem Rezept), „Erstbefund“ allein sagt nichts – beides nicht als Punkt wiederholen;
+    // Messwerte stehen in der Tabelle (Beginn → Ende) und nicht noch einmal als Punkt
+    const messwerte = demoMesswerte(notizen);
+    const istMess = (z) => MESS_MUSTER.some((m) => m.re.test(z));
     const ohne = (z) => !/^diagnose\b/i.test(z) && !/^erstbefund$/i.test(z);
     const s = notizen.map((n) => { const x = n.strukturiert || {}; return { ...x, befund: liste(x.befund).filter(ohne), verlauf: liste(x.verlauf).filter(ohne) }; });
     const nr = (i) => i + 1;
-    const ausgangsbefund = liste(s[0] && s[0].befund).slice(0, 4).map((text) => ({ text, quellen: [1] }));
-    const messwerte = [];
-    s.forEach((x, i) => { for (const z of [...liste(x.befund), ...liste(x.verlauf)]) if (/\d/.test(z) && messwerte.length < 30) messwerte.push({ text: z, quellen: [nr(i)] }); });
-    const verlauf = messwerte.length > 6 ? [...messwerte.slice(0, 2), ...messwerte.slice(-4)] : messwerte;
+    // reine Messwert-Zeilen („FBA 40 cm“) stehen in der Tabelle; Zeilen mit mehr Inhalt bleiben
+    const nurMesswert = (z) => MESS_MUSTER.some((m) => m.re.test(z) && z.replace(m.re, "").replace(/\b(links|rechts)\b|[,;:.\s]/gi, "").length < 4);
+    const ausgangsbefund = liste(s[0] && s[0].befund).filter((z) => !nurMesswert(z)).slice(0, 4).map((text) => ({ text, quellen: [1] }));
+    const verlauf = [];
+    // Verlauf: was sich zwischendurch geändert hat (ohne erste und letzte Sitzung – die stehen in Befund und Stand)
+    s.forEach((x, i) => { if (i > 0 && i < s.length - 1) for (const z of liste(x.verlauf)) if (!istMess(z) && verlauf.length < 6) verlauf.push({ text: z, quellen: [nr(i)] }); });
     const massnahmen = [];
     const bekannt = new Map();
-    s.forEach((x, i) => { for (const m of liste(x.massnahmen)) { const k = m.toLowerCase(); if (!bekannt.has(k)) { bekannt.set(k, { text: m, quellen: [] }); massnahmen.push(bekannt.get(k)); } const e = bekannt.get(k); if (e.quellen.length < 4) e.quellen.push(nr(i)); } });
+    s.forEach((x, i) => { for (const m of liste(x.massnahmen)) { const k = m.toLowerCase(); if (!bekannt.has(k)) { bekannt.set(k, { text: m, quellen: [] }); massnahmen.push(bekannt.get(k)); } bekannt.get(k).quellen.push(nr(i)); } });
     const letzte = s.length - 1;
-    const aktueller_stand = [...liste(s[letzte] && s[letzte].befund), ...liste(s[letzte] && s[letzte].verlauf)].slice(0, 4).map((text) => ({ text, quellen: [nr(letzte)] }));
+    const aktueller_stand = [...liste(s[letzte] && s[letzte].befund), ...liste(s[letzte] && s[letzte].verlauf)].filter((z) => !istMess(z)).slice(0, 4).map((text) => ({ text, quellen: [nr(letzte)] }));
     const mitAufgaben = [...s.keys()].reverse().find((i) => liste(s[i].hausaufgaben).length);
     const hausaufgaben = mitAufgaben === undefined ? [] : liste(s[mitAufgaben].hausaufgaben).map((text) => ({ text, quellen: [nr(mitAufgaben)] }));
+    // Empfehlung nur, wenn eine Notiz sie ausdrücklich enthält – nie erfunden
+    const empfehlung = [];
+    s.forEach((x, i) => { for (const z of [...liste(x.verlauf), ...liste(x.befund), ...liste(x.massnahmen)]) if (/empfehl|weiterbehandl|folgerezept|neues rezept|abschluss der behandlung|behandlung abgeschlossen/i.test(z) && empfehlung.length < 3) empfehlung.push({ text: z, quellen: [nr(i)] }); });
     const offen = [];
     s.forEach((x, i) => { for (const p of offenePunkte(x)) if (offen.length < 6) offen.push({ text: p, quellen: [nr(i)] }); });
-    return { ausgangsbefund, verlauf, massnahmen: massnahmen.slice(0, 8), aktueller_stand, hausaufgaben, offen };
+    return { ausgangsbefund, messwerte, verlauf, massnahmen: massnahmen.slice(0, 8), aktueller_stand, hausaufgaben, empfehlung, offen };
   }
 
-  /** Bericht als Text (Kopieren) – ein Format für alle Krankheitsbilder. */
-  function berichtAlsText(b) {
+  // ---------- Text (Kopieren) ----------
+  const wertMitEinheit = (w, einheit) => `${w.wert}${einheit && /\d$/.test(w.wert) ? (einheit === "°" ? "°" : ` ${einheit}`) : ""}`;
+  /** „Schmerz (NRS): 7 → 2“ – Beginn und Ende einer Messgröße in einer Zeile. */
+  function messwertZeile(m) {
+    const b = wertMitEinheit(m.beginn, m.einheit);
+    if (m.werte.length === 1) return `${m.name}: ${b} (S${m.beginn.nr})`;
+    return `${m.name}: ${b} → ${wertMitEinheit(m.ende, m.einheit)}`;
+  }
+  /** Belege: woher jeder Punkt stammt (Sitzung und Datum) – für Rückfragen, nicht im Fließtext. */
+  function belegeListe(b) {
+    const zeilen = [];
+    for (const a of b.abschnitte || []) {
+      // Punkte, die die App selbst berechnet (art: Rezept, Empfehlung, Messwert), brauchen keinen Beleg
+      a.punkte.forEach((p) => { if (p.quellen.length && !p.art) zeilen.push({ abschnitt: a.titel, text: p.text, quellen: p.quellen }); });
+    }
+    for (const m of b.messwerte || []) zeilen.push({ abschnitt: "Messwerte", text: m.name, quellen: m.werte.map((w) => ({ nr: w.nr, datum: w.datum, notiz_id: "" })) });
+    return zeilen;
+  }
+  /** Quellen kurz: aufeinanderfolgende Sitzungen als Bereich – „S1–S8 (17.10.–03.11.), S12 (13.11.)“. */
+  function quellenText(quellen) {
+    const l = [...quellen].sort((x, y) => x.nr - y.nr);
+    const teile = [];
+    for (let i = 0; i < l.length; i++) {
+      let j = i;
+      while (j + 1 < l.length && l[j + 1].nr === l[j].nr + 1) j++;
+      const t = (q) => datumKurz(q.datum).slice(0, 6);
+      teile.push(j > i ? `S${l[i].nr}–S${l[j].nr} (${t(l[i])}–${t(l[j])})` : `S${l[i].nr} (${t(l[i])})`);
+      i = j;
+    }
+    return teile.join(", ");
+  }
+  const punktText = (p) => (p.patient ? `„${p.text}“ (Angabe Patient)` : p.text);
+
+  function berichtAlsTextV3(b) {
+    const v = b.verordnung;
+    const zeilen = [`${b.titel || BERICHT_TITEL} · ${b.kuerzel || ""}`];
+    zeilen.push(`${(b.praxis && b.praxis.name) || PRAXIS_KOPF.name}${b.therapeut ? ` · Therapeut/in: ${b.therapeut}` : ""} · Berichtsdatum ${datumKurz(b.erstellt_am)}`);
+    if (b.patient) zeilen.push(`Patient: ${b.patient.name}${b.patient.geburtsdatum ? `, geb. ${datumDeutsch(b.patient.geburtsdatum)}` : ""}`);
+    zeilen.push(v && v.diagnose ? `Diagnose laut Rezept: ${v.diagnose}${v.icd10 && v.icd10.length ? ` (${v.icd10.join(", ")})` : ""}` : "Diagnose laut Rezept: fehlt");
+    zeilen.push(`Behandlung: ${b.anzahl === 1 ? "1 Sitzung" : `${b.anzahl} Sitzungen`}, ${datumKurz(b.von)}–${datumKurz(b.bis)}`);
+    for (const r of b.rezepte || []) zeilen.push(`- Rezept vom ${r.rezeptdatum ? datumDeutsch(r.rezeptdatum) : "?"}: ${[r.heilmittel, r.anzahl ? `${r.anzahl} Einheiten` : "", r.frequenz].filter(Boolean).join(", ") || "–"} · ${r.sitzungen.length ? `Sitzungen ${bereiche(r.sitzungen)}${r.anzahl ? ` (${r.sitzungen.length} von ${r.anzahl})` : ""}` : "noch keine Sitzung"}`);
+    if ((b.ohne_rezept || []).length) zeilen.push(`- ohne Rezept: Sitzungen ${bereiche(b.ohne_rezept)}`);
+    for (const a of b.abschnitte || []) {
+      if (a.id === "offen" && !a.punkte.length) continue;
+      zeilen.push("", a.titel);
+      if (a.id === "verlauf" && (b.messwerte || []).length) for (const m of b.messwerte) zeilen.push(`- ${messwertZeile(m)}`);
+      if (!a.punkte.length && !(a.id === "verlauf" && (b.messwerte || []).length)) zeilen.push(a.id === "empfehlung" ? "- keine diktiert" : "- nichts notiert");
+      for (const p of a.punkte) zeilen.push(`- ${punktText(p)}`);
+    }
+    const belege = belegeListe(b);
+    if (belege.length) {
+      zeilen.push("", "Belege (S = Sitzung, älteste zuerst)");
+      for (const x of belege) zeilen.push(`- ${x.abschnitt}: ${x.text.slice(0, 60)}${x.text.length > 60 ? "…" : ""} – ${quellenText(x.quellen)}`);
+    }
+    zeilen.push("", "Testversion – Testdaten · KI-Entwurf, fachlich zu prüfen");
+    return zeilen.join("\n");
+  }
+
+  /** Format 2 (v2.6–v2.9) – Berichte in alten Gesprächen. */
+  function berichtAlsTextV2(b) {
     const zeilen = [`${b.titel || BERICHT_TITEL} · ${b.kuerzel || ""}`];
     if (b.patient) zeilen.push(`${b.patient.name}${b.patient.geburtsdatum ? `, geb. ${datumDeutsch(b.patient.geburtsdatum)}` : ""}`);
     const v = b.verordnung;
@@ -495,6 +721,8 @@
     zeilen.push("", "Quellen: S = Sitzung (Nummer in zeitlicher Reihenfolge).", "Testversion – Testdaten · KI-Entwurf, fachlich zu prüfen");
     return zeilen.join("\n");
   }
+  /** Bericht als Text (Kopieren) – ein Format für alle Krankheitsbilder. */
+  function berichtAlsText(b) { return b && b.format === 3 ? berichtAlsTextV3(b) : berichtAlsTextV2(b || {}); }
 
   return {
     STAMMFELDER, PFLICHT, REZEPT_FELDER, BERICHT_ABSCHNITTE, BERICHT_TITEL,
@@ -504,5 +732,6 @@
     schluessel, abstand, datumAehnlich, zuordnen,
     kernzeile, verlaufVerdichten,
     verordnungKurz, berichtBauen, demoBerichtInhalt, berichtAlsText, datumKurz,
+    PRAXIS_KOPF, OHNE_EMPFEHLUNG, bereiche, quellenText, sitzungenZuRezepten, messwerteBauen, demoMesswerte, messwertZeile, belegeListe, punktText, wertMitEinheit,
   };
 });

@@ -62,7 +62,9 @@ await sicher("A Worker-Bundle", async () => {
     pruefe(st.length === 0, `A: Worker-Bundle ohne alten Namen (${st.length})${zeige(st)}`);
     if (pfade) console.log(`  Hinweis: ${pfade} Modul-Pfade aus dem Ordner hinaus (verlinktes node_modules dieser Momentaufnahme) – im Repo gebaut gibt es sie nicht`);
     pruefe(gesamt.includes("Du bist ${MARKE.NAME}") || gesamt.includes('NAME = "Puls"'), "A: Bundle nimmt den Namen aus marke.js (NAME = „Puls“)");
-    pruefe(/"2\.8\.0"/.test(gesamt), "A: Bundle meldet Version 2.8.0");
+    // v2.10: die Version aus dem Worker-Code lesen statt fest einzutragen (stand hier seit v2.8 als 2.8.0)
+    const version = ((await readFile(join(WURZEL, "worker", "src", "app.js"), "utf8")).match(/VERSION = "([\d.]+)"/) || [])[1];
+    pruefe(version && gesamt.includes(`"${version}"`), `A: Bundle meldet Version ${version}`);
     pruefe(gesamt.includes("Gabi Diem"), "A: die echte Praxismanagerin steht weiter im Praxiswissen");
   } finally { await rm(ordner, { recursive: true, force: true }); }
 });

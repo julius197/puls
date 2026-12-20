@@ -179,7 +179,7 @@ describe("Werkzeuge", () => {
     expect(leer.meldung).toMatch(/nichts, was in eine Behandlungsnotiz gehört/);
   });
 
-  it("Bericht (v2.6, ein Format): Daten und Quellen kommen aus den Notizen, ungültige Nummern der KI fallen weg", async () => {
+  it("Bericht (v2.6, ein Format; seit v2.10 Format 3): Daten und Quellen kommen aus den Notizen, ungültige Nummern der KI fallen weg", async () => {
     const { speicher, a, b } = await testDaten();
     const berichten = vi.fn(async () => ({
       ausgangsbefund: [{ text: "- Flexion 95°", quellen: [1] }, { text: "Flexion 95°", quellen: [1] }],
@@ -198,11 +198,11 @@ describe("Werkzeuge", () => {
     expect(aufruf.verdichtung.text).toContain('<sitzung nr="1"');
     expect(aufruf.verordnung).toBeNull(); // kein Rezept gespeichert
     const bericht = s.ereignisse.find((e) => e.t === "bericht").bericht;
-    expect(bericht).toMatchObject({ art: "bericht", format: 2, titel: "Therapiebericht", kuerzel: "TP-01", anzahl: 2, von: "2026-11-03T09:30:00.000Z", bis: "2026-11-07T23:30:00.000Z", fehlt: ["Diagnose", "Rezeptdatum"] });
+    expect(bericht).toMatchObject({ art: "bericht", format: 3, titel: "Therapiebericht", kuerzel: "TP-01", anzahl: 2, von: "2026-11-03T09:30:00.000Z", bis: "2026-11-07T23:30:00.000Z", fehlt: ["Diagnose", "Rezeptdatum"] });
     const abschnitt = (id) => bericht.abschnitte.find((x) => x.id === id).punkte;
-    expect(abschnitt("ausgangsbefund")).toEqual([{ text: "Flexion 95°", quellen: [{ nr: 1, notiz_id: a.id, datum: a.erstellt_am }] }]); // doppelt fällt weg
+    expect(abschnitt("ausgangsbefund")).toEqual([{ text: "Flexion 95°", quellen: [{ nr: 1, notiz_id: a.id, datum: a.erstellt_am }], patient: false }]); // doppelt fällt weg
     // Quelle 7 und 9 gibt es nicht (nur 2 Sitzungen) – sie fallen weg, der Punkt bleibt, doppelte Nummern zählen einmal
-    expect(abschnitt("verlauf")).toEqual([{ text: "Treppe deutlich besser", quellen: [{ nr: 2, notiz_id: b.id, datum: b.erstellt_am }] }, { text: "erfunden", quellen: [] }]);
+    expect(abschnitt("verlauf")).toEqual([{ text: "Treppe deutlich besser", quellen: [{ nr: 2, notiz_id: b.id, datum: b.erstellt_am }], patient: false }, { text: "erfunden", quellen: [], patient: false }]);
     expect(bericht.zusammenfassung).toEqual(["Treppensteigen besser"]); // für Oberflächen bis v2.5
     expect(r.ergebnis).toMatchObject({ kuerzel: "TP-01", sitzungen: 2, aktueller_stand: ["Treppensteigen besser"], fehlt: ["Diagnose", "Rezeptdatum"] });
     const ohne = await w.ausfuehren("bericht_erstellen", { kuerzel: "TP-02" }, {});
@@ -354,7 +354,7 @@ describe("Route /api/chat", () => {
     await speicher.neueNotiz({ patient_id: p.id, rohtext: "x", strukturiert: normalisieren({ befund: ["Flexion 90°"] }), suchtext: "x" });
     const z = await zeilen(await rufe("/api/chat", { methode: "POST", body: { nachrichten: [{ rolle: "nutzer", text: "Bericht" }], aktion: { typ: "bericht", patient_id: p.id, art: "zusammenfassung" } } })); // alte Oberfläche: gleicher Bericht
     expect(z.map((e) => e.t)).toEqual(["status", "bericht", "text", "fertig"]);
-    expect(z[1].bericht).toMatchObject({ art: "bericht", format: 2, kuerzel: "TP-01", anzahl: 1, zusammenfassung: ["Flexion 90°"] });
+    expect(z[1].bericht).toMatchObject({ art: "bericht", format: 3, kuerzel: "TP-01", anzahl: 1, zusammenfassung: ["Flexion 90°"] });
     expect(z[2].d).toBe("Hier ist der Therapiebericht für **TP-01** aus einer Sitzung. Du kannst ihn als PDF speichern. Im Kopf fehlt noch: Diagnose und Rezeptdatum – bitte das Rezept in der Akte ergänzen.");
     const falsch = await rufe("/api/chat", { methode: "POST", body: { nachrichten: [{ rolle: "nutzer", text: "Bericht" }], aktion: { typ: "bericht", patient_id: p.id, art: "roman" } } });
     expect(falsch.status).toBe(400);
@@ -399,7 +399,7 @@ describe("Route /api/chat", () => {
   it("Status meldet Version 2 und die neuen Funktionen", async () => {
     const { rufe } = neueApp();
     const d = await (await rufe("/api/status", { code: null })).json();
-    expect(d.version).toBe("2.8.0"); // v2.8 gemeinsames Brain (v2.7 = 2.7.0 (v2.6 = 2.6.0, davor 2.1.0-brain = Worker 2.0.1 + Brain-Kontext)
+    expect(d.version).toBe("2.10.0"); // v2.10 Bericht + Bedienung, v2.8 gemeinsames Brain (v2.7 = 2.7.0 (v2.6 = 2.6.0, davor 2.1.0-brain = Worker 2.0.1 + Brain-Kontext)
     expect(d.funktionen).toEqual(["notizen", "chat", "bericht", "brain", "stammdaten", "rezept", "dokumente", "verlauf"]);
   });
 });

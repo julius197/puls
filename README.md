@@ -92,7 +92,7 @@ brain-ansicht.js, brain.css     Bereich „Brain“: Graph, Liste, Detail/Editor
 brain-gespraech.js              Brücke zum Gespräch: Kontext je Frage, Quellen-Chips, Lücken, Vorschlagskarten, Interview-Ablauf
 knowledge/brain_zerlegung.mjs   Plan: welcher Punkt der Wissensdatei wird welcher Knoten (jeder „TODO prüfen“-Punkt eine Frage)
 knowledge/physioworks.md        Wissen über die Praxis (von physio-works.de, Unklares als „TODO prüfen“)
-vendor/jspdf.umd.min.js         PDF-Erzeugung im Browser (jsPDF 4.2.1, MIT)
+vendor/jspdf.umd.min.js         PDF-Erzeugung im Browser (jsPDF 4.2.1, MIT) – seit v2.10 nachgeladen (Leerlauf / erstes „PDF“)
 assets/                         Favicon, Apple-Touch-Icon, Schriften DM Sans + Red Hat Display 700 (OFL, lokal)
 worker/                         Cloudflare Worker = einzige Stelle mit Schlüsseln
   src/app.js                    Routen, Zugangscode, CORS, Eingabeprüfung, NDJSON-Strom, Sicherheits-Header

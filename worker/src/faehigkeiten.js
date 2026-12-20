@@ -124,7 +124,7 @@ const FAEHIGKEITEN_ROH = [
   {
     id: "bericht",
     name: "Bericht erstellen",
-    beschreibung: "Ein Therapiebericht für alle Krankheitsbilder aus allen Sitzungen eines Kürzels – mit Diagnose und Rezeptdatum aus dem Rezept, jeder Punkt mit seinen Quellen (Sitzungen). Als Karte und PDF.",
+    beschreibung: "Ein Therapiebericht für alle Krankheitsbilder aus allen Sitzungen eines Kürzels – mit Praxis, Diagnose und Rezepten im Kopf, welche Sitzung zu welchem Rezept gehört, Messwerten als Beginn → Ende und einer Empfehlung, wenn sie diktiert wurde. Woher jede Angabe stammt, zeigt „Belege zeigen“. Als Karte und PDF.",
     darf: "Puls stellt den Bericht aus den Notizen zusammen; lange Verläufe verdichtet sie. Er wird nicht gespeichert; du lädst ihn als PDF oder kopierst den Text.",
     stufe: "vorschlagen",
     status: "aktiv",
@@ -154,8 +154,8 @@ const FAEHIGKEITEN_ROH = [
   },
   {
     id: "rezept-foto",
-    name: "Rezept fotografieren",
-    beschreibung: "Puls liest ein fotografiertes Rezept (Name, Geburtsdatum, Adresse, Rezeptdatum, Diagnose, Heilmittel, Arzt) und schlägt vor, den Patienten anzulegen oder einem bestehenden zuzuordnen.",
+    name: "Rezept fotografieren oder von Hand eintragen",
+    beschreibung: "Puls liest ein fotografiertes Rezept (Name, Geburtsdatum, Adresse, Rezeptdatum, Diagnose, Heilmittel, Arzt) und schlägt vor, den Patienten anzulegen oder einem bestehenden zuzuordnen. Ohne Foto: „Von Hand eintragen“ öffnet dieselbe Rezept-Karte leer – mit Pflichtfeldern, Zuordnung und Speichern, ganz ohne KI.",
     darf: "Puls liest nur ab und rät nicht – Unleserliches bleibt leer und ist markiert. Zugeordnet wird nur über Name und Geburtsdatum, nie still: bei mehreren Treffern wählst du. Gespeichert wird erst nach deinem Tipp; das Foto wird nirgends gespeichert.",
     stufe: "vorschlagen",
     status: "aktiv",

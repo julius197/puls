@@ -5,7 +5,8 @@
 //   3  Rezept „neu“: Pflichtfelder (Rezeptdatum unleserlich, Telefon steht nie auf dem Rezept) sperren das Anlegen, bis sie
 //      eingetragen sind → neuer Patient EM-01 mit Rezept; „ohne Geburtsdatum“: keine Zuordnung, nach Eintragen eindeutig
 //   4  Echtes Foto (Bilddatei) im Demo-Modus: Hinweis „Beispiel statt deines Fotos“, Karte erscheint
-//   5  Bericht TP-04 (24 Sitzungen): ein Format, Kopf mit Diagnose + Rezeptdatum, Quellen (S…), verdichtet gelesen, PDF
+//   5  Bericht TP-04 (24 Sitzungen): ein Format (v2.10: Format 3), Kopf mit Diagnose, Rezepte mit ihren Sitzungen,
+//      Quellen (S…) erst hinter „Belege zeigen“, PDF
 //   6  Akte TP-04: Stammdaten, Rezepte, Befund (PDF) hochladen, ansehen/laden, löschen
 //   7  Verlauf-Frage „Wie hat sich TP-04 seit Beginn entwickelt?“ → Antwort mit Sitzung + Datum
 //   8  Kein seitliches Scrollen, keine Skriptfehler; Screenshots nach <ordner>
@@ -194,13 +195,16 @@ async function lauf(motor, browser, geraet, schema) {
       await page.waitForSelector(".karte-bericht", { timeout: 20000 });
       await antwortAbwarten(page, "Therapiebericht für TP-04");
       const k = page.locator(".karte-bericht").last();
-      const text = await k.textContent();
+      const text = (await k.innerText()).replace(/\s+/g, " ");
       pruefe(/Therapiebericht · TP-04/.test(text) && /Michael Mustermann, geb\. 03\.04\.1961/.test(text), `${tag} 5: Bericht-Kopf mit Patient`);
-      pruefe(/Diagnose laut Rezept/.test(text) && /Bandscheibenvorfall L4\/L5/.test(text) && /Rezeptdatum/.test(text), `${tag} 5: Diagnose und Rezeptdatum aus dem Rezept im Kopf`);
-      pruefe(/24 Sitzungen/.test(text) && /verdichtet gelesen/.test(text), `${tag} 5: 24 Sitzungen, verdichtet gelesen`);
-      const abschnitte = await k.locator(".abschnitt h3").allTextContents();
-      pruefe(abschnitte.join("|") === "Ausgangsbefund|Behandlungsverlauf|Durchgeführte Maßnahmen|Aktueller Stand|Eigenübungen und Hausaufgaben|Offene Punkte", `${tag} 5: einheitliche Abschnitte (${abschnitte.join(", ")})`);
-      pruefe(await k.locator(".quelle-s").count() >= 6, `${tag} 5: Punkte mit Quellen (S…)`);
+      pruefe(/Diagnose laut Rezept/i.test(text) && /Bandscheibenvorfall L4\/L5/.test(text) && /Rezept vom \d\d\.\d\d\.\d{4}/.test(text), `${tag} 5: Diagnose im Kopf, Rezepte mit Datum`);
+      pruefe(/24 Sitzungen/i.test(text), `${tag} 5: 24 Sitzungen`);
+      const abschnitte = (await k.locator(".abschnitt h3").allTextContents()).map((t) => t.trim());
+      pruefe(abschnitte.slice(1).join("|") === "Befund bei Behandlungsbeginn|Durchgeführte Therapie|Therapieverlauf|Befund zum Berichtszeitpunkt|Eigenübungen|Empfehlung|Offene Punkte", `${tag} 5: einheitliche Abschnitte (${abschnitte.join(", ")})`);
+      pruefe(await k.locator(".quelle-s").count() === 0, `${tag} 5: keine Quellen im Text`);
+      await k.locator('[data-aktion="bericht-belege"]').click();
+      await warte(250);
+      pruefe(await page.locator(".karte-bericht").last().locator(".quelle-s").count() >= 6, `${tag} 5: „Belege zeigen“ → Quellen (S…)`);
       if (zeigen) await karteBild(page, ".karte-bericht", `${motor}-${geraet}-${schema}-bericht-einheitlich`);
       if (schema === "light") {
         const [d] = await Promise.all([page.waitForEvent("download"), k.locator('[data-aktion="bericht-pdf"]').click()]);
@@ -208,7 +212,7 @@ async function lauf(motor, browser, geraet, schema) {
         await d.saveAs(pfad);
         pruefe(/^PhysioWorks_Therapiebericht_TP-04_/.test(d.suggestedFilename()), `${tag} 5: PDF „${d.suggestedFilename()}“`);
       }
-      const quelle = k.locator(".quelle-s").first();
+      const quelle = page.locator(".karte-bericht").last().locator(".quelle-s").first();
       const ziel = await quelle.getAttribute("href");
       pruefe(/^#\/notizen\/n\//.test(ziel || ""), `${tag} 5: Quelle verlinkt die Notiz`);
     });

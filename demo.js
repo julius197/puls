@@ -238,9 +238,19 @@
     { muster: /(verwerf|lösch|wegwerf).*(aufnahme|diktat)|(aufnahme|diktat).*(verwerf|lösch|abbrech)/, text: "Beim Halten des Mikrofons den Finger nach links oder oben wegziehen und loslassen – danach kannst du noch „Rückgängig“ tippen." },
     { muster: /(verwerf|lösch).*entwurf|entwurf.*(verwerf|lösch)/, text: "Einen Entwurf verwirfst du mit dem Mülleimer oben rechts auf der Karte – gespeichert wird nur, was du mit „Speichern“ bestätigst." },
     { muster: /(lösch|entfern).*notiz|notiz.*(lösch|entfern)/, text: "Öffne die Notiz unter „Notizen“ und tippe auf „Löschen“ – vorher fragt die App noch einmal nach." },
-    { muster: /abmeld|ausloggen|logout/, text: "Tipp auf „Testversion“ und dann auf „Abmelden“." },
+    { muster: /abmeld|\bmeld\w*\b(?: \w+){0,3} ab\b|auslogg\w*|logout|log out/, text: "In den „Einstellungen“ (am Handy im Menü) auf „Abmelden“ tippen – oder auf „Testversion“ und dann „Abmelden“." },
+    { muster: /hell|dunkel|dark ?mode|nachtmodus|farbe der app|einstellung/, text: "In den „Einstellungen“ (am Laptop links unten, am Handy im Menü) wählst du Hell, Dunkel oder wie das System." },
     { muster: /\bpdf\b|drucken|ausdruck/, text: "Unter jedem Bericht steht „Als PDF“, in einer gespeicherten Notiz „PDF“." },
     { muster: /wie (diktier|nehm|sprech)|mikro(fon)?\b.*(geht|funktion|benutz)/, text: "Halte das Mikrofon gedrückt, sprich und lass los – daraus wird ein Entwurf, den du prüfst und speicherst." },
+  ];
+
+  // v2.10: Puls' eigene Funktionen – VOR dem Praxiswissen geprüft, sonst wurde „Rezept von Hand eintragen“ zur Praxisfrage
+  // (ohne Brain: „Ob du ein Rezept brauchst …“, mit Brain eine Wissenslücke – „weiß ich nicht“ zur eigenen Funktion)
+  // v2.10 Klassik-Test: auch mit Tippfehlern („rezpet per hand eintragn“) – Azubis schreiben schnell
+  const REZ = "(?:rez\\w{0,2}p\\w{0,2}t(?!ion)\\w*|rezpet\\w*|recept\\w*|verordnung\\w*)";
+  const FUNKTIONEN = [
+    { muster: new RegExp(`${REZ}.*(von hand|per hand|mit der hand|händisch|manuell|eintrag\\w*|eintipp\\w*|ohne foto)|(von hand|per hand|manuell|händisch).*${REZ}`), text: "Tipp auf „Rezept fotografieren“ und dann auf „Von Hand eintragen“ – dann kommt die Rezept-Karte leer zum Ausfüllen, mit Pflichtfeldern, Zuordnung zum Patienten und „Speichern“. In der Akte (unter „Notizen“) geht es mit „Von Hand“." },
+    { muster: new RegExp(`${REZ}.*(fotograf\\w*|\\bfoto|scann\\w*|einles\\w*|auslesen)|(fotograf\\w*|\\bfoto|scann\\w*).*${REZ}`), text: "Tipp auf „Rezept fotografieren“ und nimm ein Foto auf oder wähle eins – ich lese es aus und schlage vor, zu welchem Patienten es gehört. Gespeichert wird erst, wenn du es bestätigst." },
   ];
 
   // Antworten zur Praxis im Demo-Modus – nur Fakten aus knowledge/physioworks.md (ein Test prüft jede Zahl)
@@ -249,7 +259,7 @@
     { muster: /gegründet|seit wann|gründung|inhaber|wem gehört/, text: "PhysioWorks wurde 2011 von Philipp Engelhardt gegründet – er ist bis heute Inhaber der Praxis." },
     { muster: /telefon|erreich|öffnungszeit|geöffnet|anrufen|nummer|e-?mail/, text: "Telefonisch erreichst du die Praxis unter +49 911 23 99 823 (Mo, Di und Do 7:30–17:00, Mi 7:30–15:00, Fr 7:30–16:00 Uhr) oder per E-Mail an info@physio-works.de. Die Öffnungszeiten der Praxen selbst stehen nicht auf der Website." },
     { muster: /profi|sportler|athlet|ice tigers|hockey|olymp|verein/, text: "Laut Website behandelt PhysioWorks alle – vom Schmerzpatienten bis zum Olympia-Athleten. Die Praxis ist offizieller Partner der Nürnberg Ice Tigers und Kooperationspartner des Deutschen Hockey-Bunds." },
-    { muster: /rezept|verordnung/, text: "Ob du für eine Behandlung ein Rezept brauchst, steht nicht auf der Website – das muss die Praxis noch bestätigen. Bekannt ist nur: Osteopathie ist eine Selbstzahlerleistung (85 € pro Behandlungseinheit)." },
+    { muster: /rezept(?!ion)|verordnung/, text: "Ob du für eine Behandlung ein Rezept brauchst, steht nicht auf der Website – das muss die Praxis noch bestätigen. Bekannt ist nur: Osteopathie ist eine Selbstzahlerleistung (85 € pro Behandlungseinheit)." },
     { muster: /preis|kosten|kostet|krankenkasse|\bkasse|privat|selbstzahl|osteopath/, text: "Auf der Website steht nur ein Preis: Osteopathie kostet 85 € pro Behandlungseinheit (Selbstzahlerleistung). PhysioWorks nennt sich Privatpraxis – wie sonst abgerechnet wird, muss die Praxis noch bestätigen." },
     { muster: /akupunktur|nadel|dry needling/, text: "Akupunktur gibt es laut Website u. a. bei akuten und chronischen Schmerzen, Arthrose, Kopfschmerz und Migräne – auch als Ohrakupunktur und Dry Needling. Genannt wird Dr. med. Rebecca Pohle." },
     { muster: /youngster|kinder|jugend/, text: "Das Youngster Training ist für Kinder und Jugendliche von 10 bis 16 Jahren: mittwochs je eine Stunde zwischen 14:00 und 19:00 Uhr, höchstens 4 pro Gruppe, mit 10er-Karten." },
@@ -502,12 +512,13 @@
         const patient = await patientSuchen(e.kuerzel);
         const liste = (await alleNotizen(patient.id)).slice(0, 200).reverse();
         if (!liste.length) throw new WerkzeugFehler(`Für ${patient.kuerzel} ist noch keine Notiz gespeichert.`);
-        const verordnung = patient.verordnung ? ((await api.anfrage(`/api/patienten/${encodeURIComponent(patient.id)}`)).verordnungen || [])[0] || null : null;
+        const verordnungen = patient.verordnung ? ((await api.anfrage(`/api/patienten/${encodeURIComponent(patient.id)}`)).verordnungen || []) : [];
+        const verordnung = verordnungen[0] || null;
         const verdichtung = PL.verlaufVerdichten(liste, { offenePunkte });
-        const bericht = berichtBauen({ patient, verordnung, notizen: liste, inhalt: demoBerichtInhalt({ notizen: liste }), erstellt: jetzt(), verdichtung });
+        const bericht = berichtBauen({ patient, verordnung, verordnungen, notizen: liste, inhalt: demoBerichtInhalt({ notizen: liste }), erstellt: jetzt(), verdichtung });
         if (k.senden) k.senden({ t: "bericht", bericht });
         const tagText = (z) => anzeigeZeit(z).split(",").slice(0, 2).join(",");
-        return { angezeigt: true, kuerzel: patient.kuerzel, sitzungen: liste.length, zeitraum: `${tagText(bericht.von)} bis ${tagText(bericht.bis)}`, aktueller_stand: bericht.zusammenfassung, ...(bericht.fehlt.length ? { fehlt: bericht.fehlt } : {}) };
+        return { angezeigt: true, kuerzel: patient.kuerzel, sitzungen: liste.length, zeitraum: `${tagText(bericht.von)} bis ${tagText(bericht.bis)}`, aktueller_stand: bericht.zusammenfassung, ...(bericht.fehlt.length ? { fehlt: bericht.fehlt } : {}), ...(bericht.ohne_rezept.length ? { ohne_rezept: `Sitzungen ${PL.bereiche(bericht.ohne_rezept)}` } : {}) };
       },
       async patient_verlauf(e, k) {
         const patient = await patientSuchen(e.kuerzel);
@@ -627,6 +638,8 @@
     if (kuerzel && hat(/hausaufgabe|heimübung|zu ?hause/)) return { art: "hausaufgaben", kuerzel };
     if (kuerzel && hat(/wollte|anliegen|beschwerde|gesagt|berichtet|erzählt|wie geht/)) return { art: "anliegen", kuerzel };
     if (kuerzel) return { art: "letzte", kuerzel };
+    const funktion = FUNKTIONEN.find((x) => x.muster.test(t));
+    if (funktion) return { art: "praxis", text: funktion.text };
     const praxis = PRAXIS.find((x) => x.muster.test(t));
     if (praxis) return { art: "praxis", text: praxis.text };
     if (hat(/^(hallo|hi|hey|guten (morgen|tag|abend)|servus|moin|grüß)/)) return { art: "hallo" };
@@ -793,7 +806,7 @@
 
   // Bedienung des Brains (nur mit Brain-Kontext) – sonst würden diese Fragen zu Wissenslücken der Praxis
   const BRAIN_BEDIENUNG = [
-    { muster: /\b(?:melde ich mich ab|mich abmelden|abmelden|ausloggen|logout)\b/, text: "Tipp auf „Testversion“ und dann auf „Abmelden“." },
+    { muster: /\b(?:meld\w*(?: \w+){0,3} ab|mich abmelden|abmelden|auslogg\w*|logout|log out)\b/, text: "In den „Einstellungen“ (am Handy im Menü) auf „Abmelden“ tippen – oder auf „Testversion“ und dann „Abmelden“." },
     { muster: /\bwie\b.*\b(?:lege?|erstell\w*|schreib\w*|trag\w*)\b.*\b(?:brain|eintrag)\b|\bneuen? (?:brain-)?eintrag\b/, text: "Im Bereich „Brain“ auf „Neu“ tippen, Titel und Inhalt schreiben, speichern. Oder sag mir im Gespräch „Merke dir: …“ – dann mache ich einen Vorschlag, den du mit „Übernehmen“ speicherst." },
     { muster: /\bwie\b.*(?:\sänder\w*|\b(?:bearbeit\w*|korrigier\w*))\b.*\b(?:brain|eintrag)\b/, text: "Öffne den Eintrag im Bereich „Brain“ und tippe auf „Bearbeiten“. Oder sag mir „Ändere die Telefonzeiten: …“ – ich zeige dir Vorher und Nachher, gespeichert wird erst mit „Übernehmen“." },
     { muster: /\b(?:export\w*|sicher\w*|backup)\b.*\bbrain\b|\bbrain\b.*\b(?:export\w*|sicher\w*|herunterlad\w*)\b/, text: "Im Bereich „Brain“ über das Menü „Mehr“ (drei Punkte) → „Exportieren“. Du bekommst das Wissen als Markdown-Dateien." },

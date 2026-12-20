@@ -196,14 +196,17 @@ describe("Versionsstempel", () => {
     for (const m of eigene) expect(`${m[1]}?v=${m[2]}`).toBe(`${m[1]}?v=${version}`);
   });
 
-  it("die Fassung „Einfach und ruhig“ heißt 2.9.0 – und passt unverändert in eine Adresse", () => {
-    expect(version).toBe("2.9.0");
+  it("die Fassung „Bericht und Rezept von Hand“ heißt 2.10.0 – und passt unverändert in eine Adresse", () => {
+    expect(version).toBe("2.10.0");
     expect(encodeURIComponent(version)).toBe(version);
     // jede eigene Datei in index.html trägt den Stempel – keine ohne, keine mit einem alten (nur die fremde Bibliothek hat ihre eigene Nummer)
     const eigene = geladen.filter(([datei]) => !datei.startsWith("vendor/") && /\.(js|css)$/.test(datei));
     expect(eigene).toHaveLength(12); // v2.4: dazu darstellung.js im <head>, v2.5: notizlogik.js, v2.6: marke.js + praxislogik.js
     for (const [datei, stempel] of eigene) expect(`${datei}?v=${stempel}`).toBe(`${datei}?v=${version}`);
-    expect(geladen.filter(([datei]) => datei.startsWith("vendor/"))).toEqual([["vendor/jspdf.umd.min.js", "4.2.1"]]);
+    // v2.10: jsPDF lädt nicht mehr beim Start, sondern app.js holt es im Leerlauf bzw. beim ersten „PDF“
+    expect(geladen.filter(([datei]) => datei.startsWith("vendor/"))).toEqual([]);
+    const app = readFileSync(new URL("../../app.js", import.meta.url), "utf8");
+    expect(app).toMatch(/s\.src = "vendor\/jspdf\.umd\.min\.js\?v=4\.2\.1"/);
   });
 
   it("Brain-Schalter (v2.8): an für alle über config.js; die Dateien werden nachgeladen; kein Schalter mehr über die Adresse", () => {

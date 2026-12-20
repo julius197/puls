@@ -23,7 +23,7 @@
   // Seite und Skript aus verschiedenen Versionen (Browser-Cache: alte index.html, neue Dateien – oder v1 → v2):
   // einmal je Version frisch laden; hilft das nicht, ein Hinweis mit Knopf statt einer leeren Seite.
   // VERSION muss zum ?v= in index.html passen (ein Test prüft das).
-  const VERSION = "2.9.0";
+  const VERSION = "2.10.0";
   const MERKER = `puls.frisch-geladen.${VERSION}`;
   let geladenAls = null;
   try { geladenAls = new URL(document.currentScript.src).searchParams.get("v"); } catch { geladenAls = null; }
@@ -1754,10 +1754,20 @@
     rahmenAktualisieren();
   }
 
+  let leisteGespraech = null; // für welches Gespräch die Chip-Leiste zuletzt gezeigt/versteckt wurde
   function rahmenAktualisieren() {
     const leer = !chat.nachrichten.length;
     el.willkommen.hidden = !leer;
-    if (!leer && el.chipsLeiste.hidden) el.chipsLeiste.scrollLeft = 0; // erscheint: immer am Anfang („Behandlung diktieren“ ganz)
+    if (!leer && el.chipsLeiste.hidden) {
+      el.chipsLeiste.scrollLeft = 0; // erscheint: immer am Anfang („Behandlung diktieren“ ganz)
+      // v2.10: nur einblenden, wenn die Leiste im selben Gespräch erscheint (erste Nachricht) – nicht beim Öffnen eines Gesprächs
+      // oder beim Zurückkommen (CSS-Animationen starten sonst bei jedem Seitenwechsel neu; Ruhe-Regel aus v2.9)
+      if (leisteGespraech === chat.gespraech) {
+        el.chipsLeiste.classList.add("leiste-frisch");
+        el.chipsLeiste.addEventListener("animationend", () => el.chipsLeiste.classList.remove("leiste-frisch"), { once: true });
+      }
+    }
+    leisteGespraech = chat.gespraech;
     el.chipsLeiste.hidden = leer;
     modusAnzeigen();
     seitenPatientenZeigen();
@@ -1773,9 +1783,17 @@
     return knoten;
   }
 
-  function nachrichtNeuZeichnen(n) {
+  /**
+   * weich (v2.10, „nichts ploppt“): Verwandelt sich eine Karte an Ort und Stelle (Start-Karte → Rezept von Hand, Belege
+   * ein/aus, eine neue Karte ersetzt eine alte), gleitet die Höhe der Nachricht vom alten zum neuen Maß, und neue Karten
+   * tauchen auf. Ohne „weich“ und bei „Bewegung reduzieren“ wie bisher: sofort.
+   */
+  function nachrichtNeuZeichnen(n, { weich = false } = {}) {
     if (!chat.nachrichten.includes(n)) return; // gehört zu einem verworfenen Gespräch
     const alt = nachrichtKnoten.get(n.id);
+    const sanft = weich && alt && alt.isConnected && !el.chat.hidden && !WENIG_BEWEGUNG.matches && typeof alt.animate === "function";
+    const hoeheVorher = sanft ? alt.getBoundingClientRect().height : 0;
+    const kartenVorher = alt ? new Set([...alt.querySelectorAll("[data-karte]")].map((x) => x.dataset.karte)) : new Set();
     // Tippt die Nutzerin gerade in einem Feld dieser Nachricht (z. B. Entwurf 1, während ein anderer Tab Entwurf 2
     // abschließt): Feld, Cursor und Höhe nach dem Neuaufbau wiederherstellen – sonst gingen die nächsten Tasten ins Leere
     const a = document.activeElement;
@@ -1786,6 +1804,13 @@
     else el.nachrichten.append(neu);
     neu.style.animation = "none"; // nur neue Nachrichten tauchen auf, Aktualisierungen nicht
     if (!el.chat.hidden && neu.querySelector("textarea")) autoHoeheAlle(neu); // Felder in Bearbeitung behalten ihre Höhe
+    if (sanft) {
+      for (const x of neu.querySelectorAll("[data-karte]")) if (!kartenVorher.has(x.dataset.karte)) x.classList.add("karte-frisch");
+      const hoeheNachher = neu.getBoundingClientRect().height;
+      if (Math.abs(hoeheNachher - hoeheVorher) > 4) {
+        neu.animate([{ height: `${hoeheVorher}px`, overflow: "clip" }, { height: `${hoeheNachher}px`, overflow: "clip" }], { duration: hoeheNachher > hoeheVorher ? 260 : 200, easing: "cubic-bezier(0.16, 1, 0.3, 1)" });
+      }
+    }
     if (merke) {
       const t = [...neu.querySelectorAll("textarea[data-abschnitt]")].find((x) => x.dataset.abschnitt === merke.abschnitt && (x.closest("[data-karte]") || {}).dataset?.karte === merke.karte);
       if (t) {
@@ -2307,6 +2332,7 @@
 
   function berichtHtml(k) {
     const b = k.bericht || {};
+    if (b.format === 3) return berichtHtmlV3(k);
     if (b.format === 2) return berichtHtmlV2(k);
     const abschnitt = (titel, liste, leerText) => `<section class="abschnitt"><h3 class="augenbraue">${titel}</h3>${liste && liste.length ? punkteHtml(liste) : `<p class="abschnitt-leer">${leerText}</p>`}</section>`;
     const verlauf = b.art === "verlauf"
@@ -2341,7 +2367,7 @@
   }
 
   function berichtAlsText(b) {
-    if (b.format === 2) return PRAXIS.berichtAlsText(b);
+    if (b.format === 2 || b.format === 3) return PRAXIS.berichtAlsText(b);
     const zeilen = [`${b.titel} · ${b.kuerzel}${b.pseudonym ? ` · ${b.pseudonym}` : ""}`, `${b.anzahl === 1 ? "1 Notiz" : `${b.anzahl} Notizen`} · ${zeitraum(b)}`, "", "Zusammenfassung", ...(b.zusammenfassung || []).map((p) => `- ${p}`)];
     if (b.art === "verlauf") {
       zeilen.push("", "Verlauf");
@@ -2386,6 +2412,86 @@
       <p class="karte-hinweis">S = Sitzung, älteste zuerst. Tipp auf eine Quelle öffnet die Notiz.</p>
       <footer class="karte-fuss"><button class="knopf primaer klein" type="button" data-aktion="bericht-pdf">${symbol("pdf")}Als PDF</button>
         <button class="knopf sekundaer klein" type="button" data-aktion="bericht-kopieren">${symbol("kopieren")}Text kopieren</button></footer>
+    </article>`;
+  }
+
+  /** v2.10: kleine Linie der Zwischenwerte (nur, wenn es mindestens drei Zahlen gibt) – Farbe aus dem CSS. */
+  function linieSvg(m) {
+    const z = m.werte.map((w) => w.zahl);
+    if (!m.linie || z.some((x) => x === null)) return "";
+    const min = Math.min(...z), max = Math.max(...z), B = 64, H = 18;
+    const pkt = z.map((x, i) => `${((i / Math.max(1, z.length - 1)) * (B - 4) + 2).toFixed(1)},${(max === min ? H / 2 : H - 2 - ((x - min) / (max - min)) * (H - 4)).toFixed(1)}`);
+    const [ex, ey] = pkt[pkt.length - 1].split(",");
+    return `<svg class="mess-linie" viewBox="0 0 ${B} ${H}" aria-hidden="true" focusable="false"><polyline points="${pkt.join(" ")}"/><circle cx="${ex}" cy="${ey}" r="2"/></svg>`;
+  }
+  /** Belege einer Angabe: einzelne Sitzungen als Chip (Tipp öffnet die Notiz), drei und mehr in Folge als ein Bereich. */
+  function belegHtml(quellen) {
+    if (!quellen || !quellen.length) return "";
+    const l = [...quellen].sort((x, y) => x.nr - y.nr);
+    const chip = (q, inhalt, titel) => (q.notiz_id
+      ? `<a class="quelle-s" href="#/notizen/n/${esc(q.notiz_id)}" title="${esc(titel)}">${inhalt}</a>`
+      : `<span class="quelle-s" title="${esc(titel)}">${inhalt}</span>`);
+    const teile = [];
+    for (let i = 0; i < l.length; i++) {
+      let j = i;
+      while (j + 1 < l.length && l[j + 1].nr === l[j].nr + 1) j++;
+      if (j - i >= 2) {
+        teile.push(chip(l[i], `S${esc(l[i].nr)}–${esc(l[j].nr)} · ${esc(K.datumKurz(l[i].datum))}–${esc(K.datumKurz(l[j].datum))}`, `Sitzungen ${l[i].nr} bis ${l[j].nr}, ${K.datum(l[i].datum)} bis ${K.datum(l[j].datum)}`));
+        i = j;
+      } else teile.push(chip(l[i], `S${esc(l[i].nr)} · ${esc(K.datumKurz(l[i].datum))}`, `Sitzung ${l[i].nr} am ${K.datum(l[i].datum)}`));
+    }
+    return `<span class="quellen-s">${teile.join("")}</span>`;
+  }
+  /**
+   * v2.10 Therapiebericht (Format 3): für eine Ärztin, die 30 Sekunden draufschaut. Kopf mit Praxis und Berichtsdatum,
+   * Rezepte mit ihren Sitzungen, Messwerte Beginn → Ende, Patientenangaben in Anführungszeichen. Quellen erst mit
+   * „Belege zeigen“ (k.belege) – nachprüfbar, aber nicht im Text.
+   */
+  function berichtHtmlV3(k) {
+    const b = k.bericht || {};
+    const v = b.verordnung;
+    const belege = Boolean(k.belege);
+    const fehlt = (wert, was) => (wert ? esc(wert) : `<span class="fehlt">${esc(was)} fehlt</span>`);
+    const praxis = b.praxis || {};
+    const kopf = `<dl class="bericht-kopf">
+      <div><dt>Praxis</dt><dd>${esc(praxis.name || "PhysioWorks")}${praxis.zusatz ? `<span class="stumm zeile">${esc(praxis.zusatz)}</span>` : ""}</dd></div>
+      ${b.therapeut ? `<div><dt>Therapeut/in</dt><dd>${esc(b.therapeut)}</dd></div>` : ""}
+      <div><dt>Berichtsdatum</dt><dd>${esc(K.datum(b.erstellt_am))}</dd></div>
+      ${b.patient ? `<div><dt>Patient</dt><dd>${esc(b.patient.name)}${b.patient.geburtsdatum ? `, geb. ${esc(PRAXIS.datumDeutsch(b.patient.geburtsdatum))}` : ""}</dd></div>` : ""}
+      <div class="breit"><dt>Diagnose laut Rezept</dt><dd>${fehlt(v && v.diagnose ? `${v.diagnose}${v.icd10 && v.icd10.length ? ` (${v.icd10.join(", ")})` : ""}` : "", "Diagnose")}</dd></div>
+    </dl>`;
+    const rezepte = (b.rezepte || []).map((r) => `<li><span class="rezept-zeile-titel">${r.rezeptdatum ? `Rezept vom ${esc(PRAXIS.datumDeutsch(r.rezeptdatum))}` : '<span class="fehlt">Rezeptdatum fehlt</span>'}</span>
+        <span class="stumm">${esc([r.heilmittel, r.anzahl ? `${r.anzahl} Einheiten` : "", r.frequenz].filter(Boolean).join(" · ") || "–")}</span>
+        <span class="rezept-zeile-sitzungen">${r.sitzungen.length ? `Sitzungen ${esc(PRAXIS.bereiche(r.sitzungen))}${r.anzahl ? ` <span class="stumm">(${r.sitzungen.length} von ${esc(r.anzahl)})</span>` : ""}` : '<span class="stumm">noch keine Sitzung</span>'}</span></li>`);
+    if ((b.ohne_rezept || []).length) rezepte.push(`<li class="warn"><span class="rezept-zeile-titel">${symbol("warn", "klein")}Ohne Rezept</span><span class="stumm">keinem Rezept zuzuordnen</span><span class="rezept-zeile-sitzungen">Sitzungen ${esc(PRAXIS.bereiche(b.ohne_rezept))}</span></li>`);
+    const rezeptBlock = `<section class="abschnitt bericht-rezepte"><h3 class="augenbraue">Behandlung · ${b.anzahl === 1 ? "1 Sitzung" : `${esc(b.anzahl || 0)} Sitzungen`}, ${esc(zeitraum(b))}</h3>${rezepte.length ? `<ul class="rezept-zeilen">${rezepte.join("")}</ul>` : '<p class="abschnitt-leer">Kein Rezept gespeichert</p>'}</section>`;
+    const punkt = (pt) => `<li${pt.patient ? ' class="angabe-patient"' : ""}>${pt.patient ? `„${K.mitUnklar(pt.text)}“` : K.mitUnklar(pt.text)}${belege && !pt.art ? belegHtml(pt.quellen) : ""}</li>`;
+    const messwerte = (b.messwerte || []).map((m) => {
+      const ein = (w) => K.mitUnklar(PRAXIS.wertMitEinheit(w, m.einheit));
+      const werte = m.werte.length > 1 ? `${ein(m.beginn)}<span class="pfeil" aria-label="bis">→</span><strong>${ein(m.ende)}</strong>` : `${ein(m.beginn)} <span class="stumm">(nur einmal gemessen)</span>`;
+      return `<li><span class="mess-name">${esc(m.name)}</span><span class="mess-werte">${werte}</span>${linieSvg(m)}${belege ? belegHtml(m.werte.map((w) => ({ nr: w.nr, datum: w.datum, notiz_id: "" }))) : ""}</li>`;
+    }).join("");
+    const abschnitte = (b.abschnitte || []).map((a) => {
+      const warn = a.id === "offen";
+      if (warn && !a.punkte.length) return "";
+      const mess = a.id === "verlauf" && messwerte ? `<ul class="messwerte" aria-label="Messwerte, Beginn und Ende">${messwerte}</ul>` : "";
+      const leer = a.id === "empfehlung" ? "Keine Empfehlung diktiert" : "Nichts notiert";
+      return `<section class="abschnitt${warn ? " pruefen" : ""}" data-abschnitt-id="${esc(a.id)}"><h3 class="augenbraue">${warn ? symbol("warn", "klein") : ""}${esc(a.titel)}</h3>${mess}
+        ${a.punkte.length ? `<ul class="punkte">${a.punkte.map(punkt).join("")}</ul>` : mess ? "" : `<p class="abschnitt-leer">${leer}</p>`}</section>`;
+    }).join("");
+    const mitPatient = (b.abschnitte || []).some((a) => a.punkte.some((p) => p.patient));
+    const legende = [mitPatient ? "„…“ = Angabe des Patienten" : "", belege ? "S = Sitzung, älteste zuerst – Tipp öffnet die Notiz" : ""].filter(Boolean).join(" · ");
+    return `<article class="karte gespraechs-karte karte-bericht bericht-v3 mit-streifen${belege ? " mit-belegen" : ""}" data-karte="${esc(k.id)}">
+      <header class="karte-kopf"><span class="karte-kachel">${symbol("bericht")}</span>
+        <div class="karte-kopf-text"><span class="karte-titel">${esc(b.titel || "Therapiebericht")} · ${esc(b.kuerzel || "")}</span>
+        <span class="karte-meta">KI-Entwurf aus ${b.anzahl === 1 ? "1 Notiz" : `${esc(b.anzahl || 0)} Notizen`} – vor dem Versand prüfen</span></div></header>
+      ${kopf}
+      ${b.fehlt && b.fehlt.length ? `<div class="hinweis-box warn"><div class="hinweis-box-kopf">${symbol("warn")}<span>Im Kopf fehlt ${esc(b.fehlt.join(" und "))} – bitte das Rezept in der Akte von ${esc(b.kuerzel)} ergänzen.</span></div></div>` : ""}
+      <div class="abschnitte">${rezeptBlock}${abschnitte}</div>
+      ${legende ? `<p class="karte-hinweis">${esc(legende)}</p>` : ""}
+      <footer class="karte-fuss"><button class="knopf primaer klein" type="button" data-aktion="bericht-pdf">${symbol("pdf")}Als PDF</button>
+        <button class="knopf sekundaer klein" type="button" data-aktion="bericht-kopieren">${symbol("kopieren")}Text kopieren</button>
+        <button class="knopf leise klein" type="button" data-aktion="bericht-belege" aria-pressed="${belege}">${belege ? "Belege ausblenden" : "Belege zeigen"}</button></footer>
     </article>`;
   }
 
@@ -2471,16 +2577,27 @@
     const nachId = new Map(patienten.map((p) => [p.id, p]));
     k.zuordnung = { ...z, kandidaten: z.kandidaten.map((x) => { const p = nachId.get(x.id) || {}; return { id: x.id, kuerzel: p.kuerzel, name: [p.vorname, p.nachname].filter(Boolean).join(" "), geburtsdatum: p.geburtsdatum || "", adresse: PRAXIS.adresseText(p), telefon: Boolean(p.telefon), anzahl: p.anzahl ?? 0, grund: x.grund, adresseGleich: x.adresse }; }) };
     if (k.wahl && k.wahl !== "neu" && !k.zuordnung.kandidaten.some((x) => x.id === k.wahl)) k.wahl = "";
+    // v2.10: von Hand gibt es nichts „Unleserliches“ – nur noch nicht Eingetragenes
+    if (k.hand && z.art === "name_fehlt") k.zuordnung.hinweis = "Trag Vor- und Nachname und das Geburtsdatum ein – dann schlage ich vor, zu welchem Patienten das Rezept gehört.";
   }
 
   const FELDER_PATIENT = [["vorname", "Vorname", "given-name"], ["nachname", "Nachname", "family-name"], ["geburtsdatum", "Geburtsdatum", "bday", "TT.MM.JJJJ"], ["strasse", "Straße und Nr.", "street-address"], ["plz", "PLZ", "postal-code"], ["ort", "Ort", "address-level2"], ["telefon", "Telefon", "tel", "bitte eintragen"]];
   const FELDER_REZEPT = [["rezeptdatum", "Rezeptdatum", "", "TT.MM.JJJJ"], ["diagnose", "Diagnose", ""], ["icd10", "ICD-10", "", "z. B. M54.5"], ["heilmittel", "Heilmittel", "", "z. B. KG, MT"], ["anzahl", "Einheiten", ""], ["frequenz", "Frequenz", ""], ["arzt", "Ärztin/Arzt", ""]];
   const PFLICHT_FELD = new Set(["vorname", "nachname", "geburtsdatum", "strasse", "plz", "ort", "telefon", "rezeptdatum", "diagnose"]);
 
+  /**
+   * Leeres Pflichtfeld rot umrandet? Beim Foto sofort (Puls hat es nicht lesen können). Von Hand erst, wenn das Feld leer
+   * verlassen wurde – ein frisch geöffnetes, ganz rotes Formular wirkte wie ein Fehler (v2.10, Klassik-Test).
+   */
+  function rezeptFeldFehlt(k, feld) {
+    if (!PFLICHT_FELD.has(feld) || String(k.formular[feld] ?? "").trim()) return false;
+    return !k.hand || (k.beruehrt || []).includes(feld);
+  }
+
   function rezeptFeldHtml(k, [feld, titel, auto, platzhalter], aus) {
     const unsicher = k.unsicher.includes(feld);
     const wert = k.formular[feld] ?? "";
-    const leer = PFLICHT_FELD.has(feld) && !String(wert).trim();
+    const leer = rezeptFeldFehlt(k, feld);
     return `<label class="feld rezept-feld${unsicher ? " unsicher" : ""}${leer ? " wert-fehlt" : ""}" data-feld="${feld}"><span>${esc(titel)}${PFLICHT_FELD.has(feld) ? '<b class="pflicht" aria-label="Pflichtfeld">*</b>' : ""}${unsicher ? ' <em class="unsicher-text">unsicher – bitte prüfen</em>' : ""}</span>
       <input class="eingabefeld" data-rezeptfeld="${feld}" value="${esc(wert)}" ${auto ? `autocomplete="${auto}"` : 'autocomplete="off"'} ${platzhalter ? `placeholder="${esc(platzhalter)}"` : ""} ${feld === "plz" || feld === "anzahl" ? 'inputmode="numeric"' : feld === "telefon" ? 'inputmode="tel"' : ""} ${aus}></label>`;
   }
@@ -2516,7 +2633,9 @@
   }
 
   function rezeptHtml(k) {
-    const kopf = `<header class="karte-kopf"><span class="karte-kachel">${symbol("kamera")}</span><div class="karte-kopf-text"><span class="karte-titel">${k.hand ? "Rezept von Hand" : "Rezept gelesen"}</span>
+    // v2.10: Karten aus v2.9 ohne Felder (Absturz bei „Von Hand eintragen“, so gespeichert) heilen statt erneut abzustürzen
+    if (!k.formular || !Array.isArray(k.unsicher)) Object.assign(k, { ...rezeptKarteAus(LEER), ...k, formular: k.formular || rezeptKarteAus(LEER).formular, unsicher: Array.isArray(k.unsicher) ? k.unsicher : [], zuordnung: k.zuordnung || LEER.zuordnung });
+    const kopf = `<header class="karte-kopf"><span class="karte-kachel">${symbol(k.hand ? "stift" : "kamera")}</span><div class="karte-kopf-text"><span class="karte-titel">${k.hand ? "Rezept von Hand" : "Rezept gelesen"}</span>
       <span class="karte-meta">${k.demo ? "Demo: Beispielwerte ohne KI – " : ""}${k.hand ? "bitte die Felder ausfüllen" : "bitte jedes Feld mit dem Rezept vergleichen"}</span></div></header>`;
     // unterbrochen (Seite neu geladen, Tab geschlossen): nicht ewig „Lese …“/„Speichere …“ zeigen
     if (k.laedt && !rezeptInArbeit.has(k.id)) Object.assign(k, { laedt: false, fehlerText: k.fehlerText || "Das Lesen wurde unterbrochen (Seite neu geladen). Bitte das Rezept noch einmal fotografieren – oder von Hand eintragen." });
@@ -2557,27 +2676,45 @@
     ersetzen(dyn, rezeptDynamischHtml(k));
     for (const l of karte.querySelectorAll(".rezept-feld")) {
       const f = l.dataset.feld;
-      l.classList.toggle("wert-fehlt", PFLICHT_FELD.has(f) && !String(k.formular[f] || "").trim());
+      l.classList.toggle("wert-fehlt", rezeptFeldFehlt(k, f));
     }
   }
 
-  async function rezeptLesen({ datei = null, beispiel = "", start = null, hand = false }) {
+  /**
+   * v2.10: „Von Hand eintragen“ – die Start-Karte wird an Ort und Stelle zur leeren Rezept-Karte (dieselbe wie nach dem
+   * Foto). Keine Nachricht, keine KI. Bis v2.9 entstand hier eine Nutzernachricht „Rezept von Hand eintragen“ und die Karte
+   * stürzte beim Zeichnen ab (Felder fehlten noch) – übrig blieb nur der Text, und den bekam Puls beim nächsten Senden.
+   */
+  function rezeptVonHand(n, start) {
+    if (!n || !start || start.benutzt) return;
+    const g = chat.gespraech;
+    const k = { typ: "rezept", id: neueId(), ziel: start.patient_id || "", laedt: false, hand: true, ...rezeptKarteAus(LEER), demo: false };
+    rezeptZuordnungNeu(k);
+    n.karten = (n.karten || []).map((x) => (x === start ? k : x));
+    n.text = start.kuerzel
+      ? `Trag das Rezept für **${start.kuerzel}** von Hand ein. Pflichtfelder haben ein Sternchen – gespeichert wird erst, wenn du es bestätigst.`
+      : "Trag das Rezept von Hand ein. Pflichtfelder haben ein Sternchen – gespeichert wird erst, wenn du es bestätigst.";
+    g.geaendert = Date.now();
+    nachrichtNeuZeichnen(n, { weich: true });
+    gespraechMerken(g);
+    const feld = nachrichtKnoten.get(n.id)?.querySelector('input[data-rezeptfeld="vorname"]');
+    if (feld && !GROB) feld.focus({ preventScroll: true });
+    if (!chat.patienten) {
+      patientenLaden().then(() => { if (chat.nachrichten.includes(n) && !k.gespeichert && !k.verworfen) { rezeptZuordnungNeu(k); rezeptTeileAktualisieren(n, k); } }).catch(() => {});
+    }
+  }
+
+  async function rezeptLesen({ datei = null, beispiel = "", start = null }) {
     const g = chat.gespraech;
     if (start && start.k) { start.k.benutzt = true; if (chat.nachrichten.includes(start.n)) nachrichtNeuZeichnen(start.n); }
     const titel = beispiel && DEMO && DEMO.REZEPT_BEISPIELE ? (DEMO.REZEPT_BEISPIELE.find((x) => x.id === beispiel) || {}).titel : "";
-    nachrichtHinzufuegen({ id: neueId(), rolle: "nutzer", text: hand ? "Rezept von Hand eintragen" : beispiel ? `Beispiel-Rezept: ${titel || beispiel}` : "Rezept-Foto", art: "rezept", beispiel: Boolean(beispiel) }, g);
-    const k = { typ: "rezept", id: neueId(), ziel: start && start.k ? start.k.patient_id || "" : "", laedt: !hand, demo: Boolean(modus.demo), hand };
+    // v2.10: nur Anzeige – geht nie an Puls (lokal), sonst stand „Rezept-Foto“ als Frage im Verlauf der KI
+    nachrichtHinzufuegen({ id: neueId(), rolle: "nutzer", text: beispiel ? `Beispiel-Rezept: ${titel || beispiel}` : "Rezept-Foto", art: "rezept", beispiel: Boolean(beispiel), lokal: true }, g);
+    // Felder von Anfang an da: Die Karte darf in keinem Zustand ohne formular/unsicher gezeichnet werden
+    const k = { typ: "rezept", id: neueId(), ziel: start && start.k ? start.k.patient_id || "" : "", ...rezeptKarteAus(LEER), laedt: true, demo: Boolean(modus.demo) };
     rezeptInArbeit.add(k.id);
     const n = lokaleAntwort("", [k], g);
     if (!chat.patienten) await patientenLaden().catch(() => {});
-    if (hand) {
-      Object.assign(k, rezeptKarteAus(LEER), { hand: true });
-      rezeptZuordnungNeu(k);
-      rezeptInArbeit.delete(k.id);
-      nachrichtNeuZeichnen(n);
-      gespraechMerken(g);
-      return;
-    }
     try {
       let body;
       if (datei) {
@@ -2643,7 +2780,7 @@
   async function rezeptKlick(aktion, n, k, b) {
     if (aktion === "rezept-foto") { rezeptStartKarte = { n, k }; el.rezeptDatei.value = ""; el.rezeptDatei.click(); return; }
     if (aktion === "rezept-beispiel") return rezeptLesen({ beispiel: b.dataset.wert, start: { n, k } });
-    if (aktion === "rezept-hand") return rezeptLesen({ hand: true, start: { n, k } });
+    if (aktion === "rezept-hand") return rezeptVonHand(n, k);
     if (aktion === "rezept-manuell") { Object.assign(k, rezeptKarteAus(LEER), { fehlerText: "", hand: true }); rezeptZuordnungNeu(k); nachrichtNeuZeichnen(n); gespraechMerken(); return; }
     if (aktion === "rezept-nochmal") {
       const foto = rezeptBilder.get(k.id);
@@ -2703,6 +2840,20 @@
     gespraechMerken(chat.gespraech, { spaeter: true });
   }
   el.nachrichten.addEventListener("input", rezeptEingabe);
+  // von Hand: ein leer verlassenes Pflichtfeld wird jetzt markiert (vorher nicht – siehe rezeptFeldFehlt)
+  el.nachrichten.addEventListener("focusout", (e) => {
+    const feld = e.target.closest && e.target.closest("input[data-rezeptfeld]");
+    if (!feld || feld.type === "checkbox") return;
+    const knoten = feld.closest(".nachricht");
+    const n = knoten && chat.nachrichten.find((x) => x.id === knoten.dataset.id);
+    const k = n && (n.karten || []).find((x) => x.id === feld.closest("[data-karte]")?.dataset.karte);
+    if (!k || !k.hand || k.gespeichert || k.verworfen) return;
+    const name = feld.dataset.rezeptfeld;
+    if ((k.beruehrt || []).includes(name)) return;
+    k.beruehrt = [...(k.beruehrt || []), name];
+    const label = feld.closest(".rezept-feld");
+    if (label) label.classList.toggle("wert-fehlt", rezeptFeldFehlt(k, name));
+  });
   el.nachrichten.addEventListener("change", rezeptEingabe);
 
   // ---------- Akte: Stammdaten, Rezepte, Befunde (im Notizordner beim Patienten) ----------
@@ -2950,8 +3101,8 @@
       } catch (f) { toast(f.message, { art: "fehler" }); }
       return;
     }
-    if (aktion === "entwurf-bearbeiten") { k.bearbeiten = true; nachrichtNeuZeichnen(n); autoHoeheAlle(nachrichtKnoten.get(n.id)); nachrichtKnoten.get(n.id).querySelector("textarea")?.focus(); gespraechMerken(g); return; }
-    if (aktion === "entwurf-abbrechen") { k.bearbeiten = false; delete k.bearbeitung; nachrichtNeuZeichnen(n); gespraechMerken(g); return; }
+    if (aktion === "entwurf-bearbeiten") { k.bearbeiten = true; nachrichtNeuZeichnen(n, { weich: true }); autoHoeheAlle(nachrichtKnoten.get(n.id)); nachrichtKnoten.get(n.id).querySelector("textarea")?.focus(); gespraechMerken(g); return; }
+    if (aktion === "entwurf-abbrechen") { k.bearbeiten = false; delete k.bearbeitung; nachrichtNeuZeichnen(n, { weich: true }); gespraechMerken(g); return; }
     if (aktion === "entwurf-uebernehmen") {
       const s = { ...k.strukturiert };
       for (const t of kk.querySelectorAll("textarea[data-abschnitt]")) s[t.dataset.abschnitt] = t.value.split("\n").map((z) => z.trim()).filter(Boolean);
@@ -2991,6 +3142,27 @@
     }
     if (aktion === "bericht-pdf") return berichtPdfSpeichern(k.bericht);
     if (aktion === "bericht-kopieren") return kopieren(berichtAlsText(k.bericht), "Bericht kopiert.");
+    if (aktion === "bericht-belege") { // v2.10: Quellen je Angabe ein-/ausblenden – Fokus bleibt auf dem Knopf
+      if (k.belegeWechsel) return; // Doppeltipp während des Ausblendens
+      const karte = b.closest("[data-karte]");
+      const umschalten = () => {
+        k.belegeWechsel = false;
+        k.belege = !k.belege;
+        nachrichtNeuZeichnen(n, { weich: true });
+        gespraechMerken(g);
+        const neu = nachrichtKnoten.get(n.id);
+        const neueKarte = neu && [...neu.querySelectorAll("[data-karte]")].find((x) => x.dataset.karte === k.id);
+        if (neueKarte && k.belege && !WENIG_BEWEGUNG.matches) neueKarte.classList.add("belege-frisch");
+        const knopf = neueKarte && neueKarte.querySelector('[data-aktion="bericht-belege"]');
+        if (knopf) knopf.focus({ preventScroll: true });
+      };
+      const chips = k.belege && karte && !WENIG_BEWEGUNG.matches ? [...karte.querySelectorAll(".quelle-s")] : [];
+      if (!chips.length || typeof chips[0].animate !== "function") return umschalten();
+      k.belegeWechsel = true;
+      const laeufe = chips.map((c) => c.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 150, easing: "cubic-bezier(0.4, 0, 1, 1)", fill: "forwards" }));
+      Promise.all(laeufe.map((x) => x.finished.catch(() => {}))).then(umschalten);
+      return;
+    }
   });
 
   // v2.5: Häkchen in der Prüfliste eines Entwurfs – gehört zur Karte (Gerät), wird mit der Notiz gespeichert
@@ -3230,18 +3402,32 @@
     return { notiz: null, fehlt: false };
   }
 
-  function pdfSpeichern(notiz) {
-    try {
-      const doc = PDF.erstellen(notiz, { jsPDF: window.jspdf.jsPDF });
-      doc.save(PDF.dateiname(notiz));
-    } catch { toast("PDF konnte nicht erstellt werden.", { art: "fehler" }); }
+  /**
+   * v2.10: Der PDF-Baustein (jsPDF, 420 KB) lädt nicht mehr beim Start, sondern kurz danach im Leerlauf – der erste
+   * Bildaufbau am Handy wird nicht mehr davon gebremst. Tippt jemand vorher auf „PDF“, wird kurz darauf gewartet.
+   */
+  let jspdfVersprechen = null;
+  function jspdfLaden() {
+    if (window.jspdf && window.jspdf.jsPDF) return Promise.resolve(window.jspdf.jsPDF);
+    if (!jspdfVersprechen) {
+      jspdfVersprechen = new Promise((ok, nein) => {
+        const s = document.createElement("script");
+        s.src = "vendor/jspdf.umd.min.js?v=4.2.1";
+        s.onload = () => (window.jspdf && window.jspdf.jsPDF ? ok(window.jspdf.jsPDF) : nein(new Error("PDF-Baustein fehlt")));
+        s.onerror = () => { jspdfVersprechen = null; s.remove(); nein(new Error("PDF-Baustein nicht geladen")); };
+        document.head.append(s);
+      });
+    }
+    return jspdfVersprechen;
   }
-  function berichtPdfSpeichern(bericht) {
-    try {
-      const doc = PDF.berichtErstellen(bericht, { jsPDF: window.jspdf.jsPDF });
-      doc.save(PDF.berichtDateiname(bericht));
-    } catch { toast("PDF konnte nicht erstellt werden.", { art: "fehler" }); }
+  addEventListener("load", () => setTimeout(() => (window.requestIdleCallback || ((f) => f()))(() => { jspdfLaden().catch(() => { /* beim Tipp auf „PDF“ neu versucht */ }); }), 1200), { once: true });
+  async function pdfErzeugen(bauen, name) {
+    let jsPDF;
+    try { jsPDF = await jspdfLaden(); } catch { return toast("PDF konnte nicht geladen werden – bitte Verbindung prüfen und nochmal tippen.", { art: "fehler" }); }
+    try { bauen(jsPDF).save(name); } catch { toast("PDF konnte nicht erstellt werden.", { art: "fehler" }); }
   }
+  function pdfSpeichern(notiz) { return pdfErzeugen((jsPDF) => PDF.erstellen(notiz, { jsPDF }), PDF.dateiname(notiz)); }
+  function berichtPdfSpeichern(bericht) { return pdfErzeugen((jsPDF) => PDF.berichtErstellen(bericht, { jsPDF }), PDF.berichtDateiname(bericht)); }
 
   // ---------- Test-Patienten ----------
   async function patientenLaden() {

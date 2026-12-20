@@ -162,7 +162,7 @@ describe("Demo-Assistent", () => {
     }
     // v2.6: Demo und Worker bauen den Bericht mit derselben Datei (praxislogik.js) – ungültige Quellen fallen weg
     const ba = DEMO.berichtBauen({ patient: { kuerzel: "TP-01" }, notizen: [{ id: "a", erstellt_am: "2026-11-01T10:00:00Z" }], inhalt: { verlauf: [{ text: "x", quellen: [1, 2] }] }, erstellt: new Date("2026-11-08T10:00:00Z") });
-    expect(ba.abschnitte.find((a) => a.id === "verlauf").punkte).toEqual([{ text: "x", quellen: [{ nr: 1, notiz_id: "a", datum: "2026-11-01T10:00:00Z" }] }]);
+    expect(ba.abschnitte.find((a) => a.id === "verlauf").punkte).toEqual([{ text: "x", quellen: [{ nr: 1, notiz_id: "a", datum: "2026-11-01T10:00:00Z" }], patient: false }]);
   });
 
   it("feste Abläufe: gleiche Ereignisse und Texte wie die Worker-Route", async () => {
@@ -181,7 +181,7 @@ describe("Demo-Assistent", () => {
     // v2.6: ein Berichtsformat – auch eine alte Oberfläche („verlauf“) bekommt den einheitlichen Bericht
     for (const art of ["bericht", "verlauf"]) {
       const bericht = await ereignisse(api, { nachrichten: [{ rolle: "nutzer", text: "Bericht" }], aktion: { typ: "bericht", patient_id: tp01.id, art } });
-      expect(bericht.find((e) => e.t === "bericht").bericht).toMatchObject({ art: "bericht", format: 2, kuerzel: "TP-01", anzahl: 2, titel: "Therapiebericht" });
+      expect(bericht.find((e) => e.t === "bericht").bericht).toMatchObject({ art: "bericht", format: 3, kuerzel: "TP-01", anzahl: 2, titel: "Therapiebericht" });
       expect(text(bericht)).toBe(DEMO.berichtText("TP-01", 2, ["Diagnose", "Rezeptdatum"]));
     }
     expect(DEMO.berichtText("TP-01", 2)).toBe(workerBerichtText("TP-01", 2)); // gleicher Satz wie die Worker-Route
@@ -239,7 +239,7 @@ describe("Demo-Assistent", () => {
     expect(DEMO.entwurfText("TP-01", 0)).not.toMatch(/Bitte prüfen|unklar/);
     // Bedienfragen wie bei der echten Puls (BEDIENUNG)
     expect(await fall("Wie verwerfe ich eine Aufnahme?")).toMatch(/wegziehen und loslassen.*„Rückgängig“/);
-    expect(await fall("Wie kann ich mich abmelden?")).toMatch(/„Testversion“ und dann auf „Abmelden“/);
+    expect(await fall("Wie kann ich mich abmelden?")).toMatch(/„Einstellungen“.*„Abmelden“/);
     // Modus „Notiz suchen“: der Begriff wird gesucht – auch „Termin“, „Diagnose“, „Bericht“
     expect(DEMO.absichtErkennen("Suche in meinen Notizen: Termin", KUERZEL)).toMatchObject({ art: "suche", suchbegriff: "termin", anzeige: "Termin" });
     expect(await fall("Suche in meinen Notizen: Diagnose")).toMatch(/zu „Diagnose“ gefunden/);

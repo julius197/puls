@@ -1952,6 +1952,98 @@ Der Worker meldet weiter 2.8.0 – die Oberfläche vergleicht das nicht.
 `git checkout main && git rm -rq . && git checkout 0c2b5d1 -- . && git commit -m "Zurück zu v2.8" && git push origin main`
 (`PULS-LOG.md` danach vom neuesten Stand nehmen). Worker und Datenbank bleiben, wie sie sind.
 
+## v2.10 – Bericht für die Ärztin, Rezept von Hand, Klassik-Test (17./18.12.2026, Branch `puls-v2-10`, nicht live)
+
+Auftrag (Julius, 17.12., 13:31): zwei Funde aus seinem eigenen Test – „Von Hand eintragen“ landete als Nachricht bei Puls
+(„Ob man ein Rezept von Hand eintragen kann, weiß ich leider nicht.“), und der Therapiebericht TP-04 ist für eine Ärztin zu
+unübersichtlich und hat zwei echte Fehler. Danach ein Klassik-Test wie mit echten Menschen und ein High-End-Durchgang („nichts
+ploppt“). Grenzen: nur Testdaten, keine Secrets, Namens-Wächter grün, nichts an anderen Projekten, **Livegang erst nach Julius'
+Ja** (er sieht vorher Vorher/Nachher). Volltext: `Chat-Notizen/Puls/Prompts/2026-12-17 1331 ULTRA v2.10 Bericht + Rezept von Hand.md`.
+
+### 1 „Von Hand eintragen“ – Ursache und Behebung
+- **Ursache (app.js):** Der Knopf rief `rezeptLesen({ hand: true })`. Das legte eine echte Nutzernachricht „Rezept von Hand
+  eintragen“ an (nicht `lokal`) und zeichnete danach eine Rezept-Karte ohne `formular`/`unsicher` – `rezeptFeldHtml` stürzte ab
+  (`k.unsicher.includes`). Übrig blieb nur die Nachricht; die ging beim nächsten Senden als Frage an Claude, und der Prompt kannte
+  die Funktion nicht → „weiß ich leider nicht“. Der Foto-Knopf blieb ausgegraut, weil die Start-Karte als benutzt galt.
+- **Jetzt:** `rezeptVonHand()` verwandelt die Start-Karte an Ort und Stelle in die leere Rezept-Karte (dieselbe wie nach dem Foto:
+  Pflichtfelder, Zuordnung, „Speichern“) – keine Nachricht, keine KI, kein Server-Aufruf außer der Patientenliste. Leere
+  Pflichtfelder werden erst rot, wenn man sie leer verlässt (vorher war das ganze Formular sofort rot). Stift statt Kamera im Kopf.
+  Alte kaputte Karten heilen beim Zeichnen; die Echo-Nachricht „Rezept-Foto“ ist jetzt `lokal` (ging bisher auch an Claude).
+- **Puls kennt die eigenen Funktionen:** `BEDIENUNG` im Chat-Prompt (Rezept von Hand, Akte „Von Hand“, Belege, Einstellungen mit
+  Hell/Dunkel/Abmelden), Brain-Prompt: Bedienungsfragen nie als Lücke, Fähigkeiten-Register („Rezept fotografieren oder von Hand
+  eintragen“), Demo-Assistent (`FUNKTIONEN` vor den Praxis-Antworten, tippfehlerfest: „rezpet per hand eintragn“, „wie meld ich
+  mich ab“; „Rezeption“ zählt nicht als Rezept). `brain-seed.js` und `supabase/seed_v28_brain.sql` neu erzeugt (die Datenbank
+  selbst ist unverändert – den Registereintrag live nachzuziehen braucht Julius' Ja).
+- **Alle anderen Knöpfe geprüft:** Nur „Was steht heute an?“ schickt gewollt Text; Bericht und Diktat laufen als Aktion. Der
+  Zufalls-Test (unten) prüft nach jedem Schritt, dass keine Knopf-Beschriftung als Nachricht im Gespräch landet.
+
+### 2 Therapiebericht (Format 3)
+- **Aufbau** (`praxislogik.js` `BERICHT_ABSCHNITTE`, Reihenfolge und Namen an einer Stelle änderbar): Kopf mit Praxis, Therapeut/in
+  (falls bekannt), Berichtsdatum, Patient, Diagnose · **Behandlung: jedes Rezept mit seinen Sitzungen** · Befund bei
+  Behandlungsbeginn · Durchgeführte Therapie · Therapieverlauf · Befund zum Berichtszeitpunkt · Eigenübungen · Empfehlung ·
+  Offene Punkte.
+- **Quellen nicht mehr im Text:** „Belege zeigen“ blendet sie ein (zusammenhängende Sitzungen als eine Spanne „S1–8 · 21.10.–06.11.“),
+  im PDF stehen sie klein als Anhang. **Verlauf je Messwert Beginn → Ende** (NRS 7 → 2, FBA 40 → 10 cm, Lasègue), Linie nur ab drei
+  Werten (Handy: ausgeblendet). **„Pat.:“ raus** – Angaben des Patienten kursiv in „…“. „Befund zum Berichtszeitpunkt“ wiederholt den
+  Verlauf nicht. **Empfehlung nur aus dem Diktat**, sonst offener Punkt „Keine Empfehlung diktiert“.
+- **Fehler a (FBA 9 Werte, 8 Quellen):** `messwerteBauen` – jeder Wert genau eine Sitzung, deren Text die Zahl enthält; keine
+  Obergrenze von 8 Quellen mehr; Werte ohne Beleg fallen raus und werden als offener Punkt gezählt.
+- **Fehler b (24 Sitzungen unter einem Rezept):** `sitzungenZuRezepten` – Sitzungen in Reihenfolge, je dem ältesten Rezept mit
+  freien Einheiten, das am Sitzungstag schon ausgestellt war. TP-04: Rezept 17.10. → Sitzungen 1–10, Rezept 23.11. → 15–24,
+  **11–14 ohne Rezept** – als Warnzeile und offener Punkt („abrechnungsrelevant“). Später Beginn (28 bzw. 14 Tage bei dringlich)
+  wird gemeldet.
+- Worker: `BERICHT_PROMPT`/`BERICHT_SCHEMA` (messwerte, empfehlung, angabe_patient), `berichtEingabe` nennt alle Rezepte mit ihren
+  Sitzungen; `bericht_erstellen` übergibt alle Rezepte. Alte Gespräche zeigen Format 1 und 2 weiter wie bisher.
+
+### 3 Klassik-Test (`tests/klassik.mjs`, `tests/klassik-zweige.mjs`)
+Rollen: Philipp (Handy, wenig Zeit), ältere Kollegin (Tablet/Laptop, doppelklickt alles), Azubi (320/360 px, Umgangssprache,
+Tippfehler), Rezeption (doppelte Namen), Schnelltipper (leer, 5× Enter, 6000 Zeichen, HTML/Emoji), Missversteher (hoch/quer, Neuladen
+mitten im Formular, Zurück, zwei Tabs, Internet weg, App-Wechsel, Mikrofon verweigert). Dazu ein Zufalls-Tipper mit vielen
+Verzweigungen (jeder sichtbare Knopf einfach/doppelt, Text, Neuladen, Zurück, Escape) bei 320/360/390/768/1024/1440 px, hell/dunkel.
+Funde und Behebung: Demo-Assistent verstand „rezpet per hand eintragn“ und „wie meld ich mich ab“ nicht (behoben, Unit-Test);
+ganzes Hand-Formular sofort rot (behoben). Gegen v2.9 findet der Zufalls-Tipper den Knopf-Fehler von selbst. Liste aller Wege:
+`screenshots/v210/KLASSIK-TEST.md`, `KLASSIK-ZWEIGE.md`.
+**Echtes Claude nicht gelaufen:** braucht eine Vorschau-Version des Workers und Julius' Code (Kostenschätzung siehe Offen 62).
+
+### 4 High-End: nichts ploppt, weniger laden
+- `tests/bewegung.mjs` misst jedes erscheinende Element (MutationObserver): ohne Animation und mit Größensprung = „ploppt“.
+  Gefunden: Hand-Karte und „Belege zeigen/ausblenden“ sprangen hart, die Chip-Leiste erschien schlagartig. Jetzt gleitet die Höhe
+  (`nachrichtNeuZeichnen(n, { weich: true })`, auch bei „Bearbeiten/Abbrechen“ eines Entwurfs), neue Karten tauchen auf, Belege
+  blenden ein und vor dem Ausblenden aus. „Bewegung reduzieren“: nichts über 150 ms.
+- Hover: Gesprächsliste, Patientenliste, Belege und Kandidaten wechselten die Farbe hart – jetzt 120 ms wie alle Knöpfe.
+- **jsPDF (420 KB) lädt nicht mehr beim Start**, sondern im Leerlauf danach bzw. beim ersten „PDF“ (Fehler beim Laden → klare
+  Meldung). Start bei künstlich langsamem Handy-Netz (1,6 Mbit/s, 150 ms, CPU ×4, lokal ohne Kompression): **10,5 s → 8,5 s**.
+
+### Getestet
+| Was | Ergebnis |
+|---|---|
+| Unit-Tests (`worker`, vitest) | **1046 von 1046** (neu: `v210.test.js`, 17 Tests – TP-04 mit 24 Sitzungen und zwei Rezepten, FBA 9 Werte, PDF Format 3, Tippfehler) |
+| `tests/v210.mjs` (Chromium + WebKit, Handy + Laptop, hell + dunkel; Von Hand, Hand-Formular, Bericht, PDF) | **288 von 288** · gegen v2.9: rot (Knopf-Fehler und Absturz, Protokoll `screenshots/v210/test-gegen-v2.9-rot.log`) |
+| Klassik-Test, 6 Rollen (`tests/klassik.mjs`, Chromium + WebKit) | **150 von 150** |
+| Zufalls-Zweige (`tests/klassik-zweige.mjs`, 2 Motoren × 320/360/390/768/1024/1440 px × hell/dunkel) | **1440 Schritte in 24 Läufen, 0 Befunde** · gegen v2.9: findet den Knopf-Fehler |
+| „Nichts ploppt“ (`tests/bewegung.mjs`, Chromium + WebKit, auch mit reduzierter Bewegung) | **38 von 38** · gegen v2.9: rot |
+| Bestehende Suiten (Chromium + WebKit) | v2 **564** · v25 **134** · v26-Aufnahme **392** · v26-Abläufe **324** · Einstellungen **86** · Eingabefelder alle · Namens-Wächter **270** · zwei Geräte **110** · Brain **794** · Brain-Thema **20** – alle grün |
+| Design (320–1440 px, hell/dunkel, Kontraste) und Design-Leistung | alle bestanden |
+| Worker-Build (`wrangler deploy --dry-run`) | baut: 1298,55 KiB, gzip 263,18 KiB |
+| Start bei langsamem Handy-Netz (Chromium, 1,6 Mbit/s, 150 ms, CPU ×4, Median) | v2.9 10,5 s → v2.10 **8,5 s** |
+
+Alle Zahlen sind vom Endstand (20.12.2026), außer: Zufalls-Zweige, die bestehenden Suiten außer v2, Design und Startzeit liefen am
+17./18.12. Danach änderte sich nur, dass die Chip-Leiste bloß dann einblendet, wenn sie im offenen Gespräch erscheint (Fund aus v2:
+„keine erneute Einblend-Animation bei späteren Besuchen“). Diese Änderung prüfen v2 (564), Bewegung (38), v2.10 (288), Klassik (150)
+und die Unit-Tests (1046) – alle am Endstand grün.
+Während der Läufe angepasst (Tests, nicht Puls): Namens-Wächter las die Version fest als 2.8.0 → liest sie jetzt aus dem Code; v2
+prüfte Quellen im Berichtstext → jetzt hinter „Belege zeigen“; die Brain-Suite braucht den Server mit `PULS_BRAIN_SPEICHER=geraet`
+(wie seit v2.8); der Zufalls-Test bestätigt die gewollte Rückfrage „Seite verlassen?“ bei offenem Entwurf und öffnet Puls wieder,
+wenn „Zurück“ über den Anfang hinaus führt; v2.10 prüft die Rezept-Zuordnung ohne festes Datum (die Demo datiert relativ zu heute).
+
+### Livegang (erst nach Julius' Ja) und Rückweg
+- **Reihenfolge:** zuerst die Oberfläche (sie zeigt Format 2 und 3), dann der Worker (`npx wrangler deploy` in `worker/`; neuer
+  Prompt, Schema, Bericht Format 3). Nur Oberfläche ginge auch: „Von Hand“, Bewegung und PDF-Laden sind dann live, der Bericht
+  bleibt bis zum Worker im alten Format. Datenbank: nichts nötig (Registereintrag optional, Offen 63).
+- **Rückweg Oberfläche:** `git checkout main && git rm -rq . && git checkout de28c3a -- . && git commit -m "Zurück zu v2.9" && git push origin main`
+  (`PULS-LOG.md` vom neuesten Stand nehmen). **Rückweg Worker:** `cd worker && npx wrangler rollback 13a91375-2ee0-462e-92e3-cf8ffcdeaaff` (Kennung vor dem Deploy mit
+  `npx wrangler deployments list` notieren).
+
 ## Offen
 
 1. ~~**Echte Claude-Antworten live erproben**~~ – erledigt am 14.12.2026 (v2.8): Gespräch mit Werkzeugen, Bericht, Diktat (getippt und
@@ -2163,3 +2255,15 @@ Der Worker meldet weiter 2.8.0 – die Oberfläche vergleicht das nicht.
 60. **v2.9: Themen in der Übersicht.** Themen sind Einträge mit dem Stichwort „übersicht“ (Standorte, Leistungen, Team …); ein Eintrag
     steht unter dem Thema, zu dem seine Verbindung „gehört zu“ führt, sonst unter „Über die Praxis“, Regeln, Vorlagen und
     „So spricht Puls“ unter „So arbeitet Puls“. Wächst das Brain, die Einteilung einmal mit Philipp ansehen.
+61. **v2.10: Bericht mit Philipp feinschleifen.** Abschnittsnamen und Reihenfolge stehen in `praxislogik.js` (`BERICHT_ABSCHNITTE`,
+    `PRAXIS_KOPF`); Therapeut/in erscheint, sobald das Feld gefüllt ist (heute nicht erfasst). Fragen an Philipp: Welche Abschnitte
+    erwartet ein Arzt bei euch? Soll die Belege-Liste im PDF bleiben?
+62. **v2.10: Test mit echtem Claude.** Nicht gelaufen (kein eigener Zugangscode). Ablauf: `npx wrangler versions upload` (Vorschau,
+    live unberührt), Julius meldet sich dort mit seinem Code an, dann ~40 Anfragen mit Testdaten (Bedienungsfragen mit Tippfehlern,
+    „Von Hand“-Fragen, 10 Berichte TP-04). Schätzung mit claude-opus-5-5 ($4/$20 je Mio. Tokens): Chat ~12k rein/~1k raus ≈ 7 ct,
+    Bericht ~25k rein/~6k raus ≈ 22 ct → **rund 5 bis 10 US-$** insgesamt. Nur mit Julius' Ja.
+63. **v2.10: Registereintrag „Rezept fotografieren oder von Hand eintragen“ in der Datenbank.** `supabase/seed_v28_brain.sql` ist neu
+    erzeugt; die Live-Datenbank hat noch den alten Text. Wirkt nur auf die Fähigkeiten-Liste im Brain; einspielen nur mit Julius' Ja.
+64. **v2.10: Sitzungen ohne Rezept (TP-04: 11–14).** Die Testdaten haben die Lücke absichtlich; im echten Betrieb ist das ein
+    Abrechnungsthema – Philipp fragen, ob Puls das schon beim Speichern einer Notiz melden soll (nicht erst im Bericht).
+

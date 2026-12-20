@@ -81,5 +81,5 @@ insert into public.brain_edges (id, von, nach, art) values
   ('sk-regel-kurz', 's-regel-kurz', 's-persona', 'gehoert_zu'),
   ('sk-regel-termine', 's-regel-termine', 's-persona', 'gehoert_zu')
 on conflict do nothing;
-insert into public.brain_meta (schluessel, wert) values ('seed', '"06458e2225cb"'::jsonb) on conflict (schluessel) do nothing;
+insert into public.brain_meta (schluessel, wert) values ('seed', '"e3f646c2c2f3"'::jsonb) on conflict (schluessel) do nothing;
 commit;

@@ -231,7 +231,11 @@ async function demoAblauf(geraet, schema) {
   await page.locator('[data-aktion="waehle"]:has-text("TP-02")').last().click(); // v2.6: ein Berichtsformat – keine Auswahl mehr
   await page.waitForSelector(".karte-bericht", { timeout: 15000 });
   await antwortAbwarten(page, "Therapiebericht für TP-02");
-  pruefe((await page.locator(".karte-bericht .quelle-s").count()) >= 2 && /2 Sitzungen/.test(await page.locator(".karte-bericht .karte-meta").last().textContent()), `${name}: Therapiebericht aus 2 Sitzungen, mit Quellen`);
+  // v2.10: Quellen stehen nicht mehr im Text – erst „Belege zeigen“ blendet sie ein (nachprüfbar, aber ruhig zu lesen)
+  const ohneBelege = await page.locator(".karte-bericht .quelle-s").count();
+  await page.locator('.karte-bericht [data-aktion="bericht-belege"]').last().click();
+  await warte(250);
+  pruefe(ohneBelege === 0 && (await page.locator(".karte-bericht .quelle-s").count()) >= 2 && /2 Sitzungen/i.test(await page.locator(".karte-bericht").last().innerText()), `${name}: Therapiebericht aus 2 Sitzungen, Quellen hinter „Belege zeigen“`);
   await page.locator(".karte-bericht").scrollIntoViewIfNeeded();
   await bild("05", "bericht");
   const pdf = await pdfLaden(page, '[data-aktion="bericht-pdf"]', /^PhysioWorks_Therapiebericht_TP-02_\d{4}-\d{2}-\d{2}\.pdf$/);

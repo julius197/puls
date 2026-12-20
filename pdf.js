@@ -41,7 +41,7 @@
     return `PhysioWorks_${kurzKuerzel(n.kuerzel)}_${tag(new Date(n.erstellt_am))}.pdf`;
   }
   function berichtDateiname(b) {
-    return `PhysioWorks_${b.art === "zusammenfassung" ? "Zusammenfassung" : b.format === 2 ? "Therapiebericht" : "Bericht"}_${kurzKuerzel(b.kuerzel)}_${tag(new Date(b.erstellt_am))}.pdf`;
+    return `PhysioWorks_${b.art === "zusammenfassung" ? "Zusammenfassung" : b.format >= 2 ? "Therapiebericht" : "Bericht"}_${kurzKuerzel(b.kuerzel)}_${tag(new Date(b.erstellt_am))}.pdf`;
   }
 
   /** Gemeinsames Gerüst: Kopf, Infobox, Überschriften, Stichpunkte, Fuß. */
@@ -141,9 +141,11 @@
     }
 
     function punkte(liste, { punktFarbe = FARBE.ton, hintergrund = null, einzug = 0 } = {}) {
-      schrift("normal", 10.5);
       const x0 = R + einzug;
-      for (const p of liste) {
+      for (const roh of liste) {
+        // v2.10: Punkt als Text oder { text, kursiv } (Angaben des Patienten)
+        const p = typeof roh === "string" ? roh : roh.text;
+        schrift(roh && roh.kursiv ? "italic" : "normal", 10.5);
         const zeilen = doc.splitTextToSize(text(p), BREITE - 8 - einzug);
         zeilen.forEach((zeile, j) => {
           platz(ZEILE);
@@ -201,7 +203,7 @@
       doc.setProperties({ title: text(titel), subject: FUSS, creator: `${MARKE.NAME} (PhysioWorks)` });
     }
 
-    return { doc, z, kopf, infobox, hinweis, punkte, ueberschrift, leer, erstePunktZeilen, fuss, platz, schrift, farbe, BREITE, R };
+    return { doc, z, kopf, infobox, hinweis, punkte, ueberschrift, leer, erstePunktZeilen, fuss, platz, schrift, farbe, fuellung, strich, BREITE, R };
   }
 
   /** Behandlungsnotiz als PDF – gibt das jsPDF-Dokument zurück (speichern macht der Aufrufer). */
@@ -283,8 +285,130 @@
     return d.doc;
   }
 
+  /**
+   * v2.10 Therapiebericht (Format 3) – lesbar in 30 Sekunden: Kopf mit Praxis, Berichtsdatum und Patient, die Rezepte mit
+   * ihren Sitzungen, Messwerte als Beginn → Ende (mit kleiner Linie, wenn die Zwischenwerte etwas sagen), Patientenangaben
+   * kursiv in Anführungszeichen. Quellen nicht im Text: am Ende unter „Belege“ (klein), damit alles nachprüfbar bleibt.
+   */
+  function berichtV3(b, { jsPDF }) {
+    const PL = typeof module === "object" && module.exports ? require("./praxislogik.js") : globalThis.PulsPraxisLogik;
+    const erstellt = new Date(b.erstellt_am);
+    const titel = b.titel || "Therapiebericht";
+    const v = b.verordnung || null;
+    const iso = (x) => (x && /^\d{4}-\d{2}-\d{2}$/.test(x) ? `${x.slice(8, 10)}.${x.slice(5, 7)}.${x.slice(0, 4)}` : "");
+    const d = dokument({ jsPDF, art: titel, laufkopf: `PhysioWorks · ${titel} · ${b.kuerzel} · ${datum(erstellt)}` });
+    const { doc, R, BREITE } = d;
+    d.kopf();
+    d.infobox([
+      ["Patient", b.patient ? b.patient.name : b.kuerzel || "–", 62],
+      ["Geburtsdatum", b.patient && b.patient.geburtsdatum ? iso(b.patient.geburtsdatum) : "–", 34],
+      ["Berichtsdatum", datum(erstellt), 36],
+      [b.therapeut ? "Therapeut/in" : "Kürzel", b.therapeut || b.kuerzel || "–", 38],
+    ]);
+    d.infobox([["Diagnose laut Rezept", v && v.diagnose ? `${v.diagnose}${v.icd10 && v.icd10.length ? ` (${v.icd10.join(", ")})` : ""}` : "fehlt – bitte Rezept ergänzen", 170]]);
+    // Behandlung: Rezepte mit ihren Sitzungen (abrechnungsrelevant)
+    d.z.y += 5;
+    d.ueberschrift(`Behandlung · ${b.anzahl === 1 ? "1 Sitzung" : `${b.anzahl} Sitzungen`}, ${datum(new Date(b.von))} – ${datum(new Date(b.bis))}`, { ersteZeilen: 2 });
+    const zeilen = (b.rezepte || []).map((r) => ({
+      links: r.rezeptdatum ? `Rezept vom ${iso(r.rezeptdatum)}` : "Rezept ohne Datum",
+      mitte: [r.heilmittel, r.anzahl ? `${r.anzahl} Einheiten` : "", r.frequenz].filter(Boolean).join(" · ") || "–",
+      rechts: r.sitzungen.length ? `Sitzungen ${PL.bereiche(r.sitzungen)}${r.anzahl ? ` (${r.sitzungen.length} von ${r.anzahl})` : ""}` : "noch keine Sitzung",
+      warn: false,
+    }));
+    if ((b.ohne_rezept || []).length) zeilen.push({ links: "Ohne Rezept", mitte: "keinem Rezept zuzuordnen – bitte prüfen", rechts: `Sitzungen ${PL.bereiche(b.ohne_rezept)}`, warn: true });
+    if (!zeilen.length) d.leer("– kein Rezept gespeichert –");
+    for (const z of zeilen) {
+      d.platz(8);
+      if (z.warn) { d.fuellung(FARBE.warnHell); doc.roundedRect(R, d.z.y - 4.6, BREITE, 7, 1.5, 1.5, "F"); }
+      d.schrift("bold", 10); d.farbe(z.warn ? FARBE.warn : FARBE.tinte);
+      doc.text(text(z.links), R + 2, d.z.y);
+      d.schrift("normal", 9.5); d.farbe(z.warn ? FARBE.warn : FARBE.text2);
+      doc.text(doc.splitTextToSize(text(z.mitte), 70)[0], R + 42, d.z.y);
+      d.schrift("bold", 10); d.farbe(z.warn ? FARBE.warn : FARBE.tinte);
+      doc.text(text(z.rechts), R + BREITE - 2, d.z.y, { align: "right" });
+      d.z.y += 7.4;
+    }
+    d.z.y += 4;
+    const zitiert = PL.belegeListe(b);
+    for (const a of b.abschnitte || []) {
+      const warn = a.id === "offen";
+      if (warn && !a.punkte.length) continue;
+      const liste = a.punkte.map((pt) => (pt.patient ? { text: `„${pt.text}“`, kursiv: true } : pt.text));
+      const mess = a.id === "verlauf" ? b.messwerte || [] : [];
+      d.ueberschrift(a.titel, { ersteZeilen: mess.length ? 2 : d.erstePunktZeilen(liste.map((x) => (typeof x === "string" ? x : x.text))), ...(warn ? { f: FARBE.warn } : {}) });
+      for (const m of mess) { // Messwerte: Name links, Beginn → Ende rechts, davor die Linie der Zwischenwerte
+        d.platz(7);
+        d.schrift("normal", 10); d.farbe(FARBE.text2);
+        doc.text(text(m.name), R + 2, d.z.y);
+        const rechts = R + BREITE - 2;
+        d.schrift("bold", 10); d.farbe(FARBE.tinte);
+        let x = rechts;
+        if (m.werte.length > 1) {
+          const ende = text(PL.wertMitEinheit(m.ende, m.einheit));
+          doc.text(ende, x, d.z.y, { align: "right" });
+          x -= doc.getTextWidth(ende) + 2.5;
+          d.strich(FARBE.text3, 0.35); // Pfeil →
+          doc.line(x - 5, d.z.y - 1.3, x, d.z.y - 1.3);
+          doc.line(x - 1.4, d.z.y - 2.4, x, d.z.y - 1.3);
+          doc.line(x - 1.4, d.z.y - 0.2, x, d.z.y - 1.3);
+          x -= 7.5;
+          d.schrift("normal", 10); d.farbe(FARBE.text2);
+          const beginn = text(PL.wertMitEinheit(m.beginn, m.einheit));
+          doc.text(beginn, x, d.z.y, { align: "right" });
+          x -= doc.getTextWidth(beginn);
+        } else {
+          const t = text(`${PL.wertMitEinheit(m.beginn, m.einheit)} (einmal gemessen)`);
+          doc.text(t, x, d.z.y, { align: "right" });
+          x -= doc.getTextWidth(t);
+        }
+        const zahlen = m.werte.map((w) => w.zahl);
+        const w = 30, x0 = R + 78; // feste Spalte – alle Linien untereinander; reicht der Platz nicht, keine Linie
+        if (m.linie && zahlen.every((z) => z !== null) && x0 + w + 6 <= x) {
+          const h = 4.2, y0 = d.z.y - 3.5;
+          const min = Math.min(...zahlen), max = Math.max(...zahlen);
+          const pkt = zahlen.map((z, i) => [x0 + (i / Math.max(1, zahlen.length - 1)) * w, max === min ? y0 + h / 2 : y0 + h - ((z - min) / (max - min)) * h]);
+          d.strich(FARBE.ton, 0.4);
+          for (let i = 1; i < pkt.length; i++) doc.line(pkt[i - 1][0], pkt[i - 1][1], pkt[i][0], pkt[i][1]);
+          d.fuellung(FARBE.ton); doc.circle(pkt[pkt.length - 1][0], pkt[pkt.length - 1][1], 0.6, "F");
+        }
+        d.strich(FARBE.linie, 0.2);
+        doc.line(R, d.z.y + 2.3, R + BREITE, d.z.y + 2.3);
+        d.z.y += 6.6;
+      }
+      if (mess.length) d.z.y += 2;
+      if (!liste.length) { if (!mess.length) d.leer(a.id === "empfehlung" ? "– keine Empfehlung diktiert –" : undefined); continue; }
+      d.punkte(liste, warn ? { punktFarbe: FARBE.warn, hintergrund: FARBE.warnHell } : {});
+      d.z.y += 3;
+    }
+    if ((b.abschnitte || []).some((a) => a.punkte.some((p) => p.patient))) d.hinweis("Kursiv in Anführungszeichen = Angabe des Patienten.");
+    d.hinweis(`KI-Entwurf von ${MARKE.NAME} – nur aus den gespeicherten Notizen (${b.kuerzel}), ohne eigene Diagnosen oder Empfehlungen. Bitte vor dem Versand fachlich prüfen.`);
+    if (zitiert.length) { // klein und gruppiert – für Rückfragen, nicht zum Lesen
+      d.z.y += 5;
+      d.platz(16);
+      d.schrift("bold", 9.5); d.farbe(FARBE.text3);
+      doc.text("Belege – aus welcher Sitzung jede Angabe stammt (S = Sitzung, älteste zuerst)", R, d.z.y);
+      d.z.y += 2;
+      d.strich(FARBE.linie, 0.3); doc.line(R, d.z.y, R + BREITE, d.z.y);
+      d.z.y += 4.5;
+      let gruppe = "";
+      for (const x of zitiert) {
+        if (x.abschnitt !== gruppe) {
+          gruppe = x.abschnitt;
+          d.platz(8); d.schrift("bold", 8); d.farbe(FARBE.text3);
+          doc.text(text(gruppe), R, d.z.y); d.z.y += 3.8;
+        }
+        const z = doc.splitTextToSize(text(`${x.text.length > 70 ? `${x.text.slice(0, 69)}…` : x.text}: ${PL.quellenText(x.quellen)}`), BREITE - 4);
+        d.schrift("normal", 8); d.farbe(FARBE.text3);
+        for (const t of z) { d.platz(4); doc.text(t, R + 3, d.z.y); d.z.y += 3.6; }
+      }
+    }
+    d.fuss(`${titel} ${b.kuerzel} ${tag(erstellt)}`);
+    return d.doc;
+  }
+
   /** Bericht (Verlauf oder Zusammenfassung) aus den Notizen eines Test-Patienten. */
   function berichtErstellen(b, { jsPDF }) {
+    if (b.format === 3) return berichtV3(b, { jsPDF }); // v2.10
     if (b.format === 2) return berichtV2(b, { jsPDF }); // v2.6
     const titel = b.art === "zusammenfassung" ? "Zusammenfassung" : "Verlaufsbericht";
     const erstellt = new Date(b.erstellt_am);

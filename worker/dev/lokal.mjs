@@ -7,7 +7,9 @@
 //   Das gemeinsame Brain läuft wie live mit (Grundwissen aus brain-seed.js, im Arbeitsspeicher). PULS_BRAIN=0 schaltet es aus,
 //   PULS_BRAIN_SPEICHER=geraet lässt es auf dem Gerät (Stand vor v2.8, für ältere Tests).
 //   PULS_THEDEX=1                     → Prototyp THEORG-Austausch (THEDEX-Dateien lesen und schreiben) – live aus
-//   PULS_ZUGAENGE=1                   → Prototyp eigene Zugänge pro Person (Name + PIN, „geändert von …“) – live aus
+//   PULS_ZUGAENGE=1                   → Prototyp eigene Zugänge pro Person (eigener Code, „geändert von …“) – live aus.
+//                                       Start ohne Zugänge: mit „test“ anmelden, Einstellungen → Zugänge → Inhaber anlegen.
+//   PULS_GEMEINSAMER_CODE=aus         → (mit Zugängen) „test“ gilt nicht mehr, sobald es einen Inhaber gibt
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { readFile, writeFile, mkdtemp, rm } from "node:fs/promises";
@@ -22,6 +24,7 @@ import { claudeBericht, claudeChat } from "../src/chat.js";
 import { claudeRezeptLeser } from "../src/rezept.js";
 import { claudeBrainVorschlag } from "../src/brain_vorschlag.js";
 import { arbeitsspeicherBrain, kontextVomServer } from "../src/brain_abruf.js";
+import { arbeitsspeicherZugaenge } from "../src/zugaenge.js";
 import { WHISPER_PROMPT, bereinigen } from "../src/transkription.js";
 import { normalisieren } from "../src/notiz.js";
 
@@ -55,6 +58,8 @@ const ENV = {
   ANTHROPIC_MODELL: process.env.ANTHROPIC_MODELL || "claude-opus-5-5",
   ANTHROPIC_EFFORT: process.env.ANTHROPIC_EFFORT || "low",
   AI: { lokal: true },
+  ...(ZUGAENGE ? { PULS_ZUGAENGE: "an" } : {}),
+  ...(process.env.PULS_GEMEINSAMER_CODE ? { PULS_GEMEINSAMER_CODE: process.env.PULS_GEMEINSAMER_CODE } : {}),
 };
 
 async function transkribieren(b64) {
@@ -114,6 +119,7 @@ const app = erstelleApp({
   rezeptLesen: ENV.ANTHROPIC_API_KEY ? claudeRezeptLeser(ENV) : async () => DEMO.rezeptBeispiel(process.env.PULS_REZEPT_BEISPIEL || undefined),
   // Brain-Interview: mit Schlüssel formuliert Claude den Vorschlag, ohne Schlüssel die einfache Fassung ohne KI
   brainSpeicher,
+  zugaenge: ZUGAENGE ? arbeitsspeicherZugaenge() : null, // eigene Zugänge (Prototyp): leer – der erste ist der des Inhabers
   brainAbruf: brainSpeicher ? ({ frage, verlauf }) => kontextVomServer({ brainSpeicher, BRAIN: brainBaustein("brain.js"), SUCHE: brainBaustein("brain-suche.js"), frage, verlauf, alles: Boolean(ENV.ANTHROPIC_API_KEY) }) : null,
   brainVorschlagen: ENV.ANTHROPIC_API_KEY ? claudeBrainVorschlag(ENV) : async ({ knoten, antwort }) => brainBaustein("brain-interview.js").vorschlagOhneKi({ knoten, antwort }),
 });

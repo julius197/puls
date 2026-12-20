@@ -19,6 +19,9 @@ export const DOKUMENT_SPALTEN = "id,patient_id,titel,art,datum,dateiname,typ,gro
 export const DOKUMENT_BUCKET = "dokumente-test";
 const NOTIZ_LISTE = "id,patient_id,erstellt_am,geaendert_am,strukturiert,patients_test(kuerzel,pseudonym)";
 const NOTIZ_VOLL = "id,patient_id,rohtext,strukturiert,erstellt_am,geaendert_am,patients_test(kuerzel,pseudonym)";
+// v2.11-Prototyp: „erfasst / geändert von“ – die Spalten gibt es erst nach Migration 20261220_v211_zugaenge.sql, darum nur
+// mit eigenen Zugängen (PULS_ZUGAENGE = "an") lesen
+const NOTIZ_VON = ",erstellt_von,geaendert_von";
 
 function flach(n) {
   const p = n.patients_test || {};
@@ -28,6 +31,9 @@ function flach(n) {
 
 export function supabaseSpeicher(env) {
   const url = String(env.SUPABASE_URL || "").replace(/\/+$/, "");
+  const mitVon = env.PULS_ZUGAENGE === "an";
+  const LISTE = NOTIZ_LISTE + (mitVon ? NOTIZ_VON : "");
+  const VOLL = NOTIZ_VOLL + (mitVon ? NOTIZ_VON : "");
   const schluessel = env.SUPABASE_SECRET_KEY || "";
   const basis = `${url}/rest/v1`;
 
@@ -139,22 +145,22 @@ export function supabaseSpeicher(env) {
       return true;
     },
     async notizen({ patientId, woerter = [] } = {}) {
-      const q = new URLSearchParams({ select: NOTIZ_LISTE, order: "erstellt_am.desc", limit: "200" });
+      const q = new URLSearchParams({ select: LISTE, order: "erstellt_am.desc", limit: "200" });
       if (patientId) q.set("patient_id", `eq.${patientId}`);
       if (woerter.length) q.set("and", `(${woerter.map((w) => `suchtext.like.*${w}*`).join(",")})`);
       const zeilen = await anfrage(`notes?${q}`);
       return zeilen.map(flach);
     },
     async notiz(id) {
-      const zeilen = await anfrage(`notes?select=${NOTIZ_VOLL}&id=eq.${id}`);
+      const zeilen = await anfrage(`notes?select=${VOLL}&id=eq.${id}`);
       return zeilen[0] ? flach(zeilen[0]) : null;
     },
     async neueNotiz(daten) {
-      const zeilen = await anfrage(`notes?select=${NOTIZ_VOLL}`, { methode: "POST", body: daten, prefer: "return=representation" });
+      const zeilen = await anfrage(`notes?select=${VOLL}`, { methode: "POST", body: daten, prefer: "return=representation" });
       return flach(zeilen[0]);
     },
     async notizAendern(id, daten) {
-      const zeilen = await anfrage(`notes?select=${NOTIZ_VOLL}&id=eq.${id}`, { methode: "PATCH", body: daten, prefer: "return=representation" });
+      const zeilen = await anfrage(`notes?select=${VOLL}&id=eq.${id}`, { methode: "PATCH", body: daten, prefer: "return=representation" });
       return zeilen[0] ? flach(zeilen[0]) : null;
     },
     async notizLoeschen(id) {

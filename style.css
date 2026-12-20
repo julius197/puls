@@ -1091,6 +1091,26 @@ dialog.einstellungen { width: min(520px, calc(100% - 24px)); overflow-y: auto; o
 .schalter:checked::before { transform: translateX(20px); }
 .schalter:focus-visible { outline: 2px solid var(--fokus); outline-offset: 2px; }
 .schalter-zeile { cursor: pointer; }
+/* v2.11-Prototyp: eigene Zugänge (nur mit config.js `zugaenge: true`) */
+.angemeldet-als { margin: 0 0 6px; font-size: 13px; line-height: 1.4; color: var(--text-2); animation: einblenden var(--t) var(--raus) both; overflow-wrap: anywhere; }
+.angemeldet-als strong { color: var(--text); font-weight: 600; }
+.schublade-fuss .angemeldet-als { padding: 0 16px; }
+.zugang-eigener { margin: 0; font-size: 13px; line-height: 1.45; color: var(--text-2); animation: einblenden var(--t) var(--raus) both; }
+.segment.zwei { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.zugaenge-liste { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.zugang-zeile { display: flex; align-items: center; justify-content: space-between; gap: 6px 12px; flex-wrap: wrap; min-height: 48px; padding: 4px 0; animation: auftauchen var(--t) var(--raus) both; }
+.zugang-zeile + .zugang-zeile { border-top: 1px solid var(--linie); }
+.zugang-zeile-text { flex: 1 1 180px; min-width: 0; display: grid; gap: 1px; line-height: 1.4; }
+.zugang-zeile-text strong { font-size: 14.5px; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+.zugang-zeile-text span { font-size: 13px; color: var(--text-2); }
+.zugang-zeile.gesperrt .zugang-zeile-text strong { color: var(--text-3); }
+.zugang-zeile-knoepfe { display: flex; flex-wrap: wrap; gap: 6px; }
+.zugang-neu { display: grid; gap: 6px; padding: 12px 14px; border-radius: 14px; background: var(--fuell); animation: auftauchen var(--t) var(--raus) both; }
+.zugang-neu p { margin: 0; font-size: 13.5px; line-height: 1.45; color: var(--text-2); }
+.zugang-code { font-size: 26px; font-weight: 700; letter-spacing: 0.08em; color: var(--titel); font-variant-numeric: tabular-nums; user-select: all; -webkit-user-select: all; }
+.zugang-anlegen { display: grid; gap: 10px; }
+.zugang-anlegen .knopf { justify-self: start; }
+
 /* Einstiege: unten links in der Seitenleiste, unten in der Schublade */
 .einstellungen-knopf { justify-content: flex-start; color: var(--text-2); }
 .seiten-fuss .einstellungen-knopf { min-height: 40px; margin: 0 -12px; padding: 0 12px; font-size: 14.5px; }

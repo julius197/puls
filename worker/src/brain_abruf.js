@@ -158,11 +158,14 @@ function knotenAusZeile(z) {
     erstellt: ms(z.erstellt_am), geaendert: ms(z.geaendert_am), geschuetzt: z.geschuetzt === true, rev: Number(z.rev) || 0, geloescht: ms(z.geloescht_am),
   };
   if (z.seed) k.seed = z.seed;
+  // v2.11-Prototyp: wer es angelegt und zuletzt geändert hat (Spalten erst nach Migration 20261220_v211_zugaenge.sql)
+  if (z.erstellt_von) k.erstelltVon = z.erstellt_von;
+  if (z.geaendert_von) k.geaendertVon = z.geaendert_von;
   return k;
 }
 const nutzungAusZeile = (z) => ({ id: z.id, anzahl: Number(z.nutzung_anzahl) || 0, zuletzt: ms(z.nutzung_zuletzt) });
 const versionZuZeile = (v) => ({ zeit: heute(v.zeit), grund: v.grund, art: v.art, titel: v.titel, inhalt: v.inhalt, tags: v.tags, status: v.status, quelle: v.quelle });
-const versionAusZeile = (z) => ({ nr: Number(z.nr) || 0, zeit: ms(z.zeit), grund: z.grund || "", art: z.art, titel: z.titel || "", inhalt: z.inhalt || "", tags: liste(z.tags), status: z.status, quelle: z.quelle || "" });
+const versionAusZeile = (z) => ({ nr: Number(z.nr) || 0, zeit: ms(z.zeit), grund: z.grund || "", art: z.art, titel: z.titel || "", inhalt: z.inhalt || "", tags: liste(z.tags), status: z.status, quelle: z.quelle || "", ...(z.von ? { von: z.von } : {}) });
 const lueckeZuZeile = (l) => ({ id: l.id, frage: l.frage, schluessel: l.schluessel, erstmals: iso(l.erstmals), zuletzt: iso(l.zuletzt), anzahl: l.anzahl, status: l.status, knoten: l.knoten || null });
 const lueckeAusZeile = (z) => ({ id: z.id, frage: z.frage, schluessel: z.schluessel || "", erstmals: ms(z.erstmals), zuletzt: ms(z.zuletzt), anzahl: Number(z.anzahl) || 1, status: z.status || "offen", knoten: z.knoten || "" });
 const kanteAusZeile = (z) => ({ id: z.id, von: z.von, nach: z.nach, art: z.art, auto: false });
@@ -233,12 +236,14 @@ export function supabaseBrain(env) {
      * gespeicherte rev muss passen · sonst rev + 1. Konflikt: { konflikt: true, aktuell }. version = Stand vor der Änderung.
      * Prüfen, Schreiben und Verlauf laufen in der Datenbank in EINEM Schritt (Funktion brain_knoten_schreiben).
      */
-    async knotenSchreiben(knoten, { erwartet, version = null, neu = false } = {}) {
+    async knotenSchreiben(knoten, { erwartet, version = null, neu = false, von } = {}) {
       const k = knotenPruefen(knoten);
       const v = version ? versionPruefen(version) : null;
+      const zeile = knotenZuZeile(k);
+      if (von !== undefined) zeile.geaendert_von = von; // nur mit eigenen Zugängen (v2.11); null = gemeinsamer Code
       const r = await anfrage("rpc/brain_knoten_schreiben", {
         methode: "POST",
-        body: { p_knoten: knotenZuZeile(k), p_erwartet: erwartet === undefined || erwartet === null ? null : Number(erwartet), p_neu: neu === true, p_version: v ? versionZuZeile(v) : null },
+        body: { p_knoten: zeile, p_erwartet: erwartet === undefined || erwartet === null ? null : Number(erwartet), p_neu: neu === true, p_version: v ? versionZuZeile(v) : null },
       });
       if (r && r.konflikt) return { konflikt: true, aktuell: r.aktuell ? knotenAusZeile(r.aktuell) : null };
       if (!r || !r.knoten) throw new BrainFehler(502, "Das Brain hat nicht geantwortet. Bitte noch einmal versuchen.");
@@ -282,7 +287,7 @@ export function supabaseBrain(env) {
  * Brain-Routen ausführen (app.js hat Zugang, Rate-Limit, Methode und JSON schon geprüft).
  * Ergebnis: { status, daten } – Fehler als BrainFehler.
  */
-export async function brainRoute(brainSpeicher, { pfad, methode, daten = {} }) {
+export async function brainRoute(brainSpeicher, { pfad, methode, daten = {}, von }) {
   if (!brainSpeicher) throw new BrainFehler(503, "Die Datenbank für das Brain ist nicht eingerichtet.");
   const teile = pfad.split("/").slice(3).map((t) => { try { return decodeURIComponent(t); } catch { return ""; } }); // nach /api/brain
   if (!teile.length) return { status: 200, daten: await brainSpeicher.laden() };
@@ -295,7 +300,7 @@ export async function brainRoute(brainSpeicher, { pfad, methode, daten = {} }) {
     }
     if (!istObjekt(daten.knoten) || daten.knoten.id !== id) throw ungueltig("Kennung");
     if (daten.erwartet !== undefined && daten.erwartet !== null && (!Number.isInteger(daten.erwartet) || daten.erwartet < 0)) throw ungueltig("Stand");
-    const r = await brainSpeicher.knotenSchreiben(daten.knoten, { erwartet: daten.erwartet, version: daten.version || null, neu: daten.neu === true });
+    const r = await brainSpeicher.knotenSchreiben(daten.knoten, { erwartet: daten.erwartet, version: daten.version || null, neu: daten.neu === true, von });
     if (r.konflikt) return { status: 409, daten: { konflikt: true, aktuell: r.aktuell, fehler: "Dieser Eintrag wurde inzwischen woanders geändert." } };
     return { status: 200, daten: { knoten: r.knoten } };
   }
@@ -344,7 +349,7 @@ export function arbeitsspeicherBrain(start = {}, { jetzt = () => Date.now() } = 
       }
       return kopie({ knoten: [...z.knoten.values()], kanten: [...z.kanten.values()].map((k) => ({ ...k, auto: false })), luecken: [...z.luecken.values()].sort((a, b) => b.zuletzt - a.zuletzt), nutzung: [...z.nutzung.values()], meta: Object.fromEntries(z.meta) });
     },
-    async knotenSchreiben(knoten, { erwartet, version = null, neu = false } = {}) {
+    async knotenSchreiben(knoten, { erwartet, version = null, neu = false, von } = {}) {
       const k = knotenPruefen(knoten);
       const v = version ? versionPruefen(version) : null;
       const alt = z.knoten.get(k.id) || null;
@@ -353,11 +358,18 @@ export function arbeitsspeicherBrain(start = {}, { jetzt = () => Date.now() } = 
       if (!k.geloescht && doppelterTitel(k)) throw new BrainFehler(422, "Diesen Titel gibt es im Brain schon.");
       const fertig = { ...k, erstellt: alt ? alt.erstellt : nichtZukunft(k.erstellt), geaendert: nichtZukunft(k.geaendert), geloescht: k.geloescht ? nichtZukunft(k.geloescht) : 0, rev: alt ? alt.rev + 1 : 1 };
       if (alt && alt.seed) fertig.seed = alt.seed;
+      // v2.11: „geändert von“ wie in der Datenbank-Funktion (ohne eigene Zugänge bleibt alles wie bisher)
+      if (von !== undefined) {
+        if (alt ? alt.erstelltVon : von) fertig.erstelltVon = alt ? alt.erstelltVon : von;
+        if (von) fertig.geaendertVon = von;
+      } else {
+        if (alt && alt.erstelltVon) fertig.erstelltVon = alt.erstelltVon;
+      }
       z.knoten.set(k.id, fertig);
       if (v) {
         const bisher = z.versionen.get(k.id) || [];
         const nr = (bisher.length ? bisher[bisher.length - 1].nr : 0) + 1;
-        z.versionen.set(k.id, [...bisher, { nr, ...v, zeit: nichtZukunft(v.zeit) }].slice(-SPEICHER_GRENZEN.versionen));
+        z.versionen.set(k.id, [...bisher, { nr, ...v, zeit: nichtZukunft(v.zeit), ...(alt && alt.geaendertVon ? { von: alt.geaendertVon } : {}) }].slice(-SPEICHER_GRENZEN.versionen));
       }
       return { ok: true, knoten: kopie(fertig) };
     },

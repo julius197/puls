@@ -11,6 +11,7 @@ import { BRAIN_ROUTEN, brainRoute, istBrainPfad } from "./brain_abruf.js";
 import MARKE from "../../marke.js"; // v2.6: Name der Assistenz nur in marke.js
 import PRAXIS from "../../praxislogik.js"; // v2.6: Stammdaten, Pflichtfelder, Rezept, Zuordnung (dieselbe Datei wie Oberfläche/Demo)
 import { MAX_REZEPT_BYTES, RezeptFehler, rezeptAuswerten, rezeptBildPruefen } from "./rezept.js";
+import { ZugangFehler, codeNormal, codePruefwert, zugaengeRoute, zugangGeheimnis } from "./zugaenge.js"; // v2.11-Prototyp (aus)
 
 export const VERSION = "2.10.0"; // v2.10: Bericht Format 3 (Rezepte mit Sitzungen, Messwerte, Empfehlung), Bedienung „Von Hand eintragen“. v2.8: gemeinsames Brain der Praxis (Supabase). v2.7: neuer Name Puls (läuft auf dem bisherigen Worker, siehe ALT_CODE). v2.6: Stammdaten, Rezept per Foto, Befunde, einheitlicher Bericht mit Verlauf (vorher 2.1.0-brain = Worker zu v2.5)
 // v2.7-Livegang (14.12.2026): Puls läuft auf dem bestehenden Worker weiter – dessen Secrets bleiben, Julius trägt nichts neu
@@ -48,6 +49,12 @@ const ROUTEN = [
   [/^\/api\/patienten\/[^/]+\/dokumente$/, "POST"],
   [/^\/api\/dokumente\/[^/]+$/, "GET, DELETE"],
   [/^\/api\/rezept\/lesen$/, "POST"],
+];
+// v2.11-Prototyp: eigene Zugänge – nur, wenn der Worker sie hat (PULS_ZUGAENGE = "an"); sonst 404 wie jeder unbekannte Pfad
+const ZUGANG_ROUTEN = [
+  [/^\/api\/ich$/, "GET"],
+  [/^\/api\/zugaenge$/, "GET, POST"],
+  [/^\/api\/zugaenge\/[^/]+$/, "PATCH"],
 ];
 const SICHERHEIT = {
   "Cache-Control": "no-store",
@@ -276,7 +283,8 @@ function verordnungAus(roh) {
 // Brain (alles optional): brainVorschlagen = Vorschlag aus einer Interview-Antwort ({ knoten, antwort }) → { inhalt } ·
 // brainSpeicher = gemeinsame Ablage (Supabase) für die Routen /api/brain… · brainAbruf = ({ frage, verlauf }) → geprüfter
 // Kontext aus dem gemeinsamen Brain (bei jeder Frage). Ohne sie verhält sich die API wie ohne Brain.
-export function erstelleApp({ speicher, transkribieren, strukturieren, chatten = null, berichten = null, rezeptLesen = null, brainVorschlagen = null, brainAbruf = null, brainSpeicher = null, jetzt = () => new Date(), begrenzer = erstelleBegrenzer(), grenzen = GRENZEN }) {
+export function erstelleApp({ speicher, transkribieren, strukturieren, chatten = null, berichten = null, rezeptLesen = null, brainVorschlagen = null, brainAbruf = null, brainSpeicher = null, zugaenge = null, jetzt = () => new Date(), begrenzer = erstelleBegrenzer(), grenzen = GRENZEN }) {
+  const zugaengeAn = Boolean(zugaenge); // v2.11-Prototyp: eigene Zugänge pro Person (live aus)
   function begrenzen(schluessel, grenze) {
     const r = begrenzer.treffer(schluessel, grenze);
     if (!r.erlaubt) throw zuViele(r.warteS);
@@ -288,11 +296,27 @@ export function erstelleApp({ speicher, transkribieren, strukturieren, chatten =
     const gesperrt = begrenzer.gesperrt(`fehl:${ip}`, grenzen.fehlversuch);
     if (gesperrt) throw zuViele(gesperrt, "Zu viele falsche Zugangscodes.");
     const ist = request.headers.get("X-Puls-Zugang") || request.headers.get(ALT_KOPF) || "";
-    if (ist.length > 500 || !(await codeStimmt(ist, soll))) {
+    const falsch = async (meldung = "Zugangscode falsch.") => {
       begrenzer.treffer(`fehl:${ip}`, grenzen.fehlversuch);
       await new Promise((r) => setTimeout(r, 400)); // Raten bremsen
-      throw new HttpFehler(401, "Zugangscode falsch.");
+      return new HttpFehler(401, meldung);
+    };
+    if (ist.length > 500) throw await falsch();
+    if (await codeStimmt(ist, soll)) {
+      // v2.11: Julius kann den gemeinsamen Code abschalten (PULS_GEMEINSAMER_CODE = "aus") – wirksam erst, wenn es einen
+      // Inhaber-Zugang gibt, damit sich niemand aussperrt
+      if (zugaengeAn && env.PULS_GEMEINSAMER_CODE === "aus" && (await zugaenge.liste()).some((z) => z.rolle === "inhaber" && !z.gesperrt_am)) {
+        throw new HttpFehler(401, "Der gemeinsame Code gilt nicht mehr. Bitte mit dem eigenen Code anmelden.");
+      }
+      return { art: "gemeinsam" };
     }
+    const eigener = zugaengeAn ? codeNormal(ist) : "";
+    if (eigener) {
+      const z = await zugaenge.perPruefwert(await codePruefwert(eigener, zugangGeheimnis(env, soll)));
+      if (z && !z.gesperrt_am) return { art: "person", id: z.id, name: z.name, rolle: z.rolle };
+      if (z) throw await falsch("Dieser Zugang ist gesperrt. Bitte beim Inhaber melden.");
+    }
+    throw await falsch();
   }
 
   async function route(request, env, ip) {
@@ -310,7 +334,7 @@ export function erstelleApp({ speicher, transkribieren, strukturieren, chatten =
         // bereit = Zugangscode und Datenbank eingerichtet; sonst lokal Demo-Modus, auf der echten Adresse eine Hinweisseite
         bereit: Boolean(zugangscode(env)) && datenbank,
         // „brain“: dieser Server versteht brainKontext in /api/chat (Quellen, Lücken, Vorschläge)
-        funktionen: ["notizen", "chat", "bericht", "brain", "stammdaten", "rezept", "dokumente", "verlauf"],
+        funktionen: ["notizen", "chat", "bericht", "brain", "stammdaten", "rezept", "dokumente", "verlauf", ...(zugaengeAn ? ["zugaenge"] : [])],
         brain: { speicher: brainSpeicher ? "server" : "geraet" }, // „server“: ein gemeinsames Brain für alle mit dem Code
         eingerichtet: {
           zugang: Boolean(zugangscode(env)),
@@ -323,14 +347,31 @@ export function erstelleApp({ speicher, transkribieren, strukturieren, chatten =
     if (!pfad.startsWith("/api/")) throw new HttpFehler(404, "Nicht gefunden.");
     // Gemeinsames Brain: Routen nur mit Ablage – sonst 404 wie jeder unbekannte Pfad (vor der Zugangsprüfung)
     const brainAn = Boolean(brainSpeicher);
-    const bekannt = ROUTEN.find(([muster]) => muster.test(pfad)) || (brainAn ? BRAIN_ROUTEN.find(([muster]) => muster.test(pfad)) : null);
+    const bekannt = ROUTEN.find(([muster]) => muster.test(pfad)) || (brainAn ? BRAIN_ROUTEN.find(([muster]) => muster.test(pfad)) : null) || (zugaengeAn ? ZUGANG_ROUTEN.find(([muster]) => muster.test(pfad)) : null);
     if (!bekannt) throw new HttpFehler(404, "Nicht gefunden.");
     if (!bekannt[1].split(", ").includes(m)) throw new HttpFehler(405, "Methode nicht erlaubt.", { Allow: bekannt[1] });
 
-    await zugangPruefen(request, env, ip);
+    const wer = await zugangPruefen(request, env, ip);
     begrenzen(`api:${ip}`, grenzen.api);
+    // v2.11: wer hat es geändert – nur mit eigenen Zugängen (sonst schreibt der Worker die neuen Spalten nie)
+    const von = zugaengeAn ? (wer.art === "person" ? wer.name : null) : undefined;
 
-    if (pfad === "/api/pruefen") return json({ ok: true });
+    if (pfad === "/api/pruefen") {
+      if (wer.art === "person") await zugaenge.angemeldet(wer.id, jetzt().toISOString()).catch(() => {}); // nur eine Anzeige
+      return json({ ok: true, ...(zugaengeAn ? { person: wer.art === "person" ? { name: wer.name, rolle: wer.rolle } : null } : {}) });
+    }
+
+    if (zugaengeAn && (pfad === "/api/ich" || pfad.startsWith("/api/zugaenge"))) {
+      const daten = m === "GET" ? {} : await jsonLesen(request);
+      if (m !== "GET") begrenzen(`zugaenge:${ip}`, grenzen.strukturieren); // anlegen / neuer Code: nicht beliebig oft
+      try {
+        const r = await zugaengeRoute(zugaenge, { pfad, methode: m, daten, wer, geheimnis: zugangGeheimnis(env, zugangscode(env)), jetzt, gemeinsamAn: env.PULS_GEMEINSAMER_CODE !== "aus" });
+        return json(r.daten, r.status);
+      } catch (e) {
+        if (e instanceof ZugangFehler) throw new HttpFehler(e.status, e.message);
+        throw e;
+      }
+    }
 
     if (istBrainPfad(pfad)) {
       const daten = m === "GET" || (m === "DELETE" && pfad.startsWith("/api/brain/knoten/")) ? {} : await jsonLesen(request, MAX_JSON);
@@ -341,7 +382,7 @@ export function erstelleApp({ speicher, transkribieren, strukturieren, chatten =
         const patient = brainPatientenBezug(zuPruefen, await speicher.patienten());
         if (patient) throw new HttpFehler(422, `Das nennt ${patient} aus der Patientenliste. Ins Brain kommt nur, was für die ganze Praxis gilt – so etwas gehört in eine Notiz.`);
       }
-      const r = await brainRoute(brainSpeicher, { pfad, methode: m, daten });
+      const r = await brainRoute(brainSpeicher, { pfad, methode: m, daten, von });
       return r.status === 204 ? new Response(null, { status: 204 }) : json(r.daten, r.status);
     }
 
@@ -575,6 +616,7 @@ export function erstelleApp({ speicher, transkribieren, strukturieren, chatten =
         rohtext,
         strukturiert,
         suchtext: suchtext(patient.kuerzel, patient.pseudonym, rohtext, strukturiert),
+        ...(von !== undefined ? { erstellt_von: von } : {}),
       });
       return json({ notiz }, 201);
     }
@@ -620,6 +662,7 @@ export function erstelleApp({ speicher, transkribieren, strukturieren, chatten =
         strukturiert,
         suchtext: suchtext(alt.kuerzel, alt.pseudonym, rohtext, strukturiert),
         geaendert_am: new Date().toISOString(),
+        ...(von !== undefined ? { geaendert_von: von } : {}),
       });
       return json({ notiz });
     }

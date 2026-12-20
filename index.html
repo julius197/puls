@@ -95,6 +95,7 @@
       <div class="seiten-patienten" id="seiten-patienten" aria-label="Test-Patienten"></div>
       <div class="seiten-fuss" id="seiten-fuss">
         <button class="knopf leise einstellungen-knopf" type="button" id="seite-einstellungen" aria-haspopup="dialog" aria-controls="dialog-einstellungen"><svg class="symbol"><use href="#i-zahnrad"/></svg>Einstellungen</button>
+        <p class="angemeldet-als" id="seiten-angemeldet" hidden></p>
         <p id="seiten-fuss-text">Testversion · nur erfundene Testdaten, keine echten Patientendaten.</p>
       </div>
     </header>
@@ -122,6 +123,7 @@
                 <button class="rund-knopf" type="button" id="zugang-zeigen" aria-label="Code anzeigen" aria-pressed="false"><svg class="symbol"><use href="#i-auge"/></svg></button>
               </div>
             </label>
+            <p class="zugang-eigener" id="zugang-eigener" hidden>Mit eigenem Zugang: deinen Code (8 Ziffern) eingeben. Sonst den gemeinsamen Code der Praxis.</p>
             <p class="meldung" id="zugang-fehler" role="alert" hidden></p>
             <button class="knopf primaer voll" type="submit" id="zugang-weiter">Weiter</button>
           </form>
@@ -240,6 +242,7 @@
       <a class="knopf sekundaer voll schublade-ziel schublade-brain" id="schublade-brain" href="#/brain" hidden><svg class="symbol"><use href="#i-graph"/></svg>Brain</a>
       <nav class="gespraeche-liste" id="schublade-liste" aria-labelledby="schublade-titel"></nav>
       <div class="schublade-fuss">
+        <p class="angemeldet-als" id="schublade-angemeldet" hidden></p>
         <button class="knopf leise voll einstellungen-knopf" type="button" id="schublade-einstellungen" aria-haspopup="dialog" aria-controls="dialog-einstellungen"><svg class="symbol"><use href="#i-zahnrad"/></svg>Einstellungen</button>
       </div>
     </div>
@@ -353,9 +356,26 @@
         </div>
       </section>
 
+      <!-- v2.11-Prototyp (config.js `zugaenge: true`): eigene Zugänge – nur der Inhaber (bzw. vor dem ersten Zugang der gemeinsame Code) -->
+      <section class="einstellungen-abschnitt" id="einstellungen-zugaenge" aria-labelledby="einstellungen-zugaenge-titel" hidden>
+        <h3 class="augenbraue" id="einstellungen-zugaenge-titel">Zugänge im Team</h3>
+        <p class="einstellungen-hinweis" id="zugaenge-hinweis"></p>
+        <ul class="zugaenge-liste" id="zugaenge-liste"></ul>
+        <div class="zugang-neu" id="zugang-neu" hidden></div>
+        <div class="zugang-anlegen" id="zugang-anlegen">
+          <label class="feld"><span>Name</span><input class="eingabefeld" id="zugang-name" type="text" maxlength="40" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" aria-describedby="zugang-anlegen-fehler"></label>
+          <fieldset class="segment zwei" id="zugang-rolle"><legend class="unsichtbar">Rolle</legend>
+            <label class="segment-wahl"><input type="radio" name="zugang-rolle" value="team" checked><span>Team</span></label>
+            <label class="segment-wahl"><input type="radio" name="zugang-rolle" value="inhaber"><span>Inhaber</span></label>
+          </fieldset>
+          <p class="meldung" id="zugang-anlegen-fehler" role="alert" hidden></p>
+          <button class="knopf sekundaer klein" type="button" id="zugang-anlegen-knopf" data-zugang="anlegen"><svg class="symbol"><use href="#i-neu"/></svg>Zugang anlegen</button>
+        </div>
+      </section>
+
       <section class="einstellungen-abschnitt einstellungen-spaeter" aria-labelledby="einstellungen-spaeter">
         <h3 class="augenbraue" id="einstellungen-spaeter">Später</h3>
-        <div class="einstellungen-zeile aus" aria-disabled="true"><span class="einstellungen-zeile-text"><strong>Benutzerkonto</strong></span><span class="badge">Folgt</span></div>
+        <div class="einstellungen-zeile aus" id="einstellungen-konto-folgt" aria-disabled="true"><span class="einstellungen-zeile-text"><strong>Benutzerkonto</strong></span><span class="badge">Folgt</span></div>
         <div class="einstellungen-zeile aus" aria-disabled="true"><span class="einstellungen-zeile-text"><strong>Praxis-Einstellungen</strong></span><span class="badge">Folgt</span></div>
         <div class="einstellungen-zeile aus" aria-disabled="true"><span class="einstellungen-zeile-text"><strong>Datenschutz</strong></span><span class="badge">Folgt</span></div>
       </section>

@@ -1110,7 +1110,8 @@
           ? `<div class="brain-md nachricht-text">${B.markdownHtml(k.inhalt, { aufloesen: z.brain.aufloesen })}</div>`
           : `<p class="brain-leer-text">${frage ? "Noch keine Antwort. Tippe auf „Beantworten“ – Puls fragt nach und macht daraus einen Vorschlag." : "Noch kein Inhalt."}</p>`;
         const meta = `<dl class="brain-meta">
-            ${k.geaendert ? `<div><dt>Zuletzt geändert</dt><dd>${esc(K.datumLang(k.geaendert))}${S.istVeraltet(k) ? ' <span class="badge warn">über 90 Tage</span>' : ""}</dd></div>` : ""}
+            ${k.geaendert ? `<div><dt>Zuletzt geändert</dt><dd>${esc(K.datumLang(k.geaendert))}${k.geaendertVon ? ` von ${esc(k.geaendertVon)}` : ""}${S.istVeraltet(k) ? ' <span class="badge warn">über 90 Tage</span>' : ""}</dd></div>` : ""}
+            ${k.erstelltVon ? `<div><dt>Angelegt von</dt><dd>${esc(k.erstelltVon)}</dd></div>` : ""}
             ${k.quelle ? `<div><dt>Quelle</dt><dd>${esc(k.quelle)}</dd></div>` : ""}
             ${S.KONTEXT_ARTEN.includes(k.art) ? `<div><dt>Puls</dt><dd>${n.anzahl ? `${n.anzahl}× für Antworten verwendet, zuletzt ${esc(tagWann(n.zuletzt))}` : "noch nicht für Antworten verwendet"}</dd></div>` : ""}
             ${(k.tags || []).length ? `<div><dt>Stichworte</dt><dd>${k.tags.map((t) => `<button class="brain-tag" type="button" data-brain="tag" data-wert="${esc(t)}">#${esc(t)}</button>`).join(" ")}</dd></div>` : ""}
@@ -1207,7 +1208,7 @@
         const offen = z.versionOffen === v.nr;
         const felder = ["titel", "status", "art", "quelle", "tags", "inhalt"].filter((f) => (f === "tags" ? (v.tags || []).join(",") !== (k.tags || []).join(",") : String(v[f] || "") !== String(k[f] || "")));
         return `<li>
-          <div class="brain-version-kopf"><span><strong>${esc(tagWann(v.zeit))}</strong> <span class="stumm">· ${esc(GRUND[v.grund] || "Geändert")}</span></span>
+          <div class="brain-version-kopf"><span><strong>${esc(tagWann(v.zeit))}</strong> <span class="stumm">· ${esc(GRUND[v.grund] || "Geändert")}${v.von ? ` · von ${esc(v.von)}` : ""}</span></span>
             <span class="brain-version-knoepfe"><button class="knopf geist klein" type="button" data-brain="version-zeigen" data-wert="${v.nr}" aria-expanded="${offen}">${offen ? "Zuklappen" : "Ansehen"}</button><button class="knopf sekundaer klein" type="button" data-brain="version-holen" data-wert="${v.nr}">Wiederherstellen</button></span></div>
           ${offen ? `<div class="brain-version-inhalt"><p class="stumm brain-klein">${felder.length ? `Anders als heute: ${felder.map((f) => ({ titel: "Titel", status: "Status", art: "Art", quelle: "Quelle", tags: "Stichworte", inhalt: "Inhalt" })[f]).join(", ")}` : "Gleich wie die heutige Fassung."}</p><p><strong>${esc(v.titel)}</strong> <span class="badge">${esc(statusName(v.status))}</span></p><div class="brain-md nachricht-text">${B.markdownHtml(v.inhalt, { aufloesen: z.brain.aufloesen }) || "<p>(ohne Inhalt)</p>"}</div></div>` : ""}
         </li>`;

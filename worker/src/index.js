@@ -8,6 +8,7 @@ import { claudeRezeptLeser } from "./rezept.js";
 import { whisperTranskription } from "./transkription.js";
 import { claudeBrainVorschlag } from "./brain_vorschlag.js";
 import { arbeitsspeicherBrain, kontextVomServer, supabaseBrain } from "./brain_abruf.js";
+import { arbeitsspeicherZugaenge, supabaseZugaenge } from "./zugaenge.js";
 // dieselbe Suche und dasselbe Modell wie im Browser (Dateien im Wurzelordner, laufen in Browser, Node und Worker)
 import BRAIN_SUCHE from "../../brain-suche.js";
 import BRAIN from "../../brain.js";
@@ -25,6 +26,15 @@ function brainFuer(env) {
   if (env.BRAIN_SPEICHER !== "arbeitsspeicher") return null;
   if (!probeBrain) probeBrain = arbeitsspeicherBrain({ knoten: BRAIN_SEED.knoten, kanten: BRAIN_SEED.kanten, meta: { seed: BRAIN_SEED.version } });
   return probeBrain;
+}
+// v2.11-Prototyp: eigene Zugänge pro Person – nur mit PULS_ZUGAENGE = "an" (live aus; braucht vorher die Migration
+// 20261220_v211_zugaenge.sql). Ohne den Schalter gibt es weder die Routen noch die neuen Spalten.
+let probeZugaenge = null;
+function zugaengeFuer(env) {
+  if (env.PULS_ZUGAENGE !== "an") return null;
+  if (env.PULS_SPEICHER !== "arbeitsspeicher") return supabaseZugaenge(env);
+  if (!probeZugaenge) probeZugaenge = arbeitsspeicherZugaenge();
+  return probeZugaenge;
 }
 let probeSpeicher = null;
 function speicherFuer(env) {
@@ -45,6 +55,7 @@ export default {
       rezeptLesen: claudeRezeptLeser(env), // v2.6 Rezept per Foto (Claude liest das Bild)
       brainVorschlagen: claudeBrainVorschlag(env),
       brainSpeicher,
+      zugaenge: zugaengeFuer(env),
       brainAbruf: brainSpeicher ? ({ frage, verlauf }) => kontextVomServer({ brainSpeicher, BRAIN, SUCHE: BRAIN_SUCHE, frage, verlauf, alles: true }) : null,
       begrenzer,
     });

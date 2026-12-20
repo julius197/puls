@@ -68,6 +68,10 @@
   const BRAIN_AN = Boolean(window.PULS_CONFIG && window.PULS_CONFIG.brain);
   // Nacht 20.12.2026: Austausch mit THEORG über THEDEX-Dateien (Prototyp) – nur mit Schalter (config.js „thedex“, aus)
   const THEDEX_AN = Boolean(window.PULS_CONFIG && window.PULS_CONFIG.thedex);
+  const ZUGAENGE_AN = Boolean(window.PULS_CONFIG && window.PULS_CONFIG.zugaenge); // v2.11-Prototyp: eigene Zugänge
+  let ich = null; // { person: { id, name, rolle } | null, darfVerwalten, ersteinrichtung, gemeinsamAn }
+  let zugaengeStand = null; // Liste vom Server (ohne Codes)
+  let neuerCode = null; // { name, code, ersteinrichtung } – nur bis „Erledigt“, nie gespeichert
   const BRAIN_DATEIEN = ["brain.css", "brain-suche.js", "brain.js", "brain-speicher.js", "brain-seed.js", "brain-graph.js", "brain-interview.js", "brain-ansicht.js", "brain-gespraech.js"];
   let BRAIN = null; // die Brain-Ansicht (brain-ansicht.js) mit BRAIN.gespraech (brain-gespraech.js)
   let serverFunktionen = []; // aus /api/status – „brain“ heißt: der Server versteht den Brain-Kontext
@@ -96,6 +100,11 @@
     einstellungenGlas: $("#einstellungen-glas"), einstellungenGlasSystem: $("#einstellungen-glas-system"), einstellungenVersion: $("#einstellungen-version"),
     einstellungenAlleLoeschen: $("#einstellungen-alle-loeschen"), einstellungenAbmelden: $("#einstellungen-abmelden"), einstellungenVerbinden: $("#einstellungen-verbinden"),
     einstellungenAbmeldenText: $("#einstellungen-abmelden-text"),
+    // v2.11-Prototyp: eigene Zugänge
+    seitenAngemeldet: $("#seiten-angemeldet"), schubladeAngemeldet: $("#schublade-angemeldet"), zugangEigener: $("#zugang-eigener"),
+    einstZugaenge: $("#einstellungen-zugaenge"), zugaengeHinweis: $("#zugaenge-hinweis"), zugaengeListe: $("#zugaenge-liste"), zugangNeu: $("#zugang-neu"),
+    zugangAnlegen: $("#zugang-anlegen"), zugangName: $("#zugang-name"), zugangRolle: $("#zugang-rolle"), zugangAnlegenFehler: $("#zugang-anlegen-fehler"),
+    zugangAnlegenKnopf: $("#zugang-anlegen-knopf"), kontoFolgt: $("#einstellungen-konto-folgt"),
   };
 
   const speicher = {
@@ -338,9 +347,11 @@
       clearTimeout(uhr);
     }
     if (r.status === 401 && code === zugang) {
+      const grund = ZUGAENGE_AN ? await r.clone().json().then((d) => (d && /gesperrt|gemeinsame Code/.test(d.fehler || "") ? d.fehler : ""), () => "") : "";
       zugangVergessen();
+      ichVergessen();
       // beim Abmelden nicht mittendrin die Zugangsseite zeigen – den Fehler nennt der Aufrufer („Nicht gespeichert …“)
-      if (!abmeldenLaeuft) zugangZeigen("Der Zugangscode gilt nicht mehr. Bitte neu eingeben.");
+      if (!abmeldenLaeuft) zugangZeigen("Der Zugangscode gilt nicht mehr. Bitte neu eingeben.", { grund });
       throw ohneZugang();
     }
     if (roh && r.ok) return { blob: await r.blob() }; // v2.6: Datei (Befund) statt JSON
@@ -469,11 +480,14 @@
   function zugangVergessen() {
     zugang = "";
     speicher.loeschen("lokal", "puls.zugang");
+    ichVergessen();
   }
 
-  function zugangZeigen(meldung = "") {
+  function zugangZeigen(meldung = "", { grund = "" } = {}) {
+    if (grund) meldung = grund; // v2.11: der Server nennt den Grund (Zugang gesperrt, gemeinsamer Code abgeschaltet)
     gestartet = false;
     ansichtZeigen("zugang");
+    el.zugangEigener.hidden = !ZUGAENGE_AN; // v2.11-Prototyp
     el.zugangFehler.hidden = !meldung;
     el.zugangFehler.innerHTML = meldung ? `${symbol("warn")}<span>${esc(meldung)}</span>` : "";
     el.zugangCode.setAttribute("aria-invalid", meldung ? "true" : "false");
@@ -507,7 +521,7 @@
       el.zugangCode.value = "";
       starten();
     } catch (f) {
-      zugangZeigen(f.status === 401 ? "Der Zugangscode stimmt nicht." : f.message);
+      zugangZeigen(f.status === 401 ? (ZUGAENGE_AN && /gesperrt|gemeinsame Code/.test(f.message) ? f.message : "Der Zugangscode stimmt nicht.") : f.message);
     } finally {
       el.zugangWeiter.disabled = false;
       el.zugangWeiter.textContent = "Weiter";
@@ -664,6 +678,7 @@
       if (BRAIN) BRAIN.bereit().then(() => { if (BRAIN) BRAIN.gespraech.startZeichnen(); }).catch(() => {});
       await verlaufStarten();
       gestartet = true;
+      ichLaden(); // v2.11-Prototyp: „angemeldet als …“ (ohne Zugänge: nichts)
       const patienten = patientenLaden().catch(() => {});
       gruessen();
       await route();
@@ -767,11 +782,17 @@
     el.einstellungenAbmelden.hidden = modus.demo || !zugang;
     el.einstellungenVerbinden.hidden = !modus.demo;
     el.einstellungenAbmeldenText.textContent = modus.demo ? "Demo-Modus – kein Zugangscode gespeichert." : zugang ? "Der Zugangscode ist auf diesem Gerät gespeichert." : "Nicht angemeldet.";
+    if (zugaengeHier() && ich) {
+      el.einstellungenAbmeldenText.textContent = ich.person ? `Angemeldet als ${ich.person.name} (${ROLLE_TEXT[ich.person.rolle] || "Team"}). Dein Code ist auf diesem Gerät gespeichert.` : "Angemeldet mit dem gemeinsamen Code der Praxis.";
+    }
+    el.kontoFolgt.hidden = zugaengeHier();
+    zugaengeZeichnen();
   }
   function einstellungenOeffnen(knopf) {
     einstellungenOeffner = knopf;
     einstellungenFuellen();
     dialogAuf(el.einstellungen);
+    if (zugaengeHier()) ichLaden().then(zugaengeLaden); // frisch: gesperrt? neuer Inhaber? – zeichnet nur, was sich ändert
   }
   /** Rückfragen aus den Einstellungen: erst zu, danach zurück auf den Knopf, der sie geöffnet hat */
   const ausEinstellungen = () => { el.einstellungen.close(); zuletztBedient = { knopf: einstellungenOeffner, zeit: performance.now() }; };
@@ -788,6 +809,156 @@
   el.einstellungenAlleLoeschen.addEventListener("click", () => { ausEinstellungen(); alleGespraecheLoeschenFragen(einstellungenOeffner); });
   el.einstellungenAbmelden.addEventListener("click", async () => { ausEinstellungen(); await abmeldenFragen(); });
   el.einstellungenVerbinden.addEventListener("click", mitServerVerbinden);
+
+  // ---------- v2.11-Prototyp: eigene Zugänge pro Person (config.js `zugaenge: true`; live aus) ----------
+  // Jede Person meldet sich mit ihrem eigenen Code an (die Zugangsseite bleibt dieselbe: ein Feld). Puls zeigt „angemeldet
+  // als …“; Notizen und Brain merken sich, wer es war. Der Inhaber legt Zugänge an, sperrt sie, gibt neue Codes aus – den Code
+  // sieht man genau einmal. Vor dem ersten Zugang darf das der gemeinsame Code (Ersteinrichtung), danach nur der Inhaber.
+  const ROLLE_TEXT = { inhaber: "Inhaber", team: "Team" };
+  const zugaengeHier = () => ZUGAENGE_AN && !modus.demo && Boolean(zugang);
+  function ichVergessen() {
+    ich = null; zugaengeStand = null; neuerCode = null;
+    angemeldetZeigen();
+  }
+  function angemeldetZeigen() {
+    const p = ich && ich.person;
+    const html = !zugaengeHier() || !ich ? "" : p ? `Angemeldet als <strong>${esc(p.name)}</strong>` : "Angemeldet mit dem gemeinsamen Code";
+    for (const x of [el.seitenAngemeldet, el.schubladeAngemeldet]) {
+      if (x.innerHTML !== html) x.innerHTML = html;
+      x.hidden = !html;
+    }
+  }
+  async function ichLaden() {
+    if (!zugaengeHier()) { ichVergessen(); return; }
+    try { ich = await api("/api/ich"); } catch { return; } // nur eine Anzeige – beim nächsten Öffnen wieder
+    angemeldetZeigen();
+    if (el.einstellungen.open) einstellungenFuellen();
+  }
+  async function zugaengeLaden() {
+    if (!zugaengeHier() || !ich || !ich.darfVerwalten) return;
+    try { zugaengeStand = (await api("/api/zugaenge")).zugaenge || []; } catch { return; }
+    if (el.einstellungen.open) zugaengeZeichnen();
+  }
+  function zugangZeileInnen(z) {
+    const selbst = Boolean(ich && ich.person && ich.person.id === z.id);
+    const stand = z.gesperrt ? "gesperrt" : z.letzte_anmeldung ? `zuletzt angemeldet ${K.wann(z.letzte_anmeldung).replace(/^(Heute|Gestern)\b/, (w) => w.toLowerCase())}` : "noch nie angemeldet";
+    const knoepfe = z.gesperrt
+      ? `<button class="knopf sekundaer klein" type="button" data-zugang="entsperren" data-id="${esc(z.id)}">Entsperren</button>`
+      : `<button class="knopf leise klein" type="button" data-zugang="neuer-code" data-id="${esc(z.id)}">Neuer Code</button>${selbst ? "" : `<button class="knopf sekundaer klein" type="button" data-zugang="sperren" data-id="${esc(z.id)}">Sperren</button>`}`;
+    return `<span class="zugang-zeile-text"><strong>${esc(z.name)}${selbst ? " (du)" : ""}</strong><span>${ROLLE_TEXT[z.rolle] || "Team"} · ${esc(stand)}</span></span><span class="zugang-zeile-knoepfe">${knoepfe}</span>`;
+  }
+  function zugaengeZeichnen() {
+    const verwalten = zugaengeHier() && Boolean(ich && ich.darfVerwalten);
+    el.einstZugaenge.hidden = !(verwalten || neuerCode);
+    if (el.einstZugaenge.hidden) return;
+    const erst = Boolean(ich && ich.ersteinrichtung);
+    const hinweis = !verwalten ? "Melde dich mit dem neuen Code an, um weitere Zugänge anzulegen."
+      : erst ? "Noch hat niemand einen eigenen Zugang. Leg zuerst den Zugang für den Inhaber an – danach verwaltet nur er die Zugänge."
+        : `Jede Person bekommt einen eigenen Code. Notizen und Brain-Änderungen zeigen dann, wer es war.${ich.gemeinsamAn ? " Der gemeinsame Code gilt weiter." : ""}`;
+    if (el.zugaengeHinweis.textContent !== hinweis) el.zugaengeHinweis.textContent = hinweis;
+    el.zugangAnlegen.hidden = !verwalten;
+    el.zugangRolle.hidden = erst;
+    const knopf = `${symbol("neu")}${erst ? "Inhaber-Zugang anlegen" : "Zugang anlegen"}`;
+    if (el.zugangAnlegenKnopf.innerHTML !== knopf) el.zugangAnlegenKnopf.innerHTML = knopf;
+    // Liste an Ort und Stelle: bestehende Zeilen tauschen nur ihren Inhalt (kein neues Einblenden), neue kommen weich dazu
+    const liste = verwalten ? zugaengeStand || [] : [];
+    const da = new Map([...el.zugaengeListe.children].map((li) => [li.dataset.id, li]));
+    liste.forEach((z, i) => {
+      let li = da.get(z.id);
+      if (!li) { li = document.createElement("li"); li.dataset.id = z.id; }
+      da.delete(z.id);
+      li.className = `zugang-zeile${z.gesperrt ? " gesperrt" : ""}`;
+      const innen = zugangZeileInnen(z);
+      if (li.innerHTML !== innen) li.innerHTML = innen;
+      if (el.zugaengeListe.children[i] !== li) el.zugaengeListe.insertBefore(li, el.zugaengeListe.children[i] || null);
+    });
+    for (const li of da.values()) li.remove();
+    el.zugaengeListe.hidden = !liste.length;
+    // der neue Code: nur jetzt sichtbar
+    el.zugangNeu.hidden = !neuerCode;
+    if (neuerCode) {
+      const html = `<p>Code für <strong>${esc(neuerCode.name)}</strong> – nur jetzt sichtbar:</p><div class="zugang-code" id="zugang-code-neu">${esc(neuerCode.code)}</div>
+        <p>Gib ihn ${esc(neuerCode.name)} persönlich. Wer ihn eintippt, ist in ${esc(MARKE.NAME)} „${esc(neuerCode.name)}“.</p>
+        <div class="zugang-zeile-knoepfe"><button class="knopf leise klein" type="button" data-zugang="kopieren">${symbol("kopieren")}Kopieren</button>${neuerCode.ersteinrichtung ? `<button class="knopf sekundaer klein" type="button" data-zugang="als-anmelden">Hier als ${esc(neuerCode.name)} anmelden</button>` : ""}<button class="knopf primaer klein" type="button" data-zugang="erledigt">Erledigt</button></div>`;
+      if (el.zugangNeu.dataset.code !== neuerCode.code) { el.zugangNeu.innerHTML = html; el.zugangNeu.dataset.code = neuerCode.code; }
+    } else delete el.zugangNeu.dataset.code;
+  }
+  function zugangFehler(text) {
+    el.zugangAnlegenFehler.hidden = !text;
+    el.zugangAnlegenFehler.innerHTML = text ? `${symbol("warn")}<span>${esc(text)}</span>` : "";
+    el.zugangName.setAttribute("aria-invalid", text ? "true" : "false");
+  }
+  let zugangBeschaeftigt = false;
+  async function zugangAktion(was, knopf) {
+    if (zugangBeschaeftigt) return;
+    const id = knopf && knopf.dataset.id;
+    const z = id && (zugaengeStand || []).find((x) => x.id === id);
+    if (was === "kopieren") {
+      try { await navigator.clipboard.writeText(neuerCode.code.replace(/\s/g, "")); toast("Code kopiert.", { art: "erfolg" }); }
+      catch { toast("Kopieren ging nicht – bitte den Code abschreiben.", { art: "warn" }); }
+      return;
+    }
+    if (was === "erledigt") { neuerCode = null; zugaengeZeichnen(); fokusSetzen(el.zugangName.closest("[hidden]") ? el.zugaengeHinweis : el.zugangName); return; }
+    if (was === "als-anmelden") {
+      zugang = neuerCode.code.replace(/\s/g, "");
+      speicher.schreiben("lokal", "puls.zugang", zugang);
+      neuerCode = null;
+      await ichLaden();
+      await zugaengeLaden();
+      zugaengeZeichnen();
+      toast(`Du bist jetzt als ${ich && ich.person ? ich.person.name : "Inhaber"} angemeldet.`, { art: "erfolg" });
+      return;
+    }
+    zugangBeschaeftigt = true;
+    if (knopf) knopf.disabled = true;
+    try {
+      if (was === "anlegen") {
+        const name = el.zugangName.value.replace(/\s+/g, " ").trim();
+        if (name.length < 2) { zugangFehler("Bitte einen Namen eingeben (mindestens 2 Zeichen)."); el.zugangName.focus(); return; }
+        const rolle = (el.zugangRolle.querySelector("input:checked") || {}).value || "team";
+        const erst = Boolean(ich && ich.ersteinrichtung);
+        let d;
+        try { d = await api("/api/zugaenge", { methode: "POST", body: { name, rolle } }); }
+        catch (f) { zugangFehler(f.message); el.zugangName.focus(); return; }
+        zugangFehler("");
+        el.zugangName.value = "";
+        neuerCode = { name: d.zugang.name, code: d.code, ersteinrichtung: erst };
+        zugaengeStand = [...(zugaengeStand || []), d.zugang];
+        if (erst) await ichLaden(); // ab jetzt verwaltet nur noch der Inhaber
+        zugaengeZeichnen();
+        fokusSetzen(el.zugangNeu.querySelector("[data-zugang='kopieren']"));
+        return;
+      }
+      if (!z) return;
+      const body = was === "neuer-code" ? { neuerCode: true } : { gesperrt: was === "sperren" };
+      let d;
+      try { d = await api(`/api/zugaenge/${encodeURIComponent(id)}`, { methode: "PATCH", body }); }
+      catch (f) { toast(f.message, { art: "fehler" }); return; }
+      zugaengeStand = (zugaengeStand || []).map((x) => (x.id === id ? d.zugang : x));
+      if (d.code) neuerCode = { name: d.zugang.name, code: d.code, ersteinrichtung: false };
+      zugaengeZeichnen();
+      if (d.code) fokusSetzen(el.zugangNeu.querySelector("[data-zugang='kopieren']"));
+      else {
+        toast(was === "sperren" ? `${d.zugang.name} ist gesperrt. Der Code gilt ab sofort nicht mehr.` : `${d.zugang.name} kann sich wieder anmelden.`, { art: "erfolg" });
+        const neu = el.zugaengeListe.querySelector(`[data-id="${CSS.escape(id)}"] [data-zugang]`);
+        if (neu) fokusSetzen(neu);
+      }
+    } finally {
+      zugangBeschaeftigt = false;
+      if (knopf && knopf.isConnected) knopf.disabled = false;
+    }
+  }
+  el.einstZugaenge.addEventListener("click", (e) => {
+    const k = e.target.closest("[data-zugang]");
+    if (k) zugangAktion(k.dataset.zugang, k);
+  });
+  // Enter im Namensfeld legt an – und schickt nicht das Einstellungs-Formular ab (das würde den Dialog schließen)
+  el.zugangName.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" || e.isComposing) return;
+    e.preventDefault();
+    zugangAktion("anlegen", el.zugangAnlegenKnopf);
+  });
+  el.zugangName.addEventListener("input", () => { if (!el.zugangAnlegenFehler.hidden) zugangFehler(""); });
   // Fokus-Falle: Tab läuft im Dialog im Kreis (vom letzten Bedienelement zurück zum ersten, Shift+Tab umgekehrt). Der Dialog
   // führt Tab selbst – so erreicht Tab auch in Safari die Knöpfe (Safari springt sonst nur zwischen Feldern) und läuft nie
   // in die Browserleiste. Von einer Optionsgruppe zählt nur die gewählte Option (Pfeiltasten wechseln darin).
@@ -981,6 +1152,9 @@
     }
   }
   window.addEventListener("hashchange", route);
+  // Nacht 20.12.2026: wechselt die Adresse von außen (Zurück, Lesezeichen, Link), geht eine offene Schublade zu –
+  // sonst läge sie über der neuen Seite. Schließt sie schon (Link in der Schublade), bleibt ihre Animation.
+  window.addEventListener("hashchange", () => { if (el.schublade && el.schublade.open) schubladeSchliessen(); });
   window.addEventListener("scroll", () => el.kopf.classList.toggle("mit-linie", window.scrollY > 4), { passive: true });
 
   // ==========================================================
@@ -4122,7 +4296,7 @@
     const unklar = K.anzahlUnklar(n.strukturiert);
     const vorschau = K.vorschau(n.strukturiert) || "Ohne Stichpunkte";
     return `<a class="notiz-karte" href="#/notizen/n/${esc(n.id)}">
-      <div class="notiz-karte-kopf">${mitKuerzel ? `<span class="badge akzent">${esc(n.kuerzel)}</span>` : ""}<strong>${esc(K.wann(n.erstellt_am))}</strong>${n.geaendert_am ? '<span class="stumm">· bearbeitet</span>' : ""}
+      <div class="notiz-karte-kopf">${mitKuerzel ? `<span class="badge akzent">${esc(n.kuerzel)}</span>` : ""}<strong>${esc(K.wann(n.erstellt_am))}</strong>${n.geaendert_am ? `<span class="stumm">· bearbeitet${n.geaendert_von ? ` von ${esc(n.geaendert_von)}` : ""}</span>` : n.erstellt_von ? `<span class="stumm">· von ${esc(n.erstellt_von)}</span>` : ""}
       ${unklar ? `<span class="badge warn">${unklar} zu prüfen</span>` : ""}</div>
       <p>${K.mitUnklar(vorschau)}</p></a>`;
   }
@@ -4400,7 +4574,7 @@
     const neu = ersetzen(el.notizen, `<a class="zurueck" href="#/notizen/p/${esc(n.patient_id)}">${symbol("links")}${esc(n.kuerzel)}</a>
       <article class="leser">
         <div class="leser-kopf"><div class="titel-block"><span class="augenbraue">Behandlungsnotiz · ${esc(n.kuerzel)}</span><h1>${esc(K.datumLang(n.erstellt_am))}</h1>
-          <span class="stumm leser-zeit">${esc(n.pseudonym || "Test-Patient")}${n.geaendert_am ? ` · bearbeitet ${esc(K.wann(n.geaendert_am).replace(/^(Heute|Gestern)\b/, (w) => w.toLowerCase()))}` : ""}</span></div></div>
+          <span class="stumm leser-zeit">${esc(n.pseudonym || "Test-Patient")}${n.erstellt_von ? ` · erfasst von ${esc(n.erstellt_von)}` : ""}${n.geaendert_am ? ` · bearbeitet ${esc(K.wann(n.geaendert_am).replace(/^(Heute|Gestern)\b/, (w) => w.toLowerCase()))}${n.geaendert_von ? ` von ${esc(n.geaendert_von)}` : ""}` : ""}</span></div></div>
         <div class="karte mit-streifen"><div class="abschnitte">${abschnitte}${pruefen}</div></div>
         ${n.rohtext ? `<details class="original"><summary>${symbol("rechts")}Original-Diktat</summary><p>${esc(n.rohtext)}</p></details>` : ""}
         <div class="leser-aktionen">${aktionen}</div>

@@ -1305,6 +1305,11 @@ dialog.einstellungen { width: min(520px, calc(100% - 24px)); overflow-y: auto; o
 .haken-feld { display: inline-flex; gap: 8px; align-items: center; min-height: 32px; font-size: 14px; }
 .haken-feld input { width: 18px; height: 18px; accent-color: var(--akzent); }
 .rezept-dynamisch { display: grid; gap: 12px; }
+/* Nacht 20.12.2026 – THEORG-Austausch (Prototyp): gemeldete Änderungen einzeln abhaken; langer Text bricht um (320 px) */
+.thedex-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.thedex-liste .haken-feld { align-items: flex-start; overflow-wrap: anywhere; }
+.thedex-liste .haken-feld input { flex: none; margin-top: 7px; }
+.thedex-liste .haken-feld span { padding-top: 6px; line-height: 1.4; }
 .zuordnung-hinweis { margin: 0; font-size: 14px; line-height: 1.45; }
 .zuordnung-hinweis.warn { color: var(--warn-text); font-weight: 600; }
 .kandidaten { display: grid; gap: 8px; }

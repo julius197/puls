@@ -66,6 +66,8 @@
   // Brain-Dateien werden nachgeladen; ohne Schalter lädt die App keine davon (BRAIN bleibt null). Wo das Brain liegt, sagt der
   // Server (/api/status): gemeinsam für alle mit dem Zugangscode – oder, in der Demo, nur in diesem Browser.
   const BRAIN_AN = Boolean(window.PULS_CONFIG && window.PULS_CONFIG.brain);
+  // Nacht 20.12.2026: Austausch mit THEORG über THEDEX-Dateien (Prototyp) – nur mit Schalter (config.js „thedex“, aus)
+  const THEDEX_AN = Boolean(window.PULS_CONFIG && window.PULS_CONFIG.thedex);
   const BRAIN_DATEIEN = ["brain.css", "brain-suche.js", "brain.js", "brain-speicher.js", "brain-seed.js", "brain-graph.js", "brain-interview.js", "brain-ansicht.js", "brain-gespraech.js"];
   let BRAIN = null; // die Brain-Ansicht (brain-ansicht.js) mit BRAIN.gespraech (brain-gespraech.js)
   let serverFunktionen = []; // aus /api/status – „brain“ heißt: der Server versteht den Brain-Kontext
@@ -82,7 +84,7 @@
     offlineTitel: $("#offline-titel"), offlineText: $("#offline-text"), offlineErneut: $("#offline-erneut"),
     willkommen: $("#willkommen"), gruss: $("#gruss"), nachrichten: $("#nachrichten"),
     chipsLeiste: $("#chips-leiste"), modusPill: $("#modus-pill"), modusText: $("#modus-text"), modusSymbol: $("#modus-symbol"), modusWeg: $("#modus-weg"),
-    eingabe: $("#eingabe"), text: $("#eingabe-text"), mikro: $("#mikro"), notaus: $("#notaus"), rezeptDatei: $("#rezept-datei"), dokumentDatei: $("#dokument-datei"), senden: $("#senden"), aufnahmeZeit: $("#aufnahme-zeit"), aufnahmeText: $("#aufnahme-text"), wellen: $("#wellen"),
+    eingabe: $("#eingabe"), text: $("#eingabe-text"), mikro: $("#mikro"), notaus: $("#notaus"), rezeptDatei: $("#rezept-datei"), thedexDatei: $("#thedex-datei"), dokumentDatei: $("#dokument-datei"), senden: $("#senden"), aufnahmeZeit: $("#aufnahme-zeit"), aufnahmeText: $("#aufnahme-text"), wellen: $("#wellen"),
     dialogFrage: $("#dialog-frage"), frageTitel: $("#frage-titel"), frageText: $("#frage-text"), frageJa: $("#frage-ja"), frageNein: $("#frage-nein"),
     frageHakenZeile: $("#frage-haken-zeile"), frageHaken: $("#frage-haken"), frageHakenText: $("#frage-haken-text"),
     frageHaken2Zeile: $("#frage-haken2-zeile"), frageHaken2: $("#frage-haken2"), frageHaken2Text: $("#frage-haken2-text"),
@@ -2491,7 +2493,7 @@
       ${legende ? `<p class="karte-hinweis">${esc(legende)}</p>` : ""}
       <footer class="karte-fuss"><button class="knopf primaer klein" type="button" data-aktion="bericht-pdf">${symbol("pdf")}Als PDF</button>
         <button class="knopf sekundaer klein" type="button" data-aktion="bericht-kopieren">${symbol("kopieren")}Text kopieren</button>
-        <button class="knopf leise klein" type="button" data-aktion="bericht-belege" aria-pressed="${belege}">${belege ? "Belege ausblenden" : "Belege zeigen"}</button></footer>
+        <button class="knopf leise klein" type="button" data-aktion="bericht-belege" aria-pressed="${belege}">${belege ? "Belege ausblenden" : "Belege zeigen"}</button>${THEDEX_AN ? `<button class="knopf leise klein" type="button" data-aktion="bericht-thedex">${symbol("austausch")}Für THEORG</button>` : ""}</footer>
     </article>`;
   }
 
@@ -2516,13 +2518,18 @@
     const beispiele = modus.demo && DEMO && DEMO.REZEPT_BEISPIELE
       ? `<div class="rezept-beispiele"><span class="augenbraue">Demo: Beispiel-Rezept wählen</span><div class="chip-gruppe">${DEMO.REZEPT_BEISPIELE.map((x) => `<button class="chip" type="button" data-aktion="rezept-beispiel" data-wert="${esc(x.id)}" ${aus}><strong>${esc(x.titel)}</strong><span class="stumm">${esc(x.text)}</span></button>`).join("")}</div></div>`
       : "";
+    const thedexBeispielChips = THEDEX_AN && modus.demo
+      ? `<div class="rezept-beispiele"><span class="augenbraue">Demo: THEORG-Datei wählen (erfunden)</span><div class="chip-gruppe">${THEDEX_DEMO.map(([id, titel, text]) => `<button class="chip" type="button" data-aktion="rezept-thedex-beispiel" data-wert="${id}" ${aus}><strong>${esc(titel)}</strong><span class="stumm">${esc(text)}</span></button>`).join("")}</div></div>`
+      : "";
     return `<div class="auswahl-karte rezept-start" data-karte="${esc(k.id)}">
       <p class="rezept-datenschutz">${symbol("schloss", "klein")}${esc(DATENSCHUTZ)}</p>
       <div class="knopf-reihe links"><button class="knopf primaer" type="button" data-aktion="rezept-foto" ${aus}>${symbol("kamera")}Foto aufnehmen oder wählen</button>
-        <button class="knopf leise" type="button" data-aktion="rezept-hand" ${aus}>Von Hand eintragen</button></div>
-      ${beispiele}
+        <button class="knopf leise" type="button" data-aktion="rezept-hand" ${aus}>Von Hand eintragen</button>${THEDEX_AN ? `<button class="knopf leise" type="button" data-aktion="rezept-thedex" ${aus}>${symbol("austausch")}THEORG-Datei einlesen</button>` : ""}</div>
+      ${beispiele}${thedexBeispielChips}
     </div>`;
   }
+  // Titel der Demo-Dateien (die Dateien selbst baut thedexBeispiele, erst wenn thedex.js geladen ist)
+  const THEDEX_DEMO = [["bekannt", "Bekannt", "TP-05, alles passt"], ["umzug", "Umgezogen", "neue Adresse und Telefon"], ["doppelt", "Gleicher Name + Geburtstag", "zwei Patienten passen"], ["neu", "Neu mit Rezept", "Rezept im Abschnitt [PULS] (Annahme)"], ["geloescht", "Gelöscht", "THEORG meldet: gelöscht"]];
 
   /** Foto verkleinern (lange Kante ≤ 2400 px, JPEG) – reicht zum Lesen und bleibt unter der Grenze der KI (5 MB). */
   async function fotoVorbereiten(datei) {
@@ -2571,7 +2578,10 @@
 
   /** Zuordnung neu berechnen, wenn Name, Geburtsdatum oder Adresse geändert wurden – nie still: eine Wahl, die nicht mehr passt, fällt weg. */
   function rezeptZuordnungNeu(k) {
-    const { stamm } = rezeptAusFormular(k.formular);
+    let { stamm } = rezeptAusFormular(k.formular);
+    // THEDEX „ClientChange“: THEORG kennt die Person mit den BISHERIGEN Daten – damit zuordnen, solange Name und
+    // Geburtsdatum im Formular nicht von Hand geändert wurden. Die neuen Werte übernimmt nur, wer sie abhakt.
+    if (k.thedex && k.thedex.alt && !k.thedex.bearbeitet) stamm = { ...stamm, ...k.thedex.alt };
     const patienten = chat.patienten || [];
     const z = PRAXIS.zuordnen(stamm, patienten);
     const nachId = new Map(patienten.map((p) => [p.id, p]));
@@ -2629,13 +2639,17 @@
         <div class="kandidaten" role="radiogroup" aria-label="Zuordnung">${liste}</div></section>
       <div class="pflicht-status${fehlt.length || fehler.length ? " offen" : " ok"}" data-teil="status" aria-live="polite">${fehler.length ? `${symbol("warn", "klein")}${esc(fehler[0])}` : fehlt.length ? `${symbol("warn", "klein")}Es fehlen noch: ${esc(fehlt.join(", "))}` : `${symbol("haken", "klein")}Alle Pflichtfelder sind da.`}</div>
       <footer class="karte-fuss" data-teil="fuss"><button class="knopf primaer klein" type="button" data-aktion="rezept-speichern" ${sperre ? "disabled" : ""}>${k.speichert ? '<span class="drehen"></span>Speichere …' : `${symbol("haken")}${esc(knopfText)}`}</button>
+        ${k.thedex ? `<button class="knopf sekundaer klein" type="button" data-aktion="rezept-thedex-stamm" ${!k.wahl || thedexStammFehlt(k).length || stammFehler.length || aus ? "disabled" : ""}>${k.wahl && k.wahl !== "neu" ? "Nur Stammdaten abgleichen" : "Nur Stammdaten anlegen"}</button>` : ""}
         <button class="knopf leise klein" type="button" data-aktion="rezept-verwerfen" ${aus}>Verwerfen</button></footer>`;
   }
 
   function rezeptHtml(k) {
     // v2.10: Karten aus v2.9 ohne Felder (Absturz bei „Von Hand eintragen“, so gespeichert) heilen statt erneut abzustürzen
     if (!k.formular || !Array.isArray(k.unsicher)) Object.assign(k, { ...rezeptKarteAus(LEER), ...k, formular: k.formular || rezeptKarteAus(LEER).formular, unsicher: Array.isArray(k.unsicher) ? k.unsicher : [], zuordnung: k.zuordnung || LEER.zuordnung });
-    const kopf = `<header class="karte-kopf"><span class="karte-kachel">${symbol(k.hand ? "stift" : "kamera")}</span><div class="karte-kopf-text"><span class="karte-titel">${k.hand ? "Rezept von Hand" : "Rezept gelesen"}</span>
+    const kopf = k.thedex
+      ? `<header class="karte-kopf"><span class="karte-kachel">${symbol("austausch")}</span><div class="karte-kopf-text"><span class="karte-titel">Aus THEORG · ${esc(k.thedex.typText)}</span>
+      <span class="karte-meta">${esc(k.thedex.datei)}${k.thedex.datum ? ` vom ${esc(PRAXIS.datumDeutsch(k.thedex.datum))}` : ""} – bitte jedes Feld prüfen</span></div></header>`
+      : `<header class="karte-kopf"><span class="karte-kachel">${symbol(k.hand ? "stift" : "kamera")}</span><div class="karte-kopf-text"><span class="karte-titel">${k.hand ? "Rezept von Hand" : "Rezept gelesen"}</span>
       <span class="karte-meta">${k.demo ? "Demo: Beispielwerte ohne KI – " : ""}${k.hand ? "bitte die Felder ausfüllen" : "bitte jedes Feld mit dem Rezept vergleichen"}</span></div></header>`;
     // unterbrochen (Seite neu geladen, Tab geschlossen): nicht ewig „Lese …“/„Speichere …“ zeigen
     if (k.laedt && !rezeptInArbeit.has(k.id)) Object.assign(k, { laedt: false, fehlerText: k.fehlerText || "Das Lesen wurde unterbrochen (Seite neu geladen). Bitte das Rezept noch einmal fotografieren – oder von Hand eintragen." });
@@ -2647,7 +2661,7 @@
     }
     if (k.gespeichert) {
       const g = k.gespeichert;
-      return `<article class="karte gespraechs-karte karte-rezept erledigt" data-karte="${esc(k.id)}"><header class="karte-kopf"><span class="karte-kachel">${symbol("haken")}</span><div class="karte-kopf-text"><span class="karte-titel">Rezept gespeichert · ${esc(g.kuerzel)}</span><span class="karte-meta">${esc(g.text)}</span></div></header>
+      return `<article class="karte gespraechs-karte karte-rezept erledigt" data-karte="${esc(k.id)}"><header class="karte-kopf"><span class="karte-kachel">${symbol("haken")}</span><div class="karte-kopf-text"><span class="karte-titel">${esc(g.titel || "Rezept gespeichert")} · ${esc(g.kuerzel)}</span><span class="karte-meta">${esc(g.text)}</span></div></header>
         <footer class="karte-fuss"><a class="knopf sekundaer klein" href="#/notizen/p/${esc(g.patient_id)}">${symbol("notizen")}Akte öffnen</a><button class="knopf primaer klein" type="button" data-aktion="rezept-diktieren">${symbol("mikro")}Behandlung diktieren</button></footer></article>`;
     }
     if (k.verworfen) return `<div class="hinweis-box neutral" data-karte="${esc(k.id)}"><div class="hinweis-box-kopf">${symbol("info")}<span>Rezept verworfen – nichts gespeichert.</span></div></div>`;
@@ -2657,6 +2671,7 @@
     return `<article class="karte gespraechs-karte karte-rezept mit-streifen" data-karte="${esc(k.id)}">${kopf}
       ${hinweise.map((h) => `<div class="hinweis-box warn"><div class="hinweis-box-kopf">${symbol("warn")}<span>${esc(h)}</span></div></div>`).join("")}
       ${ziel ? `<p class="karte-hinweis">Gestartet in der Akte von <strong>${esc(ziel.kuerzel)}</strong> – passt das Rezept nicht zu diesem Patienten, frage ich vor dem Speichern nach.</p>` : ""}
+      ${k.thedex ? thedexAenderungenHtml(k, aus) : ""}
       <section class="abschnitt"><h3 class="augenbraue">Patient</h3><div class="rezept-raster">${FELDER_PATIENT.map((f) => rezeptFeldHtml(k, f, aus)).join("")}</div></section>
       <section class="abschnitt"><h3 class="augenbraue">Rezept</h3><div class="rezept-raster">${FELDER_REZEPT.map((f) => rezeptFeldHtml(k, f, aus)).join("")}</div>
         <div class="rezept-haken">${[["dringlich", "Dringlich (14 Tage)"], ["therapiebericht", "Therapiebericht angefordert"], ["hausbesuch", "Hausbesuch"]].map(([f, t]) => `<label class="haken-feld"><input type="checkbox" data-rezeptfeld="${f}" ${k.formular[f] ? "checked" : ""} ${aus}><span>${esc(t)}</span></label>`).join("")}</div></section>
@@ -2758,7 +2773,7 @@
         ({ patient } = await abwarten(api("/api/patienten", { methode: "POST", body: { ...stamm, pflicht: true, verordnung, quelle: k.hand ? "hand" : "foto" } })));
       } else {
         // fehlende Stammdaten (z. B. Telefon) aus dem Formular ergänzen – vorhandene Werte nie still überschreiben
-        const luecken = Object.fromEntries(PRAXIS.STAMMFELDER.filter((f) => !String(gewaehlt[f] || "").trim() && String(stamm[f] || "").trim()).map((f) => [f, stamm[f]]));
+        const luecken = { ...Object.fromEntries(PRAXIS.STAMMFELDER.filter((f) => !String(gewaehlt[f] || "").trim() && String(stamm[f] || "").trim()).map((f) => [f, stamm[f]])), ...thedexGewaehlt(k) };
         if (Object.keys(luecken).length && PRAXIS.hatStammdaten(gewaehlt)) await abwarten(api(`/api/patienten/${gewaehlt.id}`, { methode: "PATCH", body: luecken }));
         ({ patient } = await abwarten(api(`/api/patienten/${gewaehlt.id}/verordnungen`, { methode: "POST", body: { ...verordnung, quelle: k.hand ? "hand" : "foto" } })));
       }
@@ -2781,6 +2796,9 @@
     if (aktion === "rezept-foto") { rezeptStartKarte = { n, k }; el.rezeptDatei.value = ""; el.rezeptDatei.click(); return; }
     if (aktion === "rezept-beispiel") return rezeptLesen({ beispiel: b.dataset.wert, start: { n, k } });
     if (aktion === "rezept-hand") return rezeptVonHand(n, k);
+    if (aktion === "rezept-thedex") { thedexStartKarte = { n, k }; el.thedexDatei.value = ""; el.thedexDatei.click(); return; }
+    if (aktion === "rezept-thedex-stamm") return thedexNurStammdaten(n, k);
+    if (aktion === "rezept-thedex-beispiel") return thedexBeispielLesen(b.dataset.wert, { n, k });
     if (aktion === "rezept-manuell") { Object.assign(k, rezeptKarteAus(LEER), { fehlerText: "", hand: true }); rezeptZuordnungNeu(k); nachrichtNeuZeichnen(n); gespraechMerken(); return; }
     if (aktion === "rezept-nochmal") {
       const foto = rezeptBilder.get(k.id);
@@ -2822,7 +2840,7 @@
 
   /** Eingaben in der Rezept-Karte: Formular merken, Zuordnung und Pflichtfelder sofort neu prüfen. */
   function rezeptEingabe(e) {
-    const feld = e.target.closest("[data-rezeptfeld], [data-rezeptwahl]");
+    const feld = e.target.closest("[data-rezeptfeld], [data-rezeptwahl], [data-thedexfeld]");
     if (!feld) return;
     if (e.type === "change" && feld.type !== "checkbox" && feld.type !== "radio") return; // Textfelder: schon per „input“ übernommen
     const knoten = feld.closest(".nachricht");
@@ -2831,9 +2849,11 @@
     const k = n && kk && (n.karten || []).find((x) => x.id === kk.dataset.karte);
     if (!k || k.typ !== "rezept" || k.gespeichert || k.verworfen || k.speichert) return;
     if (feld.matches("[data-rezeptwahl]")) { if (feld.checked) k.wahl = feld.value; }
+    else if (feld.matches("[data-thedexfeld]")) { if (k.thedex) k.thedex.uebernehmen = { ...(k.thedex.uebernehmen || {}), [feld.dataset.thedexfeld]: feld.checked }; }
     else {
       const name = feld.dataset.rezeptfeld;
       k.formular[name] = feld.type === "checkbox" ? feld.checked : feld.value;
+      if (k.thedex && ["vorname", "nachname", "geburtsdatum"].includes(name)) k.thedex.bearbeitet = true;
       if (["vorname", "nachname", "geburtsdatum", "strasse", "plz", "ort"].includes(name)) rezeptZuordnungNeu(k);
     }
     rezeptTeileAktualisieren(n, k);
@@ -2855,6 +2875,208 @@
     if (label) label.classList.toggle("wert-fehlt", rezeptFeldFehlt(k, name));
   });
   el.nachrichten.addEventListener("change", rezeptEingabe);
+
+  // ---------- THEORG-Austausch über THEDEX (Prototyp, Nacht 20.12.2026 – nur mit Schalter „thedex“) ----------
+  // Lesen: jede .TDX-Datei wird zur selben Karte wie ein gelesenes Rezept-Foto – dieselbe Prüfung, dieselbe Zuordnung
+  // (nur über Name + Geburtsdatum + Adresse, nie still). Löschen und fremde Berichte übernimmt Puls nie.
+  // Schreiben: Therapiebericht (PDF) und Sitzungen (Text) als THEDEX-Nachricht „ClientReport“ im ZIP.
+  let thedexStartKarte = null;
+  let thedexVersprechen = null;
+  let thedexZaehler = 0;
+  function thedexLaden() {
+    if (window.PulsThedex) return Promise.resolve(window.PulsThedex);
+    if (!thedexVersprechen) thedexVersprechen = dateiLaden("thedex.js").then(() => window.PulsThedex).catch((f) => { thedexVersprechen = null; throw f; });
+    return thedexVersprechen;
+  }
+  const thedexSender = () => ({ id: MARKE.NAME, beschreibung: `${MARKE.NAME} – Behandlungsnotizen`, version: VERSION });
+  const thedexPersonText = (p) => (p ? `${[p.vorname, p.nachname].filter(Boolean).join(" ") || "eine Person"}${p.geburtsdatum ? ` (geb. ${PRAXIS.datumDeutsch(p.geburtsdatum)})` : ""}` : "eine Person");
+
+  /** Demo: Beispieldateien wie aus THEORG – erfundene Personen, passend zu den Demo-Patienten TP-04 bis TP-06. */
+  function thedexBeispiele(T) {
+    const tp = (k) => (DEMO && DEMO.PATIENTEN_V26 ? DEMO.PATIENTEN_V26.find((x) => x.kuerzel === k) : null) || { vorname: "Michael", nachname: "Mustermann", geburtsdatum: "1985-09-17", strasse: "Beispielstraße 88", plz: "90429", ort: "Nürnberg", telefon: "0911 000 0105" };
+    const vor = (tage) => PRAXIS.heuteIso(Date.now() - tage * 86400000);
+    const tp05 = tp("TP-05");
+    const tp04 = tp("TP-04");
+    return [
+      { id: "bekannt", titel: "Bekannt", text: `${tp05.vorname} ${tp05.nachname}, geb. ${PRAXIS.datumDeutsch(tp05.geburtsdatum)}`, datei: () => ({ name: "TH000101.TDX", bytes: T.beispielDatei({ person: tp05 }) }) },
+      { id: "umzug", titel: "Umgezogen", text: "THEORG meldet neue Adresse und Telefon", datei: () => ({ name: "TH000102.TDX", bytes: T.beispielDatei({ typ: "ClientChange", person: tp05, neu: { ...tp05, strasse: "Marktplatz 17", plz: "90403", telefon: "0911 000 0199" } }) }) },
+      { id: "doppelt", titel: "Gleicher Name + Geburtstag", text: "zwei Patienten passen", datei: () => ({ name: "TH000103.TDX", bytes: T.beispielDatei({ person: { ...tp04, strasse: "Fremdweg 1", plz: "90411", ort: "Nürnberg" } }) }) },
+      { id: "neu", titel: "Neu mit Rezept", text: "Erika Beispiel – Rezept im Abschnitt [PULS] (Annahme)", datei: () => ({ name: "TH000104.TDX", bytes: T.beispielDatei({ person: { vorname: "Erika", nachname: "Beispiel", geburtsdatum: "1978-06-12", strasse: "Lindenweg 3", plz: "90491", ort: "Nürnberg", telefon: "0911 000 0300" }, verordnung: { rezeptdatum: vor(3), diagnose: "LWS-Syndrom", icd10: ["M54.5"], heilmittel: "KG", anzahl: 6, frequenz: "2x wöchentlich", arzt: "Dr. med. Erfunden" } }) }) },
+      { id: "geloescht", titel: "Gelöscht", text: "THEORG meldet: Person gelöscht", datei: () => ({ name: "TH000105.TDX", bytes: T.beispielDatei({ typ: "ClientDelete", person: tp05 }) }) },
+    ];
+  }
+
+  /** Eine gelesene Nachricht → Rezept-Karte (Typ „rezept“ mit k.thedex). */
+  function thedexKarte(T, n, name) {
+    const d = PRAXIS.rezeptAuswerten({ roh: T.rezeptRoh(n), patienten: chat.patienten || [] });
+    const k = { typ: "rezept", id: neueId(), ziel: "", laedt: false, hand: false, ...rezeptKarteAus(d), demo: false };
+    const p = (n.typ === "ClientChange" && n.neu) || n.person || {};
+    k.formular.telefon = p.telefon || p.mobil || "";
+    const hinweise = [];
+    if (!n.verordnung) hinweise.push("THEDEX überträgt keine Rezeptdaten. Diagnose und Rezeptdatum bitte vom Rezept ergänzen – oder nur die Stammdaten übernehmen.");
+    else if (n.verordnung.quelle === "Cybex") hinweise.push("Diagnose und Arzt stehen im Cybex-Abschnitt der Datei; Rezeptdatum und Heilmittel bitte vom Rezept ergänzen.");
+    else hinweise.push("Die Rezeptangaben stehen im Abschnitt [PULS] – den gibt es nur in diesem Prototyp (Annahme); THEORG schreibt ihn heute nicht.");
+    k.hinweise = [...hinweise, ...(d.hinweise || []), ...n.hinweise];
+    const alt = n.typ === "ClientChange" && n.neu && n.person ? Object.fromEntries(["vorname", "nachname", "geburtsdatum", "strasse", "plz", "ort"].map((f) => [f, n.person[f] || ""])) : null;
+    k.thedex = { datei: name, typ: n.typ, typText: T.TYP_TEXT[n.typ] || n.typ, datum: n.datum, sender: n.sender.beschreibung || n.sender.id, aenderungen: n.aenderungen || [], uebernehmen: {}, alt };
+    rezeptZuordnungNeu(k);
+    if (!k.wahl && k.zuordnung.art === "eindeutig" && k.zuordnung.kandidaten[0]) k.wahl = k.zuordnung.kandidaten[0].id;
+    return k;
+  }
+
+  async function thedexDateienLesen(dateien, start) {
+    const g = chat.gespraech;
+    let T;
+    try { T = await thedexLaden(); } catch { toast("Der THEORG-Baustein ließ sich nicht laden – bitte Verbindung prüfen und nochmal tippen.", { art: "fehler" }); return; }
+    if (start && start.k) { start.k.benutzt = true; if (chat.nachrichten.includes(start.n)) nachrichtNeuZeichnen(start.n); }
+    const liste = [...dateien].slice(0, 20);
+    nachrichtHinzufuegen({ id: neueId(), rolle: "nutzer", text: liste.length === 1 ? `THEORG-Datei: ${String(liste[0].name).slice(0, 60)}` : `${liste.length} THEORG-Dateien`, art: "rezept", lokal: true }, g);
+    if (!chat.patienten) await patientenLaden().catch(() => {});
+    const zeilen = [];
+    const karten = [];
+    for (const datei of liste) {
+      const name = String(datei.name || "Datei").slice(0, 60);
+      let n;
+      if ((datei.size || 0) > T.MAX_BYTES) n = { ok: false, fehler: ["Die Datei ist zu groß für eine THEDEX-Nachricht."] };
+      else {
+        // Demo-Dateien bringen ihren Inhalt mit („inhalt“) – nicht „bytes“: echte Dateien haben in neuen Browsern eine Funktion bytes()
+        try { n = T.nachrichtLesen(datei.inhalt instanceof Uint8Array ? datei.inhalt : new Uint8Array(await datei.arrayBuffer()), { dateiname: name }); } catch { n = { ok: false, fehler: ["Die Datei ließ sich nicht lesen."] }; }
+      }
+      const was = T.wasTun(n);
+      if (was === "karte") { karten.push(thedexKarte(T, n, name)); continue; }
+      if (was === "fehler") { zeilen.push(`**${name}:** nicht übernommen – ${n.fehler[0]}`); continue; }
+      // wer in Puls passt (Name + Geburtsdatum) – genannt, nie verändert
+      const passend = PRAXIS.zuordnen(n.person || {}, chat.patienten || []).kandidaten.filter((x) => x.grund === "name_geburtsdatum").map((x) => (chat.patienten || []).find((p) => p.id === x.id)).filter(Boolean).map((p) => `**${p.kuerzel}**`);
+      const inPuls = passend.length === 1 ? ` – in ${MARKE.NAME} bleibt ${passend[0]} unverändert. Bitte selbst entscheiden.` : passend.length > 1 ? ` – in ${MARKE.NAME} passen ${passend.join(" und ")}; alle bleiben unverändert.` : ` – in ${MARKE.NAME} gibt es niemanden mit diesem Namen und Geburtsdatum.`;
+      if (was === "loeschen") zeilen.push(`**${name}:** THEORG meldet, dass ${thedexPersonText(n.person)} dort gelöscht wurde. ${MARKE.NAME} löscht nie, nur weil eine andere Software es meldet${inPuls}`);
+      else zeilen.push(`**${name}:** ${T.TYP_TEXT[n.typ] || n.typ} zu ${thedexPersonText(n.person)} – das übernimmt der Prototyp nicht${n.bericht && n.bericht.datei ? ` (Anhang ${n.bericht.datei})` : ""}.`);
+    }
+    const kopf = karten.length ? (karten.length === 1 ? "Ich habe die THEORG-Datei gelesen. Bitte jedes Feld prüfen und dann zuordnen – gespeichert wird erst, wenn du es bestätigst." : `Ich habe ${karten.length} Personen aus THEORG gelesen. Bitte jede einzeln prüfen und zuordnen – gespeichert wird erst, wenn du es bestätigst.`) : "";
+    lokaleAntwort([kopf, ...zeilen].filter(Boolean).join("\n\n"), karten, g);
+    gespraechMerken(g);
+  }
+
+  if (el.thedexDatei) {
+    el.thedexDatei.addEventListener("change", () => {
+      const dateien = [...(el.thedexDatei.files || [])];
+      const start = thedexStartKarte;
+      thedexStartKarte = null;
+      el.thedexDatei.value = "";
+      if (dateien.length) thedexDateienLesen(dateien, start);
+    });
+  }
+  async function thedexBeispielLesen(id, start) {
+    let T;
+    try { T = await thedexLaden(); } catch { toast("Der THEORG-Baustein ließ sich nicht laden.", { art: "fehler" }); return; }
+    const b = thedexBeispiele(T).find((x) => x.id === id);
+    if (b) { const d = b.datei(); thedexDateienLesen([{ name: d.name, size: d.bytes.length, inhalt: d.bytes }], start); }
+  }
+
+  /** Änderungen aus „ClientChange“: einzeln abhaken – sonst übernimmt Puls nichts. */
+  function thedexAenderungenHtml(k, aus) {
+    const a = (k.thedex && k.thedex.aenderungen) || [];
+    if (!a.length) return "";
+    const neu = k.wahl === "neu";
+    return `<section class="abschnitt thedex-aenderungen"><h3 class="augenbraue">THEORG meldet Änderungen</h3>
+      <p class="karte-hinweis">${neu ? "Beim neuen Patienten gelten die neuen Werte (oben im Formular)." : `Abhaken, was ${MARKE.NAME} beim gewählten Patienten übernehmen soll – sonst bleibt dort alles, wie es ist.`}</p>
+      <ul class="thedex-liste">${a.map((x) => `<li><label class="haken-feld"><input type="checkbox" data-thedexfeld="${esc(x.feld)}" ${k.thedex.uebernehmen && k.thedex.uebernehmen[x.feld] ? "checked" : ""} ${aus || neu ? "disabled" : ""}><span><strong>${esc(x.titel)}:</strong> ${esc(x.feld === "geburtsdatum" ? PRAXIS.datumDeutsch(x.alt) : x.alt || "leer")} → ${esc(x.feld === "geburtsdatum" ? PRAXIS.datumDeutsch(x.neu) : x.neu)}</span></label></li>`).join("")}</ul></section>`;
+  }
+  /** Abgehakte Änderungen (nur beim gewählten, schon bekannten Patienten). */
+  function thedexGewaehlt(k) {
+    if (!k.thedex || k.wahl === "neu") return {};
+    return Object.fromEntries((k.thedex.aenderungen || []).filter((x) => k.thedex.uebernehmen && k.thedex.uebernehmen[x.feld]).map((x) => [x.feld, x.neu]));
+  }
+  /** „Nur Stammdaten“: neue Patienten brauchen alle Pflichtfelder außer Diagnose und Rezeptdatum (die kommen mit dem Rezept). */
+  function thedexStammFehlt(k) {
+    if (k.wahl && k.wahl !== "neu") return [];
+    const { stamm } = rezeptAusFormular(k.formular);
+    return PRAXIS.pflichtfelderFehlen({ patient: stamm, verordnung: { diagnose: "x", rezeptdatum: "x" } });
+  }
+  async function thedexNurStammdaten(n, k) {
+    if (k.speichert || k.gespeichert || !k.thedex) return;
+    const g = chat.gespraech;
+    const { stamm, stammFehler } = rezeptAusFormular(k.formular);
+    if (!k.wahl) { toast("Bitte zuerst auswählen, zu welchem Patienten die Daten gehören."); return; }
+    if (stammFehler.length) { toast(stammFehler[0].text, { art: "warn" }); return; }
+    const fehlt = thedexStammFehlt(k);
+    if (fehlt.length) { toast(`Es fehlen noch: ${fehlt.join(", ")}.`, { art: "warn" }); return; }
+    const gewaehlt = k.wahl === "neu" ? null : (chat.patienten || []).find((x) => x.id === k.wahl);
+    if (k.wahl !== "neu" && !gewaehlt) { toast("Diesen Patienten gibt es nicht mehr – bitte neu auswählen.", { art: "warn" }); k.wahl = ""; rezeptTeileAktualisieren(n, k); return; }
+    const aenderung = gewaehlt ? { ...Object.fromEntries(PRAXIS.STAMMFELDER.filter((f) => !String(gewaehlt[f] || "").trim() && String(stamm[f] || "").trim()).map((f) => [f, stamm[f]])), ...thedexGewaehlt(k) } : null;
+    if (gewaehlt && !Object.keys(aenderung).length) { toast(`Nichts zu übernehmen – bei ${gewaehlt.kuerzel} ist alles schon so. Änderungen bitte abhaken.`); return; }
+    k.speichert = true;
+    rezeptInArbeit.add(k.id);
+    rezeptTeileAktualisieren(n, k);
+    try {
+      let patient;
+      if (!gewaehlt) ({ patient } = await abwarten(api("/api/patienten", { methode: "POST", body: { ...stamm } })));
+      else ({ patient } = await abwarten(api(`/api/patienten/${gewaehlt.id}`, { methode: "PATCH", body: aenderung })));
+      const felder = gewaehlt ? Object.keys(aenderung).map((f) => (FELDER_PATIENT.find(([x]) => x === f) || [, f])[1]).join(", ") : "";
+      k.gespeichert = { patient_id: patient.id, kuerzel: patient.kuerzel, titel: gewaehlt ? "Stammdaten abgeglichen" : "Patient angelegt", text: gewaehlt ? `${PRAXIS.kennung(patient)} · übernommen: ${felder}` : `${PRAXIS.kennung(patient)} · ohne Rezept – Diagnose und Rezeptdatum fehlen noch` };
+      delete k.speichert;
+      ordner.akte.delete(patient.id);
+      await patientenLaden().catch(() => {});
+      toast(gewaehlt ? `Stammdaten von ${patient.kuerzel} abgeglichen.` : `Patient ${patient.kuerzel} angelegt – das Rezept fehlt noch.`, { art: "erfolg" });
+    } catch (f) {
+      delete k.speichert;
+      if (!(f instanceof Abbruch && f.zugang)) toast(`Nicht gespeichert: ${f.message}`, { art: "fehler", dauer: 7000 });
+    }
+    rezeptInArbeit.delete(k.id);
+    if (chat.nachrichten.includes(n)) { nachrichtNeuZeichnen(n); if (k.gespeichert) hakenZeichnen(n, k); }
+    gespraechMerken(g);
+  }
+
+  /** ZIP speichern (ein Download statt zwei – Browser fragen sonst nach). */
+  function zipSpeichern(bytes, name) {
+    const url = URL.createObjectURL(new Blob([bytes], { type: "application/zip" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = name;
+    a.hidden = true;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+  }
+  async function thedexPatient(T, kuerzelOderP) {
+    if (!chat.patienten) await patientenLaden().catch(() => {});
+    const p = typeof kuerzelOderP === "string" ? (chat.patienten || []).find((x) => x.kuerzel === kuerzelOderP) : kuerzelOderP;
+    if (!p) { toast("Diesen Patienten gibt es nicht mehr.", { art: "warn" }); return null; }
+    const pa = (ordner.akte.get(p.id) || {}).patient || p;
+    const fehlt = T.exportFehlt(pa);
+    if (fehlt.length) { toast(`Für THEORG fehlt bei ${p.kuerzel} noch: ${fehlt.join(", ")} – bitte in der Akte ergänzen. THEORG erkennt Patienten an Name und Geburtsdatum.`, { art: "warn", dauer: 7000 }); return null; }
+    return pa;
+  }
+  async function thedexBerichtExport(bericht) {
+    if (!bericht) return;
+    let T;
+    let jsPDF;
+    try { [T, jsPDF] = await Promise.all([thedexLaden(), jspdfLaden()]); } catch { toast("Der Export ließ sich nicht laden – bitte Verbindung prüfen und nochmal tippen.", { art: "fehler" }); return; }
+    const p = await thedexPatient(T, bericht.kuerzel);
+    if (!p) return;
+    try {
+      const pdf = new Uint8Array(PDF.berichtErstellen(bericht, { jsPDF }).output("arraybuffer"));
+      const r = T.berichtNachricht({ patient: p, anhang: { bytes: pdf, typ: "PDF" }, beschreibung: `${bericht.titel || "Therapiebericht"} vom ${PRAXIS.datumKurz(bericht.erstellt_am || Date.now())}`, therapeut: bericht.therapeut || "", sender: thedexSender(), zaehler: thedexZaehler++ });
+      zipSpeichern(T.zip([r.anhang, r.tdx, { name: "LIESMICH.TXT", bytes: T.liesMich({ name: MARKE.NAME }) }]), `THEORG-${p.kuerzel}-Bericht-${r.stamm}.zip`);
+      toast(`THEORG-Paket für ${p.kuerzel} gespeichert. Erst ${r.anhang.name}, dann ${r.tdx.name} in den THEDEX-Ordner von THEORG legen.`, { art: "erfolg", dauer: 8000 });
+    } catch (f) { toast(f.message || "Das Paket konnte nicht erstellt werden.", { art: "fehler" }); }
+  }
+  async function thedexSitzungenExport(p) {
+    let T;
+    try { T = await thedexLaden(); } catch { toast("Der Export ließ sich nicht laden – bitte Verbindung prüfen.", { art: "fehler" }); return; }
+    const pa = await thedexPatient(T, p);
+    if (!pa) return;
+    try {
+      const { notizen } = await abwarten(api(`/api/notizen?patient_id=${encodeURIComponent(p.id)}`));
+      if (!notizen.length) { toast("Noch keine Sitzung – es gibt nichts zu übergeben."); return; }
+      const sortiert = [...notizen].sort((a, b) => String(a.erstellt_am).localeCompare(String(b.erstellt_am)));
+      const datumText = (x) => (/^\d{4}-\d{2}-\d{2}$/.test(x || "") ? PRAXIS.datumDeutsch(x) : PRAXIS.datumKurz(x));
+      const text = T.sitzungenText({ patient: pa, notizen: sortiert, praxis: PRAXIS.PRAXIS_KOPF.name, datumText });
+      const r = T.berichtNachricht({ patient: pa, anhang: { bytes: T.kodieren(text), typ: "TXT" }, beschreibung: `Sitzungsdokumentation (${sortiert.length === 1 ? "1 Sitzung" : `${sortiert.length} Sitzungen`})`, sender: thedexSender(), zaehler: thedexZaehler++ });
+      zipSpeichern(T.zip([r.anhang, r.tdx, { name: "LIESMICH.TXT", bytes: T.liesMich({ name: MARKE.NAME }) }]), `THEORG-${p.kuerzel}-Sitzungen-${r.stamm}.zip`);
+      toast(`THEORG-Paket mit ${sortiert.length === 1 ? "1 Sitzung" : `${sortiert.length} Sitzungen`} gespeichert. Erst ${r.anhang.name}, dann ${r.tdx.name} in den THEDEX-Ordner legen.`, { art: "erfolg", dauer: 8000 });
+    } catch (f) { if (!(f instanceof Abbruch)) toast(f.message || "Das Paket konnte nicht erstellt werden.", { art: "fehler" }); }
+  }
 
   // ---------- Akte: Stammdaten, Rezepte, Befunde (im Notizordner beim Patienten) ----------
   const DOKUMENT_ARTEN = [["befund", "Befund"], ["mrt", "MRT-Bericht"], ["arztbrief", "Arztbrief"], ["rezept", "Rezept (Scan)"], ["sonstiges", "Sonstiges"]];
@@ -2889,6 +3111,8 @@
       <div class="akte-block"><div class="akte-kopf"><h2 class="augenbraue">Befunde und Berichte</h2><button class="knopf sekundaer klein" type="button" data-ordner="dokument-hochladen" data-id="${esc(p.id)}">${symbol("hochladen")}Hochladen</button></div>
         ${dokumente ? `<ul class="akte-eintraege">${dokumente}</ul>` : '<p class="stumm">MRT-Berichte, Arztbriefe und Befunde als PDF oder Foto ablegen – sie bleiben in der Akte, auch nach Jahren.</p>'}
         <p class="feld-hinweis">PDF oder Foto bis 10 MB. ${modus.demo ? "Demo: Dateien bleiben nur, bis du die Seite neu lädst. " : ""}Nur erfundene Testdaten.</p></div>
+      ${THEDEX_AN ? `<div class="akte-block"><div class="akte-kopf"><h2 class="augenbraue">THEORG (Prototyp)</h2><button class="knopf sekundaer klein" type="button" data-ordner="thedex-sitzungen" data-id="${esc(p.id)}" ${p.anzahl ? "" : "disabled"}>${symbol("austausch")}Sitzungen für THEORG</button></div>
+        <p class="feld-hinweis">${p.anzahl ? "Lädt alle Sitzungen als THEDEX-Paket (ZIP) – den Inhalt legt ihr in den THEDEX-Ordner von THEORG. Den Therapiebericht gibt es unter dem Bericht mit „Für THEORG“." : "Noch keine Sitzung – es gibt nichts zu übergeben."}</p></div>` : ""}
     </section>`;
   }
 
@@ -2954,6 +3178,7 @@
       return true;
     }
     if (was === "rezept-foto") { await route(); rezeptStarten(p); return true; }
+    if (was === "thedex-sitzungen") { await thedexSitzungenExport(p); return true; }
     if (was === "rezept-hand") {
       const r = await akteDialog({
         titel: `Rezept von Hand · ${p.kuerzel}`,
@@ -3141,6 +3366,7 @@
       return;
     }
     if (aktion === "bericht-pdf") return berichtPdfSpeichern(k.bericht);
+    if (aktion === "bericht-thedex") return thedexBerichtExport(k.bericht);
     if (aktion === "bericht-kopieren") return kopieren(berichtAlsText(k.bericht), "Bericht kopiert.");
     if (aktion === "bericht-belege") { // v2.10: Quellen je Angabe ein-/ausblenden – Fokus bleibt auf dem Knopf
       if (k.belegeWechsel) return; // Doppeltipp während des Ausblendens

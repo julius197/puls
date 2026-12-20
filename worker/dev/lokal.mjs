@@ -6,6 +6,8 @@
 //   PULS_AUDIO_ABLAGE=/pfad           → letzte Aufnahme dort als WAV ablegen (zum Prüfen)
 //   Das gemeinsame Brain läuft wie live mit (Grundwissen aus brain-seed.js, im Arbeitsspeicher). PULS_BRAIN=0 schaltet es aus,
 //   PULS_BRAIN_SPEICHER=geraet lässt es auf dem Gerät (Stand vor v2.8, für ältere Tests).
+//   PULS_THEDEX=1                     → Prototyp THEORG-Austausch (THEDEX-Dateien lesen und schreiben) – live aus
+//   PULS_ZUGAENGE=1                   → Prototyp eigene Zugänge pro Person (Name + PIN, „geändert von …“) – live aus
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { readFile, writeFile, mkdtemp, rm } from "node:fs/promises";
@@ -29,6 +31,9 @@ const DEMO = require("../../demo.js"); // Demo-Assistent für den Betrieb ohne K
 const PORT = Number(process.env.PORT || 8788);
 const BRAIN = process.env.PULS_BRAIN !== "0"; // wie live: an
 const BRAIN_SERVER = BRAIN && process.env.PULS_BRAIN_SPEICHER !== "geraet"; // gemeinsames Brain auf dem (lokalen) Server
+// Prototypen der Nacht 20.12.2026 (live aus): THEORG-Austausch über THEDEX und eigene Zugänge pro Person
+const THEDEX = process.env.PULS_THEDEX === "1";
+const ZUGAENGE = process.env.PULS_ZUGAENGE === "1";
 
 /** Brain-Bausteine aus dem Wurzelordner erst beim ersten Gebrauch laden – mit verständlicher Meldung, falls einer fehlt. */
 const brainDatei = {};
@@ -141,7 +146,7 @@ createServer(async (req, res) => {
     }
     if (url.pathname === "/config.js") {
       res.writeHead(200, { "Content-Type": TYPEN[".js"], "Cache-Control": "no-store" });
-      res.end(`window.PULS_CONFIG = { apiUrl: ""${BRAIN ? ", brain: true" : ""} }; // lokaler Modus${BRAIN ? ", Brain AN" : ""}\n`);
+      res.end(`window.PULS_CONFIG = { apiUrl: ""${BRAIN ? ", brain: true" : ""}${THEDEX ? ", thedex: true" : ""}${ZUGAENGE ? ", zugaenge: true" : ""} }; // lokaler Modus${BRAIN ? ", Brain AN" : ""}${THEDEX ? ", THEDEX AN" : ""}${ZUGAENGE ? ", Zugänge AN" : ""}\n`);
       return;
     }
     const pfad = normalize(join(WURZEL, url.pathname === "/" ? "index.html" : decodeURIComponent(url.pathname)));

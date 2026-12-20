@@ -38,6 +38,7 @@
     <symbol id="i-stopp" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2"/></symbol>
     <symbol id="i-kamera" viewBox="0 0 24 24"><path d="M4 8h3l1.8-2.5h6.4L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.4"/></symbol>
     <symbol id="i-hochladen" viewBox="0 0 24 24"><path d="M12 16V5M7.5 9.5 12 5l4.5 4.5M5 15v3a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3"/></symbol>
+    <symbol id="i-austausch" viewBox="0 0 24 24"><path d="M4 8h13M13.5 4.5 17 8l-3.5 3.5M20 16H7M10.5 12.5 7 16l3.5 3.5"/></symbol>
     <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
     <symbol id="i-links" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
     <symbol id="i-rechts" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
@@ -213,6 +214,8 @@
             <!-- v2.6: Rezept-Foto (Kamera oder Bild) und Befunde (PDF/Foto) – ausgelöst über Knöpfe in Karten und Akte -->
             <input class="unsichtbar" type="file" id="rezept-datei" accept="image/*" tabindex="-1" aria-hidden="true">
             <input class="unsichtbar" type="file" id="dokument-datei" accept="application/pdf,image/jpeg,image/png" tabindex="-1" aria-hidden="true">
+            <!-- Nacht 20.12.2026: THEDEX-Dateien aus THEORG (Prototyp, nur mit Schalter „thedex“ benutzt) -->
+            <input class="unsichtbar" type="file" id="thedex-datei" accept=".tdx,.TDX,text/plain" multiple tabindex="-1" aria-hidden="true">
           </div>
         </div>
       </section>

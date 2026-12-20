@@ -1,0 +1,36 @@
+[THEDEX]
+ThedexVersionNumber=2.1
+[Sender]
+SenderIdentification=THEORG
+SenderVerification=0000
+SenderDescription=Theorg Praxis-Management (Testdatei)
+SenderSoftwareVersionInformation=11.58
+SenderLanIdentification=THEORG
+[Message]
+MessageType=ClientNew
+MessageCountryInformation=049
+MessageCodePageInformation=ANSI
+MessageDate=20122026
+MessageTime=10:00
+[Client]
+CSenderInternalIdentification=
+CExternalIdentification=
+CTitle=
+CLastName=Beispiel
+CFirstName=Erika
+CBirthday=12061978
+CSex=
+CStreet=Lindenweg 3
+CZip=90491
+CTown=Nürnberg
+CTelephone=0911 000 0300
+[PULS]
+PrescriptionDate=17122026
+Diagnosis=LWS-Syndrom
+ICD10=M54.5
+Remedy=KG
+Units=6
+Frequency=2x wöchentlich
+Physician=Dr. med. Erfunden
+Urgent=0
+TherapyReport=0

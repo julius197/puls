@@ -1,0 +1,26 @@
+[THEDEX]
+ThedexVersionNumber=2.1
+[Sender]
+SenderIdentification=THEORG
+SenderVerification=0000
+SenderDescription=Theorg Praxis-Management (Testdatei)
+SenderSoftwareVersionInformation=11.58
+SenderLanIdentification=THEORG
+[Message]
+MessageType=ClientNew
+MessageCountryInformation=049
+MessageCodePageInformation=ANSI
+MessageDate=20122026
+MessageTime=10:00
+[Client]
+CSenderInternalIdentification=
+CExternalIdentification=
+CTitle=
+CLastName=Mustermann
+CFirstName=Michael
+CBirthday=03041961
+CSex=
+CStreet=Fremdweg 1
+CZip=90411
+CTown=Nürnberg
+CTelephone=0911 000 0105

@@ -10,6 +10,9 @@ exclude:
   - FAEHIGKEIT-VORLAGE.md
   - MORGEN.md
   - NACHTLOG.md
+  - NACHTBERICHT-2026-12-20.md
+  - THEDEX-ERKLAERUNG.md
+  - testdaten
   - knowledge
   - supabase
   - tests

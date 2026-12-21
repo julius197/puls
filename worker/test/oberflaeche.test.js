@@ -196,8 +196,8 @@ describe("Versionsstempel", () => {
     for (const m of eigene) expect(`${m[1]}?v=${m[2]}`).toBe(`${m[1]}?v=${version}`);
   });
 
-  it("die Fassung „Bericht auf einer Seite“ heißt 2.10.1 – und passt unverändert in eine Adresse", () => {
-    expect(version).toBe("2.10.1");
+  it("die Fassung „Berichts-Genauigkeit“ heißt 2.11.0 – und passt unverändert in eine Adresse", () => {
+    expect(version).toBe("2.11.0");
     expect(encodeURIComponent(version)).toBe(version);
     // jede eigene Datei in index.html trägt den Stempel – keine ohne, keine mit einem alten (nur die fremde Bibliothek hat ihre eigene Nummer)
     const eigene = geladen.filter(([datei]) => !datei.startsWith("vendor/") && /\.(js|css)$/.test(datei));

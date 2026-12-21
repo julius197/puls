@@ -765,6 +765,7 @@ mark.unklar { background: var(--warn-bg); color: var(--warn-text); border-radius
 .abschnitt { display: grid; gap: 7px; }
 .abschnitt + .abschnitt { padding-top: 14px; border-top: 1px solid var(--linie); }
 .abschnitt-leer { font-size: 13.5px; color: var(--text-3); font-style: italic; }
+.abschnitt-leer.warnung { color: var(--warn-text); font-style: normal; font-weight: 600; line-height: 1.45; }
 .abschnitt.pruefen { padding: 12px 14px; border-radius: var(--r-m); background: var(--warn-bg); border-top: 0; }
 .abschnitt.pruefen .augenbraue { color: var(--warn-text); display: flex; align-items: center; gap: 6px; }
 .abschnitt.pruefen .punkte li::before { background: var(--warn-text); }

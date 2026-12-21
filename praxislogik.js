@@ -335,10 +335,15 @@
   const datumKurz = (zeit) => DATUM_KURZ.format(new Date(zeit));
   const WICHTIG = /\d|diagnose|erstbefund|op\b|operation|kontrolle|arzt|röntgen|mrt|schmerz|schwellung|nrs|vas/i;
 
-  /** Kernzeile einer Sitzung: Zeilen mit Messwerten oder Schlüsselwörtern, dazu die erste Maßnahme – höchstens max Zeichen. */
-  function kernzeile(s, max) {
+  /**
+   * Kernzeile einer Sitzung: Zeilen mit Messwerten oder Schlüsselwörtern, dazu die erste Maßnahme – höchstens max Zeichen.
+   * v2.11: neu = Maßnahmen, die in dieser Sitzung zum ersten Mal vorkommen („neu: …“). Ohne sie sah die KI eine zweite
+   * Maßnahme erst in der nächsten vollständigen Sitzung und nannte einen falschen Beginn (TP-04: S21 statt S17).
+   */
+  function kernzeile(s, max, neu = []) {
     const wichtige = [...liste(s.befund), ...liste(s.verlauf)].filter((z) => WICHTIG.test(z));
-    const teile = [...wichtige, ...liste(s.massnahmen).slice(0, 1), ...liste(s.hausaufgaben).slice(0, 1)];
+    const erste = liste(s.massnahmen).slice(0, 1).filter((z) => !neu.includes(z));
+    const teile = [...wichtige, ...neu.map((z) => `neu: ${z}`), ...erste, ...liste(s.hausaufgaben).slice(0, 1)];
     let text = "";
     for (const t of teile.map(ohneTags)) {
       const neu = text ? `${text}; ${t}` : t;
@@ -364,11 +369,17 @@
     const n = notizen.length;
     const istVoll = (i) => i < vollErste || i >= n - vollLetzte;
     const kopf = (i, notiz) => `<sitzung nr="${i + 1}" datum="${datumKurz(notiz.erstellt_am)}">`;
-    const bloecke = notizen.map((notiz, i) => ({ i, notiz, s: notiz.strukturiert || {}, art: istVoll(i) ? "voll" : "kern" }));
+    const bekannt = new Set(); // Maßnahmen aus früheren Sitzungen
+    const bloecke = notizen.map((notiz, i) => {
+      const s = notiz.strukturiert || {};
+      const neu = liste(s.massnahmen).filter((z) => !bekannt.has(z.toLowerCase()));
+      for (const z of neu) bekannt.add(z.toLowerCase());
+      return { i, notiz, s, neu: neu.slice(0, 3), art: istVoll(i) ? "voll" : "kern" };
+    });
     const bauen = (kernMax) => bloecke.map((b) => {
       if (b.art === "voll") return `${kopf(b.i, b.notiz)}\n${vollText(b.s, offenePunkte(b.s))}\n</sitzung>`;
       if (b.art === "datum") return `<sitzung nr="${b.i + 1}" datum="${datumKurz(b.notiz.erstellt_am)}" nur-datum="ja"/>`;
-      return `${kopf(b.i, b.notiz)} ${kernzeile(b.s, kernMax)}</sitzung>`;
+      return `${kopf(b.i, b.notiz)} ${kernzeile(b.s, kernMax, b.neu)}</sitzung>`;
     }).join("\n");
     let text = "";
     for (const kernMax of [220, 140, 90]) {
@@ -389,6 +400,11 @@
       nurDatum: sitzungen.filter((s) => s.art === "datum").length,
     };
   }
+
+  // Hinweise an die KI in den Werkzeug-Ergebnissen (Worker und Demo gleich). v2.11: ohne sie hielt Claude die Kurzfassung für
+  // alles und sagte „nirgends gespeichert“, obwohl es im Diktat steht. Neutral formuliert – kein Geschlecht vorgeben.
+  const OHNE_DIKTAT = "Das ist die Kurzfassung ohne Diktat. Wortlaut und Personenmerkmale stehen im Diktat – das liest notiz_lesen.";
+  const verlaufHinweis = (v) => `Sitzung 1 ist die älteste. ${v.voll} vollständig, ${v.kern} als Kernzeile${v.nurDatum ? `, ${v.nurDatum} nur mit Datum` : ""}. Kernzeilen nennen nicht alle Maßnahmen; „neu: …“ = in dieser Sitzung zum ersten Mal. ids[nr-1] ist die id für notiz_lesen. ${OHNE_DIKTAT}`;
 
   // ------------------------------------------------------------------
   // (5) Einheitlicher Bericht
@@ -537,14 +553,94 @@
 
   // ---------- Punkte ----------
   const PAT = /^(?:pat(?:ient(?:in)?)?\.?|lt\.?\s*pat\.?)\s*:\s*/i;
-  /** KI-Punkt → { text, quellen, patient }: „Pat.: …“ wird zur Patientenangabe (ohne Präfix, anders dargestellt). */
-  function punktBauen(x, quelle) {
+  const woerterAus = (t) => (glatt(t).replace(/\(unklar\)/gi, " ").toLowerCase().match(/[\p{L}\d]+/gu) || []);
+  const VERNEINUNG = /^(?:kein(?:e|en|er|em|es)?|nicht|nie|ohne|weder)$/;
+  const PAT_ZEILE = /^(?:lt\.?\s*)?pat(?:ient(?:in)?)?(?![\p{L}])\.?\s*:?\s*/iu;
+  /**
+   * v2.11: Steht der Text so in einer „Pat.: …“-Zeile dieser Sitzungen? Nur dann darf er als Zitat („…“) im Bericht stehen.
+   * Verglichen wird Wort für Wort und am Stück; ein weggelassenes „kein“/„nicht“ direkt daneben zählt als Abweichung.
+   * Mehrere Angaben, mit Strichpunkt getrennt, werden einzeln geprüft.
+   */
+  function istPatientenZitat(text, sitzungen) {
+    const zeilen = sitzungen.flatMap((n) => ABSCHNITT_TITEL.flatMap(([k]) => liste(((n && n.strukturiert) || {})[k])))
+      .filter((z) => PAT_ZEILE.test(z)).map((z) => woerterAus(z.replace(PAT_ZEILE, "")));
+    const teile = String(text).split(";").map(woerterAus).filter((t) => t.length);
+    return teile.length > 0 && teile.every((t) => zeilen.some((z) => {
+      for (let i = 0; i + t.length <= z.length; i++) {
+        if (t.every((w, j) => z[i + j] === w) && ![z[i - 1], z[i - 2], z[i + t.length], z[i + t.length + 1]].some((w) => w && VERNEINUNG.test(w))) return true;
+      }
+      return false;
+    }));
+  }
+
+  /**
+   * KI-Punkt → { text, quellen, patient }: „Pat.: …“ wird zur Patientenangabe (ohne Präfix, anders dargestellt) – aber nur,
+   * wenn es wörtlich so in einer Beleg-Notiz steht (istPatientenZitat). Zusammenfassungen der KI bleiben normaler Text.
+   */
+  function punktBauen(x, quelle, notizen) {
     let text = glatt(typeof x === "string" ? x : x && x.text).replace(/^[-–•*]\s*/, "").replace(/\s*\[(?:S\d+(?:\s*[,–-]\s*S?\d+)*)\]\s*$/i, "");
     let patient = Boolean(x && x.angabe_patient === true);
     if (PAT.test(text)) { text = text.replace(PAT, ""); patient = true; }
     text = text.replace(/;\s*pat\.?:\s*/gi, "; ");
     const quellen = [...new Set((x && Array.isArray(x.quellen) ? x.quellen : []).filter(Number.isInteger))].map(quelle).filter(Boolean).sort((a, b) => a.nr - b.nr);
+    if (patient) patient = istPatientenZitat(text, quellen.map((q) => notizen[q.nr - 1]));
     return { text: text.slice(0, 400), quellen, patient };
+  }
+
+  // v2.11: „3. Behandlung“, „Sitzung 4“ oder „Erstbefund“ allein ist kein Befund
+  const NUR_ZAEHLUNG = /^(?:\d+\.?\s*(?:behandlung|sitzung|termin|einheit)|(?:behandlung|sitzung|termin|einheit)\s*(?:nr\.?\s*)?\d+|erst(?:befund|behandlung|termin))\.?$/i;
+  // Pläne für den nächsten Termin sind weder Befund noch Verlauf
+  const PLANUNG = /(?:^|[^\p{L}])nächste[nrms]?\s+(?:termin|mal|sitzung|behandlung|einheit)(?![\p{L}])/iu;
+  const BEFUND_FELDER = ["ausgangsbefund", "verlauf", "aktueller_stand"];
+  /** Erste Sitzung mit einem Befund – bis dahin reicht „Behandlungsbeginn“ (meist Sitzung 1). */
+  function beginnSitzung(notizen) {
+    const i = notizen.findIndex((n) => liste(((n && n.strukturiert) || {}).befund).some((z) => !NUR_ZAEHLUNG.test(z) && !/^diagnose\b/i.test(z)));
+    return i < 0 ? 1 : i + 1;
+  }
+  /** Welcher Teil der tragenden Wörter (ab 3 Zeichen) eines Punkts steht in dieser Sitzung? 0 bis 1; gebeugte Formen zählen. */
+  function anteilIn(text, n) {
+    const da = woerterAus(sitzungText(n));
+    const w = woerterAus(text).filter((x) => x.length >= 3 && !/^(?:und|oder|der|die|das|den|dem|des|mit|bei|beim|bis|ins|vom|zum|zur|von|aus|auf|für|nach|noch|etwas)$/.test(x));
+    if (!w.length) return 0;
+    return w.filter((x) => da.some((y) => y === x || (x.length >= 6 && y.slice(0, x.length - 2) === x.slice(0, -2)))).length / w.length;
+  }
+  /**
+   * v2.11: Belege eines „Befunds bei Behandlungsbeginn“ nachprüfen: Nennt die KI (auch) den Beginn, der Inhalt steht aber klar
+   * in einer späteren Sitzung, gilt die spätere. Sonst bleiben nur die Belege vom Beginn stehen.
+   */
+  function beginnBelege(p, beginn, notizen, quelle) {
+    const frueh = p.quellen.filter((q) => q.nr <= beginn);
+    if (p.quellen.length && !frueh.length) return p;
+    const amBeginn = Math.max(...notizen.slice(0, beginn).map((n) => anteilIn(p.text, n)));
+    if (amBeginn < 0.5) {
+      const spaeter = notizen.findIndex((n, i) => i >= beginn && anteilIn(p.text, n) >= 0.75);
+      if (spaeter >= 0) return { ...p, quellen: [quelle(spaeter + 1)] };
+    }
+    return { ...p, quellen: frueh };
+  }
+  /**
+   * v2.11: Eigenübungen wörtlich aus der letzten Notiz, die welche nennt – gleiche Notizen, gleicher Bericht. Verweist die
+   * Notiz nur auf früher („weiter wie besprochen“), löst das die KI auf (null).
+   */
+  function letzteHausaufgaben(notizen, quelle) {
+    const je = notizen.map((n) => liste(((n && n.strukturiert) || {}).hausaufgaben));
+    const letzte = je.map((l) => l.length > 0).lastIndexOf(true);
+    if (letzte < 0) return [];
+    if (je[letzte].some((z) => /\bweiter\b|\bwie (?:besprochen|bisher|gehabt|zuvor|letztes)|unverändert|fortsetzen|fortführen/i.test(z))) return null;
+    return je[letzte].slice(0, 12).map((text) => ({ text: text.slice(0, 400), patient: false, quellen: je.flatMap((l, i) => (l.some((z) => z.toLowerCase() === text.toLowerCase()) ? [quelle(i + 1)] : [])) }));
+  }
+
+  /**
+   * v2.11: In welchen Abschnitt gehört der Punkt wirklich? "" = weglassen. Der Code entscheidet nach den Belegen, nicht die
+   * KI: Pläne → Offene Punkte; ein „Befund bei Behandlungsbeginn“, der nur aus späteren Sitzungen stammt, wandert in den
+   * Befund zum Berichtszeitpunkt (letzte Sitzung) oder in den Therapieverlauf.
+   */
+  function abschnittFuer(id, p, beginn, anzahl) {
+    if (!BEFUND_FELDER.includes(id)) return id;
+    if (NUR_ZAEHLUNG.test(p.text)) return "";
+    if (PLANUNG.test(p.text)) return "offen";
+    if (id === "ausgangsbefund" && p.quellen.length && p.quellen[0].nr > beginn) return p.quellen[p.quellen.length - 1].nr === anzahl ? "aktueller_stand" : "verlauf";
+    return id;
   }
 
   /**
@@ -553,27 +649,37 @@
    * verordnungen = alle Rezepte des Patienten (neueste zuerst wie in der Akte); verordnung = das aktuelle (Kopf).
    * Felder für ältere Oberflächen (bis v2.5): zusammenfassung, verlauf, hausaufgaben, offen als einfache Listen.
    */
-  function berichtBauen({ patient, verordnung = null, verordnungen = null, notizen, inhalt, erstellt, verdichtung = null, therapeut = "" }) {
+  function berichtBauen({ patient, verordnung = null, verordnungen = null, notizen, inhalt, erstellt, verdichtung = null, therapeut = "", offenePunkte = (s) => liste(s.unklar) }) {
     const d = inhalt && typeof inhalt === "object" ? inhalt : {};
     const quelle = (nr) => (Number.isInteger(nr) && nr >= 1 && nr <= notizen.length ? { nr, notiz_id: notizen[nr - 1].id, datum: notizen[nr - 1].erstellt_am } : null);
     const alleRezepte = Array.isArray(verordnungen) ? verordnungen : verordnung ? [verordnung] : [];
     const zuordnung = sitzungenZuRezepten(notizen, alleRezepte);
     const { messwerte, verworfen } = messwerteBauen(d.messwerte, notizen);
-    const abschnitte = BERICHT_ABSCHNITTE.map(([id, titel]) => {
-      const punkte = [];
-      const gesehen = new Set();
-      for (const x of Array.isArray(d[id]) ? d[id] : []) {
-        const p = punktBauen(x, quelle);
-        if (!p.text || gesehen.has(p.text.toLowerCase())) continue;
-        gesehen.add(p.text.toLowerCase());
-        punkte.push(p);
-        if (punkte.length >= 12) break;
+    const abschnitte = BERICHT_ABSCHNITTE.map(([id, titel]) => ({ id, titel, punkte: [] }));
+    const beginn = beginnSitzung(notizen);
+    // erst die Punkte, die dort bleiben, dann die umsortierten – so stehen verschobene hinten und verdrängen nichts
+    const verschoben = [];
+    const dazu = (ziel, p) => { if (ziel && ziel.punkte.length < 12 && !ziel.punkte.some((y) => y.text.toLowerCase() === p.text.toLowerCase())) ziel.punkte.push(p); };
+    for (const a of abschnitte) {
+      for (const x of Array.isArray(d[a.id]) ? d[a.id] : []) {
+        let p = punktBauen(x, quelle, notizen);
+        if (!p.text) continue;
+        if (a.id === "ausgangsbefund") p = beginnBelege(p, beginn, notizen, quelle);
+        const ziel = abschnittFuer(a.id, p, beginn, notizen.length);
+        if (ziel === a.id) dazu(a, p); else if (ziel) verschoben.push([ziel, p]);
       }
-      return { id, titel, punkte };
-    });
+    }
+    for (const [ziel, p] of verschoben) dazu(abschnitte.find((a) => a.id === ziel), p);
+    const uebungen = letzteHausaufgaben(notizen, quelle);
+    if (uebungen) abschnitte.find((a) => a.id === "hausaufgaben").punkte = uebungen;
     const abschnitt = (id) => abschnitte.find((a) => a.id === id) || { punkte: [] };
     // offene Punkte, die der Code sieht (nie erfunden, immer nachprüfbar)
     const offen = abschnitt("offen");
+    // jeder noch offene Prüfpunkt aus den Notizen steht im Bericht – auch wenn die KI ihn vergisst
+    notizen.forEach((n, i) => {
+      if (offen.punkte.some((p) => p.quellen.some((q) => q.nr === i + 1))) return;
+      for (const text of offenePunkte((n && n.strukturiert) || {})) if (!offen.punkte.some((p) => anteilIn(text, { strukturiert: { p: [p.text] } }) >= 0.5)) dazu(offen, { text: text.slice(0, 400), quellen: [quelle(i + 1)], patient: false });
+    });
     const vorne = [];
     if (zuordnung.ohneRezept.length) {
       const nrs = zuordnung.ohneRezept;
@@ -677,6 +783,11 @@
     }
     return teile.join(", ");
   }
+  /**
+   * Punkte eines Abschnitts, wie sie angezeigt werden (Karte, PDF, Text): Fehlt die Empfehlung, sagt das der Abschnitt
+   * „Empfehlung“ selbst – nicht noch einmal unter „Offene Punkte“.
+   */
+  const punkteZumZeigen = (a) => (a.id === "offen" ? a.punkte.filter((p) => p.art !== "empfehlung") : a.punkte);
   const punktText = (p) => (p.patient ? `„${p.text}“ (Angabe Patient)` : p.text);
 
   function berichtAlsTextV3(b) {
@@ -689,11 +800,12 @@
     for (const r of b.rezepte || []) zeilen.push(`- Rezept vom ${r.rezeptdatum ? datumDeutsch(r.rezeptdatum) : "?"}: ${[r.heilmittel, r.anzahl ? `${r.anzahl} Einheiten` : "", r.frequenz].filter(Boolean).join(", ") || "–"} · ${r.sitzungen.length ? `Sitzungen ${bereiche(r.sitzungen)}${r.anzahl ? ` (${r.sitzungen.length} von ${r.anzahl})` : ""}` : "noch keine Sitzung"}`);
     if ((b.ohne_rezept || []).length) zeilen.push(`- ohne Rezept: Sitzungen ${bereiche(b.ohne_rezept)}`);
     for (const a of b.abschnitte || []) {
-      if (a.id === "offen" && !a.punkte.length) continue;
+      const punkte = punkteZumZeigen(a);
+      if (a.id === "offen" && !punkte.length) continue;
       zeilen.push("", a.titel);
       if (a.id === "verlauf" && (b.messwerte || []).length) for (const m of b.messwerte) zeilen.push(`- ${messwertZeile(m)}`);
-      if (!a.punkte.length && !(a.id === "verlauf" && (b.messwerte || []).length)) zeilen.push(a.id === "empfehlung" ? "- keine diktiert" : "- nichts notiert");
-      for (const p of a.punkte) zeilen.push(`- ${punktText(p)}`);
+      if (!punkte.length && !(a.id === "verlauf" && (b.messwerte || []).length)) zeilen.push(a.id === "empfehlung" ? `- ${OHNE_EMPFEHLUNG}` : "- nichts notiert");
+      for (const p of punkte) zeilen.push(`- ${punktText(p)}`);
     }
     const belege = belegeListe(b);
     if (belege.length) {
@@ -730,8 +842,8 @@
     hatStammdaten, anzeigeName, kennung, adresseText, kuerzelVorschlag,
     rezeptdatumPruefen, rezeptNormalisieren, verordnungPruefen, rezeptAuswerten,
     schluessel, abstand, datumAehnlich, zuordnen,
-    kernzeile, verlaufVerdichten,
+    kernzeile, verlaufVerdichten, OHNE_DIKTAT, verlaufHinweis,
     verordnungKurz, berichtBauen, demoBerichtInhalt, berichtAlsText, datumKurz,
-    PRAXIS_KOPF, OHNE_EMPFEHLUNG, bereiche, quellenText, sitzungenZuRezepten, messwerteBauen, demoMesswerte, messwertZeile, belegeListe, punktText, wertMitEinheit,
+    PRAXIS_KOPF, OHNE_EMPFEHLUNG, bereiche, quellenText, sitzungenZuRezepten, messwerteBauen, demoMesswerte, messwertZeile, belegeListe, istPatientenZitat, punkteZumZeigen, punktText, wertMitEinheit,
   };
 });

@@ -161,7 +161,8 @@ async function lauf(motor, browser, geraet, schema) {
       const reihe = BERICHT_ABSCHNITTE.map(([, t]) => t).filter((t) => t !== "Offene Punkte");
       const pos = reihe.map((r) => titel.findIndex((t) => t.trim() === r));
       pruefe(pos.every((p, i) => p >= 0 && (i === 0 || p > pos[i - 1])), `${tag} 4: Abschnitte in Arzt-Reihenfolge (${titel.map((t) => t.trim()).join(" · ")})`);
-      pruefe(/Keine Empfehlung diktiert/.test(text), `${tag} 4: Empfehlung nicht erfunden – offener Punkt`);
+      const ohneEmpfehlung = (text.match(/Keine Empfehlung diktiert/g) || []).length; // v2.11: stand vorher auch unter „Offene Punkte“
+      pruefe(ohneEmpfehlung === 1 && /Empfehlung\s*Keine Empfehlung diktiert/i.test(text), `${tag} 4: Empfehlung nicht erfunden – steht genau einmal, unter „Empfehlung“ (${ohneEmpfehlung})`);
       pruefe(await k.locator(".angabe-patient").count() >= 2, `${tag} 4: Patientenangaben als Zitat markiert`);
       if (zeigen) await karteBild(page, ".karte-bericht", `${motor}-${geraet}-${schema}-bericht`);
       const belege = k.locator('[data-aktion="bericht-belege"]');

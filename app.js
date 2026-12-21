@@ -23,7 +23,7 @@
   // Seite und Skript aus verschiedenen Versionen (Browser-Cache: alte index.html, neue Dateien – oder v1 → v2):
   // einmal je Version frisch laden; hilft das nicht, ein Hinweis mit Knopf statt einer leeren Seite.
   // VERSION muss zum ?v= in index.html passen (ein Test prüft das).
-  const VERSION = "2.10.1";
+  const VERSION = "2.11.0";
   const MERKER = `puls.frisch-geladen.${VERSION}`;
   let geladenAls = null;
   try { geladenAls = new URL(document.currentScript.src).searchParams.get("v"); } catch { geladenAls = null; }
@@ -2650,11 +2650,12 @@
     }).join("");
     const abschnitte = (b.abschnitte || []).map((a) => {
       const warn = a.id === "offen";
-      if (warn && !a.punkte.length) return "";
+      const punkte = PRAXIS.punkteZumZeigen(a); // fehlende Empfehlung nur im Abschnitt „Empfehlung“, nicht noch einmal unten
+      if (warn && !punkte.length) return "";
       const mess = a.id === "verlauf" && messwerte ? `<ul class="messwerte" aria-label="Messwerte, Beginn und Ende">${messwerte}</ul>` : "";
-      const leer = a.id === "empfehlung" ? "Keine Empfehlung diktiert" : "Nichts notiert";
+      const leer = a.id === "empfehlung" ? `<p class="abschnitt-leer warnung">${esc(PRAXIS.OHNE_EMPFEHLUNG)}</p>` : '<p class="abschnitt-leer">Nichts notiert</p>';
       return `<section class="abschnitt${warn ? " pruefen" : ""}" data-abschnitt-id="${esc(a.id)}"><h3 class="augenbraue">${warn ? symbol("warn", "klein") : ""}${esc(a.titel)}</h3>${mess}
-        ${a.punkte.length ? `<ul class="punkte">${a.punkte.map(punkt).join("")}</ul>` : mess ? "" : `<p class="abschnitt-leer">${leer}</p>`}</section>`;
+        ${punkte.length ? `<ul class="punkte">${punkte.map(punkt).join("")}</ul>` : mess ? "" : leer}</section>`;
     }).join("");
     const mitPatient = (b.abschnitte || []).some((a) => a.punkte.some((p) => p.patient));
     const legende = [mitPatient ? "„…“ = Angabe des Patienten" : "", belege ? "S = Sitzung, älteste zuerst – Tipp öffnet die Notiz" : ""].filter(Boolean).join(" · ");

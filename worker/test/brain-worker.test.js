@@ -87,12 +87,14 @@ const werkzeugeMit = (brain) => erstelleWerkzeuge({ speicher: arbeitsspeicher(),
 // genau der v2.6-Fingerabdruck 860cdf9d… – sonst hat sich kein Zeichen geändert (Länge gleich, 7245).
 // v2.10 (17.12.2026): BEDIENUNG bewusst erweitert – „Von Hand eintragen“ (Puls sagte zur eigenen Funktion „weiß ich nicht“),
 // Akte, „Belege zeigen“ am Bericht, Einstellungen mit Hell/Dunkel und Abmelden. Nur der Block BEDIENUNG ist neu.
+// v2.11 (21.12.2026): bewusst erweitert – WERKZEUGE (Diktat lesen, bevor Puls „steht nirgends“ sagt; Beginn einer Maßnahme nur mit
+// belegter Sitzung), BEDIENUNG („Von Hand“ liegt im Block „Rezepte“) und die Beschreibung von notizen_suchen.
 describe("Ohne Brain bleibt alles wie in Worker 2.0.1 (seit v2.5: mit Änderungsvorschlag)", () => {
   it("CHAT_PROMPT ist Wort für Wort der alte (Fingerabdruck ohne den Wissensblock)", () => {
     expect(CHAT_PROMPT.split(WISSEN)).toHaveLength(2);
     const rahmen = CHAT_PROMPT.replace(WISSEN, "§WISSEN§");
-    expect(rahmen).toHaveLength(7904); // v2.10 (v2.6 und v2.7: 7245, v2.5: 6212)
-    expect(sha(rahmen)).toBe("04bffcfe8c8e7ab0c87358dfb84a0e8fd292d946249a26b4d0a3f627c552c310"); // v2.10 (v2.7: 9c9b8972…, v2.6: 860cdf9d…)
+    expect(rahmen).toHaveLength(8623); // v2.11 (v2.10: 7904, v2.6 und v2.7: 7245, v2.5: 6212)
+    expect(sha(rahmen)).toBe("b781a43b29aee6f871d717f05d5f799c27b0846ccc68e2d23118357d07cd1101"); // v2.11 (v2.10: 04bffcfe…, v2.7: 9c9b8972…, v2.6: 860cdf9d…)
   });
 
   it("die Anfrage an die KI ist Byte für Byte die alte: System, Werkzeuge, Nachrichten (Fingerabdruck der ganzen Anfrage)", async () => {
@@ -106,7 +108,7 @@ describe("Ohne Brain bleibt alles wie in Worker 2.0.1 (seit v2.5: mit Änderungs
     expect(b.tools).toEqual(WERKZEUGE);
     expect(b.messages).toEqual(verlauf);
     b.system[0].text = b.system[0].text.replace(WISSEN, "§WISSEN§");
-    expect(sha(JSON.stringify(b))).toBe("a5478f4f6e67f99010e2b5eb604cda14eb3bdb171f7afed98913dec9cbd14307"); // v2.10: nur BEDIENUNG im System-Text (v2.7: deafe502…, v2.6: 23b9892f…)
+    expect(sha(JSON.stringify(b))).toBe("4174a2d3d494fe8986f9cfcff194fff67fd8f7caee16e17f8963d66ca5ee63b8"); // v2.11 (v2.10: a5478f4f…, v2.7: deafe502…, v2.6: 23b9892f…)
     expect(s.ereignisse).toEqual([{ t: "text", d: "Hallo" }]); // kein Filter, keine zusätzlichen Ereignisse
   });
 
@@ -1238,8 +1240,8 @@ describe("Route /api/chat mit Brain", () => {
   it("Status: Version 2.8.0, Funktion „brain“; ohne gemeinsame Ablage liegt das Brain auf dem Gerät", async () => {
     const { rufe } = neueApp();
     const d = await (await rufe("/api/status", { code: null })).json();
-    expect(VERSION).toBe("2.10.1"); // v2.10, v2.8 gemeinsames Brain (v2.7 = 2.7.0, v2.6 = 2.6.0, davor 2.1.0-brain)
-    expect(d.version).toBe("2.10.1");
+    expect(VERSION).toBe("2.11.0"); // v2.10, v2.8 gemeinsames Brain (v2.7 = 2.7.0, v2.6 = 2.6.0, davor 2.1.0-brain)
+    expect(d.version).toBe("2.11.0");
     expect(d.funktionen).toEqual(["notizen", "chat", "bericht", "brain", "stammdaten", "rezept", "dokumente", "verlauf"]); // v2.6: + Stammdaten, Rezept, Dokumente, Verlauf
     expect(d.brain).toEqual({ speicher: "geraet" });
   });

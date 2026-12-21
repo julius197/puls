@@ -379,8 +379,7 @@
     const zitiert = PL.belegeListe(b);
     for (const a of b.abschnitte || []) {
       const warn = a.id === "offen";
-      // fehlt die Empfehlung, sagt das der Abschnitt „Empfehlung“ selbst (orange) – nicht noch einmal unter „Offene Punkte“
-      const punkteHier = warn ? a.punkte.filter((pt) => pt.art !== "empfehlung") : a.punkte;
+      const punkteHier = PL.punkteZumZeigen(a); // fehlende Empfehlung nur im Abschnitt „Empfehlung“ (orange)
       if (warn && !punkteHier.length) continue;
       const liste = punkteHier.map((pt) => (pt.patient ? { text: `„${pt.text}“`, kursiv: true } : pt.text));
       const mess = a.id === "verlauf" ? b.messwerte || [] : [];

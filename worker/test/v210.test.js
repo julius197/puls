@@ -215,11 +215,13 @@ describe("v2.10 PDF (Format 3): Arzt liest in 30 Sekunden", () => {
 
   it("Nacht 20.12.: ohne Belege eine einzige Seite; sehr langer Bericht läuft sauber auf Seite 2 weiter", () => {
     const { patient, notizen, verordnungen } = tp04();
-    const kurz = P.berichtBauen({ patient, verordnung: verordnungen[0], verordnungen, notizen, inhalt: { massnahmen: ["KG"] }, erstellt: JETZT });
+    // v2.11: Eigenübungen und offene Prüfpunkte kommen (mit Beleg) aus den Notizen – hier Notizen ohne beides
+    const ohne = notizen.map((n) => ({ ...n, strukturiert: { ...n.strukturiert, hausaufgaben: [], unklar: [] } }));
+    const kurz = P.berichtBauen({ patient, verordnung: verordnungen[0], verordnungen, notizen: ohne, inhalt: { massnahmen: ["KG"] }, erstellt: JETZT });
     expect(PDF.berichtErstellen(kurz, { jsPDF }).getNumberOfPages()).toBe(1);
     const viel = {};
     for (const [id] of P.BERICHT_ABSCHNITTE) viel[id] = Array.from({ length: 12 }, (_, i) => ({ text: `${id} Punkt ${i + 1} mit etwas längerem Text, damit die Zeile bricht und der Platz knapp wird`, quellen: [1] }));
-    const lang = P.berichtBauen({ patient, verordnung: verordnungen[0], verordnungen, notizen, inhalt: viel, erstellt: JETZT });
+    const lang = P.berichtBauen({ patient, verordnung: verordnungen[0], verordnungen, notizen: ohne.map((n) => ({ ...n, strukturiert: { ...n.strukturiert, hausaufgaben: Array.from({ length: 12 }, (_, i) => `hausaufgaben Punkt ${i + 1}`) } })), inhalt: viel, erstellt: JETZT });
     const doc = PDF.berichtErstellen(lang, { jsPDF });
     const alles = Array.from({ length: doc.getNumberOfPages() }, (_, i) => seitenText(doc, i + 1)).join("\n");
     expect(doc.getNumberOfPages()).toBeGreaterThan(2);

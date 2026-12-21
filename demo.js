@@ -249,7 +249,7 @@
   // v2.10 Klassik-Test: auch mit Tippfehlern („rezpet per hand eintragn“) – Azubis schreiben schnell
   const REZ = "(?:rez\\w{0,2}p\\w{0,2}t(?!ion)\\w*|rezpet\\w*|recept\\w*|verordnung\\w*)";
   const FUNKTIONEN = [
-    { muster: new RegExp(`${REZ}.*(von hand|per hand|mit der hand|händisch|manuell|eintrag\\w*|eintipp\\w*|ohne foto)|(von hand|per hand|manuell|händisch).*${REZ}`), text: "Tipp auf „Rezept fotografieren“ und dann auf „Von Hand eintragen“ – dann kommt die Rezept-Karte leer zum Ausfüllen, mit Pflichtfeldern, Zuordnung zum Patienten und „Speichern“. In der Akte (unter „Notizen“) geht es mit „Von Hand“." },
+    { muster: new RegExp(`${REZ}.*(von hand|per hand|mit der hand|händisch|manuell|eintrag\\w*|eintipp\\w*|ohne foto)|(von hand|per hand|manuell|händisch).*${REZ}`), text: "Tipp auf „Rezept fotografieren“ und dann auf „Von Hand eintragen“ – dann kommt die Rezept-Karte leer zum Ausfüllen, mit Pflichtfeldern, Zuordnung zum Patienten und „Speichern“. In der Akte (unter „Notizen“ öffnen) steht „Von Hand“ im Block „Rezepte“." },
     { muster: new RegExp(`${REZ}.*(fotograf\\w*|\\bfoto|scann\\w*|einles\\w*|auslesen)|(fotograf\\w*|\\bfoto|scann\\w*).*${REZ}`), text: "Tipp auf „Rezept fotografieren“ und nimm ein Foto auf oder wähle eins – ich lese es aus und schlage vor, zu welchem Patienten es gehört. Gespeichert wird erst, wenn du es bestätigst." },
   ];
 
@@ -450,7 +450,7 @@
         const alle = await alleNotizen(patient && patient.id, typeof e.suchbegriff === "string" ? e.suchbegriff : "");
         const liste = alle.slice(0, anzahl);
         if (liste.length && k.senden) k.senden({ t: "quellen", notizen: liste.map(quelle) });
-        return { gefunden: alle.length, notizen: liste.map(kompakt), ...(alle.length ? {} : { hinweis: "Keine passende Notiz gespeichert." }) };
+        return { gefunden: alle.length, notizen: liste.map(kompakt), hinweis: alle.length ? PL.OHNE_DIKTAT : "Keine passende Notiz gespeichert." };
       },
       async notiz_lesen(e, k) {
         if (typeof e.id !== "string" || !e.id) throw new WerkzeugFehler("Ungültige Notiz-id.");
@@ -532,7 +532,7 @@
           kuerzel: patient.kuerzel,
           sitzungen: liste.length,
           ...(rezept ? { rezept: { diagnose: rezept.diagnose || "", rezeptdatum: rezept.rezeptdatum || "" } } : { rezept: "keins gespeichert" }),
-          hinweis: `Sitzung 1 ist die älteste. ${v.voll} vollständig, ${v.kern} als Kernzeile${v.nurDatum ? `, ${v.nurDatum} nur mit Datum` : ""}. ids[nr-1] ist die id für notiz_lesen.`,
+          hinweis: PL.verlaufHinweis(v),
           verlauf: v.text,
           ids: liste.map((n) => n.id),
         };

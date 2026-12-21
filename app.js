@@ -2653,7 +2653,7 @@
       const punkte = PRAXIS.punkteZumZeigen(a); // fehlende Empfehlung nur im Abschnitt „Empfehlung“, nicht noch einmal unten
       if (warn && !punkte.length) return "";
       const mess = a.id === "verlauf" && messwerte ? `<ul class="messwerte" aria-label="Messwerte, Beginn und Ende">${messwerte}</ul>` : "";
-      const leer = a.id === "empfehlung" ? `<p class="abschnitt-leer warnung">${esc(PRAXIS.OHNE_EMPFEHLUNG)}</p>` : '<p class="abschnitt-leer">Nichts notiert</p>';
+      const leer = a.id === "empfehlung" ? `<p class="abschnitt-leer warnung">${esc(PRAXIS.OHNE_EMPFEHLUNG)}</p>` : `<p class="abschnitt-leer">${esc(PRAXIS.leerText(b, a))}</p>`;
       return `<section class="abschnitt${warn ? " pruefen" : ""}" data-abschnitt-id="${esc(a.id)}"><h3 class="augenbraue">${warn ? symbol("warn", "klein") : ""}${esc(a.titel)}</h3>${mess}
         ${punkte.length ? `<ul class="punkte">${punkte.map(punkt).join("")}</ul>` : mess ? "" : leer}</section>`;
     }).join("");

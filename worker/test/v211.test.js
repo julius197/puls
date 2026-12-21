@@ -183,6 +183,13 @@ describe("Beim Gegenlesen der echten Berichte (21.12.) gefunden", () => {
       .toEqual(["negativ bei 70° (unklar)", "negativ bei 70° (unklar)", "40 cm", "aktiv bis 90°", "negativ", "7"]);
   });
 
+  it("leerer Befund: gibt es dort Messwerte, steht nicht „Nichts notiert“ da", () => {
+    const { b } = bericht("TP-05", { messwerte: [{ name: "Flexion Knie rechts", einheit: "°", werte: [{ sitzung: 2, wert: "110" }] }] });
+    const leer = (id) => P.leerText(b, b.abschnitte.find((a) => a.id === id));
+    expect([leer("aktueller_stand"), leer("ausgangsbefund"), leer("massnahmen")]).toEqual(["Messwerte siehe Therapieverlauf, sonst nichts notiert", "Nichts notiert", "Nichts notiert"]);
+    expect(P.berichtAlsText(b)).toContain("\nBefund zum Berichtszeitpunkt\n- Messwerte siehe Therapieverlauf");
+  });
+
   it("Bericht-Prompt: Messwerte nicht noch einmal in Worten", () => { expect(BERICHT_PROMPT).toContain("auch nicht in Worten"); });
 });
 

@@ -426,7 +426,7 @@
       if (mess.length) d.z.y += 1.5;
       if (!liste.length) {
         if (a.id === "empfehlung") d.punkte([{ text: "Keine Empfehlung diktiert – bitte vor dem Versand ergänzen (Weiterbehandlung, Abschluss oder neues Rezept).", farbe: FARBE.warn }], { punktFarbe: FARBE.warn, hintergrund: FARBE.warnHell });
-        else if (!mess.length) d.leer();
+        else if (!mess.length) d.leer(`– ${PL.leerText(b, a)} –`);
         d.z.y += 1.5;
         continue;
       }

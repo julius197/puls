@@ -798,6 +798,15 @@
    * „Empfehlung“ selbst – nicht noch einmal unter „Offene Punkte“.
    */
   const punkteZumZeigen = (a) => (a.id === "offen" ? a.punkte.filter((p) => p.art !== "empfehlung") : a.punkte);
+  /**
+   * v2.11: Text für einen leeren Abschnitt. Gibt es am Beginn bzw. zuletzt Messwerte, wäre „Nichts notiert“ falsch – sie stehen
+   * nur an anderer Stelle (Therapieverlauf).
+   */
+  function leerText(b, a) {
+    const nr = a.id === "ausgangsbefund" ? 1 : a.id === "aktueller_stand" ? b.anzahl : 0;
+    const gemessen = nr && (b.messwerte || []).some((m) => m.werte.some((w) => w.nr === nr));
+    return gemessen ? "Messwerte siehe Therapieverlauf, sonst nichts notiert" : "Nichts notiert";
+  }
   const punktText = (p) => (p.patient ? `„${p.text}“ (Angabe Patient)` : p.text);
 
   function berichtAlsTextV3(b) {
@@ -814,7 +823,7 @@
       if (a.id === "offen" && !punkte.length) continue;
       zeilen.push("", a.titel);
       if (a.id === "verlauf" && (b.messwerte || []).length) for (const m of b.messwerte) zeilen.push(`- ${messwertZeile(m)}`);
-      if (!punkte.length && !(a.id === "verlauf" && (b.messwerte || []).length)) zeilen.push(a.id === "empfehlung" ? `- ${OHNE_EMPFEHLUNG}` : "- nichts notiert");
+      if (!punkte.length && !(a.id === "verlauf" && (b.messwerte || []).length)) zeilen.push(a.id === "empfehlung" ? `- ${OHNE_EMPFEHLUNG}` : `- ${leerText(b, a)}`);
       for (const p of punkte) zeilen.push(`- ${punktText(p)}`);
     }
     const belege = belegeListe(b);
@@ -854,6 +863,6 @@
     schluessel, abstand, datumAehnlich, zuordnen,
     kernzeile, verlaufVerdichten, OHNE_DIKTAT, verlaufHinweis,
     verordnungKurz, berichtBauen, demoBerichtInhalt, berichtAlsText, datumKurz,
-    PRAXIS_KOPF, OHNE_EMPFEHLUNG, bereiche, quellenText, sitzungenZuRezepten, messwerteBauen, demoMesswerte, messwertZeile, belegeListe, istPatientenZitat, punkteZumZeigen, punktText, wertMitEinheit,
+    PRAXIS_KOPF, OHNE_EMPFEHLUNG, bereiche, quellenText, sitzungenZuRezepten, messwerteBauen, demoMesswerte, messwertZeile, belegeListe, istPatientenZitat, punkteZumZeigen, leerText, punktText, wertMitEinheit,
   };
 });

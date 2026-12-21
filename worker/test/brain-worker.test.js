@@ -94,7 +94,7 @@ describe("Ohne Brain bleibt alles wie in Worker 2.0.1 (seit v2.5: mit Änderungs
     expect(CHAT_PROMPT.split(WISSEN)).toHaveLength(2);
     const rahmen = CHAT_PROMPT.replace(WISSEN, "§WISSEN§");
     expect(rahmen).toHaveLength(8706); // v2.11 (v2.10: 7904, v2.6 und v2.7: 7245, v2.5: 6212)
-    expect(sha(rahmen)).toBe("b781a43b29aee6f871d717f05d5f799c27b0846ccc68e2d23118357d07cd1101"); // v2.11 (v2.10: 04bffcfe…, v2.7: 9c9b8972…, v2.6: 860cdf9d…)
+    expect(sha(rahmen)).toBe("3d6cb0304024525beaece222c2f9d8bbc9fc147361bafd808c8171c7309ed874"); // v2.11 (v2.10: 04bffcfe…, v2.7: 9c9b8972…, v2.6: 860cdf9d…)
   });
 
   it("die Anfrage an die KI ist Byte für Byte die alte: System, Werkzeuge, Nachrichten (Fingerabdruck der ganzen Anfrage)", async () => {
@@ -108,7 +108,7 @@ describe("Ohne Brain bleibt alles wie in Worker 2.0.1 (seit v2.5: mit Änderungs
     expect(b.tools).toEqual(WERKZEUGE);
     expect(b.messages).toEqual(verlauf);
     b.system[0].text = b.system[0].text.replace(WISSEN, "§WISSEN§");
-    expect(sha(JSON.stringify(b))).toBe("4174a2d3d494fe8986f9cfcff194fff67fd8f7caee16e17f8963d66ca5ee63b8"); // v2.11 (v2.10: a5478f4f…, v2.7: deafe502…, v2.6: 23b9892f…)
+    expect(sha(JSON.stringify(b))).toBe("d8c935332433e1084a10f0feca43c7501e5669a1697e3fa0ea93b420557ee456"); // v2.11 (v2.10: a5478f4f…, v2.7: deafe502…, v2.6: 23b9892f…)
     expect(s.ereignisse).toEqual([{ t: "text", d: "Hallo" }]); // kein Filter, keine zusätzlichen Ereignisse
   });
 

@@ -1,5 +1,7 @@
 # Nachtbericht 20./21.12.2026 – Branch `nacht/2026-12-20`
 
+> **Nachtrag 21.12.2026, 15:03:** E1 ist erledigt. Julius hat „Ja, mergen“ gesagt, der Stand ist als v2.10.1 live (Worker und Oberfläche). THEDEX und Zugänge sind aus, die Migration ist nicht eingespielt. „Keine Empfehlung diktiert“ steht nur im PDF nicht mehr doppelt, in der Karte am Bildschirm noch. Einzelheiten: `PULS-LOG.md`, „v2.10.1“.
+
 **Das Wichtigste in 8 Zeilen**
 
 1. **THEORG-Austausch (THEDEX)** ist als Prototyp fertig. Personen kommen aus THEORG-Dateien in Puls, genau wie beim Rezept-Foto: Puls ordnet nichts still zu. Bericht und Sitzungen gehen als Datei zurück an THEORG. Der Schalter ist aus.

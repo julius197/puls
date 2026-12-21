@@ -24,6 +24,9 @@ Alter oder andere Merkmale, die nicht in der Notiz stehen.
 Frage ganz, nennt die Quellen, merkt sich Lücken und macht aus „Merke dir …“ / „Ändere …“ einen Vorschlag; gespeichert wird
 erst mit „Übernehmen“. Der Schalter über die Adresse (`?brain=1`) ist weg. Einzelheiten: [Brain](#brain--das-gedächtnis-der-praxis-seit-v28-für-alle).
 
+**v2.10.1 (live seit 21.12.2026):** Der Therapiebericht passt auf eine Seite, die Belege stehen im Anhang. Der Austausch mit THEORG
+(THEDEX) und eigene Zugänge pro Person sind eingebaut, aber ausgeschaltet (`config.js`), siehe `THEDEX-ERKLAERUNG.md`.
+
 **v2.9 – Einfach und ruhig (live seit 16.12.2026):** Ein ruhiger Takt für alle Bewegungen (Öffnen 0,2 s, Schließen 0,15 s
 und genauso weich), Hover nur mit Maus. Das Brain startet mit einer **Übersicht** in Alltagssprache („Fragen beantworten“,
 „Puls etwas beibringen“, „Was noch fehlt“, „Was Puls über eure Praxis weiß“); das Netz ist der Reiter „Zusammenhänge“.

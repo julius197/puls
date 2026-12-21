@@ -3,8 +3,8 @@
 > **Seit v2.7 (10.12.2026) heißt die Assistentin Puls** (Philipp Engelhardt, 09.12.2026). Diese Datei hieß bis dahin
 > `GABI-V2-LOG.md`. Die Einträge bis v2.6 stehen unverändert da – mit dem damaligen Platzhalternamen und den damaligen
 > Branch-, Datei-, Worker- und Adressnamen (Befehle darin sind Geschichte, nicht mehr ausführen). Aktueller Stand:
-> Abschnitt „v2.10“ ganz unten vor „Offen“. **Live seit 20.12.2026, 22:27: v2.10 (Oberfläche main `451544f` + Worker
-> `f11f4e4b`)** – davor v2.9 (16.12., nur Oberfläche), v2.6 + v2.7 und v2.8 mit dem gemeinsamen Brain (14.12.).
+> Abschnitt „v2.10.1“ ganz unten vor „Offen“. **Live seit 21.12.2026, 15:03: v2.10.1 (Oberfläche main `ef9e6f3` + Worker
+> `bf67d2b9`)** – davor v2.10 (20.12.), v2.9 (16.12., nur Oberfläche), v2.6 + v2.7 und v2.8 mit dem gemeinsamen Brain (14.12.).
 
 Auftrag vom 08.11.2026: Gabi vom „Notara-Klon“ (Aufnahme-Knopf + Notizordner) zu einer Mischung aus Diktat und
 persönlichem Assistenten umbauen, kompletter Redesign im Stil von automati-real-estate. Branch `gabi-v2`, nicht `main`.
@@ -2057,6 +2057,34 @@ Wer Puls beim Livegang offen hatte, lädt einmal neu.
   (die Version vor dem Deploy, am 20.12. mit `npx wrangler deployments list` bestätigt). **Reihenfolge zurück: zuerst der Worker,
   dann die Oberfläche** – v2.9 kennt Format 3 nicht und würde einen neuen Bericht vom v2.10-Worker nicht richtig zeigen.
 
+## v2.10.1 – Bericht auf einer Seite, THEDEX und eigene Zugänge vorbereitet (Nacht 20./21.12.2026, live seit 21.12.2026 15:03)
+
+Einzelheiten, Funde und Entscheidungen E1–E8: `NACHTBERICHT-2026-12-20.md`; THEORG-Austausch: `THEDEX-ERKLAERUNG.md`.
+- **Live sichtbar:** Therapiebericht-PDF mit allem Wichtigen auf Seite 1 (Belege als Anhang), Empfehlung direkt nach dem Befund;
+  die Schublade am Handy schließt beim Seitenwechsel.
+- **Live, aber aus:** THEDEX (`config.js` `thedex: false`) und eigene Zugänge (`config.js` `zugaenge: false`, im Worker kein
+  `PULS_ZUGAENGE`). Die Migration `supabase/migrations/20261220_v211_zugaenge.sql` ist **nicht eingespielt**.
+- **Berichtigung zu E1 im Nachtbericht:** Die Reihenfolge der Abschnitte kommt bei echten Berichten aus dem **Worker**
+  (`praxislogik.berichtBauen` in `chat.js`), nicht aus der Oberfläche. Darum musste auch der Worker neu deployt werden.
+
+### Livegang v2.10.1 (21.12.2026, auf Julius' „Ja, mergen“; Vorgaben: Worker zuerst, keine Zugänge-Migration)
+| Zeit (21.12.) | Schritt | Ergebnis |
+|---|---|---|
+| vorab | Ohne Migration: Worker-Einstieg alt (`6fb543d`) und neu gegen eine Wegwerf-Datenbank auf Live-Stand (schema, v26, v28) | **26 von 26**: gleiche Antworten auf allen Wegen, Zugangs-Routen 404 |
+| vorab | Übergang: alte Oberfläche + neuer Worker / neue Oberfläche + alter Worker | Klassik 150/150 / v2.10-Suite 288/288 und Klassik 150/150 |
+| vorab | Endstand `ef9e6f3`, Schalter aus | Unit 1086 · v2.10 288 · Klassik 150 · Bewegung 38 · v26-Abläufe 324 · Einstellungen 94 · Namens-Wächter 270 · zwei Geräte 110, alle grün |
+| 15:01:45 | `git merge --ff-only nacht/2026-12-20` (lokal), dann `cd worker && npx wrangler deploy` | Worker **`bf67d2b9-ab20-459a-95a5-5213660932c9`**, `/api/status` 2.10.1, `/api/ich` und `/api/zugaenge` 404 |
+| 15:02 | `git push origin main` (`ef9e6f3`) | GitHub Pages fertig um 15:03:26, `app.js?v=2.10.1` |
+| danach | Dateien mit main verglichen | 34 von 34 und die Startseite byte-gleich, 1122 von 1122 internen Pfaden liefern 404 |
+| danach | Live-Blick ohne Code (Chromium + WebKit, 390/1440 px, hell + dunkel) | **104 von 104**: wie v2.10, dazu Reihenfolge, PDF 2 Seiten (Bericht + Anhang), beide Schalter aus und unsichtbar, kein alter Name |
+
+Datenbank unverändert. Nicht geprüft: Anmeldung mit Code, Bericht mit echtem Claude, echte Handys.
+
+### Rückweg v2.10.1
+- **Worker:** `cd worker && npx wrangler rollback f11f4e4b-83e9-44b3-b7ed-35044a381dce`
+- **Oberfläche:** `git checkout main && git rm -rq . && git checkout 6fb543d -- . && git commit -m "Zurück zu v2.10" && git push origin main`
+  (`PULS-LOG.md` vom neuesten Stand nehmen). Reihenfolge egal, beide Mischungen sind geprüft. Datenbank: nichts nötig.
+
 ## Offen
 
 1. ~~**Echte Claude-Antworten live erproben**~~ – erledigt am 14.12.2026 (v2.8): Gespräch mit Werkzeugen, Bericht, Diktat (getippt und
@@ -2279,4 +2307,6 @@ Wer Puls beim Livegang offen hatte, lädt einmal neu.
     erzeugt; die Live-Datenbank hat noch den alten Text. Wirkt nur auf die Fähigkeiten-Liste im Brain; einspielen nur mit Julius' Ja.
 64. **v2.10: Sitzungen ohne Rezept (TP-04: 11–14).** Die Testdaten haben die Lücke absichtlich; im echten Betrieb ist das ein
     Abrechnungsthema – Philipp fragen, ob Puls das schon beim Speichern einer Notiz melden soll (nicht erst im Bericht).
-
+65. **v2.10.1: „Keine Empfehlung diktiert“ steht in der Bericht-Karte am Bildschirm noch doppelt** (unter „Empfehlung“ und unter
+    „Offene Punkte“). Im PDF ist es behoben. Klein, nächster Auftrag.
+66. **Eigene Zugänge einschalten** (E3–E5 im Nachtbericht): erst Philipp zeigen, dann Migration, Geheimnis, Schalter im Worker und in `config.js`.

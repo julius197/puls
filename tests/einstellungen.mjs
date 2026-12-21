@@ -90,7 +90,9 @@ for (const motor of MOTOREN) {
       const dlg = document.querySelector("#dialog-einstellungen");
       const r = dlg.getBoundingClientRect();
       return {
-        abschnitte: [...dlg.querySelectorAll(".einstellungen-abschnitt h3")].map((h) => h.textContent.trim()),
+        // nur sichtbare Abschnitte (Nacht 20.12.: „Zugänge im Team“ steht versteckt im Dialog, solange der Schalter aus ist)
+        abschnitte: [...dlg.querySelectorAll(".einstellungen-abschnitt h3")].filter((h) => !h.closest("[hidden]")).map((h) => h.textContent.trim()),
+        zugaengeVersteckt: !document.querySelector("#einstellungen-zugaenge") || document.querySelector("#einstellungen-zugaenge").hidden,
         spaeter: [...dlg.querySelectorAll(".einstellungen-spaeter .einstellungen-zeile")].map((z) => `${z.querySelector("strong").textContent}:${z.getAttribute("aria-disabled")}:${z.querySelector(".badge").textContent}`),
         inAnsicht: r.left >= 0 && r.right <= innerWidth + 0.5 && r.top >= 0 && r.bottom <= innerHeight + 0.5,
         seitlich: document.documentElement.scrollWidth - innerWidth, innenSeitlich: dlg.scrollWidth - dlg.clientWidth,
@@ -99,6 +101,7 @@ for (const motor of MOTOREN) {
     });
     pruefe(d.abschnitte.join("|") === "Darstellung|Transparenz|Konto und Gerät|Später" && d.spaeter.join("|") === "Benutzerkonto:true:Folgt|Praxis-Einstellungen:true:Folgt|Datenschutz:true:Folgt",
       `${wo}: Abschnitte und Platzhalter („Folgt“, deaktiviert)`);
+    if (!(await page.evaluate(() => Boolean(window.PULS_CONFIG && window.PULS_CONFIG.zugaenge)))) pruefe(d.zugaengeVersteckt, `${wo}: Schalter „zugaenge“ aus → kein Abschnitt „Zugänge im Team“`);
     pruefe(d.inAnsicht && d.seitlich <= 0 && d.innenSeitlich <= 0, `${wo}: Dialog passt, nichts scrollt seitlich (${d.seitlich}/${d.innenSeitlich})`);
     pruefe(d.wahl === "system", `${wo}: Standard „System“`);
     await page.evaluate(() => { window.__ohneNeuladen = true; });

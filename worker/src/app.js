@@ -13,7 +13,7 @@ import PRAXIS from "../../praxislogik.js"; // v2.6: Stammdaten, Pflichtfelder, R
 import { MAX_REZEPT_BYTES, RezeptFehler, rezeptAuswerten, rezeptBildPruefen } from "./rezept.js";
 import { ZugangFehler, codeNormal, codePruefwert, zugaengeRoute, zugangGeheimnis } from "./zugaenge.js"; // v2.11-Prototyp (aus)
 
-export const VERSION = "2.10.0"; // v2.10: Bericht Format 3 (Rezepte mit Sitzungen, Messwerte, Empfehlung), Bedienung „Von Hand eintragen“. v2.8: gemeinsames Brain der Praxis (Supabase). v2.7: neuer Name Puls (läuft auf dem bisherigen Worker, siehe ALT_CODE). v2.6: Stammdaten, Rezept per Foto, Befunde, einheitlicher Bericht mit Verlauf (vorher 2.1.0-brain = Worker zu v2.5)
+export const VERSION = "2.10.1"; // v2.10.1: Bericht auf einer Seite (Empfehlung direkt nach dem Befund), eigene Zugänge vorbereitet (Schalter aus). v2.10: Bericht Format 3 (Rezepte mit Sitzungen, Messwerte, Empfehlung), Bedienung „Von Hand eintragen“. v2.8: gemeinsames Brain der Praxis (Supabase). v2.7: neuer Name Puls (läuft auf dem bisherigen Worker, siehe ALT_CODE). v2.6: Stammdaten, Rezept per Foto, Befunde, einheitlicher Bericht mit Verlauf (vorher 2.1.0-brain = Worker zu v2.5)
 // v2.7-Livegang (14.12.2026): Puls läuft auf dem bestehenden Worker weiter – dessen Secrets bleiben, Julius trägt nichts neu
 // ein. Der Zugangscode heißt künftig PULS_ZUGANGSCODE; bis er gesetzt ist, gilt der bisherige technische Secret-Name als
 // Rückfall (Philipp bleibt angemeldet). Ebenso nimmt der Worker die bisherige Kopfzeile an, damit eine noch offene alte

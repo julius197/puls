@@ -45,7 +45,7 @@ describe("Zugang und CORS", () => {
     expect((await rufe("/api/patienten", { env })).status).toBe(200);
     expect((await rufe("/api/patienten", { env, code: "falsch" })).status).toBe(401);
     const d = await (await rufe("/api/status", { env, code: null })).json();
-    expect(d).toMatchObject({ ok: true, name: "Puls", version: "2.10.0", bereit: true });
+    expect(d).toMatchObject({ ok: true, name: "Puls", version: "2.10.1", bereit: true });
     expect(d.eingerichtet.zugang).toBe(true);
   });
   it("neuer Secret-Name hat Vorrang vor dem bisherigen", async () => {

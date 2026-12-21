@@ -24,7 +24,7 @@ Alter oder andere Merkmale, die nicht in der Notiz stehen.
 Frage ganz, nennt die Quellen, merkt sich Lücken und macht aus „Merke dir …“ / „Ändere …“ einen Vorschlag; gespeichert wird
 erst mit „Übernehmen“. Der Schalter über die Adresse (`?brain=1`) ist weg. Einzelheiten: [Brain](#brain--das-gedächtnis-der-praxis-seit-v28-für-alle).
 
-**v2.11 (Branch, noch nicht live):** Der Worker prüft jeden Bericht nach: Zitate nur wörtlich, unter „Behandlungsbeginn“ nur der
+**v2.11 (live seit 21.12.2026):** Der Worker prüft jeden Bericht nach: Zitate nur wörtlich, unter „Behandlungsbeginn“ nur der
 Beginn, Pläne unter „Offene Punkte“, vollständige Belege. Einzelheiten: `PULS-LOG.md`, Abschnitt „v2.11“.
 
 **v2.10.1 (live seit 21.12.2026):** Der Therapiebericht passt auf eine Seite, die Belege stehen im Anhang. Der Austausch mit THEORG

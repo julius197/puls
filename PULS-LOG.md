@@ -2085,7 +2085,7 @@ Datenbank unverändert. Nicht geprüft: Anmeldung mit Code, Bericht mit echtem C
 - **Oberfläche:** `git checkout main && git rm -rq . && git checkout 6fb543d -- . && git commit -m "Zurück zu v2.10" && git push origin main`
   (`PULS-LOG.md` vom neuesten Stand nehmen). Reihenfolge egal, beide Mischungen sind geprüft. Datenbank: nichts nötig.
 
-## v2.11 – Berichts-Genauigkeit (21.12.2026, Branch `puls-v2-11`, NICHT live)
+## v2.11 – Berichts-Genauigkeit (21.12.2026, live seit 21.12.2026 23:11)
 
 Auftrag: die fünf Funde F1–F5 aus dem Test mit echtem Claude (20.12.) und die doppelte Zeile in der Bericht-Karte beheben – mit
 festen Regeln im Worker, nicht nur im Prompt. Opus 5.5 nimmt keine Temperatur an; weniger Schwankung geht darum nur über Code.
@@ -2127,10 +2127,21 @@ Endstand `d9e675f`, Chromium und WebKit, Handy bis Laptop, hell und dunkel, loka
 - **Übergang:** neue Oberfläche + Worker v2.10.1 und Oberfläche v2.10.1 + neuer Worker, Klassik je 150 von 150.
 - **Nicht geprüft:** echte Handys, Rezeptfoto mit echtem Claude auf diesem Stand (unverändert seit v2.10).
 
-### Livegang und Rückweg (erst nach Julius' Ja)
-1. `cd worker && npx wrangler deploy`, 2. Branch nach `main` und pushen, 3. Live-Prüfung wie bei v2.10.1. Keine Datenbank-Änderung.
-- **Worker zurück:** `npx wrangler rollback bf67d2b9-ab20-459a-95a5-5213660932c9`
-- **Oberfläche zurück:** Stand `ef9e6f3` wiederherstellen und pushen (Befehl wie unter „Rückweg v2.10.1“, `PULS-LOG.md` behalten).
+### Livegang v2.11 (21.12.2026, auf Julius' „Ja, live schalten“; Worker zuerst, keine Datenbank-Änderung)
+| Zeit (21.12.) | Schritt | Ergebnis |
+|---|---|---|
+| ~23:09 | `cd worker && npx wrangler deploy` (Branch `puls-v2-11`, `83b2876`) | Worker **`2a5502ea-7381-4dbf-85be-03991dfcfbe3`**, `/api/status` 2.11.0, `/api/ich` und `/api/zugaenge` 404 |
+| 23:10:23 | `git merge --ff-only puls-v2-11` und `git push origin main` (`83b2876`) | GitHub Pages liefert `app.js?v=2.11.0` ab 23:11:22 |
+| danach | Dateien mit main verglichen | 34 von 34 öffentlichen Dateien und die Startseite byte-gleich; die 11 über `_config.yml` ausgeschlossenen (Nachtbericht, THEDEX, `testdaten/`) und 1112 von 1112 internen Pfaden liefern 404 (4 davon erst beim zweiten Abruf, zuerst 503 von GitHub) |
+| danach | Live-Blick ohne Code (Chromium + WebKit, 390/1440 px, hell + dunkel; Worker nur `GET /api/status`) | **88 von 88**: Code-Bildschirm, „Von Hand“ öffnet leere Rezept-Karte, Bericht TP-04 Format 3, „Keine Empfehlung diktiert“ höchstens einmal, kein alter Name, keine Konsolenfehler |
+
+Schalter (Zugänge, THEDEX) bleiben aus, Migration nicht eingespielt. Nicht geprüft: Anmeldung mit Code, Bericht mit echtem
+Claude auf dem Live-Worker (nur auf der Vorschau), echte Handys.
+
+### Rückweg v2.11
+- **Worker:** `cd worker && npx wrangler rollback bf67d2b9-ab20-459a-95a5-5213660932c9`
+- **Oberfläche:** `git checkout main && git rm -rq . && git checkout ef9e6f3 -- . && git commit -m "Zurück zu v2.10.1" && git push origin main`
+  (`PULS-LOG.md` vom neuesten Stand nehmen). Reihenfolge egal, beide Mischungen sind geprüft (Klassik je 150/150). Datenbank: nichts nötig.
 
 ## Offen
 

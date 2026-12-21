@@ -164,7 +164,7 @@ describe("THEDEX schreiben (Export an THEORG)", () => {
   const patient = PATIENTEN[0];
   it("ClientReport mit PDF-Anhang: 8+3-Namen, ANSI, CRLF, liest sich zurück", () => {
     const pdf = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d]);
-    const r = T.berichtNachricht({ patient, anhang: { bytes: pdf, typ: "PDF" }, beschreibung: "Therapiebericht – Knie", therapeut: "Gabi Diem", sender: { id: "Puls", beschreibung: "Puls Behandlungsnotizen", version: "2.10.0" }, jetzt: JETZT });
+    const r = T.berichtNachricht({ patient, anhang: { bytes: pdf, typ: "PDF" }, beschreibung: "Therapiebericht – Knie", therapeut: "Tina Test", sender: { id: "Puls", beschreibung: "Puls Behandlungsnotizen", version: "2.10.0" }, jetzt: JETZT });
     expect(r.tdx.name).toMatch(/^[A-Z0-9]{8}\.TDX$/);
     expect(r.anhang.name).toBe(`${r.stamm}.PDF`);
     const text = T.dekodieren(r.tdx.bytes, "ANSI");
@@ -179,7 +179,7 @@ describe("THEDEX schreiben (Export an THEORG)", () => {
     expect(zurueck.ok).toBe(true);
     expect(zurueck.typ).toBe("ClientReport");
     expect(zurueck.person).toMatchObject({ vorname: "Jörg", nachname: "Testmüller", geburtsdatum: "1961-04-03", theorgNr: "JT-01" });
-    expect(zurueck.bericht).toMatchObject({ typ: "PDF", therapeut: "Gabi Diem", datei: `${r.stamm}.PDF` });
+    expect(zurueck.bericht).toMatchObject({ typ: "PDF", therapeut: "Tina Test", datei: `${r.stamm}.PDF` });
   });
   it("ohne Geburtsdatum kein Export (Spec: Name + Geburtsdatum sind Pflicht)", () => {
     expect(() => T.berichtNachricht({ patient: { ...patient, geburtsdatum: "" }, anhang: { bytes: new Uint8Array(1), typ: "PDF" }, jetzt: JETZT })).toThrow(/Geburtsdatum/);

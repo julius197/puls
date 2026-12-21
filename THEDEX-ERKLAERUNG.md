@@ -47,7 +47,7 @@ SOVDWAER, Version 2.1 vom 15.01.2015. Auf dieser Beschreibung ist der Prototyp g
 ## Ausprobieren (2 Minuten)
 
 ```bash
-cd ~/Desktop/AL/gabi/worker && PULS_THEDEX=1 PORT=8796 node dev/lokal.mjs
+cd worker && PULS_THEDEX=1 PORT=8796 node dev/lokal.mjs   # im Projektordner von Puls
 ```
 
 Dann <http://localhost:8796/?demo=1> öffnen. „Rezept“ antippen; unter „Demo: THEORG-Datei wählen“ stehen fünf

@@ -360,7 +360,7 @@ describe("Kanten, Lücken, Nutzung, Einstellungen, Papierkorb", () => {
     expect((await b.json()).nutzung).toHaveLength(2);
     expect(tabellen.brain_nodes.map((z) => [z.id, z.nutzung_anzahl])).toEqual([["s-kontakt", 2], ["s-zweiter", 1]]);
     expect((await json(await ruf("/api/brain"))).nutzung).toEqual([{ id: "s-kontakt", anzahl: 2, zuletzt: T0 + 100 }, { id: "s-zweiter", anzahl: 1, zuletzt: T0 + 50 }]);
-    expect(anfragen.filter((x) => x.pfad === "rpc/brain_nutzung_zaehlen")[0].body).toEqual({ p_ids: ["s-kontakt", "s-fehlt-ganz"], p_zeit: new Date(T0 + 100).toISOString() });
+    expect(anfragen.find((x) => x.pfad === "rpc/brain_nutzung_zaehlen" && x.body.p_ids.includes("s-fehlt-ganz")).body).toEqual({ p_ids: ["s-kontakt", "s-fehlt-ganz"], p_zeit: new Date(T0 + 100).toISOString() });
     expect(tabellen.brain_nodes[0].geaendert_am).toBe(new Date(T0).toISOString()); // Nutzung ändert „geändert“ nicht
     expect((await ruf("/api/brain/meta/seed.version", { methode: "PUT", body: { wert: { v: "abc", knoten: 41 } } })).status).toBe(204);
     expect((await json(await ruf("/api/brain"))).meta).toEqual({ "seed.version": { v: "abc", knoten: 41 } });

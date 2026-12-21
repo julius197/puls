@@ -2118,6 +2118,8 @@ festen Regeln im Worker, nicht nur im Prompt. Opus 5.5 nimmt keine Temperatur an
 ### Getestet
 Endstand `d9e675f`, Chromium und WebKit, Handy bis Laptop, hell und dunkel, lokale Server, nur Testdaten:
 - **Unit 1112 von 1112**, davon 26 neu; die ersten 20 gegen den alten Stand geprüft: 17 rot, 3 grün (die 3 sichern Bestehendes ab).
+- **Ein Unit-Test war einmal rot** (`brain-abruf`, „Nutzung“): Er hing davon ab, welche von zwei gleichzeitigen Anfragen zuerst
+  ankommt (mit Verzögerung nachgestellt). Test berichtigt, App unverändert.
 - **Browser:** v2.10-Suite 288, Klassik 150, Namens-Wächter 270, Einstellungen 94, v26-Abläufe 324, Bewegung 38, alle grün.
 - **Zwei Geräte (`brain-server`):** im Endlauf unter Last einmal rot (WebKit, Schritt 5 „unbekannte Frage“, Zeitüberschreitung), danach
   dreimal einzeln 110 von 110. Ursache nicht belegt; der Schritt läuft lokal ohne den geänderten Claude-Code. Auch mit nachgestellter

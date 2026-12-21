@@ -525,8 +525,9 @@ FELDER (jeder Punkt: text, quellen = die Nummern der Sitzungen, aus denen er sta
   „Lasègue links“, „Flexion Knie rechts“), einheit (z. B. „cm“, „°“, sonst leer) und werte: JEDER gemessene Wert als
   eigenes Paar {sitzung, wert} – genau die Sitzung, in deren Notiz der Wert steht, eine Sitzung je Wert. wert so kurz wie
   in der Notiz, ohne Einheit, wenn die Einheit oben steht („40“, „positiv bei 45°“). Kein Wert ohne Sitzung.
-- verlauf: was sich über die Zeit verändert hat – Beschwerden, Funktion, Alltag, Belastbarkeit; 1 bis 5 Punkte. Die Zahlen
-  aus messwerte NICHT wiederholen.
+- verlauf: was sich über die Zeit verändert hat – Beschwerden, Funktion, Alltag, Belastbarkeit; bis zu 5 Punkte, so nah wie
+  möglich am Wortlaut der Notizen. Was messwerte schon zeigt, NICHT wiederholen – auch nicht in Worten („Schmerz rückläufig“,
+  „Beweglichkeit verbessert“). Keine Aufzählung der Maßnahmen. Bleibt nichts übrig: leere Liste.
 - massnahmen: die durchgeführten Maßnahmen, zusammengefasst, 1 bis 6 Punkte.
 - aktueller_stand: der Stand zum Berichtszeitpunkt laut den letzten Sitzungen, 1 bis 4 Punkte – nur, was dort gilt;
   nicht den Verlauf wiederholen und keine Werte, die schon in messwerte stehen.

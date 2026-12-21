@@ -125,6 +125,11 @@ describe("Schwankung: gleiche Notizen, gleicher Bericht – was fest ist, rechne
     expect(b.abschnitte.find((x) => x.id === "hausaufgaben").punkte.map((p) => p.text)).toEqual(["Bridging 3 × 15"]);
   });
 
+  it("Belege wörtlicher Maßnahmen sind vollständig – auch aus Sitzungen, die die KI nur als Kernzeile sah", () => {
+    const p = bericht("TP-04", { massnahmen: [pt("Mobilisation ISG links", [9]), pt("Manuelle Therapie LWS, 20 min; Entlastungslagerung", [1, 2]), pt("Rumpfübungen am Gerät", [17])] }).punkte("massnahmen");
+    expect(p.map((x) => x.quellen.map((q) => q.nr))).toEqual([[9, 11, 13, 15], [1, 2, 3, 4, 5, 6, 7, 8], [17]]);
+  });
+
   it("ein offener Prüfpunkt steht auch im Bericht, wenn die KI ihn vergisst – sonst nicht doppelt", () => {
     expect(bericht("TP-04", {}).texte("offen").filter((t) => /Lasègue/.test(t))).toHaveLength(1);
     expect(bericht("TP-04", { offen: [pt("Lasègue links negativ bei 70° (unklar)", [22])] }).texte("offen").filter((t) => /Lasègue/.test(t))).toHaveLength(1);
@@ -165,6 +170,20 @@ describe("F5: Beginn einer Maßnahme in verdichteten Sitzungen", () => {
     expect(zeile(10)).not.toContain("neu:");
     expect(zeile(17)).toContain("NRS"); // Messwerte zuerst
   });
+});
+
+describe("Beim Gegenlesen der echten Berichte (21.12.) gefunden", () => {
+  it("Kernzeile lässt keinen Verlauf weg: „Ausstrahlung ins Bein nicht mehr vorhanden“ (S12) kommt bei der KI an", () => {
+    expect(P.verlaufVerdichten(akte("TP-04").notizen).text).toMatch(/<sitzung nr="12"[^>]*>[^<]*Ausstrahlung ins Bein nicht mehr vorhanden/);
+  });
+
+  it("Einheit steht auch vor „(unklar)“, nie doppelt", () => {
+    const f = (wert, einheit) => P.wertMitEinheit({ wert }, einheit);
+    expect([f("negativ bei 70 (unklar)", "°"), f("negativ bei 70° (unklar)", "°"), f("40", "cm"), f("aktiv bis 90", "°"), f("negativ", "°"), f("7", "")])
+      .toEqual(["negativ bei 70° (unklar)", "negativ bei 70° (unklar)", "40 cm", "aktiv bis 90°", "negativ", "7"]);
+  });
+
+  it("Bericht-Prompt: Messwerte nicht noch einmal in Worten", () => { expect(BERICHT_PROMPT).toContain("auch nicht in Worten"); });
 });
 
 describe("„Keine Empfehlung diktiert“ steht nur einmal", () => {

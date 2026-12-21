@@ -336,14 +336,15 @@
   const WICHTIG = /\d|diagnose|erstbefund|op\b|operation|kontrolle|arzt|röntgen|mrt|schmerz|schwellung|nrs|vas/i;
 
   /**
-   * Kernzeile einer Sitzung: Zeilen mit Messwerten oder Schlüsselwörtern, dazu die erste Maßnahme – höchstens max Zeichen.
+   * Kernzeile einer Sitzung: Zeilen mit Messwerten oder Schlüsselwörtern, der übrige Verlauf (v2.11 – was sich geändert hat,
+   * darf nicht fehlen: „Ausstrahlung ins Bein nicht mehr vorhanden“), dazu die erste Maßnahme – höchstens max Zeichen.
    * v2.11: neu = Maßnahmen, die in dieser Sitzung zum ersten Mal vorkommen („neu: …“). Ohne sie sah die KI eine zweite
    * Maßnahme erst in der nächsten vollständigen Sitzung und nannte einen falschen Beginn (TP-04: S21 statt S17).
    */
   function kernzeile(s, max, neu = []) {
     const wichtige = [...liste(s.befund), ...liste(s.verlauf)].filter((z) => WICHTIG.test(z));
     const erste = liste(s.massnahmen).slice(0, 1).filter((z) => !neu.includes(z));
-    const teile = [...wichtige, ...neu.map((z) => `neu: ${z}`), ...erste, ...liste(s.hausaufgaben).slice(0, 1)];
+    const teile = [...wichtige, ...liste(s.verlauf).filter((z) => !WICHTIG.test(z)), ...neu.map((z) => `neu: ${z}`), ...erste, ...liste(s.hausaufgaben).slice(0, 1)];
     let text = "";
     for (const t of teile.map(ohneTags)) {
       const neu = text ? `${text}; ${t}` : t;
@@ -670,6 +671,14 @@
       }
     }
     for (const [ziel, p] of verschoben) dazu(abschnitte.find((a) => a.id === ziel), p);
+    // Belege der Maßnahmen: Steht der Punkt (oder jeder Teil vor/nach dem Strichpunkt) wörtlich in Notizen, zählen alle diese
+    // Sitzungen – in Kernzeilen sieht die KI Wiederholungen nicht und nannte zu wenige
+    const massnahmenJe = notizen.map((n) => liste(((n && n.strukturiert) || {}).massnahmen).map((z) => z.toLowerCase()));
+    for (const p of abschnitte.find((a) => a.id === "massnahmen").punkte) {
+      const teile = p.text.toLowerCase().split(/\s*;\s*/).filter(Boolean);
+      if (!teile.every((t) => massnahmenJe.some((l) => l.includes(t)))) continue;
+      p.quellen = massnahmenJe.flatMap((l, i) => (teile.some((t) => l.includes(t)) ? [quelle(i + 1)] : []));
+    }
     const uebungen = letzteHausaufgaben(notizen, quelle);
     if (uebungen) abschnitte.find((a) => a.id === "hausaufgaben").punkte = uebungen;
     const abschnitt = (id) => abschnitte.find((a) => a.id === id) || { punkte: [] };
@@ -753,7 +762,8 @@
   }
 
   // ---------- Text (Kopieren) ----------
-  const wertMitEinheit = (w, einheit) => `${w.wert}${einheit && /\d$/.test(w.wert) ? (einheit === "°" ? "°" : ` ${einheit}`) : ""}`;
+  // v2.11: auch vor „(unklar)“ – „negativ bei 70 (unklar)“ mit ° wird „negativ bei 70° (unklar)“
+  const wertMitEinheit = (w, einheit) => (einheit ? String(w.wert).replace(/(\d)(\s*\(unklar\))?$/i, (_, z, unklar) => `${z}${einheit === "°" ? "°" : ` ${einheit}`}${unklar || ""}`) : String(w.wert));
   /** „Schmerz (NRS): 7 → 2“ – Beginn und Ende einer Messgröße in einer Zeile. */
   function messwertZeile(m) {
     const b = wertMitEinheit(m.beginn, m.einheit);

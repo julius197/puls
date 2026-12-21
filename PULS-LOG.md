@@ -2085,6 +2085,51 @@ Datenbank unverändert. Nicht geprüft: Anmeldung mit Code, Bericht mit echtem C
 - **Oberfläche:** `git checkout main && git rm -rq . && git checkout 6fb543d -- . && git commit -m "Zurück zu v2.10" && git push origin main`
   (`PULS-LOG.md` vom neuesten Stand nehmen). Reihenfolge egal, beide Mischungen sind geprüft. Datenbank: nichts nötig.
 
+## v2.11 – Berichts-Genauigkeit (21.12.2026, Branch `puls-v2-11`, NICHT live)
+
+Auftrag: die fünf Funde F1–F5 aus dem Test mit echtem Claude (20.12.) und die doppelte Zeile in der Bericht-Karte beheben – mit
+festen Regeln im Worker, nicht nur im Prompt. Opus 5.5 nimmt keine Temperatur an; weniger Schwankung geht darum nur über Code.
+
+### Funde und Behebung
+| Fund | Ursache | Behebung |
+|---|---|---|
+| F1 Zusammenfassung stand als Patientenzitat da | Das Modell setzte die Markierung selbst | `istPatientenZitat`: Zitat nur, wenn der Text wörtlich und am Stück in einer „Pat.:“-Zeile der belegten Sitzung steht |
+| F2 Befund aus Sitzung 2 unter „Behandlungsbeginn“ | Abschnitt frei gewählt | `abschnittFuer`, `beginnBelege`: unter „Beginn“ nur Belege vom Beginn, anderes wird umsortiert oder berichtigt |
+| F3 Pläne und Zählungen als Verlauf | wie F2 | Pläne → „Offene Punkte“, reine Zählungen fallen weg |
+| F4 „Geschlecht steht nirgends“, ohne das Diktat gelesen zu haben | Werkzeuge verrieten nicht, dass sie Diktate weglassen | Hinweis in den Werkzeug-Antworten und Regel: erst das Diktat lesen |
+| F5 „Rumpfkräftigung ab Sitzung 21“ statt 17 | Kernzeilen zeigten nur die erste Maßnahme | Kernzeile nennt jede erstmals auftretende Maßnahme („neu: …“) |
+| Doppelte Zeile „Keine Empfehlung diktiert“ | Karte zeigte Abschnitt und offenen Punkt | `punkteZumZeigen`: Karte, PDF und Text zeigen sie genau einmal, unter „Empfehlung“ |
+| Falscher Ort für „Von Hand“ | Prompt | steht jetzt richtig im Block „Rezepte“ der Akte |
+
+### Beim Lauf mit echtem Claude zusätzlich gefunden und behoben
+- „Ausstrahlung ins Bein nicht mehr vorhanden“ (TP-04, Sitzung 12) fehlte: Kernzeilen ließen Verlaufszeilen ohne Messwert weg.
+- Belege einer Maßnahme waren unvollständig (Mobilisation ISG: nur 9 statt 9, 11, 13, 15) → aus den Notizen ergänzt.
+- „negativ bei 70 (unklar)“ ohne °; Messwerte wurden im Verlauf in Worten wiederholt.
+- Leerer Befund am Ende trotz Messwerten: jetzt „Messwerte siehe Therapieverlauf, sonst nichts notiert“.
+- Englische Notiz an sich selbst („Need to read diktats …“) stand sichtbar über einer Antwort. Text vor einem Werkzeug wird jetzt bis
+  160 Zeichen zurückgehalten und verworfen; mit Quellen-Zeile (Brain) bleibt er. Grenze: längere Selbstgespräche hält nur der Prompt auf.
+
+### Test mit echtem Claude (21.12., Worker-Vorschau, live unberührt, nichts gespeichert)
+14 Berichte und 10 Fragen; Kosten geschätzt 2–3,50 US-$ (Verbrauch der Berichte wird nicht gemeldet, darum keine genaue Zahl).
+- **TP-04 dreimal nach den Korrekturen:** dieselben Punkte in jedem Abschnitt; nur der offene Punkt zum Lasègue war einmal anders formuliert.
+- **TP-03:** „Patientin“, mit beiden Diktat-Stellen. **TP-02:** im Diktat nur „Patient“, darum ausdrücklich nicht sicher.
+- **TP-04, Rumpfkräftigung:** ab Sitzung 17 (25.11.), richtig. **„Von Hand“:** richtiger Ort.
+
+### Getestet
+Endstand `d9e675f`, Chromium und WebKit, Handy bis Laptop, hell und dunkel, lokale Server, nur Testdaten:
+- **Unit 1112 von 1112**, davon 26 neu; die ersten 20 gegen den alten Stand geprüft: 17 rot, 3 grün (die 3 sichern Bestehendes ab).
+- **Browser:** v2.10-Suite 288, Klassik 150, Namens-Wächter 270, Einstellungen 94, v26-Abläufe 324, Bewegung 38, alle grün.
+- **Zwei Geräte (`brain-server`):** im Endlauf unter Last einmal rot (WebKit, Schritt 5 „unbekannte Frage“, Zeitüberschreitung), danach
+  dreimal einzeln 110 von 110. Ursache nicht belegt; der Schritt läuft lokal ohne den geänderten Claude-Code. Auch mit nachgestellter
+  Last beim nächsten Mal grün.
+- **Übergang:** neue Oberfläche + Worker v2.10.1 und Oberfläche v2.10.1 + neuer Worker, Klassik je 150 von 150.
+- **Nicht geprüft:** echte Handys, Rezeptfoto mit echtem Claude auf diesem Stand (unverändert seit v2.10).
+
+### Livegang und Rückweg (erst nach Julius' Ja)
+1. `cd worker && npx wrangler deploy`, 2. Branch nach `main` und pushen, 3. Live-Prüfung wie bei v2.10.1. Keine Datenbank-Änderung.
+- **Worker zurück:** `npx wrangler rollback bf67d2b9-ab20-459a-95a5-5213660932c9`
+- **Oberfläche zurück:** Stand `ef9e6f3` wiederherstellen und pushen (Befehl wie unter „Rückweg v2.10.1“, `PULS-LOG.md` behalten).
+
 ## Offen
 
 1. ~~**Echte Claude-Antworten live erproben**~~ – erledigt am 14.12.2026 (v2.8): Gespräch mit Werkzeugen, Bericht, Diktat (getippt und
@@ -2299,14 +2344,10 @@ Datenbank unverändert. Nicht geprüft: Anmeldung mit Code, Bericht mit echtem C
 61. **v2.10: Bericht mit Philipp feinschleifen.** Abschnittsnamen und Reihenfolge stehen in `praxislogik.js` (`BERICHT_ABSCHNITTE`,
     `PRAXIS_KOPF`); Therapeut/in erscheint, sobald das Feld gefüllt ist (heute nicht erfasst). Fragen an Philipp: Welche Abschnitte
     erwartet ein Arzt bei euch? Soll die Belege-Liste im PDF bleiben?
-62. **v2.10: Test mit echtem Claude.** Nicht gelaufen (kein eigener Zugangscode). Ablauf: `npx wrangler versions upload` (Vorschau,
-    live unberührt), Julius meldet sich dort mit seinem Code an, dann ~40 Anfragen mit Testdaten (Bedienungsfragen mit Tippfehlern,
-    „Von Hand“-Fragen, 10 Berichte TP-04). Schätzung mit claude-opus-5-5 ($4/$20 je Mio. Tokens): Chat ~12k rein/~1k raus ≈ 7 ct,
-    Bericht ~25k rein/~6k raus ≈ 22 ct → **rund 5 bis 10 US-$** insgesamt. Nur mit Julius' Ja.
+62. ~~**v2.10: Test mit echtem Claude.**~~ Gelaufen am 20.12. (Funde F1–F5) und am 21.12. gegen v2.11, siehe Abschnitt „v2.11“.
 63. **v2.10: Registereintrag „Rezept fotografieren oder von Hand eintragen“ in der Datenbank.** `supabase/seed_v28_brain.sql` ist neu
     erzeugt; die Live-Datenbank hat noch den alten Text. Wirkt nur auf die Fähigkeiten-Liste im Brain; einspielen nur mit Julius' Ja.
 64. **v2.10: Sitzungen ohne Rezept (TP-04: 11–14).** Die Testdaten haben die Lücke absichtlich; im echten Betrieb ist das ein
     Abrechnungsthema – Philipp fragen, ob Puls das schon beim Speichern einer Notiz melden soll (nicht erst im Bericht).
-65. **v2.10.1: „Keine Empfehlung diktiert“ steht in der Bericht-Karte am Bildschirm noch doppelt** (unter „Empfehlung“ und unter
-    „Offene Punkte“). Im PDF ist es behoben. Klein, nächster Auftrag.
+65. ~~**v2.10.1: „Keine Empfehlung diktiert“ doppelt in der Bericht-Karte.**~~ Behoben in v2.11 (Branch, noch nicht live).
 66. **Eigene Zugänge einschalten** (E3–E5 im Nachtbericht): erst Philipp zeigen, dann Migration, Geheimnis, Schalter im Worker und in `config.js`.

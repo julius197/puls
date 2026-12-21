@@ -93,7 +93,7 @@ describe("Ohne Brain bleibt alles wie in Worker 2.0.1 (seit v2.5: mit Änderungs
   it("CHAT_PROMPT ist Wort für Wort der alte (Fingerabdruck ohne den Wissensblock)", () => {
     expect(CHAT_PROMPT.split(WISSEN)).toHaveLength(2);
     const rahmen = CHAT_PROMPT.replace(WISSEN, "§WISSEN§");
-    expect(rahmen).toHaveLength(8623); // v2.11 (v2.10: 7904, v2.6 und v2.7: 7245, v2.5: 6212)
+    expect(rahmen).toHaveLength(8706); // v2.11 (v2.10: 7904, v2.6 und v2.7: 7245, v2.5: 6212)
     expect(sha(rahmen)).toBe("b781a43b29aee6f871d717f05d5f799c27b0846ccc68e2d23118357d07cd1101"); // v2.11 (v2.10: 04bffcfe…, v2.7: 9c9b8972…, v2.6: 860cdf9d…)
   });
 

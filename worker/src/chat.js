@@ -14,6 +14,9 @@ export const MAX_NACHRICHTEN = 40;
 export const MAX_ZEICHEN_NACHRICHT = 20_000;
 export const MAX_ZEICHEN_VERLAUF = 120_000;
 export const MAX_RUNDEN = 6;
+// v2.11: So viel Text einer Runde wird zurückgehalten, bis klar ist, dass es die Antwort ist und keine Notiz an sich selbst vor
+// einem Werkzeug (im Test mit echtem Claude stand „Need to read diktats …“ sichtbar über der Antwort).
+export const VORSPANN = 160;
 export const MAX_TEURE_WERKZEUGE = 3; // Entwürfe + Berichte je Anfrage (jeder ist ein eigener KI-Aufruf)
 export const MAX_AENDERUNGS_VORSCHLAEGE = 3; // Änderungsvorschläge an Notizen je Anfrage
 const MAX_NOTIZEN_BERICHT = 200; // v2.6: alle Sitzungen (vorher 30) – lange Verläufe verdichtet praxislogik.js
@@ -80,7 +83,8 @@ WAS DU DARFST – UND WAS NICHT
     nicht weißt.
 
 WERKZEUGE
-- Brauchst du Notizen, ruf die Werkzeuge direkt auf, ohne es vorher anzukündigen.
+- Brauchst du Notizen, ruf die Werkzeuge direkt auf, ohne es vorher anzukündigen – kein Satz über
+  deine nächsten Schritte, weder vor noch zwischen den Werkzeugen.
 - „Was wollte TP-01?“, „Letzte Notiz von TP-02?“: notizen_suchen mit dem Kürzel. Anliegen und eigene Angaben stehen
   meist als „Pat.: …“ im Befund oder Verlauf.
 - Diktiert jemand eine Behandlung oder bittet um eine Notiz: notiz_entwurf_erstellen. Fehlt das Kürzel, frag danach und
@@ -723,12 +727,20 @@ export function claudeChat(env) {
         },
         { signal },
       );
-      stream.on("text", (d) => {
+      const vorspann = []; // Stücke, wie sie kamen – so läuft die Anzeige danach unverändert weiter
+      const zeigen = (d) => {
         if (!d) return;
         if (!textInRunde && schonText) senden({ t: "text", d: "\n\n" });
         textInRunde = true;
         schonText = true;
         senden({ t: "text", d });
+      };
+      stream.on("text", (d) => {
+        if (textInRunde) return zeigen(d);
+        vorspann.push(d || "");
+        const bisher = vorspann.join("");
+        // Eine Quellen- oder Lücken-Zeile (Brain) gibt es nur unter einer Antwort – dann ist es keine Notiz an sich selbst
+        if (bisher.length > VORSPANN || /^\s*(?:Quellen?|Lücke)\s*:/m.test(bisher)) vorspann.splice(0).forEach(zeigen);
       });
       let antwort;
       try {
@@ -744,6 +756,7 @@ export function claudeChat(env) {
       const inhalt = fuerVerlauf(antwort.content);
       const aufrufe = inhalt.filter((b) => b.type === "tool_use");
       if (antwort.stop_reason !== "tool_use" || !aufrufe.length) {
+        vorspann.splice(0).forEach(zeigen); // kurze Antwort; vor einem Werkzeug fällt so ein kurzer Vorspann weg
         if (antwort.stop_reason === "max_tokens") {
           if (filter) filter.auswerten(); // eine Markerzeile am abgeschnittenen Ende nicht mit dem Hinweis verkleben
           senden({ t: "text", d: " …\n\n(Die Antwort war zu lang und wurde gekürzt.)" });

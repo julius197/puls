@@ -405,7 +405,7 @@
   // Hinweise an die KI in den Werkzeug-Ergebnissen (Worker und Demo gleich). v2.11: ohne sie hielt Claude die Kurzfassung für
   // alles und sagte „nirgends gespeichert“, obwohl es im Diktat steht. Neutral formuliert – kein Geschlecht vorgeben.
   const OHNE_DIKTAT = "Das ist die Kurzfassung ohne Diktat. Wortlaut und Personenmerkmale stehen im Diktat – das liest notiz_lesen.";
-  const verlaufHinweis = (v) => `Sitzung 1 ist die älteste. ${v.voll} vollständig, ${v.kern} als Kernzeile${v.nurDatum ? `, ${v.nurDatum} nur mit Datum` : ""}. Kernzeilen nennen nicht alle Maßnahmen; „neu: …“ = in dieser Sitzung zum ersten Mal. ids[nr-1] ist die id für notiz_lesen. ${OHNE_DIKTAT}`;
+  const verlaufHinweis = (v) => `Sitzung 1 ist die älteste. ${v.voll} vollständig, ${v.kern} als Kernzeile${v.nurDatum ? `, ${v.nurDatum} nur mit Datum` : ""}. Kernzeilen nennen nicht alle Maßnahmen; „neu: …“ = in dieser Sitzung zum ersten Mal (Markierung der App, nicht zitieren). ids[nr-1] ist die id für notiz_lesen. ${OHNE_DIKTAT}`;
 
   // ------------------------------------------------------------------
   // (5) Einheitlicher Bericht

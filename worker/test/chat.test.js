@@ -486,8 +486,25 @@ describe("Gespräch mit Claude (Anthropic-API nachgebildet)", () => {
     const zweite = JSON.parse(fetchMock.mock.calls[1][1].body);
     expect(zweite.messages[1].content.map((c) => c.type)).toEqual(["text", "tool_use"]);
     expect(zweite.messages[2].content.map((c) => c.tool_use_id)).toEqual(["toolu_neu"]);
-    // Text der zweiten Runde wird mit Absatz angehängt
-    expect(s.ereignisse.filter((e) => e.t === "text").map((e) => e.d).join("")).toBe("Ich schaue \n\nEs gibt TP-01 und TP-02.");
+    // v2.11: ein kurzer Vorspann vor einem Werkzeug wird nicht gezeigt (vorher: „Ich schaue“ + Absatz + Antwort)
+    expect(s.ereignisse.filter((e) => e.t === "text").map((e) => e.d).join("")).toBe("Es gibt TP-01 und TP-02.");
+  });
+
+  it("v2.11: kurze Notiz an sich selbst vor einem Werkzeug bleibt unsichtbar, langer Text läuft weiter live, kurze Antworten kommen an", async () => {
+    const { speicher } = await testDaten();
+    const lang = "Das ist ein längerer Absatz, der schon Teil der Antwort ist. ".repeat(4).trim();
+    const lauf = async (vor) => {
+      vi.stubGlobal("fetch", vi.fn()
+        .mockResolvedValueOnce(sse([{ type: "text", text: vor }, { type: "tool_use", id: "toolu_1", name: "patienten_auflisten", input: {} }], "tool_use"))
+        .mockResolvedValueOnce(sse([{ type: "text", text: "Ja." }], "end_turn")));
+      const s = sammler();
+      await claudeChat(ENV_KI)({ verlauf: [{ role: "user", content: "x" }], werkzeuge: erstelleWerkzeuge({ speicher, strukturieren: vi.fn() }), senden: s.senden });
+      return s.ereignisse.filter((e) => e.t === "text").map((e) => e.d);
+    };
+    expect((await lauf("Need to read diktats. First search notes for TP-02.")).join("")).toBe("Ja.");
+    const l = await lauf(lang);
+    expect(l.join("")).toBe(`${lang}\n\nJa.`);
+    expect(l.length).toBeGreaterThan(5); // nach dem Vorspann wieder Stück für Stück
   });
 
   it("Ablehnung: Oberfläche ersetzt den Teiltext; leere Antwort: „Dazu habe ich nichts gespeichert.“", async () => {

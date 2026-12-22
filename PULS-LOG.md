@@ -2199,6 +2199,8 @@ Ausnahmen stehen dabei.
 | alt: Laptop: Doppelklick auf einen Patienten nahm dem Textfeld den Cursor | Eine fertige Auswahl fängt keine Klicks mehr ab |
 | alt, nur Demo: „Mit Server verbinden“ doppelt getippt löste auf der neu geladenen Seite schon „Weiter“ aus | Neu geladen wird erst nach 0,5 Sekunden |
 | alt: „Neuer Test-Patient“ mit Fehler: Der Cursor stand nirgends | Er steht im Kürzel-Feld |
+| alt: Losgelassen, bevor das Mikrofon lief: Puls schwieg, bis es kam; kam es nie oder hing die Ton-Prüfung (Safari), schwieg es ganz | `zuFrueh` in `aufnahme.js`: sofort „Noch nichts aufgenommen“, dann „Mikrofon bereit“ oder nach 12 s „reagiert nicht“; `tests/v26-aufnahme.mjs`, Fall R (alt 8 von 16 rot) |
+| alt: Der Hinweis „Das Mikrofon ist bereit …“ brauchte bis 390 px zwei Zeilen und schob das Mikrofon 17 px hoch, genau wenn man drücken soll | Text gekürzt, einzeilig ab 320 px; Fall R misst es |
 | alt: Beim Halten sprang das Mikrofon 54 px nach rechts, unter dem Daumen lag „Stopp“ | „Senden“ behält seinen Platz, „Stopp“ sitzt am Handy genau dort |
 | alt: „Zurück“ bei offenen Einstellungen wechselte die Seite dahinter, das Fenster blieb liegen | Fenster ohne Eingaben schließen mit |
 | alt: Langsames Gerät, zweites Feld schon angetippt: Der Cursor sprang zurück ins erste, der Text landete dort | `feldStarten` greift nur ein, solange niemand ein anderes Feld benutzt |
@@ -2273,26 +2275,26 @@ gegen die Live-Adresse. Gezählt sind einzelne Prüfungen, beide Browser zusamme
 |---|---|---|---|
 | Klassik-Test (Philipps Team, schnell und ungeduldig) | 150 | **150** |  |
 | Bewegung („nichts ploppt“) | 38 | **38** |  |
-| Aufnahme | 392 | **408** | neu: Mikrofon bleibt unter dem Daumen |
+| Aufnahme | 392 | **474** | neu: Mikrofon bleibt unter dem Daumen |
 | Abläufe | 324 | **332** | neu: Cursor springt nicht zurück |
 | Einstellungen | 94 | **94** |  |
 | Bericht und Rezept von Hand (v2.10) | 288 | **288** |  |
 | Bitte prüfen, Notiz ändern (v2.5) | 134 | **134** |  |
 | Eingabefelder | 134 | **134** |  |
-| Grundfunktionen (v2) | 564 | **114** |  |
+| Grundfunktionen (v2) | 564 | **566** |  |
 | Design (Kontrast, 320–1440 px, hell und dunkel) | 722 | **722** |  |
 | Umzug von der alten Adresse (v2.7) | 88 | **88** |  |
 | Namens-Wächter | 276 | **276** |  |
 | Zwei Geräte gleichzeitig | 110 | **110** |  |
 | Brain, neun Suiten | 1.843 | **1.865** | vorher 4 rot im Graphen (stockende Geräte), behoben |
-| THEDEX (Schalter nur im Test an) | 444 | **0** |  |
-| Eigene Zugänge (Schalter nur im Test an) | 388 | **0** |  |
+| THEDEX (Schalter nur im Test an) | 444 | **444** |  |
+| Eigene Zugänge (Schalter nur im Test an) | 388 | **388** |  |
 | **neu:** App-Hülle, Update, Rückweg | – | **66** |  |
 | **neu:** Warteschlange, 33 Fälle | – | **314** | Netz weg, Wegwischen, zwei Fenster, Speicher voll, Abmelden |
-| **neu:** Rundgang, Hilfe, Anleitung | – | **107** |  |
+| **neu:** Rundgang, Hilfe, Anleitung | – | **205** |  |
 | **neu:** Handy (Tippflächen, Tastatur, Ränder, eine Hand) | – | **892** | 70 Ansichten, 1.386 Tippflächen gemessen |
-| **neu:** Doppelt tippen in jeder Ansicht | – | **438** | jeder Knopf in 26 Ansichten einfach gegen doppelt |
-| **Browser-Prüfungen zusammen** | **5.989** | **6.570** | |
+| **neu:** Doppelt tippen in jeder Ansicht | – | **439** | jeder Knopf in 26 Ansichten einfach gegen doppelt |
+| **Browser-Prüfungen zusammen** | **5.989** | **8.019** | |
 | **Unit-Tests** | **1.112** | **1.551** | |
 
 - **Zufalls-Klicker** (`klassik-zweige`): vorher und nachher 960 zufällige Schritte, je 0 Befunde.
@@ -2304,15 +2306,18 @@ gegen die Live-Adresse. Gezählt sind einzelne Prüfungen, beide Browser zusamme
 - **Ladezeiten** (Median aus 3, Nachbau von GitHub Pages, Chrome · Safari): 1,5 Mbit/s erster Besuch 7,06 → 4,37 s · 4,04 → 4,42 s,
   nächster Tag 4,28 → 0,19 s · 1,32 → 0,25 s; 0,4 Mbit/s erster Besuch 17,74 → 13,15 s · 12,18 → 13,28 s, nächster Tag
   8,12 → 0,21 s · 2,18 → 0,23 s. Übertragen werden 438 → 490 kB.
-- **Rote Prüfungen unterwegs:** In der Schlussrunde waren einzelne Suiten rot oder brachen ab. Zweimal lag es an der App: Der Graph sprang auf
-  stockenden Geräten, und langsames Doppeltippen im Graphen öffnete einen anderen Eintrag (beides behoben und mit eigener Prüfung).
+- **Rote Prüfungen unterwegs:** In der Schlussrunde waren einzelne Suiten rot oder brachen ab. Dreimal lag es an der App: Der Graph sprang auf
+  stockenden Geräten, langsames Doppeltippen im Graphen öffnete einen anderen Eintrag, und das Mikrofon schwieg, wenn man zu früh losließ
+  (alle drei behoben und mit eigener Prüfung).
   Sonst lag es an der Prüfung: Sie klickte in unter 500 ms zweimal auf dieselbe Stelle (das zählt jetzt als ein Tipp) oder maß auf dem
   voll ausgelasteten Rechner zu früh oder zu spät. Die Suiten klicken jetzt im Tempo eines Menschen (`tests/hilfen.mjs`, Schalter
   `tempo`), der Graph wird erst gemessen, wenn er steht, und Beschriftungen, Sperre und Zuklappen werden in der Seite selbst
   mitgeschrieben. Die Tabelle zeigt den jeweils letzten Lauf.
-- **Stand der Läufe:** Die beiden letzten Korrekturen (`1cf5f4e`) betreffen nur den Graphen im Brain. Danach liefen noch einmal:
-  Klassik-Test, alle Brain-Prüfungen, Design, Grundfunktionen, Doppeltippen, Rundgang und Hilfe und alle Unit-Tests. Die übrigen Suiten liefen zuletzt an `ca66962`, dem Stand davor.
-- **Doppeltipp-Suite:** Safari-Engine auf Handy und Laptop (294), Chrome auf dem kleinen Handy (145).
+- **Stand der Läufe:** Endgültiger Stand der App ist `fced708`. Daran liefen Klassik-Test, Grundfunktionen, Bewegung, Handy, Warteschlange, Aufnahme, Einstellungen, Bericht und Rezept, Eingabefelder, Namens-Wächter, zwei Geräte, Umzug und alle Unit-Tests. An `463894d`
+  (gleich bis auf zwei gekürzte Hinweistexte) liefen App-Hülle, zufälliges Herumtippen, Abläufe und Bitte prüfen. An `1cf5f4e` (ohne die Hinweise am Mikrofon) liefen
+  alle Brain-Prüfungen, Design, Doppeltippen, Rundgang und Hilfe, THEDEX und eigene Zugänge.
+- **Zusammengesetzt:** `v2` lief am selben Stand in fünf Teilen (`PULS_NUR`), weil sie am Stück rund 40 Minuten braucht. Die Doppeltipp-Suite
+  lief in der Safari-Engine auf Handy und Laptop (294) und in Chrome auf dem kleinen Handy (145, ein Weg einzeln wiederholt).
 - **Nicht geprüft:** siehe Testgrenzen.
 
 ### Testgrenzen
@@ -2328,6 +2333,8 @@ gegen die Live-Adresse. Gezählt sind einzelne Prüfungen, beide Browser zusamme
 - **App mitten im Diktat wegwischen:** In Chromium bleibt alles bis zum letzten Stück, in WebKit fehlen die letzten 1–2 Sekunden.
 - **Kein echtes Claude, keine echte Spracherkennung.** Modellwechsel nur mit nachgebauten Antworten geprüft.
 - **Installationsanleitung:** Apple und Chrome nachgelesen, der Wortlaut im Samsung-Browser nicht.
+- **Bildrate:** `design-leistung.mjs` ist ohne Aussage. Der Rechner war ausgelastet, auch v2.11 war dort rot (Bilder bis 317 ms), der Lauf
+  mit v2.12 ist abgebrochen. `brain-leistung.mjs` lief nicht. Beide auf einem ruhigen Rechner nachholen.
 - WebKit im Test zeichnet die Glas-Unschärfe nicht (wie bisher, Offen 15).
 
 ### Livegang v2.12 (nur nach Julius' Ja; Worker zuerst, keine Datenbank-Änderung)

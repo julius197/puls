@@ -1,16 +1,14 @@
 # Nachtbericht 21./22.12.2026 – Branch `nacht/2026-12-21`
 
-> **Zwischenstand 22.12., 08:40 Uhr:** Die letzten Prüfläufe (THEDEX, eigene Zugänge, Doppeltippen in Chrome, Grundfunktionen) laufen noch. Die Zahlen unten werden danach nachgezogen.
-
 **Das Wichtigste in 8 Zeilen**
 
 1. **Puls ist eine App.** Man legt sie auf iPhone und Android auf den Startbildschirm. Sie hat ihr eigenes Fenster und startet auch ohne Netz. Bei langsamem Netz ist sie am nächsten Tag nach 0,2 statt 4,3 Sekunden da (Chrome).
 2. **Kein Diktat geht verloren.** Fehlt das Netz, bleibt die Aufnahme auf dem Handy, Puls zeigt „1 Diktat wartet“ und schickt sie später von selbst. Das klappt auch nach dem Neuladen und wenn jemand die App mitten im Diktat wegwischt. Nie doppelt, danach vom Gerät gelöscht.
 3. **Neue Kolleginnen** sehen beim ersten Start vier kurze Karten (unter einer Minute zu lesen). Dazu gibt es eine Seite „Hilfe“ mit den zehn häufigsten Fragen.
 4. **Wichtigster Fund, heute schon live:** Wer doppelt auf „Behandlung diktieren“ tippt, wählt dabei unbemerkt den Patienten, der gerade unter dem Finger auftaucht. Das Diktat landet dann beim Falschen. In der neuen Fassung behoben.
-5. Insgesamt rund 70 Funde behoben, über 20 davon stecken in der heutigen Live-Fassung. Prüfungen im Browser 5.989 → 6.570, Unit-Tests 1.112 → 1.551, alle grün.
+5. Insgesamt rund 70 Funde behoben, über 20 davon stecken in der heutigen Live-Fassung. Prüfungen im Browser 5.989 → 8.019, Unit-Tests 1.112 → 1.551, alle grün.
 6. **Nichts davon ist live:** Die heutige Fassung läuft unverändert, die Datenbank ist unberührt, es gab keine echten KI-Aufrufe. THEDEX und die eigenen Zugänge bleiben aus.
-7. **Nicht geprüft: echte Handys.** Alles lief in den Browsern von Apple und Google in Handy-Größe. Deshalb gleich nach dem Livegang zehn Minuten mit einem iPhone und einem Android testen (Liste unten).
+7. **Nicht geprüft: echte Handys.** Alles lief am Rechner in den Browsern von Apple und Google, in Handy-Größe. Deshalb gleich nach dem Livegang zehn Minuten mit einem iPhone und einem Android testen (Liste unten).
 8. **Du entscheidest:** neue Fassung live stellen (E1, Empfehlung: ja) und neue KI-Modelle (E2 und E3, Empfehlung: erst vergleichen, dann in zwei Schritten).
 
 ---
@@ -118,6 +116,7 @@ Die genauen Namen und Preise der Modelle stehen eindeutig in der [Anthropic-Doku
 | Fund | Live? | Prüfung |
 |---|---|---|
 | Doppeltipp auf „Behandlung diktieren“ wählte unbemerkt den Patienten unter dem Finger (9 von 9 Versuchen in der Demo, 3 von 3 mit 14 Patienten) | **ja** | `tests/doppeltipp.mjs` |
+| Wer das Mikrofon losließ, bevor es bereit war, bekam keinen Hinweis und konnte glauben, das Diktat sei gesendet. Jetzt steht dort sofort „Noch nichts aufgenommen“ | **ja** | `tests/v26-aufnahme.mjs` |
 | Mikrofon sprang beim Halten 54 Pixel weg, „Stopp“ lag unter dem Daumen | **ja** | `tests/v26-aufnahme.mjs`, `tests/handy.mjs` |
 | Nach „Abmelden und Gespräche löschen“ legte ein zweites offenes Fenster den Text wieder auf das Gerät | **ja** | `tests/warteschlange.mjs` |
 | „Zurück“ bei offenen Einstellungen wechselte die Seite dahinter, das Fenster blieb liegen | **ja** | `tests/doppeltipp.mjs` |
@@ -132,7 +131,7 @@ Die genauen Namen und Preise der Modelle stehen eindeutig in der [Anthropic-Doku
 | Abmelden in einem Fenster, das zweite schickte das wartende Diktat trotzdem | nein | `tests/warteschlange.mjs` |
 | Neue Fassung, die sich nicht einrichten ließ, hing für immer | nein | `tests/app-huelle.mjs` |
 
-In den letzten Runden waren noch einige Prüfungen rot. Zweimal lag es an Puls: das springende Bild und der langsame Doppeltipp im Brain, beides behoben. Sonst lag es an der Prüfung selbst. Entweder tippte sie schneller als ein Mensch zweimal auf dieselbe Stelle, und das zählt Puls jetzt als einen Tipp. Oder sie schaute auf dem ausgelasteten Rechner zu früh hin.
+In den letzten Runden waren noch einige Prüfungen rot. Dreimal lag es an Puls: am springenden Bild im Brain, am langsamen Doppeltipp im Brain und am fehlenden Hinweis am Mikrofon. Alle drei sind behoben. Sonst lag es an der Prüfung selbst. Entweder tippte sie schneller als ein Mensch zweimal auf dieselbe Stelle, und das zählt Puls jetzt als einen Tipp. Oder sie schaute auf dem ausgelasteten Rechner zu früh hin.
 
 ### Offen
 
@@ -142,38 +141,39 @@ In den letzten Runden waren noch einige Prüfungen rot. Zweimal lag es an Puls: 
 | Getippter, noch nicht gesendeter Text ist nach dem Wegwischen weg | War schon immer so. Gesprochenes ist sicher, Getipptes wäre ein eigener kleiner Auftrag |
 | Anleitung im Samsung-Browser: Wortlaut nicht geprüft | Kein Gerät. Apple und Chrome habe ich nachgelesen |
 | Handy-Uhr wird zwischen „Alle löschen“ und dem Diktat zurückgestellt | Behoben, hat aber keine eigene Prüfung (sehr selten) |
+| Bildrate beim Scrollen nicht gemessen | Der Rechner war durch andere Programme ausgelastet, auch die heutige Live-Fassung fiel dabei durch. Auf einem ruhigen Rechner nachholen (`tests/design-leistung.mjs`) |
 | Ton wird unkomprimiert gesendet, das dauert bei schwachem WLAN | Weniger Daten gehen, das braucht aber einen Test mit echter Spracherkennung |
 
 ---
 
 ## Prüfungen: vorher → nachher
 
-Gezählt sind einzelne Prüfungen in Chrome und Safari zusammen, in Handy- bis Laptop-Größe, hell und dunkel. **Alle grün**, gezählt ist der jeweils letzte Lauf. Die beiden letzten Korrekturen der Nacht betrafen nur den Graphen im Brain. Danach liefen noch einmal: Klassik-Test, alle Brain-Prüfungen, Design, Grundfunktionen, Doppeltippen, Rundgang und Hilfe und alle Unit-Tests. Die übrigen stammen vom Stand kurz davor.
+Gezählt sind einzelne Prüfungen in Chrome und Safari zusammen, in Handy- bis Laptop-Größe, hell und dunkel. **Alle grün**, gezählt ist der jeweils letzte Lauf. Die letzten Korrekturen der Nacht betrafen den Graphen im Brain und die Hinweise am Mikrofon. Danach liefen noch einmal: Klassik-Test, Grundfunktionen, Bewegung, Handy, Warteschlange, Aufnahme, Einstellungen, Bericht und Rezept, Eingabefelder, Namens-Wächter, zwei Geräte, Umzug und alle Unit-Tests. Die übrigen stammen vom Stand kurz davor.
 
 | Prüfung (Chrome und Safari zusammen) | vorher (v2.11) | nachher (v2.12) | |
 |---|---|---|---|
 | Klassik-Test (Philipps Team, schnell und ungeduldig) | 150 | **150** |  |
 | Bewegung („nichts ploppt“) | 38 | **38** |  |
-| Aufnahme | 392 | **408** | neu: Mikrofon bleibt unter dem Daumen |
+| Aufnahme | 392 | **474** | neu: Mikrofon bleibt unter dem Daumen |
 | Abläufe | 324 | **332** | neu: Cursor springt nicht zurück |
 | Einstellungen | 94 | **94** |  |
 | Bericht und Rezept von Hand (v2.10) | 288 | **288** |  |
 | Bitte prüfen, Notiz ändern (v2.5) | 134 | **134** |  |
 | Eingabefelder | 134 | **134** |  |
-| Grundfunktionen (v2) | 564 | **114** |  |
+| Grundfunktionen (v2) | 564 | **566** |  |
 | Design (Kontrast, 320–1440 px, hell und dunkel) | 722 | **722** |  |
 | Umzug von der alten Adresse (v2.7) | 88 | **88** |  |
 | Namens-Wächter | 276 | **276** |  |
 | Zwei Geräte gleichzeitig | 110 | **110** |  |
 | Brain, neun Suiten | 1.843 | **1.865** | vorher 4 rot im Graphen (stockende Geräte), behoben |
-| THEDEX (Schalter nur im Test an) | 444 | **0** |  |
-| Eigene Zugänge (Schalter nur im Test an) | 388 | **0** |  |
+| THEDEX (Schalter nur im Test an) | 444 | **444** |  |
+| Eigene Zugänge (Schalter nur im Test an) | 388 | **388** |  |
 | **neu:** App-Hülle, Update, Rückweg | – | **66** |  |
 | **neu:** Warteschlange, 33 Fälle | – | **314** | Netz weg, Wegwischen, zwei Fenster, Speicher voll, Abmelden |
-| **neu:** Rundgang, Hilfe, Anleitung | – | **107** |  |
+| **neu:** Rundgang, Hilfe, Anleitung | – | **205** |  |
 | **neu:** Handy (Tippflächen, Tastatur, Ränder, eine Hand) | – | **892** | 70 Ansichten, 1.386 Tippflächen gemessen |
-| **neu:** Doppelt tippen in jeder Ansicht | – | **438** | jeder Knopf in 26 Ansichten einfach gegen doppelt |
-| **Browser-Prüfungen zusammen** | **5.989** | **6.570** | |
+| **neu:** Doppelt tippen in jeder Ansicht | – | **439** | jeder Knopf in 26 Ansichten einfach gegen doppelt |
+| **Browser-Prüfungen zusammen** | **5.989** | **8.019** | |
 | **Unit-Tests** | **1.112** | **1.551** | |
 
 - **Zufälliges Herumtippen:** 960 zufällige Schritte, vorher und nachher 0 Fehler.

@@ -1,5 +1,7 @@
 # Nachtbericht 21./22.12.2026 – Branch `nacht/2026-12-21`
 
+> **Nachtrag 22.12.2026, 17:14:** E1 ist erledigt. Julius hat „Ja, live stellen“ gesagt, v2.12 ist seit 17:01 live (Worker und Oberfläche). E4 ist erledigt, die Datenschutz-Antwort in der Hilfe stimmt so. **E3 berichtigt:** Ein normales Konto bei Anthropic speichert ohnehin bis zu 30 Tage ([Anthropic](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data)) und erfüllt die Vorgabe von Opus 5.6 damit schon ([Doku](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention)). Zu klären ist das nur, wenn für echte Patientendaten „gar nicht speichern“ vereinbart werden soll. Die Liste für die echten Handys steht noch aus.
+
 **Das Wichtigste in 8 Zeilen**
 
 1. **Puls ist eine App.** Man legt sie auf iPhone und Android auf den Startbildschirm. Sie hat ihr eigenes Fenster und startet auch ohne Netz. Bei langsamem Netz ist sie am nächsten Tag nach 0,2 statt 4,3 Sekunden da (Chrome).

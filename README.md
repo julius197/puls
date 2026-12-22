@@ -24,7 +24,7 @@ Alter oder andere Merkmale, die nicht in der Notiz stehen.
 Frage ganz, nennt die Quellen, merkt sich Lücken und macht aus „Merke dir …“ / „Ändere …“ einen Vorschlag; gespeichert wird
 erst mit „Übernehmen“. Der Schalter über die Adresse (`?brain=1`) ist weg. Einzelheiten: [Brain](#brain--das-gedächtnis-der-praxis-seit-v28-für-alle).
 
-**v2.12 – Puls als App (Nacht 21.12.2026, nur auf dem Branch `nacht/2026-12-21`, nicht live):** Puls lässt sich auf den
+**v2.12 – Puls als App (live seit 22.12.2026):** Puls lässt sich auf den
 Startbildschirm legen und startet vom Gerät, auch ohne Netz. **Kein Diktat geht verloren:** Jede Aufnahme liegt ab dem ersten
 Ton auf dem Gerät, wird nachgeschickt, sobald das Netz wieder da ist, und danach dort gelöscht. Dazu ein kurzer Rundgang, eine
 Seite „Hilfe“, größere Tippflächen am Handy und ein schnellerer erster Besuch. Das Modell je Aufgabe ist einstellbar, genutzt
@@ -492,9 +492,11 @@ auskommentiert, also läuft überall `claude-opus-5-5` wie bisher.
 | Rezept-Foto | Opus 5.5 · medium | Opus 5.6 · medium | Ziffern und Handschrift |
 | Therapiebericht | Opus 5.5 · medium | Opus 5.6 · medium | geht an die Arztpraxis |
 
-Vor dem Umstellen klären: **Opus 5.6 lässt sich nur mit 30 Tagen Datenspeicherung bei Anthropic nutzen**
-([Anthropic: Datenspeicherung je Modell](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention)). Sonnet 5.6
-und Opus 5.5 verlangen das nicht. Deshalb zwei Schritte: erst Gespräch und Brain, die drei anderen nach dieser Entscheidung.
+Zur Datenspeicherung: **Opus 5.6 lässt sich nur mit 30 Tagen Speicherung bei Anthropic nutzen**
+([Anthropic: Datenspeicherung je Modell](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention)), Sonnet 5.6 und
+Opus 5.5 verlangen das nicht. Ein normales API-Konto speichert ohnehin bis zu 30 Tage und erfüllt das schon. Ein Hindernis wird es erst,
+wenn für echte Patientendaten „gar nicht speichern“ vereinbart ist. Es bleibt bei zwei Schritten: erst Gespräch und Brain, die drei
+anderen nach dem Vergleich mit echten Antworten.
 
 - Umstellen: in `wrangler.toml` das `#` vor der Zeile weg, `cd worker && npm test`, dann `npx wrangler deploy`. Der Test „live
   alles beim Alten“ in `test/modelle.test.js` wird dabei mit Absicht rot und bekommt die neuen Werte.
@@ -550,7 +552,7 @@ Speichern nach Bestätigung; Fragen zu Notizen und Test-Patienten; Verlaufsberic
 Fragen zur Praxis aus dem Brain, mit Quellen; „Was steht heute an?“ (Notizen und unklare Stellen, ohne Kalender);
 Notizordner mit Karten, Suche, Bearbeiten, Löschen, PDF; Zugang, Offline, Mikrofon-Hilfe, Lade- und Leerzustände;
 Hell/Dunkel; Handy und Laptop; Demo-Modus mit komplettem Assistenten; als App auf dem Startbildschirm, Start ohne Netz, Diktate
-warten auf dem Gerät, bis sie angekommen sind; Rundgang und Hilfe (v2.12, noch nicht live).
+warten auf dem Gerät, bis sie angekommen sind; Rundgang und Hilfe (v2.12).
 
 **Fehlt bewusst / später:** Anbindung an die Praxissoftware und Terminkalender (Baustein 2), echte Benutzerkonten statt
 gemeinsamem Zugangscode, Rollen/Protokoll, EU-only-Verarbeitung für KI und Spracherkennung, Antworten und Notizen ganz ohne Netz,

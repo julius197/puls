@@ -3,9 +3,9 @@
 > **Seit v2.7 (10.12.2026) heißt die Assistentin Puls** (Philipp Engelhardt, 09.12.2026). Diese Datei hieß bis dahin
 > `GABI-V2-LOG.md`. Die Einträge bis v2.6 stehen unverändert da – mit dem damaligen Platzhalternamen und den damaligen
 > Branch-, Datei-, Worker- und Adressnamen (Befehle darin sind Geschichte, nicht mehr ausführen). Aktueller Stand:
-> Abschnitte „v2.11“ und „v2.12“ ganz unten vor „Offen“. **Live seit 21.12.2026, 23:11: v2.11 (Oberfläche main `83b2876`, Log-Nachtrag
-> `27ca676`, Worker `2a5502ea`)** – davor v2.10.1 (21.12., 15:03), v2.10 (20.12.), v2.9 (16.12., nur Oberfläche), v2.6 + v2.7 und v2.8
-> mit dem gemeinsamen Brain (14.12.). **v2.12 (Puls als App) liegt auf dem Branch `nacht/2026-12-21`, nicht live.**
+> Abschnitt „v2.12“ ganz unten vor „Offen“. **Live seit 22.12.2026, 17:01: v2.12 „Puls als App“ (Oberfläche main `29e5d95`, Worker
+> `81b4876e`)** – davor v2.11 (21.12., 23:11), v2.10.1 (21.12., 15:03), v2.10 (20.12.), v2.9 (16.12., nur Oberfläche), v2.6 + v2.7 und
+> v2.8 mit dem gemeinsamen Brain (14.12.).
 
 Auftrag vom 08.11.2026: Gabi vom „Notara-Klon“ (Aufnahme-Knopf + Notizordner) zu einer Mischung aus Diktat und
 persönlichem Assistenten umbauen, kompletter Redesign im Stil von automati-real-estate. Branch `gabi-v2`, nicht `main`.
@@ -2144,10 +2144,10 @@ Claude auf dem Live-Worker (nur auf der Vorschau), echte Handys.
 - **Oberfläche:** `git checkout main && git rm -rq . && git checkout ef9e6f3 -- . && git commit -m "Zurück zu v2.10.1" && git push origin main`
   (`PULS-LOG.md` vom neuesten Stand nehmen). Reihenfolge egal, beide Mischungen sind geprüft (Klassik je 150/150). Datenbank: nichts nötig.
 
-## v2.12 – Puls als App, kein Diktat geht verloren (Nacht 21./22.12.2026, Branch `nacht/2026-12-21`, nicht live)
+## v2.12 – Puls als App, kein Diktat geht verloren (Nacht 21./22.12.2026, Branch `nacht/2026-12-21`, live seit 22.12.2026 17:01)
 
 Auftrag: Puls soll sich wie eine App anfühlen, die eine Therapeutin ohne Erklärung benutzt, und kein Diktat darf verloren gehen.
-Nur auf dem Branch: kein Merge, kein Deploy, keine Änderung an der Datenbank, kein echtes Claude. THEDEX und Zugänge bleiben aus.
+In der Nacht nur auf dem Branch: kein Merge, kein Deploy, keine Änderung an der Datenbank, kein echtes Claude. THEDEX und Zugänge bleiben aus.
 Kurzfassung mit Bildern und Videos: `NACHTBERICHT-2026-12-21.md`.
 
 ### Was neu ist
@@ -2337,13 +2337,20 @@ gegen die Live-Adresse. Gezählt sind einzelne Prüfungen, beide Browser zusamme
   mit v2.12 ist abgebrochen. `brain-leistung.mjs` lief nicht. Beide auf einem ruhigen Rechner nachholen.
 - WebKit im Test zeichnet die Glas-Unschärfe nicht (wie bisher, Offen 15).
 
-### Livegang v2.12 (nur nach Julius' Ja; Worker zuerst, keine Datenbank-Änderung)
-1. `cd worker && npx wrangler deploy` → `/api/status` meldet 2.12.0. Zuerst der Worker, weil erst er die feste Notiz-Nummer kennt
-   („nie doppelt“). Die alte Oberfläche läuft mit ihm weiter (geprüft).
-2. `git checkout main && git merge --ff-only nacht/2026-12-21 && git push origin main`
-3. Prüfen: `app.js?v=2.12.0` wird ausgeliefert, `sw.js` und `manifest.webmanifest` liefern 200, der Nachtbericht und alle internen
-   Pfade liefern 404.
-4. Am echten iPhone und Android die Liste aus Offen 68 durchgehen (10 Minuten).
+### Livegang v2.12 (22.12.2026, auf Julius' „Ja, live stellen“; Worker zuerst, keine Datenbank-Änderung)
+| Zeit (22.12.) | Schritt | Ergebnis |
+|---|---|---|
+| 16:59:34 | `cd worker && npx wrangler deploy` (Branch `nacht/2026-12-21`, `29e5d95`) | Worker **`81b4876e-b2cf-46d9-a21d-b8ae6eddef1e`**, `/api/status` 2.12.0 mit `einmalig` ab 16:59:46, `/api/ich` und `/api/zugaenge` 404, `/api/notizen` ohne Code 401 |
+| 17:00:12 | `git merge --ff-only nacht/2026-12-21` und `git push origin main` (`29e5d95`); vorher alle neuen Zeilen nach Schlüsseln, Adressen und privaten Angaben durchsucht, nichts gefunden | GitHub Pages liefert `app.js?v=2.12.0` ab 17:01:25 |
+| 17:02 bis 17:14 | Dateien mit main verglichen | 95 von 95 öffentlichen Dateien byte-gleich, 1169 von 1169 internen Pfaden 404 (Nachtbericht, Log, Tests, Worker, `.git`; 450 davon im zweiten Anlauf, siehe unten) |
+| 17:09 bis 17:11 | Live-Blick ohne Code in der Demo (Chrome und Safari-Engine, Handy 390 px hell, Laptop 1440 px dunkel; am Worker nur `GET /api/status`) | **38 von 38**: Manifest und Zeichen da, App-Hülle vollständig (29 Dateien, nichts von der API), Neuladen ohne Netz startet, doppelt auf „Behandlung diktieren“ öffnet nur die Auswahl, Diktat → Entwurf → gespeichert, Bericht TP-04 mit PDF, Rundgang mit vier Karten, Hilfe mit zehn Fragen, kein THEDEX, keine Zugänge, kein alter Name |
+
+- **GitHub-Bremse, selbst verursacht:** Der erste Abgleich schickte 32 Abrufe gleichzeitig. Nach rund 800 antwortete GitHub mit 429, von diesem
+  Anschluss aus auch auf einzelne Abrufe, bis 17:07. Ob andere Besucher das auch bekamen, ließ sich nicht prüfen. **Künftig höchstens drei
+  Abrufe je Sekunde und beim ersten 429 aufhören** (so lief der Rest ohne Bremse durch).
+- Die Safari-Engine meldet je Bildschirmfoto einmal „Refused to apply a stylesheet“ (Playwright, bekannt seit v2.9). Ohne Fotos: keine Meldung.
+- Die Zeilen `MODELL_…` bleiben auskommentiert, überall läuft Opus 5.5. THEDEX und Zugänge bleiben aus, keine Migration eingespielt.
+- **Nicht geprüft:** Anmeldung mit Code, Diktat mit echter Spracherkennung, Bericht mit echtem Claude auf dem Live-Stand, echte Handys (Offen 68).
 
 Offene Seiten der alten Fassung arbeiten weiter, nach dem nächsten Laden ist v2.12 da. Anmeldung, Gespräche und offene Entwürfe
 bleiben (geprüft mit den echten Dateien beider Fassungen).
@@ -2584,10 +2591,12 @@ bleiben (geprüft mit den echten Dateien beider Fassungen).
     neu anmelden · im Flugmodus diktieren, Flugmodus aus → geht von selbst raus · App mitten im Diktat wegwischen und wieder öffnen →
     Diktat ist da · während des Sendens sperren · Entwurf mit offener Tastatur bearbeiten · doppelt auf „Behandlung diktieren“ tippen →
     nur die Auswahl geht auf.
-69. **Modellwechsel** (README „Modellwechsel“): (a) mit Philipp klären, ob 30 Tage Speicherung bei Anthropic für Opus 5.6 in Ordnung sind;
+69. **Modellwechsel** (README „Modellwechsel“): (a) Opus 5.6 verlangt 30 Tage Speicherung bei Anthropic. **Berichtigt am
+    22.12.:** Ein normales API-Konto speichert ohnehin bis zu 30 Tage und erfüllt das schon. Zu klären ist es nur, wenn für echte
+    Patientendaten „gar nicht speichern“ vereinbart werden soll (dann Opus 5.5 oder Sonnet 5.6);
     (b) `@anthropic-ai/sdk` aktualisieren (hier 1.1.0, aktuell 1.24.0); (c) 20–30 erfundene Diktate, Rezepte und Fragen alt gegen neu
     mit echtem Claude vergleichen, auch die Zeit; (d) erst Gespräch und Brain umstellen, später Notiz, Rezept und Bericht.
-70. **Datenschutz-Antwort in der Hilfe gegenlesen** (`einfuehrung.js`, Frage „Wo liegen die Daten, und wer sieht sie?“): nennt Frankfurt, Cloudflare und
+70. ~~**Datenschutz-Antwort in der Hilfe gegenlesen**~~ – erledigt am 22.12.2026, von Puls-Claude gegengelesen, stimmt so (`einfuehrung.js`, Frage „Wo liegen die Daten, und wer sieht sie?“): nennt Frankfurt, Cloudflare und
     Anthropic (USA). Sie ist aus README und Code abgeleitet, nicht juristisch geprüft.
 71. **Wer gibt neuen Kolleginnen den Zugangscode?** Puls sagt auf Nachfrage nur, dass es ihn in der Praxis gibt; die Hilfe-Seite nennt
     niemanden. Mit Philipp festlegen.

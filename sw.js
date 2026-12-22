@@ -40,7 +40,7 @@ const HUELLE = {
   "brain.js?v=2.12.0": "Vb/5CqekbF2LsHGmfZv2sHGRILqG6Xn6OtworHyZ0qo=",
   "brain-speicher.js?v=2.12.0": "2tzSghqVo378fLuPmJ7i3Vc0LdrMRr4YZu27cAlajLc=",
   "brain-seed.js?v=2.12.0": "t3Q6jSyXN2vvPBwgkkCxg5xtUpXDfCkE2U/DsQGDwzs=",
-  "brain-graph.js?v=2.12.0": "Rfpfp1u/xCb8+d8t/5IR0hOkEJ8PeFDzRKZDp7z9y2A=",
+  "brain-graph.js?v=2.12.0": "60Q8V8WqR2yqPCnJJWOo2ONHXmuRn3Y6+X1RmRjtcX4=",
   "brain-interview.js?v=2.12.0": "6NsZCsaaRul1dWBFWnHASWeKP9aVCuxZEwqWlO3y4cY=",
   "brain-ansicht.js?v=2.12.0": "PYUjSbyIOB1jr3QUbyCEtBon77dWHdDr0WP7tLHWcp4=",
   "brain-gespraech.js?v=2.12.0": "yJoT4uVOwMgAfZssmfkIWJUHCVKlCYvERun6j+aPqU0=",

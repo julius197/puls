@@ -557,7 +557,18 @@ async function fund2(browser, motor, geraet) {
     await warte(250);
     await einpassen(page);
   };
+  // Zweimal tippen und messen, wie weit die Tipps wirklich auseinanderlagen (v2.12): Playwright wartet auf die App, unter Last wurden aus
+  // 280 ms leicht 350 – dann waren es zwei getrennte Tipps und kein Doppeltipp
+  await page.evaluate(() => { window.__tipps = []; window.addEventListener("pointerup", (e) => window.__tipps.push(e.timeStamp), true); });
+  const zweimal = async (o, pause) => {
+    await page.evaluate(() => { window.__tipps.length = 0; });
+    const tippen = () => (mobil ? page.touchscreen.tap(o.x, o.y) : page.mouse.click(o.x, o.y));
+    const eins = tippen(); await warte(pause); const zwei = tippen(); await Promise.all([eins, zwei]);
+    return page.evaluate(() => Math.round(window.__tipps[1] - window.__tipps[0]));
+  };
+  const DOPPEL = 320; // brain-graph.js: DOPPEL_MS
   for (const pause of mobil ? [180, 280] : [130]) {
+    let zuLangsam = 0;
     let zentriert = 0;
     let richtigesDetail = 0;
     let nebenwirkung = 0;
@@ -568,8 +579,9 @@ async function fund2(browser, motor, geraet) {
       if (!o || o.y > hoehe - 20 || !(await aufFlaeche(page, o))) continue;
       const vorher = await zustand(page);
       const z0 = (await messen(page)).zoom;
-      if (mobil) { await page.touchscreen.tap(o.x, o.y); await warte(pause); await page.touchscreen.tap(o.x, o.y); } else { await page.mouse.click(o.x, o.y); await warte(pause); await page.mouse.click(o.x, o.y); }
+      const abstand = await zweimal(o, pause);
       await warte(800);
+      if (abstand >= DOPPEL) { zuLangsam++; await aufraeumen(vorher); continue; } // kein Doppeltipp – zählt nicht
       const nachher = await zustand(page);
       const m = await messen(page);
       const frei = await freierBereich(page);
@@ -584,9 +596,29 @@ async function fund2(browser, motor, geraet) {
       if (folge) { nebenwirkung++; faelle.push(`${k.titel.slice(0, 22)}: ${folge}`); } else if (!istZentriert) faelle.push(`${k.titel.slice(0, 22)}: nicht zentriert (Zoom ${m.zoom}, ${rund(mitte)} px neben der Mitte)`);
       await aufraeumen(vorher);
     }
-    pruefe(gezaehlte >= 8 && zentriert === gezaehlte, `${name}: ${mobil ? "Doppeltipp" : "Doppelklick"} (Pause ${pause} ms) zentriert den Knoten des ersten Tipps im freien Bereich (${zentriert} von ${gezaehlte}${faelle.length ? ` – ${faelle.slice(0, 3).join(" · ")}` : ""})`);
+    pruefe(gezaehlte >= 8 && zentriert === gezaehlte, `${name}: ${mobil ? "Doppeltipp" : "Doppelklick"} (Pause ${pause} ms) zentriert den Knoten des ersten Tipps im freien Bereich (${zentriert} von ${gezaehlte}${zuLangsam ? `, ${zuLangsam} zu langsam getippt` : ""}${faelle.length ? ` – ${faelle.slice(0, 3).join(" · ")}` : ""})`);
     pruefe(nebenwirkung === 0, `${name}: der zweite Tipp löst im aufgehenden Detail nichts aus – kein Statuswechsel, kein Dialog, kein Fokus-Modus, kein Filter (${nebenwirkung} Nebenwirkungen bei ${gezaehlte})`);
     pruefe(richtigesDetail === gezaehlte, `${name}: offen ist danach das Detail des doppelt getippten Knotens (${richtigesDetail} von ${gezaehlte})`);
+  }
+  // Langsames Gerät (v2.12): Die App ist nach dem ersten Tipp 450 ms beschäftigt, der Finger hat aber schnell genug getippt – es zählt,
+  // wann getippt wurde, nicht, wann die App dazu kommt. Der Abstand zweier wirklich getrennter Tipps bleibt daneben maßgeblich.
+  {
+    await einpassen(page);
+    const l = kandidaten[Math.floor(kandidaten.length / 2)];
+    const doppelt = async (sperreMs, pause) => {
+      const o = await ort(page, l.id);
+      const z0 = (await messen(page)).zoom;
+      if (sperreMs) await page.evaluate((ms) => { document.querySelector("canvas.brain-graph-flaeche").addEventListener("pointerup", () => { const bis = performance.now() + ms; while (performance.now() < bis); }, { once: true }); }, sperreMs);
+      const abstand = await zweimal(o, pause);
+      await warte(1100);
+      const m = await messen(page);
+      await aufraeumen(await zustand(page));
+      return { naeher: m.zoom >= 1.3 && m.zoom > z0 * 1.2, abstand };
+    };
+    const langsam = await doppelt(450, 120);
+    pruefe(langsam.abstand >= 320 || langsam.naeher, `${name}: auch wenn die App gerade beschäftigt ist, zählt der Doppeltipp (Tipps ${langsam.abstand} ms auseinander, App 450 ms beschäftigt, zentriert: ${langsam.naeher})`);
+    const getrennt = await doppelt(0, 700);
+    pruefe(getrennt.abstand > 320 && !getrennt.naeher, `${name}: zwei getrennte Tipps sind keiner (${getrennt.abstand} ms auseinander, zentriert: ${getrennt.naeher})`);
   }
   // die Sperre ist reine CSS-Sache und kurz: gleich nach dem Öffnen nimmt das Detail keine Zeiger an, kurz darauf wieder
   const k = kandidaten[Math.floor(kandidaten.length / 2)];

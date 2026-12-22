@@ -43,6 +43,7 @@ const UNSICHTBAR_ZAEHLEN = (text) => [...String(text)].filter((c) => { const n =
 function konsoleBeobachten(page) {
   const meldungen = [];
   page.on("console", (m) => {
+    if (m.text() === "Service Worker registration blocked by Playwright") return; // v2.12: diese Suite sperrt den Service Worker selbst (serviceWorkers: "block")
     if (!["error", "warning"].includes(m.type())) return;
     const t = m.text();
     // WebKit blockiert unter style-src 'self' die eingebauten Stile von <select>/<input type=search> – harmlos (seit v1 geprüft)

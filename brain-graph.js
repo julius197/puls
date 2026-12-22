@@ -2479,11 +2479,13 @@
      * Zweiter Tipp eines Doppeltipps? Es zählen Zeit und Ort im Fenster – nicht, was dann dort liegt: Nach dem ersten Tipp
      * geht das Detail auf, die Kamera fliegt, am Handy rollt die Seite.
      */
-    const zweiterTipp = (e) => Boolean(letzterTipp) && jetztMs() - letzterTipp.zeit < DOPPEL_MS && Math.hypot(e.clientX - letzterTipp.x, e.clientY - letzterTipp.y) < DOPPEL_PX;
+    /** Wann der Finger getippt hat – nicht, wann die App dazu kommt: Am langsamen Handy hält das aufgehende Detail den zweiten Tipp auf (v2.12). */
+    const tippZeit = (e) => { const t = e.timeStamp, jetzt = jetztMs(); return t > 0 && t <= jetzt ? t : jetzt; };
+    const zweiterTipp = (e) => Boolean(letzterTipp) && tippZeit(e) - letzterTipp.zeit < DOPPEL_MS && Math.hypot(e.clientX - letzterTipp.x, e.clientY - letzterTipp.y) < DOPPEL_PX;
     function tipp(i, p, zeigerTyp, e) {
       const erster = letzterTipp;
       const doppelt = zweiterTipp(e) && (erster.id != null || i < 0);
-      letzterTipp = doppelt ? null : { id: i >= 0 ? K[i].id : null, zeit: jetztMs(), x: e.clientX, y: e.clientY };
+      letzterTipp = doppelt ? null : { id: i >= 0 ? K[i].id : null, zeit: tippZeit(e), x: e.clientX, y: e.clientY };
       if (doppelt && erster.id != null) { zentrieren(erster.id); return; } // der Knoten des ERSTEN Tipps kommt in die Mitte
       if (doppelt) { kameraBeruehrt = true; fliegen(zoomUmPunkt(kam, 1.7, p.x, p.y, cssB, cssH), 200); return; }
       if (i >= 0) {

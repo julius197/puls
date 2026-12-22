@@ -235,6 +235,7 @@ async function alleAnsichten(b, motor, breite, t, mehr = {}) {
   await ansicht(page, "Entwurf", t);
   await ansicht(page, "Entwurf bearbeiten", t, async () => { await zuletzt(page, '.karte-entwurf button:has-text("Bearbeiten")').click(); await page.waitForSelector(".karte-entwurf textarea"); });
   await ansicht(page, "Entwurf gespeichert", t, async () => {
+    await warte(MENSCH); // bei 320 px liegt „Übernehmen“ da, wo eben „Bearbeiten“ war
     await zuletzt(page, '.karte-entwurf button:has-text("Übernehmen")').click();
     await warte(MENSCH); // „Speichern“ liegt da, wo eben „Übernehmen“ war
     await zuletzt(page, '.karte-entwurf button:has-text("Speichern")').click();

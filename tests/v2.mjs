@@ -1603,7 +1603,9 @@ if (teil("2z")) { // Beispiel-Chip gehört zu seinem Diktat-Modus – gesperrt n
   await diktat("TP-02");
   const zwei = (await chips()).slice(-2);
   pruefe(nachKreuz === false && zwei[0] === false && zwei[1] === true, `Beispiel-Chip: ✕ sperrt ihn, ein neues Diktat sperrt den alten (${JSON.stringify(zwei)})`);
-  // e) Klick und sofort ein anderes Gespräch: Hinweis, nirgends ein Diktat
+  // e) Klick und sofort ein anderes Gespräch: Hinweis, nirgends ein Diktat („sofort“ heißt hier ohne die Pause eines Menschen)
+  await warte(550);
+  page.mitTempo = false;
   await page.locator('#nachrichten [data-aktion="beispiel"]:not([disabled])').last().click();
   await oeffnen("Was steht heute an");
   await page.waitForFunction(() => /Beispieldiktat wurde nicht gesendet/.test(document.querySelector("#toasts").textContent), null, { timeout: 3000 }).catch(() => {});
@@ -1615,7 +1617,10 @@ if (teil("2z")) { // Beispiel-Chip gehört zu seinem Diktat-Modus – gesperrt n
   const inB = await page.textContent("#nachrichten");
   pruefe(hinweis && !/Diktat · TP-0/.test(inX) && !/Diktat · TP-0/.test(inB), "Beispiel-Chip + schneller Wechsel: Hinweis „… wurde nicht gesendet“, kein Diktat im fremden oder eigenen Gespräch");
   // f) Klick, dann sofort ein Diktat für einen anderen Patienten: das Beispiel geht nicht raus, der neue Modus bleibt
+  page.mitTempo = true;
   await diktat("TP-01");
+  await warte(550);
+  page.mitTempo = false;
   await page.locator('#nachrichten [data-aktion="beispiel"]:not([disabled])').last().click();
   await page.click('#chips-leiste [data-schnell="diktat"]');
   await page.locator('[data-aktion="waehle"]:has-text("TP-03")').last().click();
@@ -1623,6 +1628,7 @@ if (teil("2z")) { // Beispiel-Chip gehört zu seinem Diktat-Modus – gesperrt n
   await warte(1200);
   pruefe(/Diktat für TP-03/.test(await page.textContent("#modus-pill")) && !/Diktat · TP-0/.test(await page.textContent("#nachrichten")) && (await page.locator(".karte-entwurf").count()) === 0,
     "Beispiel-Chip + sofort Diktat für einen anderen Patienten: kein Beispiel beim falschen Patienten, der neue Diktat-Modus bleibt");
+  page.mitTempo = true;
   // g) normaler Ablauf bleibt
   await page.locator('#nachrichten [data-aktion="beispiel"]:not([disabled])').last().click();
   await page.waitForSelector(".karte-entwurf");

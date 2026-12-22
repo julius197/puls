@@ -1229,7 +1229,16 @@
         if (rohtext.length > MAX_ROHTEXT) throw new DemoFehler(413, "Transkript zu lang.");
         const strukturiert = normalisieren(NL.mitStellen(normalisieren(body && body.strukturiert)));
         if (istLeer(strukturiert) && !rohtext) throw new DemoFehler(400, "Die Notiz ist leer.");
-        const n = { id: uuid(), patient_id: patient.id, rohtext, strukturiert, suchtext: suchtext(patient, rohtext, strukturiert), erstellt_am: new Date(jetzt()).toISOString(), geaendert_am: null };
+        // v2.12 wie im Worker: feste Notiz-ID vom Gerät – dieselbe ID legt nie eine zweite Notiz an
+        const wunschId = body && body.id;
+        const da = wunschId ? d.notizen.find((x) => x.id === wunschId) : null;
+        if (da) {
+          const gleich = da.patient_id === patient.id && da.rohtext === rohtext && JSON.stringify(normalisieren(da.strukturiert)) === JSON.stringify(strukturiert);
+          if (!gleich && (da.patient_id !== patient.id || da.geaendert_am)) throw new DemoFehler(409, "Diese Notiz ist schon gespeichert und wurde inzwischen geändert. Bitte im Notizordner nachsehen.");
+          if (!gleich) { Object.assign(da, { rohtext, strukturiert, suchtext: suchtext(patient, rohtext, strukturiert) }); merken(d); }
+          return { notiz: mitPatient(d, da), schonDa: true };
+        }
+        const n = { id: wunschId || uuid(), patient_id: patient.id, rohtext, strukturiert, suchtext: suchtext(patient, rohtext, strukturiert), erstellt_am: new Date(jetzt()).toISOString(), geaendert_am: null };
         d.notizen.push(n);
         merken(d);
         const antwort = mitPatient(d, n);

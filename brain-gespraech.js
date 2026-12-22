@@ -429,18 +429,26 @@
       if (text) app.lokaleAntwort(text, [], g);
     }
 
-    /** Die Antwort auf die laufende Interview-Frage (getippt oder gesprochen). */
-    function interviewAntwort(text, art, m) {
+    /**
+     * Die Antwort auf die laufende Interview-Frage (getippt oder gesprochen). v2.12: g + nebenher – eine Antwort, die erst
+     * später ankam (kein Netz): Sie gehört zu IHRER Frage (m.reihe[m.index]), auch wenn das Interview längst weiter ist.
+     */
+    function interviewAntwort(text, art, m, { g = chat.gespraech, nebenher = false } = {}) {
       const b = brain();
       const k = b ? b.hol(m.reihe[m.index]) : null;
-      if (!k || k.status !== "zu_klaeren") { frageStellen(chat.gespraech); return; }
+      const sagen = (t) => app.nutzerNachricht(t, art, g);
+      if (!k || k.status !== "zu_klaeren") {
+        sagen(text);
+        app.lokaleAntwort(`${k ? `Die Frage „${k.titel}“` : "Diese Frage"} ist inzwischen geklärt – ich habe nichts geändert.`, [], g, { brain: true });
+        if (!nebenher) frageStellen(g);
+        return;
+      }
       // die Knöpfe der Frage sind damit erledigt
-      for (const n of chat.nachrichten) for (const karte of n.karten || []) if (karte.typ === "brain-interview" && karte.knoten === k.id && !karte.erledigt) { karte.erledigt = true; app.nachrichtNeuZeichnen(n); }
+      for (const n of g.nachrichten) for (const karte of n.karten || []) if (karte.typ === "brain-interview" && karte.knoten === k.id && !karte.erledigt) { karte.erledigt = true; app.nachrichtNeuZeichnen(n); }
       if (String(k.inhalt || "").length > INTERVIEW_MAX) {
         // der Vorschlag ersetzte den ganzen Eintrag – mit nur einem Teil davon ginge der Rest verloren
-        const g = chat.gespraech;
-        app.nutzerNachricht(text, art);
-        app.lokaleAntwort(`${zuLangText(k)} Ich mache mit der nächsten Frage weiter.`, [{ typ: "brain-treffer", id: app.neueId(), treffer: [{ id: k.id }] }], g, { brain: true });
+        sagen(text);
+        app.lokaleAntwort(`${zuLangText(k)}${nebenher ? "" : " Ich mache mit der nächsten Frage weiter."}`, [{ typ: "brain-treffer", id: app.neueId(), treffer: [{ id: k.id }] }], g, { brain: true });
         weiter(g, k.id);
         return;
       }
@@ -448,8 +456,7 @@
       gesehen.set(k.id, String(k.inhalt || "").trim());
       if (!app.serverKannBrain()) {
         // Server ohne Brain (z. B. ältere Live-Version): der Vorschlag entsteht hier, ohne KI
-        const g = chat.gespraech;
-        app.nutzerNachricht(text, art);
+        sagen(text);
         const v = IV.vorschlagOhneKi({ knoten: { id: k.id, titel: k.titel, inhalt: k.inhalt }, antwort: text });
         const puls = app.lokaleAntwort("Passt das so? Gespeichert wird erst, wenn du auf „Übernehmen“ tippst.", [], g);
         ereignis(puls, { t: "brain_vorschlag", vorschlag: { ...v, ohneKi: true } }, g);
@@ -458,7 +465,13 @@
         app.gespraechMerken(g);
         return;
       }
-      app.senden({ text, senden: `Antwort auf die offene Frage „${k.titel}“: ${text}`, aktion: { typ: "brain_antwort", knoten: { id: k.id, titel: k.titel, inhalt: String(k.inhalt || "") }, antwort: text.slice(0, 4000) }, art });
+      app.senden({ text, senden: `Antwort auf die offene Frage „${k.titel}“: ${text}`, aktion: { typ: "brain_antwort", knoten: { id: k.id, titel: k.titel, inhalt: String(k.inhalt || "") }, antwort: text.slice(0, 4000) }, art, g, nebenher });
+    }
+    /** v2.12: Text einer gesprochenen Antwort. Läuft das Interview gerade genau bei dieser Frage, geht es normal weiter – sonst nebenher. */
+    function interviewNachreichen(text, art, m, g, { nebenher = false } = {}) {
+      const jetzt = g === chat.gespraech && chat.modus && chat.modus.typ === "interview" ? chat.modus : null;
+      const gleicheFrage = Boolean(jetzt && jetzt.reihe[jetzt.index] === m.reihe[m.index]);
+      interviewAntwort(text, art, gleicheFrage ? jetzt : m, { g, nebenher: nebenher || !gleicheFrage });
     }
 
     // ==========================================================
@@ -550,7 +563,7 @@
     /** Was die Modus-Pille im Interview zeigt. */
     const modusText = (m) => `Fragen beantworten · ${Math.min(m.index + 1, m.reihe.length)} von ${m.reihe.length}`;
 
-    return { kontext, ereignis, nachrichtZusatz, karteHtml, klick, textAbfangen, interviewStarten, startZeichnen, modusText };
+    return { kontext, ereignis, nachrichtZusatz, karteHtml, klick, textAbfangen, interviewNachreichen, interviewStarten, startZeichnen, modusText };
   }
 
   return { erstelle };

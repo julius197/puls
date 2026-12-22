@@ -268,6 +268,7 @@ export function arbeitsspeicher() {
       return n ? mitPatient(n) : null;
     },
     async neueNotiz(daten) {
+      if (daten.id && notizen.has(daten.id)) throw new SpeicherFehler("Eintrag existiert schon.", 409); // wie die Datenbank (v2.12)
       const n = { id: crypto.randomUUID(), erstellt_am: jetzt(), geaendert_am: null, ...daten };
       notizen.set(n.id, n);
       return mitPatient(n);

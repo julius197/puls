@@ -145,7 +145,7 @@
       // Kam vor dem Fehler/Abbruch schon ein Entwurf oder Bericht an, gilt der Wortwechsel: die Karte steht im Gespräch
       // (gespeichert oder nicht) und Puls soll sie bei Folgefragen kennen
       const mitKarte = (n.karten || []).some((k) => k && (k.typ === "entwurf" || k.typ === "bericht" || k.typ === "aenderung"));
-      if ((n.fehler || n.abgebrochen) && !mitKarte) {
+      if ((n.fehler || n.abgebrochen || n.laeuft) && !mitKarte) { // v2.12 laeuft: die Antwort auf ein nachgeschicktes Diktat kommt gerade noch
         // gescheiterter Wortwechsel: auch die Frage dazu weglassen (sonst wandert z. B. ein altes Diktat in die nächste Notiz)
         if (n.rolle === "puls" && liste.length && liste[liste.length - 1].rolle === "nutzer") liste.pop();
         continue;

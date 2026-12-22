@@ -10,11 +10,13 @@
 //   PULS_ZUGAENGE=1                   → Prototyp eigene Zugänge pro Person (eigener Code, „geändert von …“) – live aus.
 //                                       Start ohne Zugänge: mit „test“ anmelden, Einstellungen → Zugänge → Inhaber anlegen.
 //   PULS_GEMEINSAMER_CODE=aus         → (mit Zugängen) „test“ gilt nicht mehr, sobald es einen Inhaber gibt
+//   PULS_WLAN=1                       → auch vom Handy im selben WLAN erreichbar (die Adresse steht beim Start da). Ohne https
+//                                       geben Handys dort weder Mikrofon noch Service Worker frei: ansehen ja, diktieren nein.
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { readFile, writeFile, mkdtemp, rm } from "node:fs/promises";
 import { execFile } from "node:child_process";
-import { tmpdir } from "node:os";
+import { networkInterfaces, tmpdir } from "node:os";
 import { extname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { erstelleApp } from "../src/app.js";
@@ -27,6 +29,7 @@ import { arbeitsspeicherBrain, kontextVomServer } from "../src/brain_abruf.js";
 import { arbeitsspeicherZugaenge } from "../src/zugaenge.js";
 import { WHISPER_PROMPT, bereinigen } from "../src/transkription.js";
 import { normalisieren } from "../src/notiz.js";
+import { swText } from "./huelle_erzeugen.mjs";
 
 const WURZEL = resolve(fileURLToPath(new URL("../..", import.meta.url)));
 const require = createRequire(import.meta.url);
@@ -51,9 +54,10 @@ function brainBaustein(datei) {
   }
   return brainDatei[datei];
 }
+const WLAN = process.env.PULS_WLAN === "1" ? Object.values(networkInterfaces()).flat().filter((n) => n && n.family === "IPv4" && !n.internal).map((n) => `http://${n.address}:${PORT}`) : [];
 const ENV = {
   PULS_ZUGANGSCODE: process.env.PULS_ZUGANGSCODE || "test",
-  ERLAUBTE_ORIGINS: `http://localhost:${PORT},http://127.0.0.1:${PORT}`,
+  ERLAUBTE_ORIGINS: [`http://localhost:${PORT}`, `http://127.0.0.1:${PORT}`, ...WLAN].join(","),
   ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY || "",
   ANTHROPIC_MODELL: process.env.ANTHROPIC_MODELL || "claude-opus-5-5",
   ANTHROPIC_EFFORT: process.env.ANTHROPIC_EFFORT || "low",
@@ -124,7 +128,8 @@ const app = erstelleApp({
   brainVorschlagen: ENV.ANTHROPIC_API_KEY ? claudeBrainVorschlag(ENV) : async ({ knoten, antwort }) => brainBaustein("brain-interview.js").vorschlagOhneKi({ knoten, antwort }),
 });
 
-const TYPEN = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".txt": "text/plain; charset=utf-8", ".woff2": "font/woff2", ".md": "text/plain; charset=utf-8" };
+const TYPEN = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".txt": "text/plain; charset=utf-8", ".woff2": "font/woff2", ".md": "text/plain; charset=utf-8", ".webmanifest": "application/manifest+json" };
+const CONFIG_JS = `window.PULS_CONFIG = { apiUrl: ""${BRAIN ? ", brain: true" : ""}${THEDEX ? ", thedex: true" : ""}${ZUGAENGE ? ", zugaenge: true" : ""} }; // lokaler Modus${BRAIN ? ", Brain AN" : ""}${THEDEX ? ", THEDEX AN" : ""}${ZUGAENGE ? ", Zugänge AN" : ""}\n`;
 
 createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host}`);
@@ -152,7 +157,13 @@ createServer(async (req, res) => {
     }
     if (url.pathname === "/config.js") {
       res.writeHead(200, { "Content-Type": TYPEN[".js"], "Cache-Control": "no-store" });
-      res.end(`window.PULS_CONFIG = { apiUrl: ""${BRAIN ? ", brain: true" : ""}${THEDEX ? ", thedex: true" : ""}${ZUGAENGE ? ", zugaenge: true" : ""} }; // lokaler Modus${BRAIN ? ", Brain AN" : ""}${THEDEX ? ", THEDEX AN" : ""}${ZUGAENGE ? ", Zugänge AN" : ""}\n`);
+      res.end(CONFIG_JS);
+      return;
+    }
+    if (url.pathname === "/sw.js") {
+      // App-Hülle: Prüfsummen frisch gerechnet – beim Entwickeln passt sie immer, und config.js ist hier eine andere
+      res.writeHead(200, { "Content-Type": TYPEN[".js"], "Cache-Control": "no-store" });
+      res.end(swText({ ersatz: { "config.js": CONFIG_JS } }));
       return;
     }
     const pfad = normalize(join(WURZEL, url.pathname === "/" ? "index.html" : decodeURIComponent(url.pathname)));
@@ -165,8 +176,9 @@ createServer(async (req, res) => {
     res.end(e.code === "ENOENT" ? "Nicht gefunden" : "Fehler");
     if (e.code !== "ENOENT") console.log(`Fehler: ${e.name}`);
   }
-}).listen(PORT, "127.0.0.1", () => {
+}).listen(PORT, WLAN.length ? "0.0.0.0" : "127.0.0.1", () => {
   console.log(`Puls lokal: http://localhost:${PORT}  (Zugangscode: ${ENV.PULS_ZUGANGSCODE === "test" ? "test" : "aus PULS_ZUGANGSCODE"})`);
+  for (const a of WLAN) console.log(`Am Handy im selben WLAN: ${a}  (ohne https: ansehen und tippen ja, Mikrofon und Start ohne Netz nein)`);
   console.log(`Spracherkennung: ${process.env.PULS_WHISPER_CMD ? "lokal (Whisper)" : "Demo-Text"} · Strukturierung und Gespräch: ${ENV.ANTHROPIC_API_KEY ? `Claude (${ENV.ANTHROPIC_MODELL})` : "Demo-Assistent ohne KI"}`);
   console.log(BRAIN ? `Brain: AN (${BRAIN_SERVER ? "gemeinsam, im Arbeitsspeicher dieses Servers" : "auf dem Gerät"}) · Demo: http://localhost:${PORT}/?demo=1#/brain` : "Brain: AUS");
 });

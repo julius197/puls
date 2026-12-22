@@ -191,17 +191,17 @@ describe("Versionsstempel", () => {
   const geladen = [...html.matchAll(/<(?:script|link)\b[^>]*?\b(?:src|href)="([^"#?:]+)(?:\?v=([^"]*))?"/g)].map((m) => [m[1], m[2] || ""]);
 
   it("VERSION in app.js passt zu jedem ?v= in index.html (sonst lädt jeder Start einmal neu oder zeigt „aktualisiert“)", () => {
-    const eigene = [...html.matchAll(/(?:src|href)="(style\.css|darstellung\.js|config\.js|marke\.js|kern\.js|notizlogik\.js|praxislogik\.js|pdf\.js|demo\.js|aufnahme\.js|gespraeche\.js|app\.js)\?v=([^"]+)"/g)];
-    expect(eigene.map((m) => m[1]).sort()).toEqual(["app.js", "aufnahme.js", "config.js", "darstellung.js", "demo.js", "gespraeche.js", "kern.js", "marke.js", "notizlogik.js", "pdf.js", "praxislogik.js", "style.css"]);
+    const eigene = [...html.matchAll(/(?:src|href)="(style\.css|darstellung\.js|config\.js|marke\.js|kern\.js|notizlogik\.js|praxislogik\.js|pdf\.js|demo\.js|aufnahme\.js|gespraeche\.js|warteschlange\.js|huelle\.js|app\.js)\?v=([^"]+)"/g)];
+    expect(eigene.map((m) => m[1]).sort()).toEqual(["app.js", "aufnahme.js", "config.js", "darstellung.js", "demo.js", "gespraeche.js", "huelle.js", "kern.js", "marke.js", "notizlogik.js", "pdf.js", "praxislogik.js", "style.css", "warteschlange.js"]);
     for (const m of eigene) expect(`${m[1]}?v=${m[2]}`).toBe(`${m[1]}?v=${version}`);
   });
 
-  it("die Fassung „Berichts-Genauigkeit“ heißt 2.11.0 – und passt unverändert in eine Adresse", () => {
-    expect(version).toBe("2.11.0");
+  it("die Fassung „Puls als App“ heißt 2.12.0 – und passt unverändert in eine Adresse", () => {
+    expect(version).toBe("2.12.0");
     expect(encodeURIComponent(version)).toBe(version);
     // jede eigene Datei in index.html trägt den Stempel – keine ohne, keine mit einem alten (nur die fremde Bibliothek hat ihre eigene Nummer)
     const eigene = geladen.filter(([datei]) => !datei.startsWith("vendor/") && /\.(js|css)$/.test(datei));
-    expect(eigene).toHaveLength(12); // v2.4: dazu darstellung.js im <head>, v2.5: notizlogik.js, v2.6: marke.js + praxislogik.js
+    expect(eigene).toHaveLength(14); // v2.4: dazu darstellung.js im <head>, v2.5: notizlogik.js, v2.6: marke.js + praxislogik.js, v2.12: huelle.js + warteschlange.js
     for (const [datei, stempel] of eigene) expect(`${datei}?v=${stempel}`).toBe(`${datei}?v=${version}`);
     // v2.10: jsPDF lädt nicht mehr beim Start, sondern app.js holt es im Leerlauf bzw. beim ersten „PDF“
     expect(geladen.filter(([datei]) => datei.startsWith("vendor/"))).toEqual([]);
@@ -365,8 +365,9 @@ describe("Zugang: nie eine Worker-Anfrage ohne Code, Abmelden in fester Reihenfo
   it("Abmelden: Code sofort vom Gerät, Hinweise weg, Laufendes beenden, mit Häkchen SOFORT löschen, dann warten, Sitzung beenden, Reste leeren, zuletzt Code im Tab vergessen", () => {
     const r = rumpf("abmelden");
     const reihe = ['speicher.loeschen("lokal", "puls.zugang")', 'if (!t.classList.contains("fehler")) t.remove()', "aufnahme.abbrechen()", "chat.laeuft.abbruch.abort()",
+      "nebenbeiAbbrechen()", "warteLeeren()", "WS.resteLoeschen({ demo: true })", // v2.12: nicht gesendete Aufnahmen bleiben nie auf dem Gerät – auch ohne Häkchen
       "gespraecheLeeren()", "Promise.allSettled([...laufend])", 'if (t.classList.contains("erfolg")) t.remove()', "neuesLeeresZeigen()",
-      "verlauf.abgemeldet = true", "aufnahmen.clear()", "ordnerLeeren()", 'el.text.value = ""', "zugangVergessen()", "zugangZeigen("];
+      "wartendesZuruecknehmen()", "verlauf.abgemeldet = true", "ordnerLeeren()", 'el.text.value = ""', "zugangVergessen()", "zugangZeigen("];
     const stellen = reihe.map((s) => r.indexOf(s));
     expect(stellen.filter((x) => x < 0), JSON.stringify(Object.fromEntries(reihe.map((s, i) => [s, stellen[i]])))).toEqual([]);
     expect([...stellen].sort((a, b) => a - b)).toEqual(stellen);
@@ -382,7 +383,8 @@ describe("Zugang: nie eine Worker-Anfrage ohne Code, Abmelden in fester Reihenfo
   it("während des Abmeldens: kein Zugangs-Wechsel mittendrin, kein neues Anmelden, kein „Rückgängig“, Fehler werden genannt", () => {
     for (const n of ["api", "chatStrom"]) expect(rumpf(n), n).toMatch(/if \(!abmeldenLaeuft\) zugangZeigen\("Der Zugangscode gilt nicht mehr/);
     expect(quelle).toMatch(/e\.preventDefault\(\);\s*if \(abmeldenLaeuft\) return;/); // Anmelde-Formular
-    expect(quelle).toMatch(/text: "Rückgängig", tun: \(\) => \{\s*if \(verwaist\(g\) \|\| abmeldenLaeuft\) \{ aufnahmeVerwaist\(null\); return; \}/);
+    // „Rückgängig“ holt nichts zurück, was es nicht mehr gibt: beim Abmelden nie, sonst entscheidet die Ablage (Eintrag gelöscht = null)
+    expect(quelle).toMatch(/text: "Rückgängig", tun: async \(\) => \{\s*clearTimeout\(endgueltig\);\s*const e = abmeldenLaeuft \? null : await eintragAendern\(id, \{ zustand: "wartet" \}\);\s*if \(!e\) \{ aufnahmeVerwaist\(\); return; \}/);
     const speichern = rumpf("entwurfSpeichern");
     expect(speichern).toMatch(/else if \(f instanceof Abbruch && f\.zugang\) toast\(`Nicht gespeichert \(\$\{k\.kuerzel\}\): Der Zugangscode galt nicht mehr\.`/);
     expect(quelle).toMatch(/if \(f\.zugang\) toast\("Änderungen an der Notiz nicht gespeichert: Der Zugangscode galt nicht mehr\."/);

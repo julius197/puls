@@ -23,14 +23,25 @@
   // Seite und Skript aus verschiedenen Versionen (Browser-Cache: alte index.html, neue Dateien – oder v1 → v2):
   // einmal je Version frisch laden; hilft das nicht, ein Hinweis mit Knopf statt einer leeren Seite.
   // VERSION muss zum ?v= in index.html passen (ein Test prüft das).
-  const VERSION = "2.11.0";
+  const VERSION = "2.12.0";
   const MERKER = `puls.frisch-geladen.${VERSION}`;
   let geladenAls = null;
   try { geladenAls = new URL(document.currentScript.src).searchParams.get("v"); } catch { geladenAls = null; }
-  if (geladenAls !== VERSION || !document.getElementById("schublade") || !window.PulsKern || !window.PulsGespraeche || !window.PulsMarke || !window.PulsPraxisLogik) {
+  if (geladenAls !== VERSION || !document.getElementById("schublade") || !window.PulsKern || !window.PulsGespraeche || !window.PulsMarke || !window.PulsPraxisLogik || !window.PulsHuelle || !window.PulsWarteschlange) {
     let neuLaden = false;
     try { if (!sessionStorage.getItem(MERKER)) { sessionStorage.setItem(MERKER, "1"); neuLaden = true; } } catch { /* Speicher gesperrt */ }
-    if (neuLaden) { location.reload(); return; }
+    // v2.12: „frisch“ heißt auch am Service Worker vorbei – sonst käme dieselbe Seite aus der Hülle auf dem Gerät zurück.
+    // Ohne Netz bleibt die Hülle liegen (sie ist dann das Einzige, was da ist).
+    const frischLaden = async () => {
+      try {
+        if (navigator.onLine !== false && "serviceWorker" in navigator) {
+          for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
+          for (const k of await caches.keys()) if (k.startsWith("puls-huelle-")) await caches.delete(k);
+        }
+      } catch { /* gesperrt – einfach neu laden */ }
+      location.reload();
+    };
+    if (neuLaden) { frischLaden(); return; }
     const box = document.createElement("div");
     box.className = "veraltet";
     const satz = document.createElement("p");
@@ -39,7 +50,7 @@
     knopf.type = "button";
     knopf.className = "knopf primaer";
     knopf.textContent = "Neu laden";
-    knopf.addEventListener("click", () => location.reload());
+    knopf.addEventListener("click", frischLaden);
     box.append(satz, knopf);
     document.body.replaceChildren(box);
     return;
@@ -53,6 +64,7 @@
   const DEMO = window.PulsDemo;
   const AUFNAHME = window.PulsAufnahme;
   const VERLAUF = window.PulsGespraeche;
+  const WS = window.PulsWarteschlange; // v2.12: Aufnahmen auf dem Gerät, bis sie angekommen sind
 
   // ==========================================================
   // 1 Grundlagen
@@ -84,7 +96,7 @@
     schublade: $("#schublade"), schubladeListe: $("#schublade-liste"), schubladeZu: $("#schublade-zu"),
     laden: $("#ansicht-laden"), ladenDrehen: $("#laden-drehen"), ladenText: $("#laden-text"), zugang: $("#ansicht-zugang"), offline: $("#ansicht-offline"), chat: $("#ansicht-chat"), notizen: $("#ansicht-notizen"),
     brain: $("#ansicht-brain"), naviBrain: $('.navi a[data-navi="brain"]'), schubladeBrain: $("#schublade-brain"), schubladeNotizen: $("#schublade-notizen"), infoBrain: $("#info-brain"),
-    zugangForm: $("#zugang-form"), zugangCode: $("#zugang-code"), zugangZeigen: $("#zugang-zeigen"), zugangFehler: $("#zugang-fehler"), zugangWeiter: $("#zugang-weiter"),
+    zugangForm: $("#zugang-form"), zugangCode: $("#zugang-code"), zugangZeigen: $("#zugang-zeigen"), zugangFehler: $("#zugang-fehler"), zugangWartet: $("#zugang-wartet"), zugangWeiter: $("#zugang-weiter"),
     offlineTitel: $("#offline-titel"), offlineText: $("#offline-text"), offlineErneut: $("#offline-erneut"),
     willkommen: $("#willkommen"), gruss: $("#gruss"), nachrichten: $("#nachrichten"),
     chipsLeiste: $("#chips-leiste"), modusPill: $("#modus-pill"), modusText: $("#modus-text"), modusSymbol: $("#modus-symbol"), modusWeg: $("#modus-weg"),
@@ -324,7 +336,7 @@
           : s >= 500 ? `Server-Fehler (${s}). Bitte nochmal versuchen.`
             : `Fehler ${s}.`;
 
-  async function api(pfad, { methode = "GET", body, text, datei, dateiName = "", roh = false, code = zugang, zeit = 20000 } = {}) {
+  async function api(pfad, { methode = "GET", body, text, datei, dateiName = "", roh = false, code = zugang, zeit = 20000, signal = null } = {}) {
     if (modus.demo) {
       try { return await demoApi.anfrage(pfad, { methode, body, text, datei, dateiName }); }
       catch (e) { const f = new Error((e && e.message) || "Fehler im Demo-Modus."); f.status = e && e.status; throw f; }
@@ -337,15 +349,21 @@
     else if (body !== undefined) { headers["Content-Type"] = "application/json"; inhalt = JSON.stringify(body); }
     const abbruch = new AbortController();
     const uhr = setTimeout(() => abbruch.abort(), zeit);
+    const stopp = () => abbruch.abort();
+    if (signal) { if (signal.aborted) stopp(); else signal.addEventListener("abort", stopp, { once: true }); }
     let r;
     try {
       r = await fetch(`${API}${pfad}`, { method: methode, headers, body: inhalt, cache: "no-store", signal: abbruch.signal });
     } catch {
-      if (abbruch.signal.aborted) throw new Error("Der Server antwortet nicht (Zeitüberschreitung). Bitte nochmal versuchen.");
-      throw new Error(navigator.onLine === false ? "Kein Internet. Bitte Verbindung prüfen." : "Keine Verbindung zum Server. Bitte Internet prüfen.");
+      if (signal && signal.aborted) throw new Abbruch(); // absichtlich (Aufnahme verworfen, abgemeldet)
+      NETZ.gemeldet(false);
+      if (abbruch.signal.aborted) throw netzFehler("Der Server antwortet nicht (Zeitüberschreitung). Bitte nochmal versuchen.");
+      throw netzFehler(navigator.onLine === false ? "Kein Internet. Bitte Verbindung prüfen." : "Keine Verbindung zum Server. Bitte Internet prüfen.");
     } finally {
       clearTimeout(uhr);
+      if (signal) signal.removeEventListener("abort", stopp);
     }
+    NETZ.gemeldet(true);
     if (r.status === 401 && code === zugang) {
       const grund = ZUGAENGE_AN ? await r.clone().json().then((d) => (d && /gesperrt|gemeinsame Code/.test(d.fehler || "") ? d.fehler : ""), () => "") : "";
       zugangVergessen();
@@ -389,10 +407,12 @@
       clearTimeout(uhr);
       if (signal) signal.removeEventListener("abort", stopp);
       if (signal && signal.aborted) throw new Abbruch();
-      if (abbruch.signal.aborted) throw new Error(`${MARKE.NAME} antwortet gerade nicht (Zeitüberschreitung). Bitte nochmal versuchen.`);
-      if (navigator.onLine === false) throw new Error("Kein Internet. Bitte Verbindung prüfen.");
+      NETZ.gemeldet(false);
+      if (abbruch.signal.aborted) throw netzFehler(`${MARKE.NAME} antwortet gerade nicht (Zeitüberschreitung). Bitte nochmal versuchen.`);
+      if (navigator.onLine === false) throw netzFehler("Kein Internet. Bitte Verbindung prüfen.");
       throw netzFehler("Keine Verbindung zum Server. Bitte nochmal versuchen.");
     }
+    NETZ.gemeldet(true);
     try {
       if (r.status === 401) {
         if (code === zugang) { zugangVergessen(); if (!abmeldenLaeuft) zugangZeigen("Der Zugangscode gilt nicht mehr. Bitte neu eingeben."); }
@@ -428,6 +448,51 @@
       if (signal) signal.removeEventListener("abort", stopp);
     }
   }
+
+  // ---------- Netz (v2.12) ----------
+  /**
+   * Ist der Server erreichbar? Gemeldet wird von jeder Anfrage und vom Browser (online/offline). Ist er weg, fragt NETZ in
+   * wachsendem Abstand selbst nach (/api/status – ohne Zugangscode, zählt also nie als Fehlversuch). Wer etwas nachzuschicken
+   * hat, hört auf beiWieder; die Anzeige hört auf beiAenderung.
+   */
+  const NETZ = (() => {
+    const ABSTAND = [3, 6, 12, 25, 45, 90, 180]; // Sekunden
+    const z = { weg: navigator.onLine === false, bereit: true, versuch: 0, uhr: null, fragt: false };
+    const horcher = { aenderung: new Set(), wieder: new Set() };
+    const rufen = (menge) => { for (const f of menge) { try { f(); } catch { /* Anzeige */ } } };
+    function planen() {
+      clearTimeout(z.uhr);
+      if (!z.weg || modus.demo) return;
+      z.uhr = setTimeout(nachfragen, ABSTAND[Math.min(z.versuch, ABSTAND.length - 1)] * 1000);
+      z.versuch += 1;
+    }
+    async function nachfragen() {
+      clearTimeout(z.uhr);
+      if (z.fragt || modus.demo) return;
+      if (navigator.onLine === false || document.hidden) { planen(); return; }
+      z.fragt = true;
+      let grund = "nicht-erreichbar";
+      try { grund = await statusHolen(); } finally { z.fragt = false; }
+      gemeldet(!grund, { bereit: grund !== "nicht-eingerichtet" });
+    }
+    /** ok: eine Anfrage kam durch · sonst: Netz weg (oder der Server nicht bereit) */
+    function gemeldet(ok, { bereit = true } = {}) {
+      if (modus.demo) return;
+      const vorher = z.weg;
+      z.weg = !ok;
+      z.bereit = bereit;
+      if (ok) { clearTimeout(z.uhr); z.versuch = 0; } else planen();
+      if (vorher !== z.weg) rufen(horcher.aenderung);
+      if (ok && vorher) rufen(horcher.wieder);
+    }
+    window.addEventListener("offline", () => gemeldet(false));
+    window.addEventListener("online", () => { z.versuch = 0; if (z.weg) nachfragen(); });
+    document.addEventListener("visibilitychange", () => { if (!document.hidden && z.weg) { z.versuch = 0; nachfragen(); } });
+    return {
+      get weg() { return !modus.demo && z.weg; }, get bereit() { return z.bereit; }, gemeldet, nachfragen,
+      beiAenderung: (f) => { horcher.aenderung.add(f); }, beiWieder: (f) => { horcher.wieder.add(f); },
+    };
+  })();
 
   // ==========================================================
   // 3 Start, Zugang, Demo, Offline
@@ -492,6 +557,19 @@
     el.zugangFehler.innerHTML = meldung ? `${symbol("warn")}<span>${esc(meldung)}</span>` : "";
     el.zugangCode.setAttribute("aria-invalid", meldung ? "true" : "false");
     setTimeout(() => el.zugangCode.focus(), 50);
+    zugangWartendes();
+  }
+  /** v2.12: Galt der Code nicht mehr, bleibt Nichtgesendetes auf dem Gerät – das steht hier (nur die Anzahl, kein Inhalt). */
+  async function zugangWartendes() {
+    let n = 0;
+    try {
+      const offen = WARTE.ablage && !modus.demo && !verlauf.abgemeldet ? WARTE.ablage : await WS.oeffnen({ demo: false });
+      const liste = await offen.alle();
+      if (offen !== WARTE.ablage) offen.schliessen();
+      n = liste.filter((e) => e.zustand !== "verworfen" && !(e.zustand === "laeuft" && !WS.lohntSich(e))).length;
+    } catch { n = 0; }
+    el.zugangWartet.hidden = !n;
+    el.zugangWartet.innerHTML = n ? `${symbol("uhr")}<span>${n === 1 ? "1 Aufnahme wartet" : `${n} Aufnahmen warten`} auf diesem Gerät – nach dem Anmelden ${n === 1 ? "wird sie" : "werden sie"} gesendet.</span>` : "";
   }
 
   el.zugangZeigen.addEventListener("click", () => {
@@ -534,6 +612,20 @@
     "nicht-eingerichtet": `Server noch nicht eingerichtet – ${MARKE.NAME} läuft im Demo-Modus mit Beispieldaten und vorbereiteten Antworten.`,
   };
 
+  // v2.12 Sofort-Start: Was der Server zuletzt über sich gesagt hat (welche Funktionen, wo das Brain liegt), merkt sich
+  // dieses Gerät – nur diese Schalter, nie Inhalte. Damit ist Puls ohne Wartezeit da, auch im Keller ohne Netz; der frische
+  // Stand kommt im Hintergrund nach.
+  const STAND = "puls.server-stand";
+  function standMerken() {
+    speicher.schreiben("lokal", STAND, JSON.stringify({ funktionen: serverFunktionen, brain: brainAufServer }));
+  }
+  function standLesen() {
+    try {
+      const d = JSON.parse(speicher.lesen("lokal", STAND) || "null");
+      return d && Array.isArray(d.funktionen) ? { funktionen: d.funktionen.filter((f) => typeof f === "string"), brain: d.brain === true } : null;
+    } catch { return null; }
+  }
+
   async function statusHolen() {
     // leere apiUrl = dieselbe Adresse (lokaler Server); fehlt der Server, kommt ein Fehler → Demo-Modus
     const abbruch = new AbortController();
@@ -545,7 +637,9 @@
       serverFunktionen = Array.isArray(d.funktionen) ? d.funktionen.filter((f) => typeof f === "string") : [];
       brainAufServer = Boolean(d.brain && d.brain.speicher === "server");
       const bereit = typeof d.bereit === "boolean" ? d.bereit : Boolean(d.eingerichtet && d.eingerichtet.zugang && d.eingerichtet.supabase);
-      return bereit ? "" : "nicht-eingerichtet";
+      if (!bereit) return "nicht-eingerichtet";
+      standMerken();
+      return "";
     } catch {
       return "nicht-erreichbar";
     } finally {
@@ -630,7 +724,7 @@
           serverKannBrain: () => modus.demo || serverFunktionen.includes("brain"),
           brainServer: () => !modus.demo && brainAufServer, // gemeinsames Brain (Server) statt nur dieses Gerät
           senden, lokaleAntwort, nachrichtNeuZeichnen, gespraechMerken, modusSetzen, hakenZeichnen,
-          nutzerNachricht: (text, art = "") => nachrichtHinzufuegen({ id: neueId(), rolle: "nutzer", text: String(text).trim(), art, lokal: true }),
+          nutzerNachricht: (text, art = "", g = chat.gespraech) => nachrichtHinzufuegen({ id: neueId(), rolle: "nutzer", text: String(text).trim(), art, lokal: true }, g),
           zumGespraech: () => { if (jetzigerHash() !== chatHash()) location.hash = chatHash(); },
           eingabeFokus: () => { if (!GROB) el.text.focus(); },
         };
@@ -677,11 +771,14 @@
       await brainLaden();
       if (BRAIN) BRAIN.bereit().then(() => { if (BRAIN) BRAIN.gespraech.startZeichnen(); }).catch(() => {});
       await verlaufStarten();
+      await warteStarten(); // v2.12: was noch nicht angekommen ist (auch vom letzten Mal)
       gestartet = true;
       ichLaden(); // v2.11-Prototyp: „angemeldet als …“ (ohne Zugänge: nichts)
       const patienten = patientenLaden().catch(() => {});
       gruessen();
       await route();
+      nachsenden({ sofort: true });
+      standZeigen();
       patienten.then(v1EntwurfUebernehmen); // erst nach der Adresse: der alte Entwurf landet im gezeigten Gespräch
       AUFNAHME.rechtBeobachten((s) => { mikroGesperrt = s === "denied"; });
     })().finally(() => { startLaeuft = null; });
@@ -695,10 +792,28 @@
     toast(`${MARKE.NAME} hat eine neue Adresse: ${location.host}. Deine Gespräche und Einstellungen sind mitgekommen.`, { dauer: 9000 });
   }
 
+  /**
+   * v2.12: angemeldet und der Server ist bekannt → sofort da sein, ohne erst zu fragen. Ob der Server erreichbar ist, klärt
+   * sich nebenher (NETZ zeigt es ruhig an). Liegt das Brain inzwischen woanders als gemerkt, startet Puls einmal frisch.
+   */
+  async function sofortStarten(stand) {
+    serverFunktionen = stand.funktionen;
+    brainAufServer = stand.brain;
+    const frisch = backendPruefen();
+    await starten();
+    frisch.then((grund) => {
+      if (modus.demo || !zugang) return;
+      NETZ.gemeldet(!grund, { bereit: grund !== "nicht-eingerichtet" });
+      if (!grund && brainAufServer !== stand.brain && allesRuhig()) starten();
+    });
+  }
+
   async function start() {
     ansichtZeigen("laden");
     umzugHinweis();
     if (DEMO_PARAM) return demoStarten("param");
+    const stand = zugang ? standLesen() : null;
+    if (stand) return sofortStarten(stand);
     const grund = await backendPruefen();
     // Auf der echten Adresse nie still in die Demo (die Offline-Seite bietet „Demo ansehen“ an); lokal und in Tests schon
     if ((grund === "nicht-erreichbar" || grund === "nicht-eingerichtet") && (zugang || PRODUKTION)) return offlineZeigen(grund);
@@ -744,7 +859,7 @@
   /** Rückfrage „Abmelden?“ mit den Häkchen „Gespräche/Brain auch löschen“ – aus dem Info-Dialog und aus den Einstellungen. */
   async function abmeldenFragen() {
     await listeAuffrischen(); // Entwürfe auch aus Gesprächen, die ein anderer Tab eben angelegt hat
-    const a = aufnahmen.size;
+    const a = offeneAufnahmen().length;
     // Entwürfe, die gerade gespeichert werden, gehen nicht verloren: Abmelden wartet auf sie
     const speichert = [...new Set([chat.gespraech, ...verlauf.inhalte.values()])].flatMap((g) => entwuerfeVon(g)).filter(({ k }) => k.speichert).length;
     const e = Math.max(0, gesamtEntwuerfe() - speichert);
@@ -992,14 +1107,15 @@
    * 1. Code sofort vom Gerät löschen (schließt jemand den Tab während des Wartens, ist das Gerät trotzdem abgemeldet);
    *    nichts mehr bedienbar, nichts Neues mehr starten; Hinweise der alten Sitzung weg (außer Fehlern – sonst bliebe z. B.
    *    „Rückgängig“ bedienbar, die Hinweise liegen außerhalb von #app); Aufnahme verwerfen, laufende Antwort abbrechen
-   * 2. Häkchen: Gespräche SOFORT löschen – geht der Tab während des Wartens zu, bleibt trotzdem nichts auf dem Gerät
+   * 2. v2.12: Warteschlange IMMER und sofort löschen (echt und Demo) – nicht gesendete Aufnahmen bleiben nie auf dem Gerät.
+   *    Häkchen: Gespräche SOFORT löschen – geht der Tab während des Wartens zu, bleibt trotzdem nichts auf dem Gerät
    *    (was danach noch fertig wird, gehört zu keiner Sitzung mehr; eine Notiz entsteht auf dem Server trotzdem)
    * 3. warten, bis Laufendes fertig ist: das Ende der Antwort („Abgebrochen.“), ein Entwurf (auch einer, der erst auf einen
    *    anderen Tab warten musste – die Frist gilt je Anfrage), eine Notiz-Änderung – sonst stünde später „… neu geladen“
    *    da bzw. böte die Karte ein zweites Speichern an (doppelte Notiz)
    * 4. Erfolgshinweise aus der Wartezeit weg („Gespeichert bei … Ansehen“) – Fehler und Warnungen bleiben stehen
    * 5. leeres Gespräch zeigen, dann erst die Sitzung beenden – so gehört auch dieses zu keiner Sitzung mehr
-   * 6. Reste im Tab leeren: Aufnahmen, Notizordner (Zwischenspeicher, Suche, Ansicht), getippter Text, Adresse
+   * 6. Reste im Tab leeren: Notizordner (Zwischenspeicher, Suche, Ansicht), getippter Text, Adresse
    * 7. Code auch im Tab vergessen, Zugangsseite
    */
   async function abmelden({ loeschen = false, brainLoeschen = false } = {}) {
@@ -1020,6 +1136,9 @@
     try {
       if (aufnahme.phase !== "bereit") aufnahme.abbrechen();
       if (chat.laeuft) chat.laeuft.abbruch.abort();
+      nebenbeiAbbrechen();
+      await warteLeeren();
+      await WS.resteLoeschen({ demo: true });
       if (loeschen) {
         await gespraecheLeeren();
         // „auf diesem Gerät“ heißt alle: auch die getrennt gespeicherten Demo-Gespräche (die Demo-Beispieldaten bleiben)
@@ -1038,10 +1157,10 @@
       while (laufend.size && Date.now() < frist()) await Promise.race([Promise.allSettled([...laufend]), warte(Math.max(0, frist() - Date.now()))]);
       for (const t of [...el.toasts.children]) if (t.classList.contains("erfolg")) t.remove(); // z. B. „Gespeichert bei … Ansehen“
       neuesLeeresZeigen(); // bestätigt auch vorläufige Netzfehler – solange die Sitzung noch gilt
+      if (!loeschen) await wartendesZuruecknehmen(); // in behaltenen Gesprächen: Der Nächste schickt nichts ungefragt für mich ab
     } catch { /* trotzdem abmelden */ }
     verlauf.abgemeldet = true; // ab hier wird nichts mehr gespeichert oder geparkt – bis zum nächsten Anmelden
     verlauf.sitzung += 1;
-    aufnahmen.clear();
     ordnerLeeren();
     el.text.value = "";
     autoHoehe(el.text);
@@ -1174,6 +1293,27 @@
   const chat = { gespraech: gespraechAnlegen(), laeuft: null, modus: null, patienten: null, get nachrichten() { return this.gespraech.nachrichten; } };
   /** Antworten und Speichern von Entwürfen, die noch laufen – Abmelden wartet, bis ihr Ergebnis gespeichert ist. */
   const laufend = new Set();
+  /** v2.12: Antworten auf Nachgeschicktes laufen neben dem Gespräch her (Nachricht → { abbruch, gespraech }): sie sperren die
+      Eingabe nicht und überstehen einen Gesprächswechsel – gelöscht oder abgemeldet bricht sie ab. */
+  const nebenbei = new Map();
+  const SEITE = neueId(); // diese geöffnete Seite (nur ein Name, nichts Persönliches)
+  const MAX_NACHHOLEN = 8; // so oft holt Puls eine am Netz gescheiterte Antwort von selbst nach
+  /** Warteschlange (Abschnitt 7b): der Stand dieses Fensters. Maßgeblich ist die Ablage auf dem Gerät (warteschlange.js). */
+  const WARTE = {
+    ablage: null, kanal: null,
+    eintraege: new Map(), // ID → Eintrag
+    holen: new Map(), //     ID → holen(): frisch aufgenommen, Ton noch im Speicher
+    aktiv: new Map(), //     ID → AbortController: dieses Fenster schickt sie gerade
+    ketten: new Map(), //    ID → letzter Schreibvorgang (nacheinander)
+    pausen: new Map(), //    Antwort/Entwurf → { versuche, naechster }
+    nimmtAuf: null, laeuft: false, nochmal: false, uhr: null, angekommen: [], gesendet: false, demo: false,
+  };
+  /** Diese Gespräche sind gelöscht: was für sie noch läuft oder wartet, geht mit (Antworten im Hintergrund, Aufnahmen). */
+  function gespraecheWeg(ids) {
+    nebenbeiAbbrechen((g) => ids.includes(g.id));
+    for (const e of [...WARTE.eintraege.values()]) if (ids.includes(e.gespraechId)) eintragLoeschen(e.id);
+  }
+  const nebenbeiAbbrechen = (passt = () => true) => { for (const l of nebenbei.values()) if (passt(l.gespraech)) l.abbruch.abort(); };
   // Abmelden wartet mindestens bis hier: Ein Entwurf, der erst auf einen anderen Tab warten musste, schickt spät los
   let speichernBis = 0;
   function abwarten(p) {
@@ -1270,7 +1410,7 @@
     const weg = d.art === "geleert" ? [...verlauf.eintraege.map((e) => e.id), ...verlauf.inhalte.keys()].filter((id) => id !== chat.gespraech.id || chat.gespraech.gespeichert)
       : d.art === "geloescht" ? (d.ids || []) : [];
     for (const id of weg) { verlauf.geloescht.add(id); if (id !== chat.gespraech.id) verlauf.inhalte.delete(id); }
-    if (weg.length) sperreMerken(weg);
+    if (weg.length) { sperreMerken(weg); gespraecheWeg(weg); }
     try { await listeNeuLesen(); } catch { return; }
     if (chat.gespraech.gespeichert && verlauf.geloescht.has(chat.gespraech.id)) {
       const alt = chat.gespraech.id;
@@ -1288,6 +1428,7 @@
   function anderswoGeloescht(g, { still = false } = {}) {
     if (verlauf.geloescht.has(g.id)) return;
     verlauf.geloescht.add(g.id);
+    gespraecheWeg([g.id]);
     zuSchreiben.delete(g);
     verlauf.eintraege = verlauf.eintraege.filter((e) => e.id !== g.id);
     if (g === chat.gespraech) {
@@ -1307,17 +1448,17 @@
     const m = verlauf.eintraege.find((e) => e.id === id);
     if (!g || !m) return;
     if (!g.titelEigen || m.titelEigen) { g.titel = m.titel; g.titelEigen = Boolean(m.titelEigen); }
-    if (g !== chat.gespraech) { verlauf.inhalte.delete(id); return; } // beim nächsten Öffnen frisch aus der Ablage
+    const nebenher = () => [...nebenbei.values()].some((l) => l.gespraech === g);
+    if (g !== chat.gespraech && !nebenher()) { verlauf.inhalte.delete(id); return; } // beim nächsten Öffnen frisch aus der Ablage
     let fremd = null;
     try { fremd = await verlauf.ablage.laden(id); } catch { return; }
-    if (!Array.isArray(fremd) || g !== chat.gespraech) return;
+    if (!Array.isArray(fremd) || (g !== chat.gespraech && !nebenher())) return;
     // zusammenführen: hier Laufendes und Bearbeitetes bleibt, Änderungen und neue Nachrichten des anderen Tabs kommen dazu
     // (antwortet der andere noch, folgt nach seinem Ende eine weitere Meldung; einen dort vorläufigen Netzfehler übernimmt
     // zusammenfuehren gleich – sonst schriebe dieser Tab ihn beim nächsten Speichern aus der Ablage)
-    const laufendeAntwort = chat.laeuft && chat.laeuft.puls;
     const bearbeitet = entwuerfeVon(g, { nurBearbeitet: true });
     const r = VERLAUF.zusammenfuehren(g.nachrichten, VERLAUF.vorbereiten(fremd, { fremd: true }), {
-      inArbeit: (n) => n === laufendeAntwort || (n.karten || []).some((k) => k.bearbeiten || k.speichert || k.sendet || aufnahmen.has(k.id)),
+      inArbeit: (n) => n.laeuft || (n.karten || []).some((k) => k.bearbeiten || k.speichert || WARTE.aktiv.has(k.id)),
     });
     // ein Tab mit der Vorversion hat hier schon Gespeichertes/Verworfenes überschrieben: eigenen Stand zurückschreiben
     if (!r.neu.length && !r.geaendert.length) { if (r.veraltet) gespraechMerken(g); return; }
@@ -1325,8 +1466,8 @@
     g.nachrichten = r.nachrichten;
     g.geaendert = Math.max(Number(m.geaendert) || 0, g.geaendert);
     for (const n of r.geaendert) nachrichtNeuZeichnen(n);
-    if (r.neu.length) nachrichtenAbgleichen();
-    if (unten && !el.chat.hidden) nachUntenRollen();
+    if (r.neu.length && g === chat.gespraech) nachrichtenAbgleichen();
+    if (unten && g === chat.gespraech && !el.chat.hidden) nachUntenRollen();
     anderswoAbgeschlossen(g, bearbeitet);
     if (r.veraltet) gespraechMerken(g);
   }
@@ -1520,7 +1661,7 @@
 
   /** Mehr als 50 Gespräche: die am längsten unbenutzten fliegen raus – mit dezentem Hinweis. */
   function limitPruefen() {
-    const weg = VERLAUF.ueberzaehlige(verlauf.eintraege, { aktiv: chat.gespraech.id });
+    const weg = VERLAUF.ueberzaehlige(verlauf.eintraege, { aktiv: chat.gespraech.id, behalten: new Set([...WARTE.eintraege.values()].map((e) => e.gespraechId)) });
     if (!weg.length) return;
     const erster = verlauf.eintraege.find((e) => e.id === weg[0]);
     entfernen(weg);
@@ -1535,12 +1676,10 @@
     for (const id of ids) {
       verlauf.geloescht.add(id);
       const g = verlauf.inhalte.get(id);
-      if (g) {
-        zuSchreiben.delete(g);
-        for (const k of VERLAUF.kartenVon(g.nachrichten)) aufnahmen.delete(k.id);
-      }
+      if (g) zuSchreiben.delete(g);
       verlauf.inhalte.delete(id);
     }
+    gespraecheWeg(ids);
     verlauf.eintraege = verlauf.eintraege.filter((e) => !ids.includes(e.id));
     if (verlauf.ablage) {
       ablageLoeschen(ids)
@@ -1566,13 +1705,17 @@
   }
 
   /**
-   * Anderes Gespräch zeigen. Eine laufende Antwort wird sauber abgebrochen und bleibt im alten Gespräch („Abgebrochen.“);
+   * Anderes Gespräch zeigen. Eine laufende Antwort wird sauber abgebrochen und bleibt im alten Gespräch („Abgebrochen.“) –
+   * außer der Entwurf zu einem Diktat, der entsteht dort weiter;
    * Diktat-/Such-Modus enden – so landet nichts im falschen Gespräch und kein Entwurf beim falschen Patienten.
    */
   function gespraechAktivieren(g) {
     if (!g || g === chat.gespraech) return;
     for (const puls of [...netzVorlaeufig.keys()]) netzfehlerBestaetigen(puls); // Wechsel (auch Abmelden): die Seite bleibt – Netzfehler gelten
-    if (chat.laeuft) { chat.laeuft.abbruch.abort(); chat.laeuft = null; }
+    // v2.12: Der Entwurf zu einem Diktat entsteht im Hintergrund weiter – wer gleich zum nächsten Patienten geht, verliert ihn nicht
+    if (chat.laeuft && VERLAUF.istDiktatAntwort(chat.laeuft.puls) && !verwaist(chat.laeuft.gespraech)) nebenbei.set(chat.laeuft.puls, { abbruch: chat.laeuft.abbruch, gespraech: chat.laeuft.gespraech });
+    else if (chat.laeuft) chat.laeuft.abbruch.abort();
+    chat.laeuft = null;
     sprechenStoppen();
     sofortSichern();
     chat.gespraech = g;
@@ -1622,7 +1765,8 @@
     clearTimeout(merkenUhr);
     merkenUhr = null;
     neuesLeeresZeigen();
-    aufnahmen.clear();
+    nebenbeiAbbrechen();
+    await warteLeeren();
     verlauf.inhalte.clear();
     verlauf.eintraege = [];
     let geleert = true;
@@ -1802,7 +1946,7 @@
     if (!e) return;
     const g = verlauf.inhalte.get(id);
     const entwuerfe = g ? VERLAUF.offeneEntwuerfe(g.nachrichten) : Number(e.entwuerfe) || 0;
-    if (!(await frage("Gespräch löschen?", `„${e.titel}“ wird von diesem Gerät gelöscht.${entwurfSatz(entwuerfe, " darin")} Gespeicherte Notizen bleiben erhalten.`, { ja: "Löschen", gefahr: true }))) { zurueckAuf(knopf); return; }
+    if (!(await frage("Gespräch löschen?", `„${e.titel}“ wird von diesem Gerät gelöscht.${entwurfSatz(entwuerfe, " darin")}${aufnahmeSatz(offeneAufnahmen(id).length, " darin")} Gespeicherte Notizen bleiben erhalten.`, { ja: "Löschen", gefahr: true }))) { zurueckAuf(knopf); return; }
     if (chat.gespraech.id === id) neuesLeeresZeigen();
     entfernen([id]);
     gespraecheZeigen(knopf);
@@ -1814,7 +1958,7 @@
     const anzahl = verlauf.eintraege.length;
     if (!anzahl) return;
     const wer = anzahl === 1 ? "Das Gespräch wird" : `Alle ${anzahl} Gespräche werden`;
-    if (!(await frage("Alle Gespräche löschen?", `${wer} von diesem Gerät gelöscht.${entwurfSatz(gesamtEntwuerfe())} Gespeicherte Notizen bleiben erhalten.`, { ja: "Alle löschen", gefahr: true }))) { zurueckAuf(knopf); return; }
+    if (!(await frage("Alle Gespräche löschen?", `${wer} von diesem Gerät gelöscht.${entwurfSatz(gesamtEntwuerfe())}${aufnahmeSatz(offeneAufnahmen().length)} Gespeicherte Notizen bleiben erhalten.`, { ja: "Alle löschen", gefahr: true }))) { zurueckAuf(knopf); return; }
     await gespraecheLeeren(knopf);
     toast("Alle Gespräche sind gelöscht.", { art: "erfolg", dauer: 2500 });
   }
@@ -2031,8 +2175,10 @@
     if (n.fehler) {
       // Kam schon ein Entwurf/Bericht an, fehlt nur Puls’ Text dazu: kein „Nochmal versuchen“ (siehe wiederholen)
       const karte = karteDerAntwort(n);
-      const text = karte ? `Die Antwort von ${MARKE.NAME} ist danach abgebrochen. Der ${karte} ist vollständig angekommen – fehlt noch etwas, frag einfach nochmal.` : n.fehlerText || "Da ist etwas schiefgegangen.";
-      teile.push(`<div class="hinweis-box${karte ? " neutral" : ""}"><div class="hinweis-box-kopf">${symbol(karte ? "info" : "warn")}<span>${esc(text)}</span></div>${n.wiederholbar && !karte ? `<div><button class="knopf sekundaer klein" type="button" data-aktion="wiederholen">${symbol("zuruecksetzen")}Nochmal versuchen</button></div>` : ""}</div>`);
+      const spaeter = !karte && n.nachsenden && n.wiederholbar; // v2.12: am Netz gescheitert – kommt von selbst
+      const text = karte ? `Die Antwort von ${MARKE.NAME} ist danach abgebrochen. Der ${karte} ist vollständig angekommen – fehlt noch etwas, frag einfach nochmal.`
+        : spaeter ? nachholText() : n.fehlerText || "Da ist etwas schiefgegangen.";
+      teile.push(`<div class="hinweis-box${karte || spaeter ? " neutral" : ""}"${spaeter ? " data-wartet" : ""}><div class="hinweis-box-kopf">${symbol(karte ? "info" : spaeter ? "uhr" : "warn")}<span>${esc(text)}</span></div>${n.wiederholbar && !karte ? `<div><button class="knopf sekundaer klein" type="button" data-aktion="wiederholen">${symbol("zuruecksetzen")}${spaeter ? "Jetzt versuchen" : "Nochmal versuchen"}</button></div>` : ""}</div>`);
     }
     if (n.laeuft && n.wartet !== false) {
       const neuerStatus = statusGezeigt.get(n) !== n.status; // gleicher Status wie im letzten Bild: nicht neu einblenden
@@ -2085,22 +2231,26 @@
     window.scrollTo({ top: document.documentElement.scrollHeight, behavior: sanft && !WENIG_BEWEGUNG.matches ? "smooth" : "auto" });
   }
 
-  /** Nachricht an ein Gespräch anhängen (Vorgabe: das offene). Nur das offene wird gezeichnet. */
-  function nachrichtHinzufuegen(n, g = chat.gespraech) {
+  // v2.12: Die Nachricht zu einer Aufnahme trägt deren ID – so erkennt ein Neustart, dass ihr Text schon im Gespräch steht
+  let idDerNaechsten = null;
+  /** Nachricht an ein Gespräch anhängen (Vorgabe: das offene). Nur das offene wird gezeichnet. ruhig: nur mitrollen, wer ohnehin unten steht. */
+  function nachrichtHinzufuegen(n, g = chat.gespraech, { ruhig = false } = {}) {
+    if (idDerNaechsten && n.rolle === "nutzer") { n.id = idDerNaechsten; idDerNaechsten = null; }
     g.nachrichten.push(n);
     g.geaendert = Date.now();
     if (g === chat.gespraech) {
+      const mitrollen = !ruhig || nahUnten();
       el.nachrichten.append(nachrichtBauen(n));
       rahmenAktualisieren();
-      requestAnimationFrame(() => { if (!el.chat.hidden) nachUntenRollen(true); });
+      requestAnimationFrame(() => { if (!el.chat.hidden && mitrollen) nachUntenRollen(true); });
     }
     gespraechMerken(g);
     return n;
   }
 
   /** Antwort von Puls ohne Server (Rückfragen bei den Schnellaktionen). */
-  function lokaleAntwort(text, karten = [], g = chat.gespraech, extra = {}) {
-    return nachrichtHinzufuegen({ id: neueId(), rolle: "puls", text, karten, lokal: true, ...extra }, g);
+  function lokaleAntwort(text, karten = [], g = chat.gespraech, extra = {}, optionen = {}) {
+    return nachrichtHinzufuegen({ id: neueId(), rolle: "puls", text, karten, lokal: true, ...extra }, g, optionen);
   }
 
   // ---------- Senden ----------
@@ -2108,24 +2258,28 @@
    * Eine Nachricht an Puls schicken.
    * text: was die Nutzerin sieht · senden: was Puls bekommt (z. B. mit „Suche in meinen Notizen:“) ·
    * aktion: feste Abläufe (Diktat, Bericht) · art/kuerzel/beispiel: nur für die Anzeige
+   * v2.12: g + nebenher – etwas Nachgeschicktes für ein bestimmtes Gespräch; sperrt die Eingabe nicht (siehe nebenbei)
    */
-  async function senden({ text, senden: anPuls, aktion = null, art = "", kuerzel = "", beispiel = false }) {
-    if (chat.laeuft || abmeldenLaeuft || !String(text || "").trim()) return;
-    const g = chat.gespraech; // die Antwort gehört fest zu diesem Gespräch
-    const nutzer = nachrichtHinzufuegen({ id: neueId(), rolle: "nutzer", text: text.trim(), ...(anPuls ? { senden: anPuls } : {}), art, kuerzel, beispiel }, g);
-    const puls = nachrichtHinzufuegen({ id: neueId(), rolle: "puls", text: "", karten: [], quellen: [], laeuft: true, wartet: true, status: "" }, g);
+  async function senden({ text, senden: anPuls, aktion = null, art = "", kuerzel = "", beispiel = false, g = chat.gespraech, nebenher = false }) {
+    if ((chat.laeuft && !nebenher) || abmeldenLaeuft || !String(text || "").trim()) return;
+    // die Antwort gehört fest zu diesem Gespräch (g)
+    const nutzer = nachrichtHinzufuegen({ id: neueId(), rolle: "nutzer", text: text.trim(), ...(anPuls ? { senden: anPuls } : {}), art, kuerzel, beispiel }, g, { ruhig: nebenher });
+    const puls = nachrichtHinzufuegen({ id: neueId(), rolle: "puls", text: "", karten: [], quellen: [], laeuft: true, wartet: true, status: "" }, g, { ruhig: nebenher });
     const fuerServer = K.verlaufFuerServer(g.nachrichten.filter((n) => n !== puls));
     if (aktion && fuerServer.length) fuerServer[fuerServer.length - 1] = { rolle: "nutzer", text: nutzer.text }; // Diktat pur, ohne Vorsatz
     // freie Fragen bekommen den passenden Kontext aus dem Brain mit (nie Diktat oder Bericht)
-    await abwarten(antwortHolen(puls, { nachrichten: fuerServer, ...(aktion ? { aktion } : {}) }, g, { brainFrage: BRAIN && !aktion ? nutzer.text : "" }));
+    await abwarten(antwortHolen(puls, { nachrichten: fuerServer, ...(aktion ? { aktion } : {}) }, g, { brainFrage: BRAIN && !aktion ? nutzer.text : "", nebenher }));
   }
 
-  async function antwortHolen(puls, body, g = chat.gespraech, { brainFrage = "" } = {}) {
+  async function antwortHolen(puls, body, g = chat.gespraech, { brainFrage = "", nebenher = false } = {}) {
     const abbruch = new AbortController();
-    chat.laeuft = { abbruch, puls, gespraech: g };
+    if (nebenher) nebenbei.set(puls, { abbruch, gespraech: g });
+    else chat.laeuft = { abbruch, puls, gespraech: g };
     netzfehlerVergessen(puls); // „Nochmal versuchen“, während ein Netzfehler noch vorläufig war
     // falls die Seite mitten in der Antwort neu lädt: erkennbar unterbrochen, mit „Nochmal versuchen“
-    puls.unterwegs = true;
+    puls.unterwegs = SEITE; // v2.12: welche Seite sie holt – ein Diktat holt sonst niemand ein zweites Mal
+    delete puls.nachsenden;
+    delete puls.unterbrochenVon;
     puls.body = body;
     gespraechMerken(g);
     eingabeAktualisieren();
@@ -2154,14 +2308,21 @@
       if (puls.fehler && karteDerAntwort(puls)) puls.wiederholbar = false; // Karte ist da: nicht wiederholen
       if (puls.fehler && puls.wiederholbar) puls.body = body; // damit „Nochmal versuchen“ auch bei Fehlern mitten im Strom geht
       else delete puls.body;
+      // v2.12: am Netz gescheitert – Puls holt die Antwort von selbst nach, sobald die Verbindung wieder da ist
+      if (netz && puls.wiederholbar && (puls.nachVersuche || 0) < MAX_NACHHOLEN) puls.nachsenden = true;
+      else if (!netz) delete puls.nachVersuche;
       puls.laeuft = false;
       puls.status = "";
+      if (nebenbei.delete(puls)) WARTE.angekommen.push({ n: puls, g }); // lief nebenher: sagen, wenn es gerade niemand sieht
       if (chat.laeuft && chat.laeuft.abbruch === abbruch) chat.laeuft = null; // nie eine neuere Antwort freigeben
       g.geaendert = Date.now();
       nachrichtNeuZeichnen(puls);
       eingabeAktualisieren();
       gespraechMerken(g);
       if (g === chat.gespraech && !el.chat.hidden && nahUnten()) nachUntenRollen();
+      standZeigen();
+      if (!WARTE.laeuft) angekommenSagen(); // beim Nachsenden gesammelt am Ende
+      if (!nebenher) nachsenden(); // was solange gewartet hat
     }
   }
 
@@ -2190,7 +2351,7 @@
         // v2.5: die „(unklar)“-Stellen gleich ihren Prüfpunkten zuordnen – so erkennt die Prüfliste später Korrekturen
         if (e.entwurf) puls.karten.push({ typ: "entwurf", id: neueId(), ...e.entwurf, strukturiert: NL.mitStellen(e.entwurf.strukturiert || {}) });
         puls.wartet = true;
-        if (g === chat.gespraech && chat.modus && chat.modus.typ === "diktat") modusSetzen(null); // ein Diktat = ein Entwurf; danach normale Fragen
+        if (g === chat.gespraech && !nebenbei.has(puls) && chat.modus && chat.modus.typ === "diktat") modusSetzen(null); // ein Diktat = ein Entwurf; danach normale Fragen
         break;
       case "bericht":
         if (e.bericht) puls.karten.push({ typ: "bericht", id: neueId(), bericht: e.bericht });
@@ -2240,12 +2401,12 @@
     return k ? (k.typ === "bericht" ? "Bericht" : k.typ === "aenderung" ? "Änderungsvorschlag" : "Entwurf") : "";
   }
 
-  async function wiederholen(puls) {
-    if (chat.laeuft || !puls.body || karteDerAntwort(puls)) return;
+  async function wiederholen(puls, { g = chat.gespraech, nebenher = false } = {}) {
+    if ((chat.laeuft && !nebenher) || puls.laeuft || !puls.body || karteDerAntwort(puls)) return;
     const body = puls.body;
     Object.assign(puls, { text: "", karten: [], quellen: [], fehler: false, fehlerText: "", wiederholbar: false, laeuft: true, wartet: true, status: "", body: undefined });
     nachrichtNeuZeichnen(puls);
-    await abwarten(antwortHolen(puls, body));
+    await abwarten(antwortHolen(puls, body, g, { nebenher }));
   }
 
   // ---------- Schnellaktionen ----------
@@ -2364,24 +2525,37 @@
       const an = !k.benutzt && Boolean(chat.modus && chat.modus.beispiel === k.id); // nur solange sein Diktat-Modus läuft
       return `<div class="chip-gruppe" data-karte="${esc(k.id)}"><button class="chip akzent" type="button" data-aktion="beispiel" ${an ? "" : "disabled"}>${symbol("funke")}Beispieldiktat nehmen</button></div>`;
     }
-    if (k.typ === "aufnahme") {
-      if (k.erledigt) return `<div class="karte-zustand ok" data-karte="${esc(k.id)}"><span class="haken"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span>Nachgeschickt.</span></div>`;
-      if (k.verworfen) return `<div class="karte-zustand" data-karte="${esc(k.id)}">Aufnahme verworfen.</div>`;
-      const da = aufnahmen.has(k.id);
-      const senden = da && k.erneut
-        ? `<button class="knopf primaer klein" type="button" data-aktion="aufnahme-senden" ${k.sendet ? "disabled" : ""}>${k.sendet ? '<span class="drehen"></span>Sende …' : k.zurueck ? `${symbol("senden")}Jetzt senden` : `${symbol("zuruecksetzen")}Nochmal senden`}</button>`
-        : "";
-      return `<div class="hinweis-box warn" data-karte="${esc(k.id)}">
-        <div class="hinweis-box-kopf">${symbol("mikro")}<span>${esc(k.fehlerText || "Die Aufnahme ist nicht angekommen.")}</span></div>
-        ${k.leer || (da && !k.erneut) ? "<p>Bitte noch einmal aufnehmen.</p>" : da ? "<p>Die Aufnahme ist noch da – du musst nicht neu sprechen.</p>" : "<p>Nach dem Neuladen ist die Aufnahme nicht mehr da. Bitte noch einmal aufnehmen.</p>"}
-        ${da ? `<div class="knopf-reihe links">${senden}<button class="knopf leise klein" type="button" data-aktion="aufnahme-verwerfen" ${k.sendet ? "disabled" : ""}>Verwerfen</button></div>` : ""}
-      </div>`;
-    }
+    if (k.typ === "aufnahme") return aufnahmeHtml(k);
     return "";
   }
 
-  /** Nicht angekommene Aufnahmen (nur im Speicher dieses Tabs): Karten-ID → { holen, modusBeiAufnahme } */
-  const aufnahmen = new Map();
+  /**
+   * v2.12 – Karte einer Aufnahme, die noch nicht angekommen ist (Karten-ID = ID ihres Eintrags in der Warteschlange). Der
+   * Stand kommt immer aus der Warteschlange; auf der Karte selbst stehen nur die Endzustände (nachgeschickt, verworfen, leer).
+   */
+  function aufnahmeHtml(k) {
+    const rahmen = (art, sym, kopf, text, knoepfe = "") => `<div class="hinweis-box aufnahme-karte ${art}" data-karte="${esc(k.id)}">
+        <div class="hinweis-box-kopf">${sym}<span>${esc(kopf)}</span></div>
+        ${text ? `<p>${esc(text)}</p>` : ""}
+        ${knoepfe ? `<div class="knopf-reihe links">${knoepfe}</div>` : ""}
+      </div>`;
+    if (k.erledigt) return `<div class="karte-zustand ok" data-karte="${esc(k.id)}"><span class="haken"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span>Nachgeschickt.</span></div>`;
+    if (k.verworfen) return `<div class="karte-zustand" data-karte="${esc(k.id)}">Aufnahme verworfen.</div>`;
+    if (k.leer) return rahmen("warn", symbol("mikro"), k.fehlerText || "In der Aufnahme habe ich nichts verstanden.", "Bitte noch einmal aufnehmen.");
+    const e = WARTE.eintraege.get(k.id);
+    if (!e) return rahmen("warn", symbol("mikro"), "Diese Aufnahme ist nicht mehr auf dem Gerät.", "Sie wurde gelöscht, zum Beispiel beim Abmelden. Bitte noch einmal aufnehmen.");
+    const name = `${WS.benennen(e)}${e.dauer ? ` · ${WS.mmss(e.dauer)}` : ""}`;
+    const weg = `<button class="knopf leise klein" type="button" data-aktion="aufnahme-verwerfen">Verwerfen</button>`;
+    if (WARTE.aktiv.has(k.id)) return rahmen("neutral", '<span class="drehen"></span>', name, "Wird gesendet …", weg);
+    const hier = WARTE.ablage && WARTE.ablage.art === "indexeddb" && !e.nurHier;
+    const senden = (text, sym) => `<button class="knopf ${e.zustand === "fest" ? "primaer" : "sekundaer"} klein" type="button" data-aktion="aufnahme-senden">${symbol(sym)}${text}</button>`;
+    if (e.zustand === "fest") {
+      return e.unlesbar ? rahmen("warn", symbol("mikro"), e.fehlerText || "Die Aufnahme lässt sich nicht lesen.", "Bitte noch einmal aufnehmen.", weg)
+        : rahmen("warn", symbol("mikro"), e.fehlerText || "Die Aufnahme ist nicht angekommen.", "Die Aufnahme ist noch da – du musst nicht neu sprechen.", senden("Nochmal senden", "zuruecksetzen") + weg);
+    }
+    if (e.grund === "server" && !NETZ.weg) return rahmen("warn", symbol("uhr"), e.fehlerText || "Der Server nimmt gerade nichts an.", `Die Aufnahme ist noch da. ${MARKE.NAME} versucht es gleich wieder von selbst.`, senden("Nochmal senden", "zuruecksetzen") + weg);
+    return rahmen("neutral", symbol("uhr"), name, `Wartet – wird gesendet, sobald ${NETZ.weg || e.grund === "netz" ? "Netz da ist" : "es geht"}.${hier ? "" : ` Bitte lass ${MARKE.NAME} so lange offen.`}`, senden("Jetzt senden", "senden") + weg);
+  }
 
   function auswahlHtml(k) {
     const fertig = Boolean(k.gewaehlt);
@@ -2464,8 +2638,9 @@
   function entwurfHtml(k, n = {}) {
     const s = k.strukturiert || {};
     const gesperrt = n.laeuft ? ` disabled title="${MARKE.NAME} schreibt noch …"` : "";
-    const meta = k.gespeichert ? "gespeichert" : k.verworfen ? "verworfen" : "noch nicht gespeichert";
-    const offen = !k.gespeichert && !k.verworfen && !k.bearbeiten;
+    const wartet = VERLAUF.speichernWartet(k) && !k.bearbeiten; // v2.12: Speichern ist am Netz gescheitert, Puls holt es nach
+    const meta = k.gespeichert ? "gespeichert" : k.verworfen ? "verworfen" : wartet ? "wartet aufs Speichern" : "noch nicht gespeichert";
+    const offen = !k.gespeichert && !k.verworfen && !k.bearbeiten && !(wartet && k.speichert);
     const kopf = `<header class="karte-kopf"><span class="karte-kachel">${symbol("dokument")}</span>
       <div class="karte-kopf-text"><span class="karte-titel">Notiz-Entwurf · ${esc(k.kuerzel)}</span><span class="karte-meta">${esc(kurzName(k) || "Test-Patient")} · ${meta}</span></div>
       ${offen ? `<button class="rund-knopf" type="button" data-aktion="entwurf-verwerfen" aria-label="Entwurf verwerfen" title="Verwerfen">${symbol("muell")}</button>` : ""}</header>`;
@@ -2495,10 +2670,11 @@
     const fuss = k.bearbeiten
       ? `<button class="knopf primaer klein" type="button" data-aktion="entwurf-uebernehmen">${symbol("haken")}Übernehmen</button>
          <button class="knopf leise klein" type="button" data-aktion="entwurf-abbrechen">Abbrechen</button>`
-      : `<button class="knopf primaer klein" type="button" data-aktion="entwurf-speichern"${gesperrt}>${symbol("haken")}Speichern</button>
-         <button class="knopf sekundaer klein" type="button" data-aktion="entwurf-bearbeiten"${gesperrt}>${symbol("stift")}Bearbeiten</button>`;
+      : `<button class="knopf primaer klein" type="button" data-aktion="entwurf-speichern"${wartet && k.speichert ? " disabled" : gesperrt}>${wartet && k.speichert ? '<span class="drehen"></span>Speichere …' : `${symbol("haken")}${wartet ? "Jetzt speichern" : "Speichern"}`}</button>
+         <button class="knopf sekundaer klein" type="button" data-aktion="entwurf-bearbeiten"${wartet && k.speichert ? " disabled" : gesperrt}>${symbol("stift")}Bearbeiten</button>`;
+    const warteZeile = wartet ? `<div class="karte-warten">${symbol("uhr")}<span>${NETZ.weg ? "Kein Netz – der Entwurf ist auf diesem Gerät sicher und wird gespeichert, sobald die Verbindung wieder da ist." : "Der Entwurf ist auf diesem Gerät sicher und wird gleich gespeichert."}</span></div>` : "";
     const original = k.rohtext && !k.bearbeiten ? `<details class="original"><summary>${symbol("rechts")}Original-Diktat</summary><p>${esc(k.rohtext)}</p></details>` : "";
-    return `<article class="karte gespraechs-karte karte-entwurf mit-streifen" data-karte="${esc(k.id)}">${kopf}<div class="abschnitte">${abschnitte}${pruefen}</div>${original}<footer class="karte-fuss">${fuss}</footer></article>`;
+    return `<article class="karte gespraechs-karte karte-entwurf mit-streifen" data-karte="${esc(k.id)}">${kopf}<div class="abschnitte">${abschnitte}${pruefen}</div>${original}${warteZeile}<footer class="karte-fuss">${fuss}</footer></article>`;
   }
 
   function zeitraum(b) {
@@ -3464,20 +3640,14 @@
       patientenLaden().catch(() => {});
       return;
     }
-    if (aktion === "aufnahme-senden") {
-      const eintrag = aufnahmen.get(k.id);
-      if (!eintrag) return;
-      if (chat.laeuft || erkennt) { toast(`Einen Moment – ${MARKE.NAME} ist noch beschäftigt.`); return; }
-      k.sendet = true;
-      nachrichtNeuZeichnen(n);
-      erkennen(eintrag.holen, eintrag.modusBeiAufnahme, { n, k });
-      return;
-    }
+    if (aktion === "aufnahme-senden") return aufnahmeVonHand(k.id);
     if (aktion === "aufnahme-verwerfen") {
       if (!(await frage("Aufnahme verwerfen?", "Die Aufnahme wird gelöscht und lässt sich nicht wiederherstellen.", { ja: "Verwerfen", gefahr: true }))) return;
-      aufnahmen.delete(k.id);
-      k.verworfen = true;
-      nachrichtNeuZeichnen(n);
+      const akt = (n.karten || []).find((x) => x.id === k.id) || k;
+      if (akt.erledigt || !WARTE.eintraege.has(k.id)) { nachrichtNeuZeichnen(n); if (akt.erledigt) toast("Die Aufnahme war schneller – sie ist gerade angekommen."); return; }
+      await eintragLoeschen(k.id);
+      akt.verworfen = true;
+      nachrichtNeuZeichnen(n, { weich: true });
       gespraechMerken(g);
       return;
     }
@@ -3502,7 +3672,7 @@
       } catch (f) { toast(f.message, { art: "fehler" }); }
       return;
     }
-    if (aktion === "entwurf-bearbeiten") { k.bearbeiten = true; nachrichtNeuZeichnen(n, { weich: true }); autoHoeheAlle(nachrichtKnoten.get(n.id)); nachrichtKnoten.get(n.id).querySelector("textarea")?.focus(); gespraechMerken(g); return; }
+    if (aktion === "entwurf-bearbeiten") { k.bearbeiten = true; delete k.speichernWartet; standZeigen(); nachrichtNeuZeichnen(n, { weich: true }); autoHoeheAlle(nachrichtKnoten.get(n.id)); nachrichtKnoten.get(n.id).querySelector("textarea")?.focus(); gespraechMerken(g); return; }
     if (aktion === "entwurf-abbrechen") { k.bearbeiten = false; delete k.bearbeitung; nachrichtNeuZeichnen(n, { weich: true }); gespraechMerken(g); return; }
     if (aktion === "entwurf-uebernehmen") {
       const s = { ...k.strukturiert };
@@ -3516,7 +3686,9 @@
     }
     if (aktion === "entwurf-speichern") return abwarten(entwurfSpeichern(n, k, b, g));
     if (aktion === "entwurf-verwerfen") {
-      if (!(await frage("Entwurf verwerfen?", `Der Entwurf für ${k.kuerzel} wird nicht gespeichert.`, { ja: "Verwerfen", gefahr: true }))) return;
+      // v2.12: ein Speichern lief schon einmal los und riss ab – dann kann die Notiz trotzdem angekommen sein
+      const vielleichtDa = k.notizId ? " Das Speichern war aber schon unterwegs – schau bitte im Notizordner, ob die Notiz angekommen ist." : "";
+      if (!(await frage("Entwurf verwerfen?", `Der Entwurf für ${k.kuerzel} wird nicht gespeichert.${vielleichtDa}`, { ja: "Verwerfen", gefahr: true }))) return;
       const akt = (n.karten || []).find((x) => x.id === k.id) || k; // während der Rückfrage kann ein anderer Tab die Karte ersetzt haben
       if (akt.gespeichert || akt.verworfen) { // inzwischen anderswo abgeschlossen
         nachrichtNeuZeichnen(n);
@@ -3524,6 +3696,8 @@
         return;
       }
       akt.verworfen = true;
+      delete akt.speichernWartet;
+      standZeigen();
       nachrichtNeuZeichnen(n);
       gespraechMerken(g);
       return;
@@ -3619,12 +3793,29 @@
     else berichtAnfordern(p); // v2.6: ein Format für alle Krankheitsbilder – keine Auswahl mehr
   }
 
+  /** v2.12: Kennt der Server die feste Notiz-ID (dieselbe ID = nie eine zweite Notiz)? Nur dann speichert Puls von selbst nach. */
+  const kannEinmalig = () => modus.demo || serverFunktionen.includes("einmalig");
+  /** Notiz-ID vom Gerät (UUID, auch ohne sicheren Kontext) */
+  function neueNotizId() {
+    if (crypto.randomUUID) return crypto.randomUUID();
+    const b = crypto.getRandomValues(new Uint8Array(16));
+    b[6] = (b[6] & 15) | 64;
+    b[8] = (b[8] & 63) | 128;
+    return [...b].map((x, i) => ([4, 6, 8, 10].includes(i) ? "-" : "") + x.toString(16).padStart(2, "0")).join("");
+  }
+
+  /**
+   * Entwurf speichern. v2.12: Scheitert es am Netz, bleibt er auf dem Gerät und Puls speichert ihn von selbst nach (knopf =
+   * null). Die Notiz-ID steht vorher fest und ist im Gespräch gesichert: Kam die Notiz doch an und nur die Antwort ging
+   * verloren, legt der Server beim nächsten Versuch keine zweite an.
+   */
   async function entwurfSpeichern(n, k, knopf, g = chat.gespraech) {
     if (k.speichert) return;
     if (k.gespeichert || k.verworfen) { nachrichtNeuZeichnen(n); return; } // inzwischen anderswo abgeschlossen
     k.speichert = true;
-    knopf.disabled = true;
-    knopf.innerHTML = '<span class="drehen"></span>Speichere …';
+    if (k.speichernWartet) { nachrichtNeuZeichnen(n); standZeigen(); }
+    else if (knopf) { knopf.disabled = true; knopf.innerHTML = '<span class="drehen"></span>Speichere …'; }
+    const knopfZurueck = () => { if (knopf) { knopf.disabled = false; knopf.innerHTML = `${symbol("haken")}Speichern`; } };
     // Dasselbe Gespräch in mehreren Tabs: Prüfen, Speichern und Ablegen auf dem Gerät nacheinander (Web Locks). Ein zweiter
     // Tab, der im selben Moment speichert, wartet und findet danach „gespeichert“ – sonst gäbe es zwei Notizen.
     const nacheinander = g.gespeichert && verlauf.ablage && navigator.locks ? (f) => mitSperre(`puls-entwurf-${k.id}`, f) : (f) => f();
@@ -3632,8 +3823,7 @@
     // nichts wieder anlegen – die Notiz kann dort schon gespeichert sein
     const gespraechWeg = () => {
       if (!verwaist(g)) anderswoGeloescht(g, { still: true }); // Meldung des anderen Tabs noch unterwegs
-      knopf.disabled = false;
-      knopf.innerHTML = `${symbol("haken")}Speichern`;
+      knopfZurueck();
       if (!abmeldenLaeuft && !verlauf.abgemeldet) toast("Nicht gespeichert – das Gespräch wurde inzwischen gelöscht. Ob die Notiz schon da ist, siehst du im Notizordner.", { art: "warn", dauer: 8000 });
     };
     try {
@@ -3651,6 +3841,7 @@
         }
         if (schon) {
           k.gespeichert = schon;
+          delete k.speichernWartet;
           delete k.verworfen;
           k.bearbeiten = false;
           delete k.bearbeitung;
@@ -3661,8 +3852,10 @@
           return;
         }
         speichernBis = Math.max(speichernBis, Date.now() + 20500); // Abmelden wartet auf diese Antwort (api: höchstens 20 s)
-        const { notiz } = await api("/api/notizen", { methode: "POST", body: { patient_id: k.patient_id, rohtext: k.rohtext || "", strukturiert: k.strukturiert } });
+        if (kannEinmalig() && !k.notizId) { k.notizId = neueNotizId(); await gespraechMerken(g); }
+        const { notiz } = await api("/api/notizen", { methode: "POST", body: { ...(kannEinmalig() ? { id: k.notizId } : {}), patient_id: k.patient_id, rohtext: k.rohtext || "", strukturiert: k.strukturiert } });
         k.gespeichert = notiz.id;
+        delete k.speichernWartet;
         ordner.notizenVon.delete(notiz.patient_id); // Patientenseite beim nächsten Besuch frisch
         ordner.notizen.set(notiz.id, notiz); // „Ansehen“ öffnet sofort
         if (g === chat.gespraech && chat.modus && chat.modus.typ === "diktat" && chat.modus.patient_id === k.patient_id) modusSetzen(null);
@@ -3675,11 +3868,21 @@
     } catch (f) {
       if (f instanceof Abbruch && f.gesperrt) toast("Dieser Entwurf wird gerade in einem anderen Fenster gespeichert – bitte dort nachsehen.", { art: "warn", dauer: 7000 });
       else if (f instanceof Abbruch && f.zugang) toast(`Nicht gespeichert (${k.kuerzel}): Der Zugangscode galt nicht mehr.`, { art: "fehler", dauer: 8000 });
-      else if (!(f instanceof Abbruch)) toast(`Nicht gespeichert: ${f.message}`, { art: "fehler", dauer: 6000 });
-      knopf.disabled = false;
-      knopf.innerHTML = `${symbol("haken")}Speichern`;
+      else if (!(f instanceof Abbruch) && WS.einordnen(f) !== "hand" && kannEinmalig() && !abmeldenLaeuft && !verwaist(g)) {
+        // Netz weg oder Server gestört: bleibt auf dem Gerät und wird von selbst gespeichert
+        const neu = !k.speichernWartet;
+        k.speichernWartet = true;
+        if (neu) toast(`${f.netz ? "Kein Netz" : "Der Server nimmt gerade nichts an"} – der Entwurf für ${k.kuerzel} ist auf diesem Gerät sicher und wird von selbst gespeichert.`, { dauer: 6000 });
+      } else if (!(f instanceof Abbruch)) {
+        delete k.speichernWartet;
+        toast(`Nicht gespeichert: ${f.message}`, { art: "fehler", dauer: 6000 });
+      }
+      knopfZurueck();
     } finally {
       k.speichert = false;
+      if (!k.gespeichert && k.notizId) { nachrichtNeuZeichnen(n); gespraechMerken(g); }
+      standZeigen();
+      nachsendenPlanen();
     }
   }
 
@@ -3954,27 +4157,31 @@
     textSenden(text, "");
   });
 
+  /** Text + Modus → was an Puls geht (Diktat, Suche, „Merke dir“, normale Frage). */
+  function auftragAus(text, art, m, { beispiel = false } = {}) {
+    if (m && m.typ === "diktat") return { text, senden: `Diktat für ${m.kuerzel}: ${text}`, aktion: { typ: "diktat", patient_id: m.patient_id, text }, art: "diktat", kuerzel: m.kuerzel, beispiel };
+    if (m && m.typ === "suche") return { text, senden: `Suche in meinen Notizen: ${text}`, art: "suche" };
+    if (m && m.typ === "merken") {
+      const t = String(text || "").trim();
+      return { text: /^(?:puls[,:]?\s+)?(?:bitte\s+)?merk(?:e)?\s+dir\b/i.test(t) ? t : `Merke dir: ${t}`, art, beispiel };
+    }
+    return { text, art, beispiel };
+  }
   /** Getippter oder gesprochener Text → je nach Modus Diktat, Suche oder normale Frage. */
   function textSenden(text, art, modusBeiAufnahme, { beispiel = false } = {}) {
     const m = modusBeiAufnahme !== undefined ? modusBeiAufnahme : chat.modus;
     if (m && m.typ === "diktat") return diktatSenden(text, { modusBeiAufnahme: m, beispiel });
-    if (m && m.typ === "suche") {
-      modusSetzen(null);
-      return senden({ text, senden: `Suche in meinen Notizen: ${text}`, art: "suche" });
-    }
-    if (m && m.typ === "merken") {
-      modusSetzen(null); // eine Nachricht = ein neues Wissen
-      const t = String(text || "").trim();
-      return textSenden(/^(?:puls[,:]?\s+)?(?:bitte\s+)?merk(?:e)?\s+dir\b/i.test(t) ? t : `Merke dir: ${t}`, art, null, { beispiel });
-    }
-    if (BRAIN && BRAIN.gespraech.textAbfangen(text, art, m)) return undefined; // Interview-Antwort oder Brain-Befehl
-    return senden({ text, art, beispiel });
+    const auftrag = auftragAus(text, art, m, { beispiel });
+    if (m && (m.typ === "suche" || m.typ === "merken")) modusSetzen(null); // eine Nachricht = eine Suche bzw. ein neues Wissen
+    if (m && m.typ === "suche") return senden(auftrag);
+    if (BRAIN && BRAIN.gespraech.textAbfangen(auftrag.text, art, m && m.typ === "merken" ? null : m)) return undefined; // Interview-Antwort oder Brain-Befehl
+    return senden(auftrag);
   }
 
   function diktatSenden(text, { beispiel = false, modusBeiAufnahme = null } = {}) {
     const m = modusBeiAufnahme || chat.modus;
     if (!m || m.typ !== "diktat") return;
-    senden({ text, senden: `Diktat für ${m.kuerzel}: ${text}`, aktion: { typ: "diktat", patient_id: m.patient_id, text }, art: "diktat", kuerzel: m.kuerzel, beispiel });
+    senden(auftragAus(text, "diktat", m, { beispiel }));
   }
 
   // ---------- Wellen-Anzeige ----------
@@ -3998,12 +4205,26 @@
   const fussZeile = document.querySelector(".eingabe-fuss");
   const FUSS_TEXT = fussZeile ? fussZeile.textContent : "";
   let fussUhr = null;
+  let fussStand = { text: "", kurz: "", art: "" }; // v2.12: was gerade wartet („1 Diktat wartet …“, „Kein Netz …“) – steht, bis es sich ändert
+  const STAND_ZEICHEN = { wartet: "uhr", netz: "offline", ok: "haken" };
+  function fussZeichnen() {
+    const { text, kurz, art } = fussStand;
+    fussZeile.className = `eingabe-fuss${text ? ` stand ${art}` : ""}`;
+    if (text) fussZeile.innerHTML = `${art === "sendet" ? '<span class="drehen"></span>' : symbol(STAND_ZEICHEN[art] || "uhr")}<span class="lang">${esc(text)}</span><span class="kurz">${esc(kurz || text)}</span>`;
+    else fussZeile.textContent = FUSS_TEXT;
+  }
+  /** Stand der Warteschlange setzen. Ein kurzer Hinweis (fussHinweis) darf ausreden, danach steht wieder der Stand da. */
+  function standSetzen(text, art = "", kurz = "") {
+    if (!fussZeile || (fussStand.text === text && fussStand.art === (text ? art : ""))) return;
+    fussStand = { text, kurz, art: text ? art : "" };
+    if (!fussUhr) fussZeichnen();
+  }
   function fussHinweis(text, { art = "", dauer = 5000 } = {}) {
     if (!fussZeile) return toast(text, { art });
     clearTimeout(fussUhr);
     fussZeile.textContent = text;
     fussZeile.className = `eingabe-fuss hinweis${art ? ` ${art}` : ""}`;
-    fussUhr = setTimeout(() => { fussZeile.textContent = FUSS_TEXT; fussZeile.className = "eingabe-fuss"; }, dauer);
+    fussUhr = setTimeout(() => { fussUhr = null; fussZeichnen(); }, dauer);
   }
 
   const aufnahme = AUFNAHME.erstelle({
@@ -4016,6 +4237,7 @@
       // v2.6: Ist die Aufnahme vorbei (oder gar nicht gestartet), darf kein gemerkter Finger übrig bleiben – sonst
       // ignorierte das Mikrofon jeden weiteren Druck (Philipps Fehler: „lässt sich nicht stoppen“).
       if (phase === "bereit" || phase === "stoppt") zeigerVergessen();
+      if (phase === "bereit") setTimeout(() => nachsenden(), 0); // was während der Aufnahme gewartet hat
       el.mikro.setAttribute("aria-label", phase === "aufnahme" || phase === "startet" ? "Aufnahme beenden und senden" : "Gedrückt halten und sprechen");
       eingabeAktualisieren();
     },
@@ -4024,7 +4246,10 @@
       el.aufnahmeZeit.textContent = mmss(s);
       el.aufnahmeZeit.classList.toggle("knapp", s >= AUFNAHME.WARNUNG_AB_S);
     },
-    beiFertig({ holen }) { erkennen(holen, chat.modus ? { ...chat.modus } : null); }, // Modus beim Loslassen zählt
+    beiBeginn: aufnahmeBegonnen, // v2.12: ab hier liegt jede Sekunde sicher auf dem Gerät (Abschnitt 7b)
+    beiStueck: aufnahmeStueck,
+    beiNichts: aufnahmeWarNichts,
+    beiFertig(a) { const id = aufnahmeBeendet("wartet", a); if (id) aufnahmeLosschicken(id); else if (!abmeldenLaeuft) aufnahmeVerwaist(); },
     beiFehler({ text, hilfe }) {
       if (hilfe) {
         if (jetzigerHash() !== chatHash()) location.hash = chatHash();
@@ -4032,27 +4257,326 @@
       } else fussHinweis(text, { art: "fehler", dauer: 8000 });
     },
     beiHinweis(text) { fussHinweis(text); },
-    beiVerworfen({ holen }) {
-      if (!gestartet) return; // beim Abmelden verworfen: nichts zum Zurückholen anbieten
-      const m = chat.modus ? { ...chat.modus } : null;
-      const g = chat.gespraech; // die Aufnahme gehört zu diesem Gespräch
-      toast("Aufnahme verworfen.", { dauer: 9000, aktion: { text: "Rückgängig", tun: () => {
-        if (verwaist(g) || abmeldenLaeuft) { aufnahmeVerwaist(null); return; } // beim Abmelden nichts mehr senden
-        if (g === chat.gespraech && !erkennt && !chat.laeuft && aufnahme.phase === "bereit") return erkennen(holen, m);
-        // Puls ist beschäftigt oder ein anderes Gespräch ist offen: nicht parallel/woanders schicken, sondern als Karte parken
-        const k = { typ: "aufnahme", id: neueId(), zurueck: true, erneut: true, fehlerText: "Zurückgeholte Aufnahme – noch nicht gesendet." };
-        aufnahmen.set(k.id, { holen, modusBeiAufnahme: m });
-        if (g === chat.gespraech) {
-          if (jetzigerHash() !== chatHash()) location.hash = chatHash();
-          lokaleAntwort("Deine Aufnahme ist zurück. Tipp auf „Jetzt senden“, sobald ich fertig bin.", [k]);
-        } else {
-          lokaleAntwort("Deine Aufnahme ist zurück. Tipp auf „Jetzt senden“, um sie zu schicken.", [k], g);
-          toast("Die Aufnahme wartet im vorigen Gespräch.", { dauer: 5000 });
-        }
+    beiVerworfen(a) {
+      const id = aufnahmeBeendet("verworfen", a);
+      if (!id) return;
+      if (!gestartet) { eintragLoeschen(id); return; } // beim Abmelden verworfen: nichts zum Zurückholen anbieten
+      const endgueltig = setTimeout(() => { if ((WARTE.eintraege.get(id) || {}).zustand === "verworfen") eintragLoeschen(id); }, 20000);
+      toast("Aufnahme verworfen.", { dauer: 9000, aktion: { text: "Rückgängig", tun: async () => {
+        clearTimeout(endgueltig);
+        const e = abmeldenLaeuft ? null : await eintragAendern(id, { zustand: "wartet" });
+        if (!e) { aufnahmeVerwaist(); return; } // Gespräch gelöscht oder abgemeldet
+        aufnahmeLosschicken(id); // ist Puls beschäftigt, steht sie als Karte im Gespräch und geht von selbst raus
       } } });
     },
   });
 
+  // ==========================================================
+  // 7b Warteschlange (v2.12, warteschlange.js): Kein Diktat geht verloren
+  //   Jede Aufnahme ist vom ersten Ton an ein Eintrag auf diesem Gerät. Bei gutem Netz merkt man davon nichts: „Ich schreibe
+  //   mit …“, Text, Antwort – und der Eintrag ist wieder weg. Hakt es, steht im Gespräch eine Karte, die Eingabe ist sofort
+  //   wieder frei, und nachsenden() schickt die Aufnahme, sobald es geht: das älteste zuerst, immer nur ein Fenster.
+  //   Dasselbe gilt für Antworten und Entwürfe, die am Netz gescheitert sind (n.nachsenden, k.speichernWartet).
+  // ==========================================================
+  /** So lange schaut man auf „Ich schreibe mit …“ – danach geht es im Hintergrund weiter und die Eingabe ist frei. */
+  const VORNE_MS = 10000;
+  /** Eine getippte Frage, die am Netz gescheitert ist, beantwortet Puls höchstens so lange von selbst (Diktate immer). */
+  const FRAGE_GILT_MS = 12 * 3600 * 1000;
+
+  /** Welche Seiten von Puls gibt es gerade (dieser Browser)? null: verrät der Browser nicht. */
+  async function lebendeSeiten() {
+    try {
+      const d = await navigator.locks.query();
+      return new Set((d.held || []).map((l) => String(l.name || "")).filter((n) => n.startsWith("puls-seite-")).map((n) => n.slice(11)));
+    } catch { return null; }
+  }
+  // Solange diese Seite lebt, hält sie eine Sperre mit ihrem Namen – so wissen andere Fenster (und der nächste Start), ob sich
+  // noch jemand um eine Aufnahme kümmert
+  try { if (navigator.locks) navigator.locks.request(`puls-seite-${SEITE}`, () => new Promise(() => {})).catch(() => {}); } catch { /* ohne Sperren gilt nur die Zeit */ }
+
+  // ---------- Einträge ----------
+  const leihe = () => ({ seite: SEITE, bis: Date.now() + WS.LEIHE_MS });
+  const meins = (e) => Boolean(e.leihe && e.leihe.seite === SEITE);
+  const warteSagen = () => { if (WARTE.kanal) WARTE.kanal.senden({ art: "geaendert" }); };
+
+  /** Schreibvorgänge eines Eintrags streng nacheinander (Anlegen, Stück für Stück, Abschluss). */
+  function derReiheNach(id, f) {
+    const k = WARTE.ketten.get(id) || { ende: Promise.resolve(), offen: 0 };
+    WARTE.ketten.set(id, k);
+    k.offen += 1;
+    const p = k.ende.then(f);
+    k.ende = p.catch(() => {}).then(() => { k.offen -= 1; });
+    return p;
+  }
+  const schreibtNoch = (id) => Boolean((WARTE.ketten.get(id) || {}).offen);
+  /** Der Speicher macht nicht mit (voll, gesperrt): Die Aufnahme lebt weiter, aber nur in diesem Fenster – das sagt auch ihre Karte. */
+  function nurHier(id) {
+    const e = WARTE.eintraege.get(id);
+    if (e) WARTE.eintraege.set(id, { ...e, nurHier: true });
+  }
+  const inDiesemFenster = (id) => WARTE.aktiv.has(id) || WARTE.holen.has(id) || Boolean(WARTE.nimmtAuf && WARTE.nimmtAuf.id === id);
+  /**
+   * Der Eintrag ist vom Gerät verschwunden. Hat ihn ein anderes Fenster geschickt (sein Text steht im Gespräch) oder das
+   * Gespräch gelöscht, ist er auch hier weg. Hat sich dort nur jemand abgemeldet oder alles gelöscht, während hier gerade
+   * gesprochen oder gesendet wird, geht das hier noch zu Ende – ohne wieder etwas auf dem Gerät abzulegen.
+   */
+  async function lebtHierWeiter(e) {
+    if (!inDiesemFenster(e.id) || abmeldenLaeuft || verlauf.abgemeldet || verlauf.geloescht.has(e.gespraechId)) return false;
+    let dort = null;
+    try { dort = await verlauf.ablage.laden(e.gespraechId); } catch { dort = null; }
+    const g = verlauf.inhalte.get(e.gespraechId) || (chat.gespraech.id === e.gespraechId ? chat.gespraech : null);
+    if (!dort) return !(g && g.abgelegt); // schon einmal abgelegt und nicht mehr da: dort gelöscht
+    return !dort.some((n) => n && n.id === e.id);
+  }
+
+  /** Eintrag ändern (in der Ablage geprüft). Ergebnis: der neue Stand – oder null, wenn es ihn nicht mehr gibt bzw. wenn() nein sagt. */
+  async function eintragAendern(id, felder, { wenn = null } = {}) {
+    const e = WARTE.eintraege.get(id);
+    if (!e) return null;
+    let neu = null;
+    if (!e.nurHier) {
+      try { neu = await derReiheNach(id, () => WARTE.ablage.aendern(id, felder, { wenn })); } catch { nurHier(id); }
+      if (neu === undefined) {
+        if (await lebtHierWeiter(e)) nurHier(id);
+        else { eintragVergessen(id); return null; }
+      }
+    }
+    const jetzt = WARTE.eintraege.get(id);
+    if (!jetzt) return null; // inzwischen gelöscht
+    if (jetzt.nurHier) {
+      if (wenn && !wenn(jetzt)) return null;
+      neu = { ...jetzt, ...felder };
+    }
+    if (!neu) return null;
+    WARTE.eintraege.set(id, neu);
+    warteSagen();
+    return neu;
+  }
+
+  /** Aus diesem Fenster nehmen (in der Ablage ist er schon weg oder gleich). Läuft gerade ein Senden, bricht es ab. */
+  function eintragVergessen(id) {
+    WARTE.eintraege.delete(id);
+    WARTE.holen.delete(id);
+    const ab = WARTE.aktiv.get(id);
+    if (ab) ab.abort();
+    if (WARTE.nimmtAuf && WARTE.nimmtAuf.id === id) WARTE.nimmtAuf = null;
+    aufnahmeZeichnen(id);
+    standZeigen();
+  }
+  /** Weg damit – vom Gerät und aus dem Speicher. */
+  async function eintragLoeschen(id) {
+    const e = WARTE.eintraege.get(id);
+    eintragVergessen(id);
+    if (WARTE.ablage && !(e && e.nurHier)) await derReiheNach(id, () => WARTE.ablage.loeschen(id)).catch(() => {});
+    WARTE.ketten.delete(id);
+    warteSagen();
+  }
+
+  /** Alles weg: „Alle Gespräche löschen“ und jedes Abmelden. Hängt der Speicher, holt der nächste Start es nach. */
+  async function warteLeeren() {
+    for (const ab of WARTE.aktiv.values()) ab.abort();
+    clearTimeout(WARTE.uhr);
+    WARTE.eintraege = new Map();
+    WARTE.holen.clear();
+    WARTE.nimmtAuf = null;
+    standZeigen();
+    if (!WARTE.ablage) return;
+    try { await WARTE.ablage.leeren(); } catch { await WS.resteLoeschen({ demo: modus.demo }); }
+    warteSagen();
+  }
+
+  /** Aufnahmen, die beim Löschen oder Abmelden verloren gingen (ohne die, die gerade erst entsteht oder schon verworfen ist). */
+  const offeneAufnahmen = (id = null) => [...WARTE.eintraege.values()].filter((e) => e.zustand !== "laeuft" && e.zustand !== "verworfen" && (!id || e.gespraechId === id));
+  const aufnahmeSatz = (n, wo = "") => (n === 1 ? ` Eine Aufnahme${wo} ist noch nicht gesendet und geht verloren.` : n > 1 ? ` ${n} Aufnahmen${wo} sind noch nicht gesendet und gehen verloren.` : "");
+
+  /**
+   * Abmelden, Gespräche bleiben: Antworten und Speichern, die noch aufs Netz warten, nicht mehr von selbst nachholen. Die
+   * Karten stehen wieder da wie vorher („Nochmal versuchen“ bzw. „Speichern“).
+   */
+  async function wartendesZuruecknehmen() {
+    for (const g of await gespraecheMitOffenem()) {
+      for (const n of g.nachrichten) {
+        delete n.nachsenden;
+        for (const k of n.karten || []) delete k.speichernWartet;
+      }
+      await gespraechMerken(g);
+    }
+  }
+
+  // ---------- Start ----------
+  async function warteStarten() {
+    clearTimeout(WARTE.uhr);
+    if (WARTE.kanal) WARTE.kanal.schliessen();
+    if (WARTE.ablage) WARTE.ablage.schliessen();
+    // neu angemeldet, ohne sich abzumelden (der Code galt nicht mehr): Was nur in diesem Fenster liegt, bleibt
+    const bleibt = WARTE.demo === modus.demo ? [...WARTE.eintraege.values()].filter((e) => e.nurHier) : [];
+    WARTE.demo = modus.demo;
+    WARTE.eintraege = new Map(bleibt.map((e) => [e.id, e]));
+    for (const id of [...WARTE.holen.keys()]) if (!WARTE.eintraege.has(id)) WARTE.holen.delete(id);
+    WARTE.ketten.clear();
+    WARTE.pausen.clear();
+    WARTE.ablage = await WS.oeffnen({ demo: modus.demo });
+    WARTE.kanal = VERLAUF.kanal(modus.demo ? "puls-demo-warteschlange" : "puls-warteschlange", warteAuffrischen);
+    await warteAuffrischen();
+    await warteRetten();
+  }
+
+  /** Stand aus der Ablage lesen – beim Start und wenn ein anderes Fenster etwas geändert hat. */
+  async function warteAuffrischen() {
+    if (!WARTE.ablage) return;
+    let liste;
+    try { liste = await WARTE.ablage.alle(); } catch { return; }
+    const vorher = WARTE.eintraege;
+    const neu = new Map(liste.map((e) => [e.id, e]));
+    // was dieses Fenster gerade schreibt, aufnimmt oder sendet, kennt es selbst am besten
+    for (const e of vorher.values()) if (e.nurHier || schreibtNoch(e.id) || inDiesemFenster(e.id)) neu.set(e.id, e);
+    WARTE.eintraege = neu;
+    for (const id of new Set([...vorher.keys(), ...neu.keys()])) {
+      const [a, b] = [vorher.get(id), neu.get(id)];
+      if (!a || !b || a.zustand !== b.zustand || a.grund !== b.grund || a.fehlerText !== b.fehlerText) aufnahmeZeichnen(id);
+    }
+    standZeigen();
+  }
+
+  /**
+   * Beim Start aufräumen: Verworfenes und Aufnahmen gelöschter Gespräche löschen. Eine Aufnahme, deren Fenster mitten im
+   * Sprechen verschwand (App weggewischt, Akku leer), gilt ab jetzt als fertig – gesichert ist sie bis auf die letzte
+   * Sekunde. Und jede wartende Aufnahme bekommt eine Karte in ihrem Gespräch, damit man sie dort findet.
+   */
+  async function warteRetten() {
+    const lebende = await lebendeSeiten();
+    let gesperrt = [];
+    try { gesperrt = JSON.parse(speicher.lesen("lokal", SPERRE()) || "[]"); } catch { gesperrt = []; }
+    const geleertAm = Number(speicher.lesen("lokal", GELEERT())) || 0;
+    for (const e of [...WARTE.eintraege.values()].sort(WS.nachAlter)) {
+      if (WS.belegt(e, { seite: SEITE, lebende })) continue;
+      const gespraechWeg = (Array.isArray(gesperrt) && gesperrt.includes(e.gespraechId)) || e.erstellt <= geleertAm;
+      if (gespraechWeg || e.zustand === "verworfen" || (e.zustand === "laeuft" && !WS.lohntSich(e))) { await eintragLoeschen(e.id); continue; }
+      let jetzt = e;
+      if (e.zustand === "laeuft") {
+        jetzt = await eintragAendern(e.id, { zustand: "wartet", abgerissen: true, naechster: 0, leihe: null }, { wenn: (x) => x.zustand === "laeuft" });
+        if (!jetzt) continue;
+      }
+      if (!jetzt.karte) await aufnahmeKarte(jetzt.id, { vomLetztenMal: true });
+    }
+  }
+
+  // ---------- Aufnehmen: jede Sekunde sichern ----------
+  function aufnahmeBegonnen({ mime }) {
+    const jetzt = Date.now();
+    const m = chat.modus ? { ...chat.modus } : null;
+    if (m) delete m.beispiel;
+    const e = { id: neueId(), zustand: "laeuft", seite: SEITE, gespraechId: chat.gespraech.id, modus: m, mime, erstellt: jetzt, stand: jetzt, dauer: 0, teile: 0, versuche: 0, naechster: 0 };
+    WARTE.nimmtAuf = { id: e.id, nr: 0 };
+    WARTE.eintraege.set(e.id, e);
+    if (WARTE.ablage) derReiheNach(e.id, () => WARTE.ablage.neu(e)).catch(() => nurHier(e.id));
+    else nurHier(e.id);
+  }
+  function aufnahmeStueck(blob, { dauerMs, maxPegel, pegelGemessen }) {
+    const a = WARTE.nimmtAuf;
+    const e = a && WARTE.eintraege.get(a.id);
+    if (!e) return;
+    const nr = a.nr++;
+    const stand = { stand: Date.now(), dauer: Math.round(dauerMs), maxPegel, pegelGemessen };
+    WARTE.eintraege.set(e.id, { ...e, ...stand, teile: nr + 1 });
+    if (e.nurHier) return;
+    derReiheNach(e.id, async () => WARTE.ablage.stueck(e.id, nr, await blob.arrayBuffer(), stand)).catch(() => nurHier(e.id));
+  }
+  /** Losgelassen (oder weggezogen): Eintrag abschließen. Der Modus beim Loslassen zählt. Ergebnis: ID oder null (inzwischen gelöscht). */
+  function aufnahmeBeendet(zustand, { holen, dauerMs }) {
+    const a = WARTE.nimmtAuf;
+    WARTE.nimmtAuf = null;
+    if (!a || !WARTE.eintraege.has(a.id)) return null;
+    const m = chat.modus ? { ...chat.modus } : null;
+    if (m) delete m.beispiel;
+    const felder = { zustand, modus: m, dauer: Math.round(dauerMs), stand: Date.now(), leihe: leihe() };
+    WARTE.eintraege.set(a.id, { ...WARTE.eintraege.get(a.id), ...felder });
+    WARTE.holen.set(a.id, holen);
+    eintragAendern(a.id, felder);
+    standZeigen();
+    return a.id;
+  }
+  /** Nichts daraus geworden (zu kurz, leer, stumm). */
+  function aufnahmeWarNichts() {
+    const a = WARTE.nimmtAuf;
+    WARTE.nimmtAuf = null;
+    if (a) eintragLoeschen(a.id);
+  }
+
+  /** Fertig aufgenommen (oder „Rückgängig“): sofort schicken, wenn Puls frei und das Netz da ist – sonst wartet sie als Karte. */
+  function aufnahmeLosschicken(id) {
+    const e = WARTE.eintraege.get(id);
+    if (!e) return;
+    if (e.gespraechId === chat.gespraech.id && !erkennt && !chat.laeuft && aufnahme.phase === "bereit" && !NETZ.weg) { erkennen(id); return; }
+    aufnahmeKarte(id).then(() => nachsenden({ sofort: true }));
+  }
+
+  // ---------- Karte im Gespräch ----------
+  /**
+   * Gespräch einer Aufnahme: das offene, ein gespeichertes – oder, wenn es noch nie gespeichert war (die App verschwand bei der
+   * ersten Aufnahme), ein neues mit derselben ID. null: gelöscht · undefined: gerade nicht lesbar (später noch einmal).
+   */
+  async function gespraechDerAufnahme(e) {
+    const id = e.gespraechId;
+    if (chat.gespraech.id === id) return verwaist(chat.gespraech) ? null : chat.gespraech;
+    if (!id || verlauf.abgemeldet || verlauf.geloescht.has(id)) return null;
+    const da = await gespraechHolen(id);
+    if (da) return da;
+    if (verlauf.eintraege.some((x) => x.id === id)) return undefined;
+    if (verlauf.geloescht.has(id)) return null;
+    const g = { ...gespraechAnlegen(), id, erstellt: e.erstellt };
+    verlauf.inhalte.set(id, g);
+    return g;
+  }
+
+  function kartenText(e, { vomLetztenMal = false } = {}) {
+    const diktat = WS.istDiktat(e);
+    const was = diktat ? `Dein Diktat für **${e.modus.kuerzel}**` : "Deine Aufnahme";
+    const klein = was.charAt(0).toLowerCase() + was.slice(1);
+    const es = diktat ? "es" : "sie";
+    if (e.abgerissen) return `${was} brach ab, als ${MARKE.NAME} geschlossen wurde. Gesichert sind ${WS.mmss(e.dauer)} Minuten – ich schicke ${es} von selbst. Bitte prüf danach, ob am Ende etwas fehlt.`;
+    if (e.grund === "code") return `${was} ist noch nicht gesendet, weil der Zugangscode nicht mehr galt. Ich schicke ${es} jetzt.`;
+    if (e.zustand === "fest" || e.grund === "server") return `${was} ist nicht angekommen.`;
+    if (NETZ.weg || e.grund === "netz") return `Kein Netz – ${klein} ist auf diesem Gerät gesichert. Ich schicke ${es}, sobald die Verbindung wieder da ist. Du kannst solange weitermachen.`;
+    if (vomLetztenMal) return `${was} war noch nicht angekommen, als ${MARKE.NAME} geschlossen wurde. Ich schicke ${es} jetzt.`;
+    if (chat.laeuft) return `${was} ist gesichert und kommt gleich dran.`;
+    return `Die Leitung ist langsam. ${was} ist gesichert und wird weiter gesendet – du kannst solange weitermachen.`;
+  }
+
+  /** Die Karte zur Aufnahme zeigen (einmal je Aufnahme) – in ihrem eigenen Gespräch, auch wenn gerade ein anderes offen ist. */
+  async function aufnahmeKarte(id, wie = {}) {
+    const e = await eintragAendern(id, { karte: true }, { wenn: (x) => !x.karte }); // zwei Fenster zugleich: nur eines legt sie an
+    if (!e) return;
+    const g = await gespraechDerAufnahme(e);
+    if (g === null) { await eintragLoeschen(id); return; }
+    if (!g || !WARTE.eintraege.has(id)) return;
+    if (VERLAUF.kartenVon(g.nachrichten).some((k) => k.id === id)) { aufnahmeZeichnen(id); return; }
+    // „ein Diktat = ein Entwurf“: abgegeben ist abgegeben – das nächste Diktat fragt wieder nach dem Patienten
+    const m = chat.modus;
+    if (g === chat.gespraech && m && e.modus && m.typ === e.modus.typ && m.typ !== "interview" && m.patient_id === e.modus.patient_id && !wie.vomLetztenMal) modusSetzen(null);
+    lokaleAntwort(kartenText(e, wie), [{ typ: "aufnahme", id }], g, {}, { ruhig: Boolean(wie.vomLetztenMal) });
+    await gespraechMerken(g);
+    if ((g !== chat.gespraech || el.chat.hidden) && !wie.vomLetztenMal) {
+      toast(`${WS.istDiktat(e) ? `Dein Diktat für ${e.modus.kuerzel}` : "Deine Aufnahme"} ist gesichert und wird gesendet, sobald es geht.`, { dauer: 5000, aktion: { text: "Ansehen", tun: () => { location.hash = chatHash(g); } } });
+    }
+  }
+
+  /** Karte (falls gerade zu sehen) auf den Stand der Warteschlange bringen. */
+  function aufnahmeZeichnen(id) {
+    const n = chat.nachrichten.find((x) => (x.karten || []).some((k) => k.typ === "aufnahme" && k.id === id));
+    if (n) nachrichtNeuZeichnen(n, { weich: true });
+  }
+  function aufnahmeAbschliessen(g, id, felder) {
+    const n = g.nachrichten.find((x) => (x.karten || []).some((k) => k.typ === "aufnahme" && k.id === id));
+    if (!n) return false;
+    const k = n.karten.find((x) => x.id === id);
+    Object.assign(k, felder);
+    nachrichtNeuZeichnen(n, { weich: true });
+    if (felder.erledigt) hakenZeichnen(n, k);
+    return true;
+  }
+
+  // ---------- Schicken ----------
   /** Hochladen erst, wenn die App sichtbar ist (iOS bricht Hintergrund-Uploads gern ab). */
   function sichtbar() {
     if (!document.hidden) return Promise.resolve();
@@ -4063,96 +4587,350 @@
   }
 
   /** Das Gespräch der Aufnahme wurde inzwischen gelöscht (oder abgemeldet): nichts parken, nichts senden, nichts behalten. */
-  function aufnahmeVerwaist(wiederholung) {
-    if (wiederholung) aufnahmen.delete(wiederholung.k.id);
+  function aufnahmeVerwaist() {
     toast("Die Aufnahme wurde verworfen – ihr Gespräch ist gelöscht oder du hast dich abgemeldet.", { dauer: 5000 });
   }
 
-  async function erkennen(holen, modusBeiAufnahme, wiederholung = null, g = chat.gespraech) {
-    erkennt = true;
-    el.eingabe.classList.add("erkennt");
-    el.eingabe.classList.remove("nimmt-auf");
-    el.aufnahmeText.textContent = "Ich schreibe mit …";
-    el.aufnahmeZeit.textContent = "";
-    el.aufnahmeZeit.innerHTML = '<span class="drehen"></span>';
-    eingabeAktualisieren();
+  /** Ton als Base64-WAV: frisch aufgenommen aus dem Speicher, sonst aus den gesicherten Stücken. */
+  async function tonHolen(e) {
+    const frisch = WARTE.holen.get(e.id);
+    if (frisch) return frisch();
+    let stuecke = [];
+    try { stuecke = await WARTE.ablage.stuecke(e.id); } catch { throw Object.assign(new Error("Der Speicher dieses Geräts antwortet gerade nicht."), { status: 503 }); }
+    if (!stuecke.length) throw Object.assign(new Error("Der Ton dieser Aufnahme ist nicht mehr auf dem Gerät."), { keineWiederholung: true });
+    const { b64, dauerMs, pegel } = await AUFNAHME.lesen(stuecke, e.mime);
+    // Zu Ende gesprochene Aufnahmen gehen immer raus – genau wie beim ersten Versuch. Nur ein abgerissenes Stück ohne Ton
+    // nicht: Bei Stille erfindet die Spracherkennung Text
+    if (e.abgerissen && (dauerMs < WS.MIN_DAUER_MS / 2 || pegel < WS.STUMM_UNTER)) return "";
+    return b64;
+  }
+
+  /**
+   * Eine Aufnahme schicken und ihren Text ins Gespräch bringen – genau einmal. Ergebnis: "da" · "leer" (nichts verstanden) ·
+   * "wartet" (kommt später von selbst dran) · "hand" (nur noch auf Wunsch) · "weg" (gelöscht, abgemeldet) · "belegt" (ein
+   * anderes Fenster ist dran). vorne(): true, solange die Nutzerin auf „Ich schreibe mit …“ schaut.
+   */
+  async function eintragSenden(id, { vorne = () => false } = {}) {
+    if (!WARTE.eintraege.has(id)) return "weg";
+    if (WARTE.aktiv.has(id)) return "belegt";
+    const abbruch = new AbortController();
+    WARTE.aktiv.set(id, abbruch);
+    aufnahmeZeichnen(id);
+    standZeigen();
+    let uhr = null;
     try {
-      const b64 = await holen();
-      await sichtbar();
-      const zweck = modusBeiAufnahme && modusBeiAufnahme.typ === "diktat" ? "diktat" : modusBeiAufnahme && modusBeiAufnahme.typ === "interview" ? "antwort" : "frage";
-      const demoZusatz = modus.demo ? `?zweck=${zweck}${zweck === "diktat" ? `&patient=${encodeURIComponent(modusBeiAufnahme.kuerzel)}` : ""}` : "";
-      const d = await api(`/api/transkribieren${demoZusatz}`, { methode: "POST", text: b64, zeit: 180000 });
-      const text = String((d && d.text) || "").trim();
-      if (verwaist(g) || abmeldenLaeuft) { aufnahmeVerwaist(wiederholung); return; } // gelöscht oder beim Abmelden: nichts mehr senden
-      if (!text) {
-        if (wiederholung) {
-          // dieselbe leere Aufnahme nicht nochmal schicken – nur „Verwerfen“ bleibt
-          Object.assign(wiederholung.k, { sendet: false, erneut: false, leer: true, fehlerText: "In der Aufnahme habe ich nichts verstanden." });
-          aufnahmen.delete(wiederholung.k.id);
-          nachrichtNeuZeichnen(wiederholung.n);
-          gespraechMerken(g);
-        } else fussHinweis("Ich habe nichts verstanden. Bitte nochmal deutlich sprechen.", { art: "warn" });
-        return;
-      }
-      erkennt = false;
-      el.eingabe.classList.remove("erkennt");
-      if (g !== chat.gespraech) {
-        // inzwischen ein anderes Gespräch offen: dort nichts hineinschicken – im eigenen Gespräch als Karte parken
-        const hinweis = "Du hast das Gespräch gewechselt, bevor die Aufnahme ankam – noch nicht gesendet.";
-        if (wiederholung) Object.assign(wiederholung.k, { sendet: false, erneut: true, zurueck: true, fehlerText: hinweis });
-        else {
-          const k = { typ: "aufnahme", id: neueId(), zurueck: true, erneut: true, fehlerText: hinweis };
-          aufnahmen.set(k.id, { holen, modusBeiAufnahme });
-          lokaleAntwort("Deine Aufnahme ist noch nicht gesendet. Tipp auf „Jetzt senden“, um sie zu schicken.", [k], g);
+      const lebende = await lebendeSeiten();
+      let e = await eintragAendern(id, { leihe: leihe() }, { wenn: (x) => ["wartet", "erkannt", "fest"].includes(x.zustand) && !WS.belegt(x, { seite: SEITE, lebende }) });
+      if (!e) { await warteAuffrischen(); return WARTE.eintraege.has(id) ? "belegt" : "weg"; }
+      uhr = setInterval(() => { eintragAendern(id, { leihe: leihe() }, { wenn: meins }).catch(() => {}); }, WS.LEIHE_MS / 3);
+      if (!e.text) {
+        const b64 = await tonHolen(e);
+        await sichtbar();
+        if (abbruch.signal.aborted) return "weg";
+        let text = "";
+        if (b64) {
+          const zweck = WS.istDiktat(e) ? "diktat" : e.modus && e.modus.typ === "interview" ? "antwort" : "frage";
+          const demoZusatz = modus.demo ? `?zweck=${zweck}${zweck === "diktat" ? `&patient=${encodeURIComponent(e.modus.kuerzel)}` : ""}` : "";
+          // Zeit nach Größe: 5 Minuten Ton sind rund 13 MB – auf langsamer Leitung reichten feste 3 Minuten nie
+          const d = await api(`/api/transkribieren${demoZusatz}`, { methode: "POST", text: b64, zeit: Math.max(180000, 60000 + b64.length / 25), signal: abbruch.signal });
+          text = String((d && d.text) || "").trim();
         }
-        gespraechMerken(g);
-        toast("Die Aufnahme wartet im vorigen Gespräch.", { dauer: 5000 });
-        return;
+        if (abmeldenLaeuft || verlauf.abgemeldet || !WARTE.eintraege.has(id)) return "weg"; // gelöscht oder beim Abmelden: nichts mehr senden
+        if (!text) return await aufnahmeLeer(e, { vorne: vorne() });
+        // erst sichern, dann ins Gespräch: Bricht es hier ab, muss niemand noch einmal zuhören
+        e = await eintragAendern(id, { text, zustand: "erkannt" }, { wenn: meins });
+        if (!e) return "weg"; // inzwischen gelöscht – oder ein anderes Fenster hat übernommen
+        WARTE.holen.delete(id);
+        aufnahmeZeichnen(id);
       }
-      if (wiederholung) {
-        Object.assign(wiederholung.k, { erledigt: true, sendet: false });
-        aufnahmen.delete(wiederholung.k.id);
-        nachrichtNeuZeichnen(wiederholung.n);
-        hakenZeichnen(wiederholung.n, wiederholung.k);
-      }
-      if (modus.demo) toast("Demo-Modus: Statt deiner Aufnahme steht hier ein Beispieltext.", { dauer: 5000 });
-      if (chat.laeuft) {
-        // sollte nicht passieren (Senden ist gesperrt) – dann nichts verlieren: Text ins Eingabefeld
-        el.text.value = [el.text.value.trim(), text].filter(Boolean).join("\n");
-        autoHoehe(el.text);
-        toast(`${MARKE.NAME} antwortet noch – dein Text steht im Eingabefeld.`);
-        return;
-      }
-      textSenden(text, "stimme", modusBeiAufnahme, { beispiel: modus.demo });
+      return await textAbliefern(e, { vorne: vorne() });
     } catch (f) {
-      if (f instanceof Abbruch && !f.zugang) return;
-      if (verwaist(g) || abmeldenLaeuft) { aufnahmeVerwaist(wiederholung); return; } // abgemeldet oder Gespräch gelöscht: nichts parken
-      // bleibende Karte statt Toast: die Aufnahme bleibt erhalten, bis sie nachgeschickt oder verworfen ist –
-      // auch wenn der Code nicht mehr galt (401): nach dem neuen Anmelden „Jetzt senden“
-      const ohneCode = f instanceof Abbruch;
-      const fehlerText = ohneCode ? "Noch nicht gesendet – der Zugangscode galt nicht mehr." : f.message;
-      if (wiederholung) {
-        Object.assign(wiederholung.k, { sendet: false, fehlerText, erneut: !f.keineWiederholung, ...(ohneCode ? { zurueck: true } : {}) });
-        nachrichtNeuZeichnen(wiederholung.n);
-        gespraechMerken(g);
-      } else {
-        const k = { typ: "aufnahme", id: neueId(), fehlerText, erneut: !f.keineWiederholung, ...(ohneCode ? { zurueck: true } : {}) };
-        aufnahmen.set(k.id, { holen, modusBeiAufnahme });
-        if (g === chat.gespraech && jetzigerHash() !== chatHash()) location.hash = chatHash();
-        const fuer = modusBeiAufnahme && modusBeiAufnahme.typ === "diktat" ? ` für **${modusBeiAufnahme.kuerzel}**` : "";
-        lokaleAntwort(ohneCode ? "Deine Aufnahme ist noch nicht gesendet. Tipp auf „Jetzt senden“, um sie zu schicken."
-          : `Dein ${fuer ? "Diktat" : "gesprochener Text"}${fuer} ist nicht angekommen.`, [k], g);
-        if (g !== chat.gespraech) toast("Die Aufnahme ist nicht angekommen – sie wartet im vorigen Gespräch.", { art: "warn", dauer: 6000 });
+      const e = WARTE.eintraege.get(id);
+      if (!e || abmeldenLaeuft || verlauf.abgemeldet || (f instanceof Abbruch && !f.zugang)) return "weg";
+      if (f instanceof Abbruch) { // der Zugangscode gilt nicht mehr (401): bleibt liegen, bis jemand den neuen eingibt
+        await eintragAendern(id, { zustand: e.text ? "erkannt" : "wartet", grund: "code", naechster: 0 });
+        return "wartet";
       }
+      const art = WS.einordnen(f);
+      const versuche = (Number(e.versuche) || 0) + 1;
+      const serverfehler = (Number(e.serverfehler) || 0) + (art === "server" ? 1 : 0);
+      const vonSelbst = art === "netz" || (art === "server" && serverfehler < WS.MAX_SERVERFEHLER);
+      await eintragAendern(id, {
+        zustand: vonSelbst ? (e.text ? "erkannt" : "wartet") : "fest", versuche, serverfehler, grund: art, fehlerText: f.message,
+        unlesbar: art === "nein", naechster: WS.naechsterVersuch(art === "server" ? serverfehler + 2 : versuche),
+      });
+      if (!(WARTE.eintraege.get(id) || {}).nurHier) WARTE.holen.delete(id); // liegt sicher auf dem Gerät: Speicher frei geben
+      return vonSelbst ? "wartet" : "hand";
     } finally {
+      clearInterval(uhr);
+      WARTE.aktiv.delete(id);
+      if (WARTE.eintraege.has(id)) await eintragAendern(id, { leihe: null }, { wenn: meins });
+      aufnahmeZeichnen(id);
+      standZeigen();
+    }
+  }
+
+  /** Nichts zu verstehen: dieselbe Aufnahme noch einmal zu schicken hilft nicht – sagen und löschen. */
+  async function aufnahmeLeer(e, { vorne }) {
+    const g = vorne ? null : await gespraechDerAufnahme(e);
+    if (g && aufnahmeAbschliessen(g, e.id, { leer: true, fehlerText: "In der Aufnahme habe ich nichts verstanden." })) await gespraechMerken(g);
+    else if (vorne) fussHinweis("Ich habe nichts verstanden. Bitte nochmal deutlich sprechen.", { art: "warn" });
+    await eintragLoeschen(e.id);
+    return "leer";
+  }
+
+  /** Der Text ist da: ins Gespräch damit – vorne wie immer, sonst nebenher (die Eingabe bleibt frei). */
+  async function textAbliefern(e, { vorne }) {
+    const g = await gespraechDerAufnahme(e);
+    if (g === undefined) throw Object.assign(new Error("Das Gespräch zu dieser Aufnahme lässt sich gerade nicht öffnen."), { status: 503 });
+    if (!g || verwaist(g) || abmeldenLaeuft) { await eintragLoeschen(e.id); return "weg"; }
+    const m = e.modus;
+    const schonDa = () => g.nachrichten.some((n) => n.id === e.id);
+    if (!schonDa()) {
+      const frei = g === chat.gespraech && !chat.laeuft && aufnahme.phase === "bereit" && (vorne || !erkennt);
+      if (vorne) { erkennt = false; el.eingabe.classList.remove("erkennt"); }
+      if (modus.demo && vorne) toast("Demo-Modus: Statt deiner Aufnahme steht hier ein Beispieltext.", { dauer: 5000 });
+      idDerNaechsten = e.id;
+      if (m && m.typ === "interview" && BRAIN) BRAIN.gespraech.interviewNachreichen(e.text, "stimme", m, g, { nebenher: !frei });
+      else if (frei && (vorne || !m)) textSenden(e.text, "stimme", m, { beispiel: modus.demo });
+      else abwarten(senden({ ...auftragAus(e.text, "stimme", m && m.typ === "interview" ? null : m, { beispiel: modus.demo }), g, nebenher: true }));
+      idDerNaechsten = null;
+      if (!schonDa()) { await eintragAendern(e.id, { naechster: Date.now() + 5000 }); return "wartet"; } // nicht angenommen – nichts verlieren
+    }
+    aufnahmeAbschliessen(g, e.id, { erledigt: true });
+    await gespraechMerken(g); // erst steht der Text im gespeicherten Gespräch …
+    await eintragLoeschen(e.id); // … dann ist der Ton vom Gerät weg
+    if (!vorne) WARTE.gesendet = true;
+    return "da";
+  }
+
+  /** Frisch gesprochen, Netz da: „Ich schreibe mit …“ – dauert es zu lange, geht es ohne Warten im Hintergrund weiter. */
+  async function erkennen(id) {
+    let vorne = true;
+    const eingabeFrei = () => {
+      vorne = false;
       erkennt = false;
       el.eingabe.classList.remove("erkennt");
       el.aufnahmeZeit.textContent = "0:00";
       eingabeAktualisieren();
-      // Karte nie auf „Sende …“ stehen lassen (z. B. Abbruch, weil der Zugangscode neu eingegeben werden muss)
-      if (wiederholung && wiederholung.k.sendet) { wiederholung.k.sendet = false; nachrichtNeuZeichnen(wiederholung.n); }
+    };
+    erkennt = true;
+    el.eingabe.classList.add("erkennt");
+    el.eingabe.classList.remove("nimmt-auf");
+    el.aufnahmeText.textContent = "Ich schreibe mit …";
+    el.aufnahmeZeit.innerHTML = '<span class="drehen"></span>';
+    eingabeAktualisieren();
+    let uhr = null;
+    let fertig = false;
+    sichtbar().then(() => { if (!fertig) uhr = setTimeout(() => { if (vorne) { eingabeFrei(); aufnahmeKarte(id); } }, VORNE_MS); });
+    let r = "wartet";
+    try { r = await eintragSenden(id, { vorne: () => vorne }); } finally {
+      fertig = true;
+      clearTimeout(uhr);
+      const warVorne = vorne;
+      eingabeFrei();
+      if (warVorne && (r === "wartet" || r === "hand" || r === "belegt")) await aufnahmeKarte(id);
+      if (r === "weg" && !abmeldenLaeuft) aufnahmeVerwaist();
+    }
+    nachsenden();
+  }
+
+  /** „Jetzt senden“ / „Nochmal senden“ */
+  async function aufnahmeVonHand(id) {
+    const e = WARTE.eintraege.get(id);
+    if (!e || WARTE.aktiv.has(id)) return;
+    if (e.zustand === "fest") await eintragAendern(id, { zustand: e.text ? "erkannt" : "wartet", serverfehler: 0, grund: "" });
+    const r = await eintragSenden(id);
+    if (r === "wartet" && NETZ.weg) fussHinweis("Noch kein Netz – die Aufnahme bleibt gesichert und geht von selbst raus.");
+    else if (r === "belegt") toast("Diese Aufnahme wird gerade in einem anderen Fenster gesendet.");
+    else if (r === "weg" && !abmeldenLaeuft && !verlauf.abgemeldet) aufnahmeVerwaist();
+    nachsenden();
+  }
+
+  // ---------- Nachsenden ----------
+  const nachsendenErlaubt = () => gestartet && !abmeldenLaeuft && !verlauf.abgemeldet && (modus.demo || Boolean(zugang)) && !document.hidden && !NETZ.weg && !erkennt && aufnahme.phase === "bereit";
+  /** Nur ein Fenster schickt nach. Ohne Web Locks (sehr alte Browser) schützt die Leihe jedes Eintrags. */
+  async function einFenster(f) {
+    if (!navigator.locks) { await f(); return true; }
+    return navigator.locks.request(modus.demo ? "puls-demo-nachsenden" : "puls-nachsenden", { ifAvailable: true }, async (sperre) => { if (!sperre) return false; await f(); return true; });
+  }
+  /**
+   * Alles schicken, was wartet: Aufnahmen (älteste zuerst), dann offene Antworten, dann Entwürfe. Wird gerufen, wenn das Netz
+   * zurück ist, beim Start, wenn die App wieder zu sehen ist, nach jeder Aufnahme und Antwort – und von der eigenen Uhr.
+   * sofort: nicht erst die Pause abwarten (das Netz ist gerade zurück) – außer nach vielen Fehlversuchen.
+   */
+  async function nachsenden({ sofort = false } = {}) {
+    if (WARTE.laeuft) { WARTE.nochmal = WARTE.nochmal || (sofort ? "sofort" : "ja"); return; }
+    clearTimeout(WARTE.uhr);
+    if (!nachsendenErlaubt() || !etwasWartet()) return;
+    WARTE.laeuft = true;
+    let dran = true;
+    const dranIst = (x, versuche) => (Number(x) || 0) <= Date.now() || (sofort && versuche < 5);
+    try {
+      dran = await einFenster(async () => {
+        const erledigt = new Set(); // jeden Eintrag höchstens einmal je Durchgang
+        for (;;) {
+          const e = [...WARTE.eintraege.values()].sort(WS.nachAlter).find((x) => (x.zustand === "wartet" || x.zustand === "erkannt") && !erledigt.has(x.id) && !WARTE.aktiv.has(x.id) && dranIst(x.naechster, Number(x.versuche) || 0));
+          if (!e) break;
+          erledigt.add(e.id);
+          await eintragSenden(e.id);
+          if (!nachsendenErlaubt()) return;
+        }
+        await antwortenNachholen(dranIst);
+        if (nachsendenErlaubt()) await entwuerfeNachholen(dranIst);
+      });
+    } catch { /* beim nächsten Anlass wieder */ } finally {
+      WARTE.laeuft = false;
+      standZeigen();
+      angekommenSagen();
+    }
+    const nochmal = WARTE.nochmal;
+    WARTE.nochmal = false;
+    if (nochmal) nachsenden({ sofort: nochmal === "sofort" });
+    else nachsendenPlanen(dran ? 0 : 10000);
+  }
+  function nachsendenPlanen(mindestens = 0) {
+    clearTimeout(WARTE.uhr);
+    if (!etwasWartet() || NETZ.weg) return; // ist das Netz wieder da, meldet sich NETZ
+    const wann = [...WARTE.eintraege.values()].filter((e) => e.zustand === "wartet" || e.zustand === "erkannt").map((e) => Number(e.naechster) || 0);
+    for (const p of WARTE.pausen.values()) wann.push(p.naechster);
+    if (!wann.length) wann.push(Date.now() + 15000);
+    WARTE.uhr = setTimeout(() => nachsenden(), Math.max(mindestens, 1000, Math.min(300000, Math.min(...wann) - Date.now())));
+  }
+
+  /** Gespräche, in denen eine Antwort oder ein Speichern aussteht – das offene, die hier geladenen, die übrigen laut Liste. */
+  async function gespraecheMitOffenem() {
+    const offen = (g) => VERLAUF.antwortenOffen(g.nachrichten) + VERLAUF.speichernOffen(g.nachrichten) > 0;
+    const liste = new Map();
+    for (const g of [chat.gespraech, ...verlauf.inhalte.values()]) if (!verwaist(g) && offen(g)) liste.set(g.id, g);
+    for (const m of [...verlauf.eintraege]) {
+      if (liste.has(m.id) || verlauf.inhalte.has(m.id) || !(m.antwortenOffen || m.speichernOffen)) continue;
+      const g = await gespraechHolen(m.id);
+      if (g && offen(g)) liste.set(g.id, g);
+      else if (g) { delete m.antwortenOffen; delete m.speichernOffen; }
+    }
+    return [...liste.values()].sort((a, b) => a.geaendert - b.geaendert);
+  }
+  /** Pause je Antwort/Entwurf nach einem Fehlversuch (nur in diesem Fenster gemerkt). */
+  function pausieren(id) {
+    const v = ((WARTE.pausen.get(id) || {}).versuche || 0) + 1;
+    WARTE.pausen.set(id, { versuche: v, naechster: WS.naechsterVersuch(v) });
+  }
+
+  async function antwortenNachholen(dranIst) {
+    const lebende = await lebendeSeiten();
+    for (const g of await gespraecheMitOffenem()) {
+      for (const n of [...g.nachrichten]) {
+        if (!n.nachsenden || !n.body || n.laeuft) continue;
+        netzfehlerBestaetigen(n); // das Netz ist wieder da und die Seite auch – der Fehler kam nicht vom Neuladen
+        if (n.unterbrochenVon && n.unterbrochenVon !== SEITE && (!lebende || lebende.has(n.unterbrochenVon))) continue; // dort läuft sie noch
+        const p = WARTE.pausen.get(n.id) || { versuche: 0, naechster: 0 };
+        if (!dranIst(p.naechster, p.versuche)) continue;
+        if (!nachsendenErlaubt() || verwaist(g)) return;
+        if (!VERLAUF.istDiktatAntwort(n) && Date.now() - g.geaendert > FRAGE_GILT_MS) { // eine Frage von gestern beantwortet Puls nicht ungefragt
+          delete n.nachsenden;
+          nachrichtNeuZeichnen(n);
+          gespraechMerken(g);
+          continue;
+        }
+        n.nachVersuche = (Number(n.nachVersuche) || 0) + 1;
+        await wiederholen(n, { g, nebenher: true });
+        if (n.nachsenden) { pausieren(n.id); continue; }
+        WARTE.pausen.delete(n.id);
+        delete n.nachVersuche;
+        if (!n.fehler && !n.abgebrochen) WARTE.gesendet = true;
+      }
     }
   }
+
+  async function entwuerfeNachholen(dranIst) {
+    if (!kannEinmalig()) return;
+    for (const g of await gespraecheMitOffenem()) {
+      for (const n of [...g.nachrichten]) {
+        for (const k of n.karten || []) {
+          if (!VERLAUF.speichernWartet(k) || k.bearbeiten || k.speichert) continue;
+          const p = WARTE.pausen.get(k.id) || { versuche: 0, naechster: 0 };
+          if (!dranIst(p.naechster, p.versuche)) continue;
+          if (!nachsendenErlaubt() || verwaist(g)) return;
+          await abwarten(entwurfSpeichern(n, k, null, g));
+          if (k.speichernWartet && !k.gespeichert) { pausieren(k.id); continue; }
+          WARTE.pausen.delete(k.id);
+          if (k.gespeichert) WARTE.gesendet = true;
+        }
+      }
+    }
+  }
+
+  /** Fertig geworden, während man woanders ist (anderes Gespräch, Notizen, weiter oben): einmal sagen, mit „Ansehen“. */
+  function angekommenSagen() {
+    const neu = WARTE.angekommen.splice(0).filter(({ n, g }) => !verwaist(g) && !n.nachsenden && !n.abgebrochen && g.nachrichten.includes(n) && (g !== chat.gespraech || el.chat.hidden || !nahUnten()));
+    if (!neu.length) return;
+    const { n, g } = neu[neu.length - 1];
+    const aktion = { text: "Ansehen", tun: () => { if (jetzigerHash() !== chatHash(g)) location.hash = chatHash(g); else nachUntenRollen(true); } };
+    const frage = g.nachrichten.slice(0, g.nachrichten.indexOf(n)).reverse().find((x) => x.rolle === "nutzer");
+    const kuerzel = frage && frage.art === "diktat" ? frage.kuerzel : "";
+    if (neu.length === 1 && n.fehler && !karteDerAntwort(n)) {
+      toast(kuerzel ? `Dein Diktat für ${kuerzel} ist da, nur der Entwurf hat nicht geklappt.` : `${MARKE.NAME} konnte noch nicht antworten.`, { art: "warn", dauer: 8000, aktion });
+      return;
+    }
+    const entwuerfe = neu.filter((x) => karteDerAntwort(x.n) === "Entwurf").length;
+    const text = neu.length > 1 ? (entwuerfe === neu.length ? `${neu.length} Entwürfe sind fertig.` : `${neu.length} Antworten sind da.`)
+      : entwuerfe && kuerzel ? `Der Entwurf für ${kuerzel} ist fertig.` : `${MARKE.NAME} hat geantwortet.`;
+    toast(text, { art: "erfolg", dauer: 6000, aktion });
+  }
+
+  /** Antwort am Netz gescheitert: Puls holt sie von selbst – der Satz auf der Karte. */
+  const nachholText = () => (NETZ.weg ? "Kein Netz – ich hole die Antwort von selbst, sobald die Verbindung wieder da ist." : "Die Verbindung war weg – ich hole die Antwort gleich von selbst.");
+
+  // ---------- Der eine Satz unter der Eingabe ----------
+  function wartendes() {
+    const z = { diktate: 0, aufnahmen: 0, nachrichten: 0, entwuerfe: 0, sendet: false };
+    for (const e of WARTE.eintraege.values()) {
+      if (e.zustand !== "wartet" && e.zustand !== "erkannt") continue;
+      if (erkennt && WARTE.aktiv.has(e.id) && !e.karte) continue; // „Ich schreibe mit …“ steht schon da
+      if (WS.istDiktat(e)) z.diktate += 1; else z.aufnahmen += 1;
+      if (WARTE.aktiv.has(e.id)) z.sendet = true;
+    }
+    const gesehen = new Set();
+    for (const g of [chat.gespraech, ...verlauf.inhalte.values()]) {
+      if (gesehen.has(g.id) || verwaist(g)) continue;
+      gesehen.add(g.id);
+      for (const n of g.nachrichten) {
+        if (n.laeuft && n.nachVersuche) { z.nachrichten += 1; z.sendet = true; } // wird gerade nachgeholt
+        else if (n.nachsenden && !n.laeuft) z.nachrichten += 1;
+      }
+      z.entwuerfe += VERLAUF.speichernOffen(g.nachrichten);
+      if (g.nachrichten.some((n) => (n.karten || []).some((k) => k.speichernWartet && k.speichert))) z.sendet = true;
+    }
+    for (const m of verlauf.eintraege) if (!gesehen.has(m.id)) { z.nachrichten += Number(m.antwortenOffen) || 0; z.entwuerfe += Number(m.speichernOffen) || 0; }
+    return z;
+  }
+  const etwasWartet = () => { const z = wartendes(); return z.diktate + z.aufnahmen + z.nachrichten + z.entwuerfe > 0; };
+
+  let gesendetBis = 0;
+  let standUhr = null;
+  function standZeigen() {
+    if (!gestartet && !WARTE.ablage) return;
+    const z = wartendes();
+    const summe = z.diktate + z.aufnahmen + z.nachrichten + z.entwuerfe;
+    clearTimeout(standUhr);
+    // „Alles gesendet.“ nur, wenn wirklich etwas angekommen ist – nicht nach Verwerfen oder einer stummen Aufnahme
+    if (!summe && WARTE.gesendet) { WARTE.gesendet = false; gesendetBis = Date.now() + 2500; }
+    if (!summe && Date.now() < gesendetBis && !NETZ.weg && gestartet && !abmeldenLaeuft) {
+      standSetzen("Alles gesendet.", "ok");
+      standUhr = setTimeout(standZeigen, Math.max(50, gesendetBis - Date.now()));
+    } else standSetzen(WS.standText({ ...z, netzWeg: NETZ.weg }), summe && z.sendet && !NETZ.weg ? "sendet" : summe ? "wartet" : "netz", WS.standText({ ...z, netzWeg: NETZ.weg }, { kurz: true }));
+  }
+  NETZ.beiAenderung(() => {
+    standZeigen();
+    for (const n of chat.nachrichten) if (n.nachsenden || (n.karten || []).some((k) => (k.typ === "aufnahme" && !k.erledigt && !k.verworfen && WARTE.eintraege.has(k.id)) || k.speichernWartet || (k.typ === "auswahl" && !k.gewaehlt && !chat.patienten))) nachrichtNeuZeichnen(n);
+  });
+  NETZ.beiWieder(() => {
+    if (!gestartet) return;
+    if (!chat.patienten) patientenLaden().catch(() => {});
+    nachsenden({ sofort: true });
+  });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) nachsenden({ sofort: true }); });
 
   // ---------- Push-to-Talk: gedrückt halten = aufnehmen, loslassen = senden, wegziehen = verwerfen ----------
   // v2.6 – Philipp (12.11. und 09.12.): „Nach dem Loslassen läuft die Aufnahme weiter und lässt sich nicht stoppen.“
@@ -4727,8 +5505,27 @@
   }
 
   window.addEventListener("beforeunload", (e) => {
-    if (offeneEntwuerfe().length || aufnahmen.size || ordner.geaendert || aufnahme.phase !== "bereit" || erkennt || (BRAIN && BRAIN.ungespeichert())) { e.preventDefault(); e.returnValue = ""; }
+    const nurImFenster = [...WARTE.eintraege.values()].some((x) => x.zustand !== "verworfen" && (x.nurHier || WARTE.ablage.art !== "indexeddb")); // sonst liegt die Aufnahme sicher auf dem Gerät
+    if (offeneEntwuerfe().some((k) => !k.speichernWartet) || nurImFenster || ordner.geaendert || aufnahme.phase !== "bereit" || (BRAIN && BRAIN.ungespeichert())) { e.preventDefault(); e.returnValue = ""; }
   });
+
+  // ---------- App-Hülle (v2.12, huelle.js): neue Fassungen ruhig übernehmen ----------
+  // Dateiauswahl/Kamera offen: Android versteckt die Seite dabei – ein Neuladen nähme das Foto weg
+  let dateiwahlSeit = 0;
+  for (const feld of [el.rezeptDatei, el.dokumentDatei, el.thedexDatei].filter(Boolean)) {
+    feld.addEventListener("click", () => { dateiwahlSeit = Date.now(); });
+    for (const art of ["change", "cancel"]) feld.addEventListener(art, () => { dateiwahlSeit = 0; });
+  }
+  /** Darf die Seite sich jetzt von selbst neu laden? Nur, wenn nichts läuft, nichts getippt und nichts offen ist. */
+  function allesRuhig() {
+    if (chat.laeuft || erkennt || aufnahme.phase !== "bereit" || laufend.size || nebenbei.size || WARTE.aktiv.size || abmeldenLaeuft || startLaeuft) return false;
+    if ([...WARTE.eintraege.values()].some((e) => e.nurHier || (WARTE.ablage && WARTE.ablage.art !== "indexeddb"))) return false; // läge nur in diesem Fenster
+    if (el.text.value.trim() || ordner.geaendert || ordner.beschaeftigt || (BRAIN && BRAIN.ungespeichert())) return false;
+    if (dateiwahlSeit && Date.now() - dateiwahlSeit < 30 * 60000) return false;
+    if (document.querySelector("dialog[open]") || el.zugangCode.value) return false;
+    return !entwuerfeVon(chat.gespraech, { nurBearbeitet: true }).length && !rezeptInArbeit.size;
+  }
+  const HUELLE = window.PulsHuelle.erstelle({ version: VERSION, ruhig: allesRuhig });
 
   // Los geht's
   eingabeAktualisieren();

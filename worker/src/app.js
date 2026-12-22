@@ -13,7 +13,7 @@ import PRAXIS from "../../praxislogik.js"; // v2.6: Stammdaten, Pflichtfelder, R
 import { MAX_REZEPT_BYTES, RezeptFehler, rezeptAuswerten, rezeptBildPruefen } from "./rezept.js";
 import { ZugangFehler, codeNormal, codePruefwert, zugaengeRoute, zugangGeheimnis } from "./zugaenge.js"; // v2.11-Prototyp (aus)
 
-export const VERSION = "2.11.0"; // v2.11: Berichte nachgeprüft (Zitate, Beginn, Pläne), Diktat lesen vor „steht nirgends“. v2.10.1: Bericht auf einer Seite (Empfehlung direkt nach dem Befund), eigene Zugänge vorbereitet (Schalter aus). v2.10: Bericht Format 3 (Rezepte mit Sitzungen, Messwerte, Empfehlung), Bedienung „Von Hand eintragen“. v2.8: gemeinsames Brain der Praxis (Supabase). v2.7: neuer Name Puls (läuft auf dem bisherigen Worker, siehe ALT_CODE). v2.6: Stammdaten, Rezept per Foto, Befunde, einheitlicher Bericht mit Verlauf (vorher 2.1.0-brain = Worker zu v2.5)
+export const VERSION = "2.12.0"; // v2.12: Puls als App, Notizen genau einmal speichern (id vom Gerät), Modell je Aufgabe (modelle.js). v2.11: Berichte nachgeprüft (Zitate, Beginn, Pläne), Diktat lesen vor „steht nirgends“. v2.10.1: Bericht auf einer Seite (Empfehlung direkt nach dem Befund), eigene Zugänge vorbereitet (Schalter aus). v2.10: Bericht Format 3 (Rezepte mit Sitzungen, Messwerte, Empfehlung), Bedienung „Von Hand eintragen“. v2.8: gemeinsames Brain der Praxis (Supabase). v2.7: neuer Name Puls (läuft auf dem bisherigen Worker, siehe ALT_CODE). v2.6: Stammdaten, Rezept per Foto, Befunde, einheitlicher Bericht mit Verlauf (vorher 2.1.0-brain = Worker zu v2.5)
 // v2.7-Livegang (14.12.2026): Puls läuft auf dem bestehenden Worker weiter – dessen Secrets bleiben, Julius trägt nichts neu
 // ein. Der Zugangscode heißt künftig PULS_ZUGANGSCODE; bis er gesetzt ist, gilt der bisherige technische Secret-Name als
 // Rückfall (Philipp bleibt angemeldet). Ebenso nimmt der Worker die bisherige Kopfzeile an, damit eine noch offene alte
@@ -334,7 +334,7 @@ export function erstelleApp({ speicher, transkribieren, strukturieren, chatten =
         // bereit = Zugangscode und Datenbank eingerichtet; sonst lokal Demo-Modus, auf der echten Adresse eine Hinweisseite
         bereit: Boolean(zugangscode(env)) && datenbank,
         // „brain“: dieser Server versteht brainKontext in /api/chat (Quellen, Lücken, Vorschläge)
-        funktionen: ["notizen", "chat", "bericht", "brain", "stammdaten", "rezept", "dokumente", "verlauf", ...(zugaengeAn ? ["zugaenge"] : [])],
+        funktionen: ["notizen", "chat", "bericht", "brain", "stammdaten", "rezept", "dokumente", "verlauf", "einmalig", ...(zugaengeAn ? ["zugaenge"] : [])],
         brain: { speicher: brainSpeicher ? "server" : "geraet" }, // „server“: ein gemeinsames Brain für alle mit dem Code
         eingerichtet: {
           zugang: Boolean(zugangscode(env)),
@@ -611,14 +611,25 @@ export function erstelleApp({ speicher, transkribieren, strukturieren, chatten =
       // später nicht erkennbar) – die Oberfläche schickt die Zuordnung aus dem Entwurf meist schon mit
       const strukturiert = normalisieren(NL.mitStellen(normalisieren(objektFeld(daten.strukturiert, "strukturiert"))));
       if (istLeer(strukturiert) && !rohtext) throw new HttpFehler(400, "Die Notiz ist leer.");
-      const notiz = await speicher.neueNotiz({
-        patient_id: patient.id,
-        rohtext,
-        strukturiert,
-        suchtext: suchtext(patient.kuerzel, patient.pseudonym, rohtext, strukturiert),
-        ...(von !== undefined ? { erstellt_von: von } : {}),
-      });
-      return json({ notiz }, 201);
+      // v2.12 „genau einmal“: Die Oberfläche gibt der Notiz eine feste ID. Kam sie schon an und nur die Antwort ging verloren
+      // (Funkloch), legt ein zweiter Versuch keine zweite Notiz an. Ohne ID (ältere Oberfläche) wie bisher.
+      const wunschId = daten.id === undefined ? "" : daten.id;
+      if (wunschId !== "" && !istUuid(wunschId)) throw new HttpFehler(400, "Ungültige Notiz.");
+      const inhalt = { rohtext, strukturiert, suchtext: suchtext(patient.kuerzel, patient.pseudonym, rohtext, strukturiert) };
+      try {
+        const notiz = await speicher.neueNotiz({ ...(wunschId ? { id: wunschId } : {}), patient_id: patient.id, ...inhalt, ...(von !== undefined ? { erstellt_von: von } : {}) });
+        return json({ notiz }, 201);
+      } catch (e) {
+        const da = wunschId && e instanceof SpeicherFehler && e.status === 409 ? await speicher.notiz(wunschId) : null;
+        if (!da) throw e;
+        const schonDa = { ...normalisieren(da.strukturiert) };
+        if (da.patient_id === patient.id && da.rohtext === rohtext && JSON.stringify(schonDa) === JSON.stringify(strukturiert)) return json({ notiz: da, schonDa: true });
+        // derselbe Entwurf, vor dem zweiten Versuch noch korrigiert – solange die Notiz seitdem niemand angefasst hat
+        if (da.patient_id !== patient.id || da.geaendert_am) throw new HttpFehler(409, "Diese Notiz ist schon gespeichert und wurde inzwischen geändert. Bitte im Notizordner nachsehen.");
+        const notiz = await speicher.notizAendern(wunschId, inhalt);
+        if (!notiz) throw e;
+        return json({ notiz, schonDa: true });
+      }
     }
 
     const id = pfad.split("/").pop();

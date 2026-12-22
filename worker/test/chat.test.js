@@ -399,8 +399,8 @@ describe("Route /api/chat", () => {
   it("Status meldet Version 2 und die neuen Funktionen", async () => {
     const { rufe } = neueApp();
     const d = await (await rufe("/api/status", { code: null })).json();
-    expect(d.version).toBe("2.11.0"); // v2.10 Bericht + Bedienung, v2.8 gemeinsames Brain (v2.7 = 2.7.0 (v2.6 = 2.6.0, davor 2.1.0-brain = Worker 2.0.1 + Brain-Kontext)
-    expect(d.funktionen).toEqual(["notizen", "chat", "bericht", "brain", "stammdaten", "rezept", "dokumente", "verlauf"]);
+    expect(d.version).toBe("2.12.0"); // v2.10 Bericht + Bedienung, v2.8 gemeinsames Brain (v2.7 = 2.7.0 (v2.6 = 2.6.0, davor 2.1.0-brain = Worker 2.0.1 + Brain-Kontext)
+    expect(d.funktionen).toEqual(["notizen", "chat", "bericht", "brain", "stammdaten", "rezept", "dokumente", "verlauf", "einmalig"]);
   });
 });
 

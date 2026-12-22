@@ -175,7 +175,9 @@ describe("Patientenhistorie verdichten (20–100 Sitzungen)", () => {
     expect(r.fehler).toBe(false);
     expect(r.ergebnis).toMatchObject({ kuerzel: "TV-0001", sitzungen: 30, rezept: { diagnose: "LWS-Syndrom", rezeptdatum: "2026-11-01" } });
     expect(r.ergebnis.ids).toHaveLength(30);
-    expect(r.inhalt).not.toMatch(/Erika|Musterfrau|Lindenweg|0911/); // Namen, Adresse, Telefon gehen nie an die KI
+    // Namen, Adresse, Telefon gehen nie an die KI. Die zufälligen Notiz-IDs vorher weg: Unter 30 davon steckte ab und zu „0911“
+    expect(r.ergebnis.ids.every((id) => r.inhalt.includes(id))).toBe(true);
+    expect(r.ergebnis.ids.reduce((t, id) => t.replaceAll(id, ""), r.inhalt)).not.toMatch(/Erika|Musterfrau|Lindenweg|0911/);
     expect(ereignisse.find((e) => e.t === "quellen").notizen.length).toBeLessThanOrEqual(5);
     const liste = await w.ausfuehren("patienten_auflisten", {}, {});
     expect(liste.inhalt).not.toMatch(/Erika|Musterfrau|1978|Lindenweg|0911/);

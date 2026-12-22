@@ -1,6 +1,7 @@
 /* Puls – Aufnahme (Push-to-Talk): MediaRecorder → 16-kHz-Mono-WAV → Base64 für die Spracherkennung.
    Übernommen aus Puls v1 (bewährt auf iPhone, Android, Mac): Formatwahl je Browser, Mikrofon-Hilfe je Gerät,
-   Bildschirm wach halten, Wächter gegen hängende Aufnahmen. Keine Inhalte verlassen das Gerät ohne „senden“. */
+   Bildschirm wach halten, Wächter gegen hängende Aufnahmen. Keine Inhalte verlassen das Gerät ohne „senden“.
+   v2.12: Der Rekorder liefert jede Sekunde ein Stück (beiStueck) – app.js sichert es in der Warteschlange auf dem Gerät. */
 (function (wurzel) {
   "use strict";
 
@@ -20,6 +21,10 @@
   // v2.6: Antwortet das Mikrofon so lange nicht (und niemand hat losgelassen), gilt der Start als gescheitert – die
   // Anzeige bleibt nie auf „Mikrofon startet …“ stehen. Kommt das Mikrofon später doch, wird es sofort wieder freigegeben.
   const START_FRIST_MS = 12000;
+  const STUECK_MS = 1000; // v2.12: so viel Ton ginge höchstens verloren, wenn die App mitten im Diktat verschwindet
+  const NAME = (window.PulsMarke || { NAME: "die App" }).NAME; // Name der Assistenz: nur marke.js
+  // Als App auf dem Startbildschirm (ohne Adressleiste) gilt eine andere Anleitung fürs Mikrofon
+  const ALS_APP = (() => { try { return navigator.standalone === true || window.matchMedia("(display-mode: standalone)").matches; } catch { return false; } })();
 
   const sitzung = {
     lesen(k) { try { return sessionStorage.getItem(k); } catch { return null; } },
@@ -37,7 +42,16 @@
   }
 
   // ---------- Mikrofon-Freigabe: klare Anleitung je Gerät ----------
-  const HILFE_SCHRITTE = IOS ? [
+  const HILFE_SCHRITTE = IOS && ALS_APP ? [
+    `${NAME} ganz schließen (App-Übersicht, nach oben wischen) und neu öffnen – dann fragt das iPhone noch einmal.`,
+    "„Erlauben“ antippen.",
+    "Kommt keine Frage: iPhone-Einstellungen → (Apps →) Safari → Mikrofon → „Fragen“ oder „Erlauben“.",
+  ] : ANDROID && ALS_APP ? [
+    "Chrome öffnen → Menü ⋮ → Einstellungen → Website-Einstellungen → Mikrofon.",
+    `Bei ${NAME} „Zulassen“ wählen.`,
+    "Darf Chrome selbst nicht aufnehmen: Android-Einstellungen → Apps → Chrome → Berechtigungen → Mikrofon.",
+    `${NAME} schließen und neu öffnen.`,
+  ] : IOS ? [
     "In der Adressleiste links auf „aA“ bzw. das Seiten-Symbol tippen.",
     "„Website-Einstellungen“ → „Mikrofon“ → „Erlauben“ wählen.",
     "Steht dort nichts: iPhone-Einstellungen → (Apps →) Safari → Mikrofon → „Erlauben“.",
@@ -104,11 +118,14 @@
    * Eine Aufnahme-Steuerung. Rückmeldungen:
    *  beiZustand(phase)  "startet" | "aufnahme" | "stoppt" | "bereit"
    *  beiPegel(0…1), beiZeit(sekunden)
+   *  beiBeginn({ mime })            v2.12: der Rekorder läuft
+   *  beiStueck(blob, stand)         v2.12: das nächste Stück Ton; stand = { dauerMs, maxPegel, pegelGemessen }
    *  beiFertig({ holen, dauerMs })  holen() → Base64-WAV (einmal umgewandelt, beliebig oft abrufbar)
+   *  beiNichts()                    v2.12: begonnen, aber nichts daraus geworden (zu kurz, leer, stumm)
    *  beiFehler({ text, hilfe })     beiHinweis(text)
    *  beiVerworfen({ holen })        verworfen, aber noch 20 s zurückholbar („Rückgängig“)
    */
-  function erstelle({ beiZustand = () => {}, beiPegel = () => {}, beiZeit = () => {}, beiFertig = () => {}, beiFehler = () => {}, beiHinweis = () => {}, beiVerworfen = null } = {}) {
+  function erstelle({ beiZustand = () => {}, beiPegel = () => {}, beiZeit = () => {}, beiBeginn = () => {}, beiStueck = () => {}, beiFertig = () => {}, beiNichts = () => {}, beiFehler = () => {}, beiHinweis = () => {}, beiVerworfen = null } = {}) {
     // versuch: zählt jeden Start; stopp() während des Starts zählt weiter – so erkennt der laufende Start, dass er
     // verworfen ist (Loslassen während der Freigabe-Abfrage, Not-Aus), und gibt das Mikrofon sofort wieder frei.
     const a = { phase: "bereit", losgelassen: false, verwerfen: false, rec: null, stream: null, ctx: null, analyser: null, teile: [], mime: "", start: 0, dauer: undefined, maxPegel: 0, sperre: null, versuch: 0, startZeit: 0 };
@@ -238,7 +255,11 @@
         return;
       }
       a.teile = [];
-      rec.ondataavailable = (ev) => { if (ev.data && ev.data.size) a.teile.push(ev.data); };
+      rec.ondataavailable = (ev) => {
+        if (!ev.data || !ev.data.size) return;
+        a.teile.push(ev.data);
+        beiStueck(ev.data, { dauerMs: a.dauer ?? performance.now() - a.start, maxPegel: a.maxPegel, pegelGemessen: Boolean(a.analyser && a.ctx && a.ctx.state === "running") });
+      };
       rec.onstop = () => fertig(rec);
       rec.onerror = () => { if (a.rec === rec) stopp(); };
       stream.getAudioTracks().forEach((t) => { t.onended = () => { if (a.rec === rec) stopp(); }; }); // Telefonat, Bluetooth-Wechsel …
@@ -252,7 +273,7 @@
       } catch { analyser = null; }
       if (verworfen()) { freigeben(stream); return; } // während des Wartens auf Safari losgelassen
       try {
-        rec.start();
+        rec.start(STUECK_MS);
       } catch (e) {
         freigeben(stream);
         formatSperren(mime);
@@ -261,6 +282,7 @@
         return;
       }
       Object.assign(a, { rec, stream, ctx, analyser, mime: rec.mimeType || mime, start: performance.now() });
+      beiBeginn({ mime: a.mime });
       setze("aufnahme");
       try { if (navigator.vibrate) navigator.vibrate(18); } catch { /* egal */ }
       wachHalten(true);
@@ -310,10 +332,10 @@
       beiZeit(0);
       let zu = false;
       const schliessen = () => { if (ctx && !zu) { zu = true; ctx.close().catch(() => {}); } };
-      if (dauer < MIN_DAUER_MS) { schliessen(); beiHinweis(verwerfen ? "Aufnahme verworfen." : "Zu kurz – halte das Mikrofon gedrückt, solange du sprichst."); return; }
-      if (!teile.length) { schliessen(); if (verwerfen) beiHinweis("Aufnahme verworfen."); else beiFehler({ text: "Die Aufnahme war leer. Bitte nochmal gedrückt halten und sprechen." }); return; }
-      if (verwerfen && !beiVerworfen) { schliessen(); beiHinweis("Aufnahme verworfen."); return; }
-      if (!verwerfen && ctx && ctx.state === "running" && maxPegel < 0.015) { schliessen(); beiFehler({ text: "Es kam kein Ton an. Bitte Mikrofon prüfen (stumm? anderes Gerät?) und nochmal versuchen." }); return; }
+      if (dauer < MIN_DAUER_MS) { schliessen(); beiNichts(); beiHinweis(verwerfen ? "Aufnahme verworfen." : "Zu kurz – halte das Mikrofon gedrückt, solange du sprichst."); return; }
+      if (!teile.length) { schliessen(); beiNichts(); if (verwerfen) beiHinweis("Aufnahme verworfen."); else beiFehler({ text: "Die Aufnahme war leer. Bitte nochmal gedrückt halten und sprechen." }); return; }
+      if (verwerfen && !beiVerworfen) { schliessen(); beiNichts(); beiHinweis("Aufnahme verworfen."); return; }
+      if (!verwerfen && ctx && ctx.state === "running" && maxPegel < 0.015) { schliessen(); beiNichts(); beiFehler({ text: "Es kam kein Ton an. Bitte Mikrofon prüfen (stumm? anderes Gerät?) und nochmal versuchen." }); return; }
       const blob = new Blob(teile, { type: mime || "audio/webm" });
       let b64 = null;
       let laeuft = null;
@@ -425,5 +447,33 @@
     }
   }
 
-  wurzel.PulsAufnahme = { moeglich, rechtBeobachten, erstelle, HILFE_SCHRITTE, BLOCKIERT, IOS, ANDROID, MAX_DAUER_S, WARNUNG_AB_S };
+  /**
+   * v2.12: Eine gesicherte Aufnahme aus der Warteschlange lesen (Stücke in ihrer Reihenfolge, das letzte darf fehlen).
+   * Ergebnis: { b64, dauerMs, pegel } – pegel ist der lauteste Moment (0…1, wie die Anzeige). Ein Offline-Audiokontext
+   * braucht keine Geste und zählt nicht zu den wenigen, die iOS gleichzeitig erlaubt.
+   */
+  async function lesen(stuecke, mime) {
+    const Offline = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    const ctx = Offline ? new Offline(1, 1, 44100) : new (window.AudioContext || window.webkitAudioContext)();
+    try {
+      const audio = await dekodieren(ctx, await new Blob(stuecke, { type: mime || "audio/webm" }).arrayBuffer());
+      const pcm = aufMono16k(audio);
+      let laut = 0;
+      for (let i = 0; i < pcm.length; i += 512) { // wie der Pegel bei der Aufnahme: Fenster von rund 1/30 s
+        let summe = 0;
+        const bis = Math.min(pcm.length, i + 512);
+        for (let j = i; j < bis; j++) summe += pcm[j] * pcm[j];
+        laut = Math.max(laut, Math.min(1, Math.sqrt(summe / Math.max(1, bis - i)) * 4));
+      }
+      return { b64: await alsBase64(wavBlob(pcm, 16000)), dauerMs: (pcm.length / 16000) * 1000, pegel: laut };
+    } catch {
+      const f = new Error("Die gesicherte Aufnahme lässt sich nicht lesen.");
+      f.keineWiederholung = true;
+      throw f;
+    } finally {
+      if (typeof ctx.close === "function") ctx.close().catch(() => {});
+    }
+  }
+
+  wurzel.PulsAufnahme = { moeglich, lesen, rechtBeobachten, erstelle, HILFE_SCHRITTE, BLOCKIERT, IOS, ANDROID, MAX_DAUER_S, WARNUNG_AB_S };
 })(window);

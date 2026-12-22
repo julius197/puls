@@ -17,6 +17,14 @@
   /** Entwürfe, die noch nicht gespeichert (und nicht verworfen) sind. */
   const offeneEntwuerfe = (nachrichten) => kartenVon(nachrichten).filter((k) => k && k.typ === "entwurf" && !k.gespeichert && !k.verworfen).length;
 
+  // v2.12 – was in einem Gespräch noch aufs Netz wartet: Antworten, die Puls von selbst nachholt (auch ein Diktat, dessen
+  // Antwort beim Schließen der App noch unterwegs war), und Entwürfe, deren Speichern aussteht
+  const istDiktatAntwort = (n) => Boolean(n.body && n.body.aktion && n.body.aktion.typ === "diktat");
+  const antwortWartet = (n) => Boolean(n && n.rolle === "puls" && (n.unterwegs ? istDiktatAntwort(n) && !(n.karten || []).length : n.nachsenden));
+  const speichernWartet = (k) => Boolean(k && k.typ === "entwurf" && k.speichernWartet && !k.gespeichert && !k.verworfen);
+  const antwortenOffen = (nachrichten) => (Array.isArray(nachrichten) ? nachrichten : []).filter(antwortWartet).length;
+  const speichernOffen = (nachrichten) => kartenVon(nachrichten).filter(speichernWartet).length;
+
   /**
    * Leer = nichts, was sich zu behalten lohnt: keine Nutzernachricht, kein Entwurf, keine zurückgestellte Aufnahme,
    * nichts ausdrücklich Bewahrtes (Vorversion). Einmal nicht leer bleibt nicht leer (Nachrichten werden nie entfernt).
@@ -77,13 +85,16 @@
     return gruppen.filter((g) => g.eintraege.length);
   }
 
-  /** Über dem Limit: welche IDs fliegen raus? Die am längsten unbenutzten – nie das offene, mit offenem Entwurf zuletzt. */
-  function ueberzaehlige(liste, { aktiv = null, max = MAX } = {}) {
+  /**
+   * Über dem Limit: welche IDs fliegen raus? Die am längsten unbenutzten – nie das offene, mit offenem Entwurf zuletzt.
+   * v2.12: nie eines, in dem noch etwas aufs Netz wartet (behalten: Gespräche mit einer Aufnahme in der Warteschlange).
+   */
+  function ueberzaehlige(liste, { aktiv = null, max = MAX, behalten = null } = {}) {
     const alle = Array.isArray(liste) ? liste : [];
     const zuViel = alle.length - max;
     if (zuViel <= 0) return [];
     return alle
-      .filter((g) => g.id !== aktiv)
+      .filter((g) => g.id !== aktiv && !g.antwortenOffen && !g.speichernOffen && !(behalten && behalten.has(g.id)))
       .sort((a, b) => (Number(a.entwuerfe > 0) - Number(b.entwuerfe > 0)) || ((Number(a.geaendert) || 0) - (Number(b.geaendert) || 0)))
       .slice(0, zuViel)
       .map((g) => g.id);
@@ -110,6 +121,9 @@
       if (!Array.isArray(n.karten)) n.karten = [];
       if (n.rolle !== "puls" || n.lokal) continue;
       if (n.unterwegs) {
+        // v2.12: ein Diktat bleibt nicht liegen – Puls holt den Entwurf von selbst nach (außer ein anderes Fenster ist noch
+        // dran, siehe unterbrochenVon). Alles andere wie bisher nur mit „Nochmal versuchen“.
+        if (antwortWartet(n)) { n.nachsenden = true; if (typeof n.unterwegs === "string") n.unterbrochenVon = n.unterwegs; } else delete n.nachsenden;
         delete n.unterwegs;
         Object.assign(n, { fehler: true, fehlerText: "Die Antwort wurde unterbrochen, weil die Seite neu geladen wurde.", wiederholbar: Boolean(n.body) });
       } else if (!n.text && !n.karten.length && !n.fehler) {
@@ -256,6 +270,8 @@
       erstellt: Number(g.erstellt) || Date.now(),
       geaendert: Number(g.geaendert) || Date.now(),
       entwuerfe: offeneEntwuerfe(g.nachrichten),
+      ...(antwortenOffen(g.nachrichten) ? { antwortenOffen: antwortenOffen(g.nachrichten) } : {}),
+      ...(speichernOffen(g.nachrichten) ? { speichernOffen: speichernOffen(g.nachrichten) } : {}),
     };
   }
 
@@ -480,7 +496,7 @@
 
   return {
     MAX, TITEL_MAX, TITEL_EIGEN_MAX,
-    istLeer, kuerzen, titelAus, titelSaeubern, gruppieren, ueberzaehlige, bereinigen, vorbereiten, ausVersion20, meta, offeneEntwuerfe, kartenVon, zusammenfuehren, endzustaendeUebernehmen,
+    istLeer, kuerzen, titelAus, titelSaeubern, gruppieren, ueberzaehlige, bereinigen, vorbereiten, ausVersion20, meta, offeneEntwuerfe, istDiktatAntwort, antwortWartet, speichernWartet, antwortenOffen, speichernOffen, kartenVon, zusammenfuehren, endzustaendeUebernehmen,
     ablageOeffnen, idbAblage, lsAblage, speicherAblage, kanal, resteLoeschen, leerenNachholen,
   };
 });

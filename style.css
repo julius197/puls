@@ -419,6 +419,9 @@ textarea.eingabefeld { resize: none; min-height: 84px; line-height: 1.5; }
 
 .meldung { display: flex; gap: 8px; align-items: flex-start; font-size: 13.5px; line-height: 1.45; color: var(--fehler); }
 .meldung .symbol { width: 16px; height: 16px; margin-top: 1px; }
+.zugang-wartet { display: flex; gap: 8px; align-items: flex-start; font-size: 13.5px; line-height: 1.45; color: var(--text-2); }
+.zugang-wartet[hidden] { display: none; }
+.zugang-wartet .symbol { flex: none; width: 16px; height: 16px; margin-top: 1px; color: var(--akzent-symbol); }
 
 .punkte { list-style: none; display: grid; gap: 6px; }
 .punkte li { position: relative; padding-left: 16px; line-height: 1.5; overflow-wrap: anywhere; }
@@ -708,6 +711,13 @@ mark.unklar { background: var(--warn-bg); color: var(--warn-text); border-radius
 .eingabe-fuss.hinweis { font-size: 13px; font-weight: 600; color: var(--band-hinweis); animation: auftauchen var(--t) var(--raus); }
 .eingabe-fuss.hinweis.warn { color: var(--warn-text); }
 .eingabe-fuss.hinweis.fehler { color: var(--fehler); }
+/* v2.12: Stand der Warteschlange („1 Diktat wartet …“) – dieselbe Zeile, dieselbe Höhe, nichts verschiebt sich */
+.eingabe-fuss { min-height: 17px; line-height: 17px; }
+.eingabe-fuss.stand { font-size: 13px; font-weight: 600; color: var(--band-hinweis); }
+.eingabe-fuss.stand { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.eingabe-fuss.stand > .kurz { display: none; }
+@media (max-width: 419px) { .eingabe-fuss.stand > .lang { display: none; } .eingabe-fuss.stand > .kurz { display: inline; } }
+.eingabe-fuss.stand > .symbol, .eingabe-fuss.stand > .drehen { display: inline-block; width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; }
 .veraltet { min-height: 100vh; display: grid; place-content: center; justify-items: center; gap: 16px; padding: 24px; text-align: center; }
 
 /* Aufnahme: das Eingabefeld wird zur Aufnahme-Anzeige */
@@ -771,6 +781,9 @@ mark.unklar { background: var(--warn-bg); color: var(--warn-text); border-radius
 .abschnitt.pruefen .punkte li::before { background: var(--warn-text); }
 .abschnitt textarea.eingabefeld { min-height: 64px; font-size: 15px; padding: 10px 12px; }
 .karte-fuss { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+/* v2.12: Entwurf, dessen Speichern aufs Netz wartet */
+.karte-warten { display: flex; gap: 8px; align-items: flex-start; font-size: 13.5px; line-height: 1.45; color: var(--text-2); }
+.karte-warten .symbol { flex: none; width: 16px; height: 16px; margin-top: 2px; color: var(--akzent-symbol); }
 .karte-fuss .rechts { margin-left: auto; }
 .karte-fuss .rund-knopf { color: var(--text-3); }
 @media (hover: hover) and (pointer: fine) { .karte-fuss .rund-knopf:hover { color: var(--fehler); background: var(--fehler-bg); } }

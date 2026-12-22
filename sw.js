@@ -16,7 +16,7 @@
 // ▼ erzeugt
 const VERSION = "2.12.0";
 const HUELLE = {
-  "index.html": "va5RGn11Dux0z6dt7AvbVwx56Z3iZBeh7RDNVAX1QIc=",
+  "index.html": "4kLBh6cFDd1O/tydMGXfVWQLUHz0AOMJIcN3d6FPORU=",
   "darstellung.js?v=2.12.0": "bAfI4qH076KayaWRDAjt2PxMMg5eL6PS5ZJTDVP1tx4=",
   "config.js?v=2.12.0": "WsIwfnxXsyS5Hty53BY9rTCIvU56rjPv7A1it7hWJQo=",
   "marke.js?v=2.12.0": "r03c6tAkN1D5H/R5N9Q4BE0j1FPdEauUTd287Vf0Me4=",

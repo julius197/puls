@@ -6,10 +6,12 @@
 //  g  Falsche Datei: alte Fassung läuft weiter, kein halber Speicher; richtig geliefert kommt die neue
 //     Bleibt eine Prüfsumme dauerhaft falsch, gibt die Seite den Service Worker nach der Geduld (huelle.js) auf
 //  h  Manifest, Zeichen und sw.js: 200 und richtiger Inhaltstyp (vom lokalen Server)
+//  i  Allererster Besuch bei langsamem Netz: alle Skripte werden gleichzeitig geholt; der Ladekreis blitzt nicht auf, dauert es
+//     länger, steht ein Satz darunter – und dabei springt nichts
 // Der Test stellt selbst einen umschaltbaren Server davor (Dateien aus dem Arbeitsspeicher, /api/* geht an die Basis); die Uhr
 // und „Seite im Hintergrund“ sind verstellbar, damit keine Minuten echt vergehen.
 // Aufruf: PLAYWRIGHT_MODUL=… node tests/app-huelle.mjs [basis-url]   (Server: cd worker && npm run lokal)
-//   PULS_MOTOREN=chromium,webkit   PULS_NUR=abc,d,e,f,g,h (nur einzelne Abschnitte)
+//   PULS_MOTOREN=chromium,webkit   PULS_NUR=abc,d,e,f,g,h,i (nur einzelne Abschnitte)
 import { createServer, request as httpAnfrage } from "node:http";
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
@@ -24,7 +26,7 @@ const [, , basis = "http://localhost:8788"] = process.argv;
 if (/puls\.automatilabs\.de|workers\.dev/.test(basis)) { console.error("Nur lokal."); process.exit(2); }
 await zielPruefen(basis, { live: false });
 const MOTOREN = (process.env.PULS_MOTOREN || "chromium,webkit").split(",").map((s) => s.trim()).filter(Boolean);
-const NUR = (process.env.PULS_NUR || "abc,d,e,f,g,h").split(",");
+const NUR = (process.env.PULS_NUR || "abc,d,e,f,g,h,i").split(",");
 const fehler = []; let n = 0;
 const pruefe = (ok, t) => { n++; if (!ok) { fehler.push(t); console.log(`✗ ${t}`); } else console.log(`✓ ${t}`); };
 const warte = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -65,6 +67,8 @@ const LISTE = [...alt.get("sw.js").toString("utf8").matchAll(/^  "([^"]+)": "([^
 // ---------- Umschaltbarer Server ----------
 const TYPEN = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".webmanifest": "application/manifest+json" };
 let modus = "alt";
+let bremse = 0; // ms vor jeder Datei (langsames Netz)
+let halt = null; // Versprechen: app.js bleibt so lange aus
 const ziel = new URL(basis);
 const server = createServer((req, res) => {
   const url = new URL(req.url, "http://x");
@@ -85,7 +89,10 @@ const server = createServer((req, res) => {
     res.end(inhalt);
   };
   // „kaputt“: die große Datei braucht ihre Zeit (wie am Handy) – das Einrichten läuft noch, wenn die Seite nachsieht
-  if (modus === "kaputt" && name === PDF_DATEI) setTimeout(senden, 1500); else senden();
+  if (modus === "kaputt" && name === PDF_DATEI) setTimeout(senden, 1500);
+  else if (halt && name === "app.js") halt.then(senden);
+  else if (bremse) setTimeout(senden, bremse);
+  else senden();
 });
 const lauschen = (port) => new Promise((ok) => server.listen(port, "127.0.0.1", ok));
 await lauschen(0);
@@ -374,6 +381,44 @@ const ABSCHNITTE = {
       if (a.status !== 200 || !typ.test(a.headers.get("content-type") || "")) schlecht.push(`${pfad}: ${a.status} ${a.headers.get("content-type")}`);
     }
     pruefe(!schlecht.length, `${motor} h: Manifest, sw.js und ${manifest.icons.length + 1} Zeichen mit 200 und richtigem Typ ${schlecht.join("; ")}`);
+  },
+
+  async i(browser, motor) {
+    modus = "alt";
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "de-DE", serviceWorkers: "block" });
+    const page = await ctx.newPage();
+    let los; halt = new Promise((r) => { los = r; }); bremse = 250;
+    try {
+      // Jedes Bild: Deckkraft von Ladekreis und Satz, Lage des Kreises
+      await page.addInitScript(() => {
+        window.__bilder = [];
+        const sicht = (e) => { const s = getComputedStyle(e); return s.visibility === "hidden" ? 0 : Number(s.opacity); };
+        const bild = () => {
+          const kreis = document.querySelector(".laden-inhalt"), satz = document.querySelector(".laden-langsam"), ring = document.querySelector("#laden-drehen");
+          const da = [...document.styleSheets].some((s) => /style\.css/.test(s.href || ""));
+          if (kreis && satz && ring && da && !document.querySelector("#ansicht-laden").hidden) {
+            const r = ring.parentElement.getBoundingClientRect();
+            window.__bilder.push([performance.now(), sicht(kreis), Math.min(sicht(kreis), sicht(satz)), Math.round(r.top + r.height / 2)]);
+          }
+          requestAnimationFrame(bild);
+        };
+        requestAnimationFrame(bild);
+      });
+      await page.goto(`${HIER}/?demo=1#/`, { waitUntil: "commit" });
+      await page.waitForFunction(() => window.__bilder.length && window.__bilder.at(-1)[0] - window.__bilder[0][0] > 5700, null, { timeout: 30000 });
+      const b = await page.evaluate(() => { const l = window.__bilder, t0 = l[0][0]; return l.map(([t, ...rest]) => [t - t0, ...rest]); });
+      const erstes = (spalte) => { const x = b.find((z) => z[spalte] > 0.02); return x ? Math.round(x[0]) : null; };
+      pruefe(erstes(1) >= 330 && erstes(1) < 1200, `${motor} i: Der Ladekreis erscheint erst nach etwa 0,4 s (${erstes(1)} ms)`);
+      pruefe(erstes(2) >= 4900 && b.at(-1)[2] === 1, `${motor} i: Der Satz „Verbindung ist gerade langsam“ kommt nach 5 s (${erstes(2)} ms)`);
+      pruefe(new Set(b.map((z) => z[3])).size === 1, `${motor} i: Dabei springt nichts (${[...new Set(b.map((z) => z[3]))].join("/")} px)`);
+      los(); halt = null;
+      await page.waitForSelector(CHAT, { timeout: 20000 });
+      const start = await page.evaluate(() => performance.getEntriesByType("resource").filter((r) => /\/[a-z]+\.js\?v=/.test(r.name) && !/\/(brain|darstellung)/.test(r.name)).map((r) => [r.name.split("/").pop().split("?")[0], Math.round(r.startTime)]));
+      const zeiten = start.map((x) => x[1]);
+      pruefe(start.length >= 12 && Math.max(...zeiten) - Math.min(...zeiten) < bremse, `${motor} i: ${start.length} Skripte werden gleichzeitig geholt, nicht nacheinander (Abstand ${Math.max(...zeiten) - Math.min(...zeiten)} ms, je Datei ${bremse} ms Netz)`);
+      pruefe(await page.evaluate(() => performance.getEntriesByType("resource").filter((r) => /\/style\.css/.test(r.name)).length === 1), `${motor} i: Die Gestaltung lädt genau einmal`);
+    } finally { los(); halt = null; bremse = 0; }
+    await ctx.close();
   },
 };
 

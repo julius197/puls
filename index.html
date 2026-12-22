@@ -73,6 +73,8 @@
   <link rel="apple-touch-startup-image" media="(device-width: 1032px) and (device-height: 1376px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape) and (prefers-color-scheme: light)" href="assets/start/2752x2064-hell.png">
   <link rel="apple-touch-startup-image" media="(device-width: 1032px) and (device-height: 1376px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape) and (prefers-color-scheme: dark)" href="assets/start/2752x2064-dunkel.png">
   <!-- ▲ Startbilder -->
+  <!-- Gestaltung zuerst anfordern: Sie entscheidet über das erste Bild, die Skripte unten laden gleich daneben (v2.12) -->
+  <link rel="preload" href="style.css?v=2.12.0" as="style">
   <link rel="preload" href="assets/fonts/dm-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/fonts/red-hat-display-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
   <!-- Hell/Dunkel/System und Glas aus den Einstellungen setzen, bevor etwas gezeichnet wird (kein Aufblitzen) -->
@@ -170,7 +172,7 @@
     <main class="haupt" id="haupt">
       <!-- Laden -->
       <section class="ansicht hinweis-seite" id="ansicht-laden" aria-busy="true">
-        <div class="laden-inhalt"><div class="drehen" id="laden-drehen" aria-label="Puls startet"></div><p class="laden-text" id="laden-text" tabindex="-1" hidden></p></div>
+        <div class="laden-inhalt"><div class="drehen" id="laden-drehen" aria-label="Puls startet"></div><p class="laden-langsam">Einen Moment noch – die Verbindung ist gerade langsam.</p><p class="laden-text" id="laden-text" tabindex="-1" hidden></p></div>
       </section>
 
       <!-- Zugang -->
@@ -483,19 +485,20 @@
 
   <div class="toasts" id="toasts" aria-live="polite" aria-atomic="false"></div>
 
-  <!-- ?v=… bei jeder Version erhöhen: GitHub Pages lässt Dateien 10 Minuten im Browser-Cache -->
-  <script src="config.js?v=2.12.0"></script>
-  <script src="marke.js?v=2.12.0"></script>
-  <script src="kern.js?v=2.12.0"></script>
-  <script src="notizlogik.js?v=2.12.0"></script>
-  <script src="praxislogik.js?v=2.12.0"></script>
-  <script src="pdf.js?v=2.12.0"></script>
-  <script src="demo.js?v=2.12.0"></script>
-  <script src="aufnahme.js?v=2.12.0"></script>
-  <script src="gespraeche.js?v=2.12.0"></script>
-  <script src="warteschlange.js?v=2.12.0"></script>
-  <script src="huelle.js?v=2.12.0"></script>
-  <script src="einfuehrung.js?v=2.12.0"></script>
-  <script src="app.js?v=2.12.0"></script>
+  <!-- ?v=… bei jeder Version erhöhen: GitHub Pages lässt Dateien 10 Minuten im Browser-Cache.
+       defer (v2.12): Chrome holt die Dateien dann gleichzeitig statt nacheinander, ausgeführt wird weiter in dieser Reihenfolge -->
+  <script src="config.js?v=2.12.0" defer></script>
+  <script src="marke.js?v=2.12.0" defer></script>
+  <script src="kern.js?v=2.12.0" defer></script>
+  <script src="notizlogik.js?v=2.12.0" defer></script>
+  <script src="praxislogik.js?v=2.12.0" defer></script>
+  <script src="pdf.js?v=2.12.0" defer></script>
+  <script src="demo.js?v=2.12.0" defer></script>
+  <script src="aufnahme.js?v=2.12.0" defer></script>
+  <script src="gespraeche.js?v=2.12.0" defer></script>
+  <script src="warteschlange.js?v=2.12.0" defer></script>
+  <script src="huelle.js?v=2.12.0" defer></script>
+  <script src="einfuehrung.js?v=2.12.0" defer></script>
+  <script src="app.js?v=2.12.0" defer></script>
 </body>
 </html>

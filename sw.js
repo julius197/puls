@@ -16,7 +16,7 @@
 // ▼ erzeugt
 const VERSION = "2.12.0";
 const HUELLE = {
-  "index.html": "U8iLgyhjFwpm1N0oyfLkTaHekXuv02xY/I/ShwRNj9w=",
+  "index.html": "va5RGn11Dux0z6dt7AvbVwx56Z3iZBeh7RDNVAX1QIc=",
   "darstellung.js?v=2.12.0": "bAfI4qH076KayaWRDAjt2PxMMg5eL6PS5ZJTDVP1tx4=",
   "config.js?v=2.12.0": "WsIwfnxXsyS5Hty53BY9rTCIvU56rjPv7A1it7hWJQo=",
   "marke.js?v=2.12.0": "r03c6tAkN1D5H/R5N9Q4BE0j1FPdEauUTd287Vf0Me4=",
@@ -32,9 +32,9 @@ const HUELLE = {
   "einfuehrung.js?v=2.12.0": "51cdTJC+vwp5uXUC4RsxZZgsnkJg1MaqGix5TRAajCM=",
   "app.js?v=2.12.0": "dYbRzwG6Lm7xBec/a18AyIN6cZ0CYZ2yvVo16LhqrCM=",
   "assets/favicon.svg": "wnKeEFVZacEorkLPNS54P5C0pQjmh8u/2mKBFalS1J8=",
+  "style.css?v=2.12.0": "QFVzgzcXdB4rkiR8rcOQQCFT+1WQrHWltOgSzf9eAWI=",
   "assets/fonts/dm-sans-latin-wght-normal.woff2": "n+pgipR+ZwIMM8rZpv49YMVBGd+4z/h3aKgRehXtdUM=",
   "assets/fonts/red-hat-display-latin-700-normal.woff2": "mr2Bd2U2crtSDlIu2XlkedZ9HnHxmGldeQgTwaEZM6Y=",
-  "style.css?v=2.12.0": "5CBcauiszbwfdxCZny7o4QzbIk9pn4GRTspuCLVu7Zg=",
   "brain.css?v=2.12.0": "QleNQ6rHZzEj6Ie0eh36DYI4JD3onNxMMFDzGkqMov8=",
   "brain-suche.js?v=2.12.0": "im9e8ZeB+3/G9K81eJgqBDKd3pf6Rk6qp9f1sftkfL4=",
   "brain.js?v=2.12.0": "Vb/5CqekbF2LsHGmfZv2sHGRILqG6Xn6OtworHyZ0qo=",

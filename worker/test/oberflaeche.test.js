@@ -192,7 +192,7 @@ describe("Versionsstempel", () => {
 
   it("VERSION in app.js passt zu jedem ?v= in index.html (sonst lädt jeder Start einmal neu oder zeigt „aktualisiert“)", () => {
     const eigene = [...html.matchAll(/(?:src|href)="(style\.css|darstellung\.js|config\.js|marke\.js|kern\.js|notizlogik\.js|praxislogik\.js|pdf\.js|demo\.js|aufnahme\.js|gespraeche\.js|warteschlange\.js|huelle\.js|einfuehrung\.js|app\.js)\?v=([^"]+)"/g)];
-    expect(eigene.map((m) => m[1]).sort()).toEqual(["app.js", "aufnahme.js", "config.js", "darstellung.js", "demo.js", "einfuehrung.js", "gespraeche.js", "huelle.js", "kern.js", "marke.js", "notizlogik.js", "pdf.js", "praxislogik.js", "style.css", "warteschlange.js"]);
+    expect([...new Set(eigene.map((m) => m[1]))].sort()).toEqual(["app.js", "aufnahme.js", "config.js", "darstellung.js", "demo.js", "einfuehrung.js", "gespraeche.js", "huelle.js", "kern.js", "marke.js", "notizlogik.js", "pdf.js", "praxislogik.js", "style.css", "warteschlange.js"]);
     for (const m of eigene) expect(`${m[1]}?v=${m[2]}`).toBe(`${m[1]}?v=${version}`);
   });
 
@@ -201,12 +201,41 @@ describe("Versionsstempel", () => {
     expect(encodeURIComponent(version)).toBe(version);
     // jede eigene Datei in index.html trägt den Stempel – keine ohne, keine mit einem alten (nur die fremde Bibliothek hat ihre eigene Nummer)
     const eigene = geladen.filter(([datei]) => !datei.startsWith("vendor/") && /\.(js|css)$/.test(datei));
-    expect(eigene).toHaveLength(15); // v2.4: dazu darstellung.js im <head>, v2.5: notizlogik.js, v2.6: marke.js + praxislogik.js, v2.12: huelle.js + warteschlange.js + einfuehrung.js
+    expect(new Set(eigene.map(([datei]) => datei)).size).toBe(15); // v2.4: dazu darstellung.js im <head>, v2.5: notizlogik.js, v2.6: marke.js + praxislogik.js, v2.12: huelle.js + warteschlange.js + einfuehrung.js
     for (const [datei, stempel] of eigene) expect(`${datei}?v=${stempel}`).toBe(`${datei}?v=${version}`);
     // v2.10: jsPDF lädt nicht mehr beim Start, sondern app.js holt es im Leerlauf bzw. beim ersten „PDF“
     expect(geladen.filter(([datei]) => datei.startsWith("vendor/"))).toEqual([]);
     const app = readFileSync(new URL("../../app.js", import.meta.url), "utf8");
     expect(app).toMatch(/s\.src = "vendor\/jspdf\.umd\.min\.js\?v=4\.2\.1"/);
+  });
+
+  it("v2.12: alle Skripte laden gleichzeitig (defer) – nur darstellung.js hält das erste Bild auf, damit hell/dunkel nicht umspringt", () => {
+    // Ohne defer holt Chrome sie nacheinander (die CSP steht im <meta>, da lädt es nichts voraus): je Datei ein Weg durchs Netz,
+    // beim ersten Besuch mit schlechtem WLAN waren das vier Sekunden
+    const skripte = [...html.matchAll(/<script\b([^>]*)>/g)].map((m) => m[1]);
+    expect(skripte.length).toBeGreaterThan(10);
+    for (const s of skripte) {
+      const datei = /src="([^"?]+)/.exec(s)[1];
+      if (datei === "darstellung.js") expect(s, datei).not.toMatch(/\b(defer|async)\b/);
+      else { expect(s, datei).toMatch(/\sdefer$/); expect(s, datei).not.toMatch(/\basync\b/); } // async würde die Reihenfolge aufgeben
+    }
+    expect(/src="([^"?]+)/.exec(skripte.at(-1))[1]).toBe("app.js"); // braucht alle anderen
+    // Die Gestaltung wird vor allem anderen angefordert (sonst teilt sie sich die Leitung mit den Skripten, und das erste Bild kommt später)
+    const kopf = html.slice(0, html.indexOf("</head>"));
+    const vorab = [...kopf.matchAll(/<link rel="preload" href="([^"]+)" as="(\w+)"/g)].map((m) => [m[1], m[2]]);
+    expect(vorab[0]).toEqual([`style.css?v=${version}`, "style"]);
+    expect(kopf.indexOf('rel="preload"')).toBeLessThan(kopf.indexOf("<script"));
+    expect(kopf).toContain(`<link rel="stylesheet" href="${vorab[0][0]}">`); // dieselbe Adresse, sonst lädt sie zweimal
+  });
+
+  it("v2.12: Der Ladekreis kommt erst nach 0,4 s, der Satz dazu nach 5 s – und beim Abmelden steht der eigene Text allein da", () => {
+    const css = lies("style.css");
+    expect(html).toMatch(/id="ansicht-laden" aria-busy="true">\s*<div class="laden-inhalt">.*<p class="laden-langsam">[^<]+<\/p><p class="laden-text"/);
+    expect(css).toMatch(/\[aria-busy="true"\] > \.laden-inhalt \{ animation: spaet-da var\(--t\) var\(--raus\) 0\.4s backwards; \}/);
+    expect(css).toMatch(/\.laden-langsam \{[^}]*animation: spaet-da var\(--t\) var\(--raus\) 5s backwards; \}/);
+    expect(css).toMatch(/\[aria-busy="false"\] > \.laden-inhalt > \.laden-langsam \{ display: none; \}/);
+    expect(css).toMatch(/@keyframes spaet-da \{ from \{ opacity: 0; visibility: hidden; \}/); // bis dahin auch für Vorleser nicht da
+    expect(app).toMatch(/el\.laden\.setAttribute\("aria-busy", t \? "false" : "true"\)/);
   });
 
   it("Brain-Schalter (v2.8): an für alle über config.js; die Dateien werden nachgeladen; kein Schalter mehr über die Adresse", () => {

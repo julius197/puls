@@ -151,9 +151,10 @@ tests/v25.mjs                   v2.5: Prüfliste und Notiz per Gespräch ändern
 tests/einstellungen.mjs         v2.4 Einstellungen: öffnen, Hell/Dunkel/System sofort + gespeichert, kein Aufblitzen, Glas an/aus,
                                 Abmelden/Löschen, Tastatur/Fokus, Handy-Schublade, 320–1440 px
 tests/app-huelle.mjs            v2.12: Service Worker – Start ohne Netz, neue Fassung, Rückweg, falsche Datei, erster Besuch bei langsamem Netz
-tests/warteschlange.mjs         v2.12: 32 Fälle – Netz weg, Neuladen, zwei Fenster, Speicher voll, Abmelden, Wegwischen mitten im Diktat
+tests/warteschlange.mjs         v2.12: 33 Fälle – Netz weg, Neuladen, zwei Fenster, Speicher voll, Abmelden, Wegwischen mitten im Diktat
 tests/erste-schritte.mjs        v2.12: Rundgang, Hilfe, Anleitung „als App“, Fragen zur Bedienung
 tests/handy.mjs                 v2.12: jede Tippfläche ≥ 44 px, nichts unter Tastatur, Home-Leiste oder Kamera, mit einer Hand
+tests/doppeltipp.mjs            v2.12: jeder Knopf jeder Ansicht doppelt getippt = einmal getippt; „Zurück“ schließt offene Fenster
 tests/design-leistung.mjs       Scrollen mit Glas: 50 Nachrichten, Frame-Zeiten in Chromium (Ziel: kein Frame > 33 ms)
 screenshots/                    Screenshots aus tests/v2.mjs, screenshots/design/ aus tests/design.mjs, screenshots/brain/ aus tests/brain.mjs
 tests/brain.mjs                 Brain Ende-zu-Ende (Playwright): Graph, Liste, Editor, Gespräch, Interview, zwei Tabs, lokale API
@@ -383,6 +384,7 @@ PLAYWRIGHT_MODUL=/pfad/zu/playwright/index.mjs node tests/app-huelle.mjs [http:/
 PLAYWRIGHT_MODUL=/pfad/zu/playwright/index.mjs node tests/warteschlange.mjs [http://localhost:8788]
 PLAYWRIGHT_MODUL=/pfad/zu/playwright/index.mjs node tests/erste-schritte.mjs [http://localhost:8788]
 PLAYWRIGHT_MODUL=/pfad/zu/playwright/index.mjs node tests/handy.mjs [http://localhost:8788] [screenshots/]
+PLAYWRIGHT_MODUL=/pfad/zu/playwright/index.mjs node tests/doppeltipp.mjs [http://localhost:8788]
 # nur die Eingabefelder (Chromium + WebKit, 320/390/1440, Hell/Dunkel; einzeln: PULS_MOTOREN=chromium PULS_BREITEN=320):
 PLAYWRIGHT_MODUL=/pfad/zu/playwright/index.mjs node tests/eingabefelder.mjs [screenshots/eingabefelder] [http://localhost:8788]
 # Design (Chromium + WebKit, Hell/Dunkel; ~30 min; eingrenzen mit PULS_MOTOREN, PULS_SCHEMEN, PULS_BREITEN, PULS_TEILE=A,D,E,F,G,H;

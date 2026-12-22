@@ -388,13 +388,20 @@ async function alleFaelle(motor, browser, geraet, modus) {
   await F("M", "Not-Aus", async (page, name) => {
     await page.evaluate(() => { window.__pegel = 0.5; });
     const leisteVorher = await page.evaluate(() => Math.round(document.querySelector("#eingabe").getBoundingClientRect().height));
+    const mikroMitte = () => page.evaluate(() => { const r = document.querySelector("#mikro").getBoundingClientRect(); return Math.round(r.left + r.width / 2); });
+    const mikroVorher = await mikroMitte();
     await zeigerEreignis(page, "pointerdown", { id: 81 });
     await bisAufnahme(page);
     await warte(900);
     const s = await zustand(page);
     pruefe(s.notaus, `${name}: „Stopp“ ist während der Aufnahme sichtbar`);
     const groesse = await page.evaluate(() => { const b = document.querySelector("#notaus"); const r = b && b.getBoundingClientRect(); return r ? { b: Math.round(r.width), h: Math.round(r.height), text: b.textContent.trim() } : null; });
-    if (groesse) pruefe(groesse.h >= (handy ? 44 : 40) && groesse.b >= 60 && groesse.text === "Stopp", `${name}: Tippziel ${groesse.b}×${groesse.h} px, Text „${groesse.text}“`);
+    if (groesse) pruefe(groesse.h >= (handy ? 44 : 40) && groesse.b >= (handy ? 44 : 60) && groesse.text === "Stopp", `${name}: Tippziel ${groesse.b}×${groesse.h} px, Text „${groesse.text}“`);
+    // v2.12: Bis v2.11 rückte das Mikrofon beim Halten eine Knopfbreite nach rechts, unter dem Daumen lag „Stopp“
+    const mikroJetzt = await mikroMitte();
+    pruefe(Math.abs(mikroJetzt - mikroVorher) <= 1, `${name}: Das Mikrofon bleibt unter dem Finger (Mitte bei ${mikroVorher} → ${mikroJetzt} px)`);
+    const frei = await page.evaluate(() => { const [m, s, t] = ["#mikro", "#notaus", "#aufnahme-text"].map((x) => document.querySelector(x).getBoundingClientRect()); const an = (r, x) => { const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return Boolean(e && e.closest(x)); }; return an(s, "#notaus") && an(m, "#mikro") && (s.left >= m.right - 3 || s.right <= m.left + 3) && t.right <= Math.min(m.left, s.left) + 1; });
+    pruefe(frei, `${name}: „Stopp“, Mikrofon und Hinweis liegen nebeneinander, nichts verdeckt sich`);
     // Der Hinweis daneben ist ganz lesbar (am Handy zweizeilig statt „Loslassen zum Sen…“), die Leiste springt nicht.
     // +1 px: Chromium zählt bei enger Zeilenhöhe den Tintenüberstand der letzten Zeile mit.
     const hinweis = await page.evaluate(() => { const t = document.querySelector("#aufnahme-text"); return { text: t.textContent.trim(), ganz: t.scrollWidth <= t.clientWidth + 1 && t.scrollHeight <= t.clientHeight + 1, b: t.clientWidth, h: t.clientHeight, leiste: Math.round(document.querySelector("#eingabe").getBoundingClientRect().height) }; });

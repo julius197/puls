@@ -156,6 +156,31 @@
     zuletztBedient = k ? { knopf: k, zeit: performance.now() } : null;
   }, true);
   document.addEventListener("keydown", () => { perZeiger = false; }, true);
+
+  // ---------- Doppelt getippt zählt einmal (v2.12) ----------
+  // Wer aus Gewohnheit doppelt tippt, meint EINEN Tipp. Der zweite an derselben Stelle tut darum nichts: Sonst wäre z. B.
+  // still ein Patient fürs Diktat gewählt, weil die Auswahl schon unter dem Finger liegt, oder „Notizen“ gleich wieder zu
+  // (derselbe Knopf heißt jetzt „Gespräch“). Ausnahmen: in Textfeldern (Wort markieren) und wo jeder Tipp zählen soll
+  // (data-mehrfach, Zoom). Halten am Mikrofon bleibt unberührt: Es hört auf pointerdown, hier geht es um Klick und Fokus.
+  const DOPPELT_MS = 500, DOPPELT_PX = 32;
+  const BEDIENBAR = "button, a[href], label, input, select, textarea, summary, [role=button], [role=option], [role=menuitem]";
+  const JEDER_ZAEHLT = "input:not([type=checkbox]), textarea, select, [data-mehrfach]";
+  let druck = null;   // letztes Aufsetzen: { zeit, x, y, ziel, doppelt }
+  let getippt = null; // letzter Tipp, der etwas bedient hat – beim Wischen und Scrollen entsteht keiner
+  window.addEventListener("pointerdown", (e) => {
+    const ziel = e.target instanceof Element ? e.target.closest(BEDIENBAR) : null;
+    const nochmal = Boolean(getippt && e.timeStamp - getippt.zeit < DOPPELT_MS && Math.hypot(e.clientX - getippt.x, e.clientY - getippt.y) < DOPPELT_PX);
+    druck = { zeit: e.timeStamp, x: e.clientX, y: e.clientY, ziel, doppelt: nochmal && !(ziel === getippt.ziel && ziel.matches(JEDER_ZAEHLT)) };
+  }, true);
+  window.addEventListener("mousedown", (e) => { if (e.isTrusted && druck && druck.doppelt) e.preventDefault(); }, true); // der Fokus bleibt, die Tastatur auch
+  window.addEventListener("click", (e) => {
+    if (!e.isTrusted || !e.detail || !druck) return; // Tastatur und Skript
+    if (!druck.doppelt) { getippt = druck.ziel ? druck : null; return; }
+    if (druck.ziel !== getippt.ziel) getippt.zeit = druck.zeit; // auch der dritte schnelle Tipp trifft nichts Neues
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }, true);
+
   // Safari fokussiert Knöpfe beim Tippen und Klicken nicht. Nach dem Schließen der Schublade oder nach einer Rückfrage
   // liegt der Fokus dann auf body, auf der Schublade selbst oder noch im geschlossenen Dialog statt auf dem bedienten Knopf.
   const fokusVerloren = () => {
@@ -237,15 +262,21 @@
     const a = document.activeElement;
     if (perZeiger && a && a !== d && d.contains(a) && !a.matches("input, textarea, select")) { a.blur(); a.focus({ preventScroll: true, focusVisible: false }); }
   }
+  /** Cursor ins erste Feld eines Dialogs – außer jemand hat auf einem langsamen Gerät inzwischen schon ein anderes angetippt. */
+  function feldStarten(feld) {
+    setTimeout(() => { const a = document.activeElement; if (feld && !(a && a !== feld && a.form === feld.form && a.matches("input, textarea, select"))) feld.focus(); }, 50);
+  }
   /** Esc schließt sanft – außer der Dialog hat Esc schon selbst behandelt (preventDefault). */
   function sanftSchliessen(d) {
     if (!d || d === el.schublade) return; // die Schublade hat ihr eigenes Zugehen (schubladeSchliessen)
     d.addEventListener("cancel", (e) => { if (e.defaultPrevented) return; e.preventDefault(); dialogZu(d, ""); });
   }
   for (const d of [el.dialogFrage, el.dialogPatient, el.dialogAkte, el.dialogInfo, el.einstellungen]) sanftSchliessen(d);
+  const NUR_ANSEHEN = [el.dialogInfo, el.einstellungen]; // hier gibt man nichts ein: „Zurück“ (Wischen am iPhone) schließt sie mit
   /** Später gebaute Dialoge (Brain, Rundgang, „Als App“) bekommen dieselben Regeln: Esc sanft, Hinweise nach vorn. */
-  function dialogAnmelden(d) {
+  function dialogAnmelden(d, { nurAnsehen = false } = {}) {
     DIALOGE.push(d);
+    if (nurAnsehen) NUR_ANSEHEN.push(d);
     sanftSchliessen(d);
     d.addEventListener("close", () => { if (el.toasts.parentNode === d) toastsNachVorn(); });
   }
@@ -497,8 +528,8 @@
    * hat, hört auf beiWieder; die Anzeige hört auf beiAenderung.
    */
   const NETZ = (() => {
-    const ABSTAND = [3, 6, 12, 25, 45, 90, 180]; // Sekunden
-    const z = { weg: navigator.onLine === false, bereit: true, versuch: 0, uhr: null, fragt: false };
+    const ABSTAND = [3, 6, 12, 25, 45, 60]; // Sekunden
+    const z = { weg: navigator.onLine === false, bereit: true, versuch: 0, uhr: null, fragt: false, gefragt: 0 };
     const horcher = { aenderung: new Set(), wieder: new Set() };
     const rufen = (menge) => { for (const f of menge) { try { f(); } catch { /* Anzeige */ } } };
     function planen() {
@@ -512,6 +543,7 @@
       if (z.fragt || modus.demo) return;
       if (navigator.onLine === false || document.hidden) { planen(); return; }
       z.fragt = true;
+      z.gefragt = Date.now();
       let grund = "nicht-erreichbar";
       try { grund = await statusHolen(); } finally { z.fragt = false; }
       gemeldet(!grund, { bereit: grund !== "nicht-eingerichtet" });
@@ -527,8 +559,13 @@
       if (ok && vorher) rufen(horcher.wieder);
     }
     window.addEventListener("offline", () => gemeldet(false));
-    window.addEventListener("online", () => { z.versuch = 0; if (z.weg) nachfragen(); });
-    document.addEventListener("visibilitychange", () => { if (!document.hidden && z.weg) { z.versuch = 0; nachfragen(); } });
+    const gleich = () => { z.versuch = 0; if (z.weg) nachfragen(); };
+    window.addEventListener("online", gleich);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) gleich(); });
+    // „WLAN verbunden, aber kein Internet“: Dann meldet der Browser die Rückkehr nicht. Wer Puls wieder in die Hand nimmt oder
+    // das Netz wechselt, soll nicht bis zur nächsten Nachfrage warten.
+    window.addEventListener("pointerdown", () => { if (z.weg && Date.now() - z.gefragt > 2500) gleich(); }, { capture: true, passive: true });
+    if (navigator.connection && navigator.connection.addEventListener) navigator.connection.addEventListener("change", gleich);
     return {
       get weg() { return !modus.demo && z.weg; }, get bereit() { return z.bereit; }, gemeldet, nachfragen,
       beiAenderung: (f) => { horcher.aenderung.add(f); }, beiWieder: (f) => { horcher.wieder.add(f); },
@@ -895,7 +932,7 @@
   /** Demo verlassen und mit dem Server verbinden (Info-Dialog und Einstellungen) */
   function mitServerVerbinden() {
     history.replaceState(null, "", `${location.pathname}#/`); // ohne ?demo=1
-    location.reload();
+    setTimeout(() => location.reload(), DOPPELT_MS); // ein zweiter Tipp aus Gewohnheit träfe auf der neuen Seite sonst „Weiter“
   }
   el.infoVerbinden.addEventListener("click", mitServerVerbinden);
   el.infoAbmelden.addEventListener("click", async () => {
@@ -1346,7 +1383,8 @@
   window.addEventListener("hashchange", route);
   // Nacht 20.12.2026: wechselt die Adresse von außen (Zurück, Lesezeichen, Link), geht eine offene Schublade zu –
   // sonst läge sie über der neuen Seite. Schließt sie schon (Link in der Schublade), bleibt ihre Animation.
-  window.addEventListener("hashchange", () => { if (el.schublade && el.schublade.open) schubladeSchliessen(); });
+  // v2.12: ebenso ein Fenster, in dem man nichts eingibt (Einstellungen, Rundgang …).
+  window.addEventListener("hashchange", () => { for (const d of NUR_ANSEHEN) dialogZu(d); if (el.schublade && el.schublade.open) schubladeSchliessen(); });
   window.addEventListener("scroll", () => el.kopf.classList.toggle("mit-linie", window.scrollY > 4), { passive: true });
 
   // ==========================================================
@@ -3603,7 +3641,7 @@
         fertig(ergebnis);
       }, { once: true });
       dialogAuf(el.dialogAkte);
-      setTimeout(() => { const erstes = el.akteFelder.querySelector("input, select"); if (erstes) erstes.focus(); }, 50);
+      feldStarten(el.akteFelder.querySelector("input, select"));
     });
   }
 
@@ -4207,6 +4245,7 @@
           el.patientFehler.innerHTML = `${symbol("warn")}<span>${esc(f.message)}</span>`;
           el.patientFehler.hidden = false;
           el.patientKuerzel.setAttribute("aria-invalid", "true");
+          el.patientKuerzel.focus({ preventScroll: true }); // dort geht es weiter – auch mit offener Tastatur
         } finally {
           el.patientAnlegen.disabled = false;
         }
@@ -4220,7 +4259,7 @@
         ok(ergebnis);
       }, { once: true });
       dialogAuf(el.dialogPatient);
-      setTimeout(() => el.patientKuerzel.focus(), 50);
+      feldStarten(el.patientKuerzel);
     });
   }
 

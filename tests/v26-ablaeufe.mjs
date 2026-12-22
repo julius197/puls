@@ -234,6 +234,15 @@ async function lauf(motor, browser, geraet, schema) {
       pruefe(/Musterweg 12, 90402 Nürnberg/.test(t) && /0911 000 0104/.test(t), `${tag} 6: Stammdaten in der Akte`);
       pruefe((await page.locator(".akte-block:has-text('Rezepte') .akte-eintrag").count()) >= 3, `${tag} 6: Rezepte (zwei alte + das neue per Foto)`);
       if (zeigen) await bild(page, `${motor}-${geraet}-${schema}-akte`, { ganz: false });
+      // langsames Gerät: Wer gleich das zweite Feld antippt, wird nicht ins erste zurückgeholt (sonst landet das Getippte dort)
+      const feld = await page.evaluate(() => new Promise((ok) => {
+        document.querySelector('.akte [data-ordner="stammdaten"]').click();
+        const nach = () => { const f = document.querySelector('#dialog-akte[open] [name="nachname"]'); if (!f) { requestAnimationFrame(nach); return; } f.focus(); setTimeout(() => ok(document.activeElement.name || document.activeElement.tagName), 200); };
+        nach();
+      }));
+      pruefe(feld === "nachname", `${tag} 6: Dialog holt den Cursor nicht aus dem Feld, das man schon angetippt hat (${feld})`);
+      await page.click("#akte-abbrechen");
+      await page.waitForFunction(() => !document.querySelector("#dialog-akte").open);
       const pdf = Buffer.concat([Buffer.from("%PDF-1.4\n% Testbefund – erfunden\n"), Buffer.alloc(800, 32)]);
       const [wahl] = await Promise.all([page.waitForEvent("filechooser"), page.click('[data-ordner="dokument-hochladen"]')]);
       await wahl.setFiles({ name: "MRT LWS Testbefund.pdf", mimeType: "application/pdf", buffer: pdf });

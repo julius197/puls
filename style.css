@@ -386,6 +386,9 @@ img { display: block; max-width: 100%; }
 @media (hover: hover) and (pointer: fine) { .chip:hover:not(:disabled) { background: var(--akzent-hell); box-shadow: inset 0 0 0 1px var(--akzent-rand); color: var(--akzent-text); } }
 .chip:active:not(:disabled) { transform: scale(0.97); }
 .chip:disabled { opacity: 0.45; cursor: default; }
+/* v2.12: Eine fertige Auswahl fängt keine Klicks mehr ab – sonst verlöre das Textfeld beim zweiten Klick den Cursor.
+   Wo ein Tooltip den Grund nennt („Noch keine Notiz“), bleibt sie ansprechbar. */
+.chip:disabled:not([title]) { pointer-events: none; }
 .chip .symbol { width: 16px; height: 16px; color: var(--akzent-ton); }
 .chip.akzent { background: var(--akzent-hell); color: var(--akzent-text); box-shadow: inset 0 0 0 1px var(--akzent-rand); }
 .chip.gewaehlt { background: var(--akzent-knopf); color: var(--akzent-auf); box-shadow: var(--glanz-fuellung); }
@@ -734,7 +737,10 @@ mark.unklar { background: var(--warn-bg); color: var(--warn-text); border-radius
 /* Aufnahme: das Eingabefeld wird zur Aufnahme-Anzeige */
 .aufnahme-anzeige { display: none; flex: 1; min-width: 0; align-items: center; gap: 10px; min-height: 40px; padding: 0 4px 0 18px; overflow: hidden; } /* links wie bisher 18 px vom Rahmen */
 .eingabe.nimmt-auf .aufnahme-anzeige, .eingabe.erkennt .aufnahme-anzeige { display: flex; }
-.eingabe.nimmt-auf .eingabe-text, .eingabe.erkennt .eingabe-text, .eingabe.nimmt-auf .senden, .eingabe.erkennt .senden { display: none; }
+.eingabe.nimmt-auf .eingabe-text, .eingabe.erkennt .eingabe-text { display: none; }
+/* v2.12: „Senden“ behält seinen Platz, damit das Mikrofon beim Halten genau unter dem Finger bleibt. Vorher rückte es eine
+   Knopfbreite nach rechts, und unter dem Daumen lag „Stopp“. */
+.eingabe.nimmt-auf .senden, .eingabe.erkennt .senden { visibility: hidden; }
 .eingabe.nimmt-auf { box-shadow: var(--schatten-aufnahme); }
 .aufnahme-punkt { width: 10px; height: 10px; border-radius: 50%; background: var(--aufnahme); flex: none; animation: pulsieren 1.2s var(--beide) infinite; }
 .eingabe.erkennt .aufnahme-punkt { display: none; }
@@ -754,7 +760,7 @@ mark.unklar { background: var(--warn-bg); color: var(--warn-text); border-radius
 .eingabe.erkennt .mikro { background: var(--fuell); color: var(--text-3); }
 .eingabe.erkennt .aufnahme-zeit { min-width: 0; display: grid; place-items: center; }
 /* v2.6 Not-Aus: eigener Knopf neben dem Mikrofon, nur während der Aufnahme – damit sie sich IMMER beenden lässt, auch wenn
-   das Loslassen nicht ankam (Freigabe-Abfrage, App-Wechsel). Mindestens 44 px hoch am Handy (Tippziel). */
+   das Loslassen nicht ankam (Freigabe-Abfrage, App-Wechsel). Am Handy steht er dort, wo sonst „Senden“ ist, genauso groß. */
 .notaus {
   display: none; flex: none; align-items: center; gap: 6px; height: 40px; padding: 0 14px 0 12px; border: 0;
   border-radius: 20px; background: var(--flaeche); color: var(--fehler);
@@ -763,7 +769,11 @@ mark.unklar { background: var(--warn-bg); color: var(--warn-text); border-radius
 }
 .notaus .symbol { width: 14px; height: 14px; }
 .eingabe.nimmt-auf .notaus { display: inline-flex; }
-@media (pointer: coarse) { .notaus { height: 44px; margin-block: -2px; } }
+@media (pointer: coarse) {
+  .eingabe.nimmt-auf .senden { display: none; }
+  .notaus { order: 1; position: relative; z-index: 1; /* über dem Pegel-Ring des Mikrofons */ flex-direction: column; justify-content: center; gap: 1px; width: 48px; height: 48px; padding: 0; border-radius: 50%; font-size: 11.5px; line-height: 1; }
+  .notaus .symbol { width: 16px; height: 16px; }
+}
 .eingabe.verwirft { box-shadow: var(--schatten-verwirft); }
 .eingabe.verwirft .mikro { background: var(--text-3); }
 .eingabe.verwirft .aufnahme-text { color: var(--fehler); font-weight: 500; }
@@ -1627,7 +1637,6 @@ dialog.rundgang { width: min(440px, calc(100% - 24px)); overflow-y: auto; oversc
   .mikro { --mikro-ring: 1.6; } /* der Ring um das größere Mikrofon bleibt im Bild */
   .mikro .symbol { width: 24px; height: 24px; }
   .senden .symbol { width: 22px; height: 22px; }
-  .notaus { margin-block: 2px; }
 }
 .chip[data-aktion="waehle"] strong { white-space: nowrap; } /* „TP-06“ bleibt am schmalen Handy ganz */
 /* Tastatur offen (app.js, Abschnitt 7): Beim Schreiben in einer Karte klebt die Eingabe solange nicht unten – sie behält ihren

@@ -38,6 +38,7 @@
 //  30  Zwei Fenster: Das eine geht mitten im Diktat zu → das andere übernimmt es gleich; auch die Rückfrage beim Abmelden kennt es
 //  31  Im einen Fenster abgemeldet und Gespräche gelöscht → was im anderen noch entsteht, kommt nicht mehr auf das Gerät
 //  32  Aufnahme abgelehnt, Gespräch nicht zu sichern, App zu → beim nächsten Öffnen ist ihre Karte wieder da
+//  33  WLAN verbunden, aber kein Internet (der Browser meldet nichts) → ein Tipp auf den Bildschirm, und das Diktat geht raus
 // Aufruf: PLAYWRIGHT_MODUL=…/playwright-core/index.mjs node tests/warteschlange.mjs [basis-url] [screenshot-ordner]
 //   Eingrenzen: PULS_MOTOREN=chromium,webkit  PULS_NUR=1,2,…
 import { mkdir } from "node:fs/promises";
@@ -54,7 +55,7 @@ await zielPruefen(basis, { live: false });
 await mkdir(aus, { recursive: true });
 const liste = (name, standard) => (process.env[name] || standard).split(",").map((s) => s.trim()).filter(Boolean);
 const MOTOREN = liste("PULS_MOTOREN", "chromium,webkit");
-const NUR = new Set(liste("PULS_NUR", Array.from({ length: 32 }, (_, i) => i + 1).join(",")));
+const NUR = new Set(liste("PULS_NUR", Array.from({ length: 33 }, (_, i) => i + 1).join(",")));
 const fehler = []; let n = 0;
 const pruefe = (ok, t, zusatz = "") => { n++; if (!ok) { fehler.push(t); console.log(`✗ ${t}${zusatz ? ` – ${zusatz}` : ""}`); } else console.log(`✓ ${t}`); };
 const warte = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -940,6 +941,28 @@ const FAELLE = {
     await page.locator('.aufnahme-karte [data-aktion="aufnahme-senden"]').click();
     pruefe(await bis(async () => (await page.locator(".karte-entwurf").count()) === 1, 15000), `${t} „Nochmal senden“ bringt sie ins Gespräch`);
     pruefe(await bis(() => leer(page), 6000), `${t} und dann ist sie vom Gerät weg`);
+    return h;
+  },
+
+  async 33(b, motor, t) {
+    const h = await handy(b, motor, { umleiten: true });
+    const page = await h.oeffnen();
+    await anmelden(page);
+    await diktatModus(page);
+    let tot = true, gefragt = 0;
+    await h.ctx.route("**/api/**", (route) => { if (/\/api\/status/.test(route.request().url())) gefragt += 1; return tot ? route.abort("failed") : route.continue(); });
+    await aufnehmen(page);
+    await page.waitForSelector(".aufnahme-karte", { timeout: 8000 });
+    // Puls fragt selbst nach, in wachsendem Abstand (3, 6, 12 … s) – nach der zweiten Nachfrage dauert es also noch
+    await bis(() => gefragt >= 2, 20000);
+    pruefe(await page.evaluate(() => navigator.onLine) && gefragt === 2, `${t} der Browser hält sich für verbunden, Puls fragt trotzdem nach (${gefragt}×)`);
+    await warte(2700);
+    tot = false;
+    const los = Date.now();
+    await page.touchscreen.tap(195, 420);
+    const da = await bis(async () => (await diktate(page)).length === 1, 4500);
+    pruefe(da, `${t} Netz wieder da, jemand tippt auf den Bildschirm: Das Diktat geht sofort raus, nicht erst bei der nächsten Nachfrage`, `${Date.now() - los} ms`);
+    pruefe(await bis(() => leer(page), 8000) && h.zaehler.erkannt === 1, `${t} genau einmal gesendet, danach vom Gerät weg (${h.zaehler.erkannt})`);
     return h;
   },
 };

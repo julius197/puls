@@ -329,8 +329,8 @@
             <div class="brain-graph" id="brain-graph" hidden>
               <div class="brain-graph-flaeche-rahmen" id="brain-graph-rahmen"></div>
               <div class="brain-graph-knoepfe" role="group" aria-label="Zusammenhänge: Ansicht">
-                <button class="rund-knopf" type="button" data-brain="zoom" data-wert="rein" aria-label="Vergrößern" title="Vergrößern (+)">${symbol("plus")}</button>
-                <button class="rund-knopf" type="button" data-brain="zoom" data-wert="raus" aria-label="Verkleinern" title="Verkleinern (−)">${symbol("minus")}</button>
+                <button class="rund-knopf" type="button" data-brain="zoom" data-wert="rein" data-mehrfach aria-label="Vergrößern" title="Vergrößern (+)">${symbol("plus")}</button>
+                <button class="rund-knopf" type="button" data-brain="zoom" data-wert="raus" data-mehrfach aria-label="Verkleinern" title="Verkleinern (−)">${symbol("minus")}</button>
                 <button class="rund-knopf" type="button" data-brain="einpassen" aria-label="Alles zeigen" title="Alles zeigen (0)">${symbol("rahmen")}</button>
                 <button class="rund-knopf" type="button" data-brain="anordnen" aria-label="Neu anordnen – auch verschobene Punkte" title="Neu anordnen (auch verschobene Punkte)">${symbol("anordnen")}</button>
               </div>

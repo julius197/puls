@@ -12,7 +12,7 @@ import { mkdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { zielPruefen } from "./ziel.mjs";
-import { schonGesehen } from "./hilfen.mjs";
+import { mikrofon, schonGesehen } from "./hilfen.mjs";
 
 const pw = await import(process.env.PLAYWRIGHT_MODUL || "playwright");
 const WURZEL = resolve(fileURLToPath(new URL("..", import.meta.url)));
@@ -30,35 +30,6 @@ const fehler = []; let n = 0;
 const pruefe = (ok, t, zusatz = "") => { n++; if (!ok) { fehler.push(t); console.log(`✗ ${t}${zusatz ? ` – ${zusatz}` : ""}`); } else console.log(`✓ ${t}`); };
 const warte = (ms) => new Promise((r) => setTimeout(r, ms));
 const HOEHE = { 320: 568, 360: 640, 375: 667, 390: 844, 430: 932 };
-
-/** Stummes Mikrofon ohne Gerät: der Rekorder liefert je Sekunde ein Stück. */
-function mikrofon() {
-  const w = window;
-  try { Object.defineProperty(w, "speechSynthesis", { value: { speak() {}, cancel() {}, getVoices: () => [], addEventListener() {}, removeEventListener() {}, speaking: false }, configurable: true }); } catch { /* egal */ }
-  const holen = async () => { const spur = { kind: "audio", readyState: "live", onended: null, addEventListener() {}, stop() { this.readyState = "ended"; } }; return { getTracks: () => [spur], getAudioTracks: () => [spur] }; };
-  if (!navigator.mediaDevices) Object.defineProperty(navigator, "mediaDevices", { value: {}, configurable: true });
-  if (typeof MediaDevices !== "undefined") Object.defineProperty(MediaDevices.prototype, "getUserMedia", { value: holen, configurable: true, writable: true });
-  else navigator.mediaDevices.getUserMedia = holen;
-  class Rekorder extends EventTarget {
-    constructor() { super(); this.state = "inactive"; this.mimeType = "audio/webm"; }
-    static isTypeSupported(m) { return /webm|mp4/.test(m); }
-    #stueck() { const e = new Event("dataavailable"); e.data = new Blob([new Uint8Array(3000)], { type: this.mimeType }); this.dispatchEvent(e); if (this.ondataavailable) this.ondataavailable(e); }
-    start(ms) { this.state = "recording"; if (ms) this.uhr = setInterval(() => this.#stueck(), ms); }
-    requestData() { this.#stueck(); }
-    stop() { if (this.state === "inactive") return; this.state = "inactive"; clearInterval(this.uhr); setTimeout(() => { this.#stueck(); const e = new Event("stop"); this.dispatchEvent(e); if (this.onstop) this.onstop(e); }, 15); }
-  }
-  w.MediaRecorder = Rekorder;
-  class Audio {
-    constructor() { this.state = "running"; }
-    resume() { return Promise.resolve(); }
-    close() { this.state = "closed"; return Promise.resolve(); }
-    createAnalyser() { return { fftSize: 512, smoothingTimeConstant: 0, connect() {}, getByteTimeDomainData(d) { for (let i = 0; i < d.length; i++) d[i] = 128 + Math.round(Math.sin(i / 2) * 40); } }; }
-    createMediaStreamSource() { return { connect() {}, disconnect() {} }; }
-    decodeAudioData(_p, ok) { const b = { length: 32000, duration: 2, numberOfChannels: 1, sampleRate: 16000, getChannelData: () => new Float32Array(32000).fill(0.2) }; if (ok) ok(b); return Promise.resolve(b); }
-  }
-  w.AudioContext = Audio;
-  w.webkitAudioContext = Audio;
-}
 
 const KENNUNG = {
   webkit: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1",
@@ -472,9 +443,11 @@ async function teilE(b, motor, breite) {
   const mitte = async () => { const k = await page.locator("#mikro").boundingBox(); return [k.x + k.width / 2, k.y + k.height / 2]; };
   // Der Daumen rutscht 60 px nach oben und links: Aufnahme läuft weiter, Loslassen sendet
   let vorher = await nutzer();
+  const [ruheX] = await mitte();
   await halten(page, 0);
   await unten(".notaus", "Stopp während der Aufnahme");
   let [x, y] = await mitte();
+  pruefe(Math.abs(x - ruheX) <= 1, `${t} Halten: Das Mikrofon bleibt unter dem Daumen`, `${Math.round(ruheX)} → ${Math.round(x)} px`);
   for (let i = 1; i <= 6; i += 1) { await page.mouse.move(x - i * 7, y - i * 7); await warte(60); }
   pruefe(await page.locator(".eingabe.nimmt-auf").count() === 1, `${t} Daumen rutscht 60 px weg: die Aufnahme läuft weiter`);
   await warte(900);

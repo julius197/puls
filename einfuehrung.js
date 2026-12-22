@@ -165,7 +165,7 @@
       d.setAttribute("aria-labelledby", titel);
       d.innerHTML = html;
       document.body.append(d);
-      dialogAnmelden(d);
+      dialogAnmelden(d, { nurAnsehen: true });
       d.addEventListener("click", (e) => { if (e.target === d) dialogZu(d); }); // daneben getippt
       d.addEventListener("close", () => app.fokusAuffangen());
       return d;

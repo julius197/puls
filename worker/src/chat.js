@@ -3,8 +3,9 @@
 // in der App (Knopf „Speichern“). Logs: nie Inhalte, Kürzel, Codes oder Schlüssel – höchstens die Art eines Fehlers.
 import Anthropic from "@anthropic-ai/sdk";
 import { ABSCHNITTE, MAX_ROHTEXT, NL, UNKLAR, istLeer, kuerzelPruefen, normalisieren, stichpunkte, suchwoerter } from "./notiz.js";
+import { FALLBACK_BETA, MAX_ANTWORT, modellAbgelehnt, modellFuer, nachSchema, rueckfallMelden } from "./modelle.js";
 import { istUuid } from "./speicher.js";
-import { StrukturFehler, jsonAusText, kiFehlerLoggen } from "./strukturierung.js";
+import { StrukturFehler, jsonAusAntwort, kiFehlerLoggen } from "./strukturierung.js";
 import { WISSEN } from "./wissen.js";
 import MARKE from "../../marke.js"; // v2.6: Name der Assistenz nur in marke.js
 import PRAXIS from "../../praxislogik.js"; // v2.6: Verlauf verdichten, einheitlicher Bericht (dieselbe Datei wie Oberfläche/Demo)
@@ -22,7 +23,6 @@ export const MAX_AENDERUNGS_VORSCHLAEGE = 3; // Änderungsvorschläge an Notizen
 const MAX_NOTIZEN_BERICHT = 200; // v2.6: alle Sitzungen (vorher 30) – lange Verläufe verdichtet praxislogik.js
 const MAX_NOTIZEN_SUCHE = 10;
 const ZONE = "Europe/Berlin";
-const FALLBACK_BETA = "server-side-fallback-2026-07-01";
 
 /** Verständliche Meldung für die Oberfläche (Strom bricht mit dieser Meldung ab). */
 export class ChatFehler extends Error {}
@@ -637,19 +637,12 @@ export function kiFehler(e, wo = "gespraech") {
 export function claudeBericht(env) {
   if (!env.ANTHROPIC_API_KEY) return null;
   const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, maxRetries: 2, timeout: 90_000 });
-  const modell = env.ANTHROPIC_MODELL || "claude-opus-5-5";
-  // v2.6: Berichte über viele Sitzungen brauchen mehr Sorgfalt als das Gespräch („low“) – eigener Wert, Standard „medium“
-  const effort = env.ANTHROPIC_EFFORT_BERICHT || "medium";
   return async ({ patient, verdichtung, verordnung, verordnungen = null, notizen = null }) => {
     let antwort;
     try {
-      antwort = await client.beta.messages.create({
-        model: modell,
-        max_tokens: 16000,
-        betas: [FALLBACK_BETA],
-        fallbacks: "default",
-        output_config: { effort, format: { type: "json_schema", schema: BERICHT_SCHEMA } },
-        system: [{ type: "text", text: BERICHT_PROMPT, cache_control: { type: "ephemeral" } }],
+      antwort = await nachSchema(client, env, "bericht", {
+        prompt: BERICHT_PROMPT,
+        schema: BERICHT_SCHEMA,
         messages: [{ role: "user", content: berichtEingabe({ verdichtung, verordnung, verordnungen, notizen, kuerzel: patient && patient.kuerzel }) }],
       });
     } catch (e) {
@@ -659,7 +652,8 @@ export function claudeBericht(env) {
     }
     if (antwort.stop_reason === "refusal") throw new WerkzeugFehler("Die KI hat diesen Bericht nicht erstellt.");
     if (antwort.stop_reason === "max_tokens") throw new WerkzeugFehler("Der Bericht ist zu lang für einen Durchgang.");
-    const daten = jsonAusText(antwort.content.filter((b) => b.type === "text").map((b) => b.text).join(""));
+    if (antwort.stop_reason !== "end_turn") throw new StrukturFehler("Die Antwort der KI war unvollständig. Bitte noch einmal versuchen.");
+    const daten = jsonAusAntwort(antwort);
     if (!daten) throw new StrukturFehler("Die Antwort der KI war nicht lesbar. Bitte noch einmal versuchen.");
     return daten;
   };
@@ -668,13 +662,14 @@ export function claudeBericht(env) {
 // ---------- Gespräch ----------
 
 /**
- * Antwortinhalt für den Verlauf vorbereiten. Nach einem Wechsel aufs Ersatzmodell („fallback“-Block) bleiben vor dem
- * letzten Wechsel nur Textblöcke stehen (so verlangt es die API); der Wechsel-Block selbst ist nur eine Markierung.
+ * Antwortinhalt für den Verlauf vorbereiten. Nach einem Wechsel aufs Ersatzmodell („fallback“-Block) bleibt vor dem letzten
+ * Wechsel nur Text stehen; die Wechsel-Blöcke selbst bleiben an ihrer Stelle – an ihnen prüft die API die Denkblöcke dahinter
+ * (v2.12, Anthropic-Doku „Send the turn back“; Modelle nach 5.5 lehnen einen veränderten Verlauf mit 400 ab).
  */
 export function fuerVerlauf(inhalt) {
-  const bloecke = Array.isArray(inhalt) ? inhalt : [];
-  const grenze = bloecke.map((b) => b && b.type).lastIndexOf("fallback");
-  return bloecke.filter((b, i) => (i > grenze ? b.type !== "fallback" : b.type === "text"));
+  const bloecke = (Array.isArray(inhalt) ? inhalt : []).filter(Boolean);
+  const grenze = bloecke.map((b) => b.type).lastIndexOf("fallback");
+  return bloecke.filter((b, i) => i > grenze || b.type === "text" || b.type === "fallback");
 }
 
 export const ABGELEHNT = "Dazu kann ich dir leider nichts sagen. Frag mich gern etwas zu deinen Notizen oder zur Praxis.";
@@ -696,8 +691,6 @@ function verbrauchMelden(env, u, senden) {
 export function claudeChat(env) {
   if (!env.ANTHROPIC_API_KEY) return null;
   const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, maxRetries: 2, timeout: 120_000 });
-  const modell = env.ANTHROPIC_MODELL || "claude-opus-5-5";
-  const effort = env.ANTHROPIC_EFFORT || "low";
 
   return async function chatten({ verlauf, werkzeuge, kontext = {}, senden, signal, jetzt = new Date(), brain = null }) {
     // Pro Anfrage fest: so bleibt der Anfang jeder Runde gleich (Cache, und Denkblöcke bleiben gültig)
@@ -713,6 +706,7 @@ export function claudeChat(env) {
     const letzte = verlauf[verlauf.length - 1];
     if (brain && letzte && letzte.role === "user" && typeof letzte.content === "string" && !kontext.letzte) kontext = { ...kontext, letzte: letzte.content };
     const messages = brain ? brainNachrichten(verlauf, brain, { jetzt: `${heuteText(jetzt)} Uhr` }) : verlauf.map((n) => ({ role: n.role, content: n.content }));
+    let wahl = modellFuer(env, "gespraech");
     let schonText = false;
     let karte = false; // Entwurf, Bericht oder Brain-Vorschlag angezeigt – dann kein „nichts gespeichert“ darunter
     // Brain-Modus: Markerzeilen („Quellen: K1“, „Lücke: …“) aus dem Text filtern, am Ende als Ereignisse melden
@@ -722,20 +716,6 @@ export function claudeChat(env) {
 
     for (let runde = 0; runde < MAX_RUNDEN; runde++) {
       let textInRunde = false;
-      const stream = client.beta.messages.stream(
-        {
-          model: modell,
-          max_tokens: 16000,
-          // Lehnt das Modell ab, übernimmt serverseitig das empfohlene Ersatzmodell (gestreamter Text bleibt gültig)
-          betas: [FALLBACK_BETA],
-          fallbacks: "default",
-          output_config: { effort },
-          system,
-          tools: werkzeuge.definitionen,
-          messages,
-        },
-        { signal },
-      );
       const vorspann = []; // Stücke, wie sie kamen – so läuft die Anzeige danach unverändert weiter
       const zeigen = (d) => {
         if (!d) return;
@@ -744,16 +724,37 @@ export function claudeChat(env) {
         schonText = true;
         senden({ t: "text", d });
       };
-      stream.on("text", (d) => {
+      const textStueck = (d) => {
         if (textInRunde) return zeigen(d);
         vorspann.push(d || "");
         const bisher = vorspann.join("");
         // Eine Quellen- oder Lücken-Zeile (Brain) gibt es nur unter einer Antwort – dann ist es keine Notiz an sich selbst
         if (bisher.length > VORSPANN || /^\s*(?:Quellen?|Lücke)\s*:/m.test(bisher)) vorspann.splice(0).forEach(zeigen);
-      });
+      };
+      const fragen = () => client.beta.messages.stream(
+        {
+          model: wahl.modell,
+          max_tokens: MAX_ANTWORT,
+          // Lehnt das Modell ab, übernimmt serverseitig das empfohlene Ersatzmodell (gestreamter Text bleibt gültig)
+          betas: [FALLBACK_BETA],
+          fallbacks: "default",
+          output_config: { effort: wahl.aufwand },
+          system,
+          tools: werkzeuge.definitionen,
+          messages,
+        },
+        { signal },
+      ).on("text", textStueck).finalMessage();
       let antwort;
       try {
-        antwort = await stream.finalMessage();
+        antwort = await fragen().catch((e) => {
+          // Die API nimmt ein neues Modell nicht an (v2.12, modelle.js): Das bisherige führt das Gespräch weiter. So eine Absage
+          // kommt immer vor dem ersten Wort – bricht der Strom später ab, hat der Fehler keinen Status, und es wird nie gewechselt.
+          if (!wahl.rueckfall || !modellAbgelehnt(e)) throw e;
+          rueckfallMelden("gespraech", wahl, e);
+          wahl = wahl.rueckfall;
+          return fragen();
+        });
       } catch (e) {
         throw kiFehler(e);
       }

@@ -469,8 +469,11 @@ describe("Gespräch mit Claude (Anthropic-API nachgebildet)", () => {
 
   it("Ersatzmodell mitten in der Antwort: vor dem Wechsel bleibt nur Text, nur Werkzeuge danach laufen", async () => {
     expect(fuerVerlauf([{ type: "text", text: "a" }, { type: "thinking" }, { type: "tool_use", id: "x" }, { type: "fallback" }, { type: "thinking" }, { type: "tool_use", id: "y" }]))
-      .toEqual([{ type: "text", text: "a" }, { type: "thinking" }, { type: "tool_use", id: "y" }]);
+      .toEqual([{ type: "text", text: "a" }, { type: "fallback" }, { type: "thinking" }, { type: "tool_use", id: "y" }]); // v2.12: Der Wechsel-Block bleibt an seiner Stelle
     expect(fuerVerlauf([{ type: "text", text: "a" }])).toEqual([{ type: "text", text: "a" }]);
+    // zwei Wechsel hintereinander: beide Wechsel-Blöcke bleiben, Denken und Werkzeuge dazwischen nicht
+    expect(fuerVerlauf([{ type: "thinking" }, { type: "fallback", to: 1 }, { type: "text", text: "a" }, { type: "thinking" }, { type: "tool_use", id: "x" }, { type: "fallback", to: 2 }, { type: "tool_use", id: "y" }]))
+      .toEqual([{ type: "fallback", to: 1 }, { type: "text", text: "a" }, { type: "fallback", to: 2 }, { type: "tool_use", id: "y" }]);
     const { speicher } = await testDaten();
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(sse([
@@ -484,7 +487,7 @@ describe("Gespräch mit Claude (Anthropic-API nachgebildet)", () => {
     const s = sammler();
     await claudeChat(ENV_KI)({ verlauf: [{ role: "user", content: "Wer ist da?" }], werkzeuge: erstelleWerkzeuge({ speicher, strukturieren: vi.fn() }), senden: s.senden });
     const zweite = JSON.parse(fetchMock.mock.calls[1][1].body);
-    expect(zweite.messages[1].content.map((c) => c.type)).toEqual(["text", "tool_use"]);
+    expect(zweite.messages[1].content.map((c) => c.type)).toEqual(["text", "fallback", "tool_use"]);
     expect(zweite.messages[2].content.map((c) => c.tool_use_id)).toEqual(["toolu_neu"]);
     // v2.11: ein kurzer Vorspann vor einem Werkzeug wird nicht gezeigt (vorher: „Ich schaue“ + Absatz + Antwort)
     expect(s.ereignisse.filter((e) => e.t === "text").map((e) => e.d).join("")).toBe("Es gibt TP-01 und TP-02.");

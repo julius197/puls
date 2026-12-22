@@ -6,11 +6,11 @@
 // Logs: nie Inhalte – höchstens Fehlerart und Status.
 import Anthropic from "@anthropic-ai/sdk";
 import PRAXIS from "../../praxislogik.js";
-import { StrukturFehler, jsonAusText, kiFehlerLoggen } from "./strukturierung.js";
+import { nachSchema } from "./modelle.js";
+import { StrukturFehler, jsonAusAntwort, kiFehlerLoggen } from "./strukturierung.js";
 
 export const REZEPT_TYPEN = ["image/jpeg", "image/png", "image/webp"];
 export const MAX_REZEPT_BYTES = 5_000_000; // Grenze der Anthropic-API je Bild (Base64-dekodiert); die Oberfläche verkleinert vorher
-const FALLBACK_BETA = "server-side-fallback-2026-07-01";
 
 export class RezeptFehler extends Error {}
 
@@ -88,18 +88,12 @@ export const rezeptAuswerten = (a) => PRAXIS.rezeptAuswerten(a);
 export function claudeRezeptLeser(env) {
   if (!env.ANTHROPIC_API_KEY) return null;
   const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, maxRetries: 2, timeout: 90_000 });
-  const modell = env.ANTHROPIC_MODELL || "claude-opus-5-5";
-  const effort = env.ANTHROPIC_EFFORT_REZEPT || "medium"; // Lesen aus Bildern: lieber gründlich (Ziffern, Handschrift)
   return async ({ bild, typ }) => {
     let antwort;
     try {
-      antwort = await client.beta.messages.create({
-        model: modell,
-        max_tokens: 16000,
-        betas: [FALLBACK_BETA],
-        fallbacks: "default",
-        output_config: { effort, format: { type: "json_schema", schema: REZEPT_SCHEMA } },
-        system: [{ type: "text", text: REZEPT_PROMPT, cache_control: { type: "ephemeral" } }],
+      antwort = await nachSchema(client, env, "rezept", {
+        prompt: REZEPT_PROMPT,
+        schema: REZEPT_SCHEMA,
         messages: [{
           role: "user",
           content: [
@@ -116,8 +110,8 @@ export function claudeRezeptLeser(env) {
       throw new StrukturFehler("Das Rezept konnte gerade nicht gelesen werden. Bitte noch einmal versuchen.");
     }
     if (antwort.stop_reason === "refusal") throw new RezeptFehler("Die KI hat dieses Foto nicht ausgelesen. Bitte die Felder von Hand eintragen.");
-    if (antwort.stop_reason === "max_tokens") throw new StrukturFehler("Die Antwort der KI war unvollständig. Bitte noch einmal versuchen.");
-    const daten = jsonAusText(antwort.content.filter((b) => b.type === "text").map((b) => b.text).join(""));
+    if (antwort.stop_reason !== "end_turn") throw new StrukturFehler("Die Antwort der KI war unvollständig. Bitte noch einmal versuchen.");
+    const daten = jsonAusAntwort(antwort);
     if (!daten) throw new StrukturFehler("Die Antwort der KI war nicht lesbar. Bitte noch einmal versuchen.");
     return daten;
   };

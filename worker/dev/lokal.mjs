@@ -21,6 +21,7 @@ import { extname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { erstelleApp } from "../src/app.js";
 import { arbeitsspeicher } from "../src/speicher.js";
+import { AUFGABEN, modellFuer } from "../src/modelle.js";
 import { claudeStrukturierung } from "../src/strukturierung.js";
 import { claudeBericht, claudeChat } from "../src/chat.js";
 import { claudeRezeptLeser } from "../src/rezept.js";
@@ -59,8 +60,8 @@ const ENV = {
   PULS_ZUGANGSCODE: process.env.PULS_ZUGANGSCODE || "test",
   ERLAUBTE_ORIGINS: [`http://localhost:${PORT}`, `http://127.0.0.1:${PORT}`, ...WLAN].join(","),
   ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY || "",
-  ANTHROPIC_MODELL: process.env.ANTHROPIC_MODELL || "claude-opus-5-5",
-  ANTHROPIC_EFFORT: process.env.ANTHROPIC_EFFORT || "low",
+  ANTHROPIC_MODELL: process.env.ANTHROPIC_MODELL || "",
+  ...Object.fromEntries(Object.values(AUFGABEN).flatMap((a) => [a.zeile, a.aufwand]).map((n) => [n, process.env[n] || ""])), // Modell und Aufwand je Aufgabe (src/modelle.js)
   AI: { lokal: true },
   ...(ZUGAENGE ? { PULS_ZUGAENGE: "an" } : {}),
   ...(process.env.PULS_GEMEINSAMER_CODE ? { PULS_GEMEINSAMER_CODE: process.env.PULS_GEMEINSAMER_CODE } : {}),
@@ -179,6 +180,6 @@ createServer(async (req, res) => {
 }).listen(PORT, WLAN.length ? "0.0.0.0" : "127.0.0.1", () => {
   console.log(`Puls lokal: http://localhost:${PORT}  (Zugangscode: ${ENV.PULS_ZUGANGSCODE === "test" ? "test" : "aus PULS_ZUGANGSCODE"})`);
   for (const a of WLAN) console.log(`Am Handy im selben WLAN: ${a}  (ohne https: ansehen und tippen ja, Mikrofon und Start ohne Netz nein)`);
-  console.log(`Spracherkennung: ${process.env.PULS_WHISPER_CMD ? "lokal (Whisper)" : "Demo-Text"} · Strukturierung und Gespräch: ${ENV.ANTHROPIC_API_KEY ? `Claude (${ENV.ANTHROPIC_MODELL})` : "Demo-Assistent ohne KI"}`);
+  console.log(`Spracherkennung: ${process.env.PULS_WHISPER_CMD ? "lokal (Whisper)" : "Demo-Text"} · Strukturierung und Gespräch: ${ENV.ANTHROPIC_API_KEY ? `Claude (${Object.keys(AUFGABEN).map((a) => `${a}: ${modellFuer(ENV, a).modell}`).join(", ")})` : "Demo-Assistent ohne KI"}`);
   console.log(BRAIN ? `Brain: AN (${BRAIN_SERVER ? "gemeinsam, im Arbeitsspeicher dieses Servers" : "auf dem Gerät"}) · Demo: http://localhost:${PORT}/?demo=1#/brain` : "Brain: AUS");
 });

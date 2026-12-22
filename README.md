@@ -432,7 +432,8 @@ Prüfen: `https://puls-api.<konto>.workers.dev/api/status` zeigt `"bereit": true
 | `PULS_ZUGANGSCODE` | Worker-Secret | Zugangscode der Testversion |
 | `AI` | Worker-Bindung (`wrangler.toml`) | Workers AI / Whisper |
 | `ERLAUBTE_ORIGINS` | `wrangler.toml` [vars] | erlaubte Web-Adressen (CORS) |
-| `ANTHROPIC_MODELL` | `wrangler.toml` [vars] | Modell, Standard `claude-opus-5-5` |
+| `ANTHROPIC_MODELL` | `wrangler.toml` [vars] | Modell für alle Aufgaben ohne eigene Zeile, Standard `claude-opus-5-5` |
+| `MODELL_GESPRAECH`, `MODELL_BRAIN`, `MODELL_NOTIZ`, `MODELL_REZEPT`, `MODELL_BERICHT` | `wrangler.toml` [vars] | v2.12: Modell und Denktiefe je Aufgabe, `"modell:aufwand"` – noch aus, siehe „Modellwechsel“ |
 | `ANTHROPIC_EFFORT` | `wrangler.toml` [vars] | Denktiefe, Standard `low` (schnell) |
 | `ANTHROPIC_EFFORT_BERICHT` | `wrangler.toml` [vars] | v2.6: Denktiefe für Berichte, Standard `medium` |
 | `ANTHROPIC_EFFORT_REZEPT` | `wrangler.toml` [vars] | v2.6: Denktiefe beim Lesen von Rezept-Fotos, Standard `medium` |
@@ -443,6 +444,31 @@ Prüfen: `https://puls-api.<konto>.workers.dev/api/status` zeigt `"bereit": true
 | `BRAIN_SPEICHER` | `wrangler.toml` [vars] | `supabase` = gemeinsames Brain (live) |
 | `PULS_SPEICHER = "arbeitsspeicher"` | nur Vorab-Version (`--var`) | drei Test-Patienten statt der Datenbank |
 | `PULS_DIAGNOSE = "1"` | nur Vorab-Version (`--var`) | Verbrauch je Runde im Antwortstrom (nur Zahlen) |
+
+### Modellwechsel (v2.12: vorbereitet, nicht live)
+
+Welches Claude-Modell welche Aufgabe macht, steht an einer Stelle: in `worker/wrangler.toml`, je Aufgabe eine Zeile. Gelesen
+werden die Zeilen von `worker/src/modelle.js`; sonst steht im Worker nirgends ein Modellname. Heute sind alle fünf Zeilen
+auskommentiert, also läuft überall `claude-opus-5-5` wie bisher.
+
+| Aufgabe | heute | Vorschlag | Warum |
+|---|---|---|---|
+| Gespräch, Fragen, Suche | Opus 5.5 · low | Sonnet 5.6 · medium | kurze Antworten aus gefundenen Notizen; schneller und halber Preis |
+| Vorschlag fürs Brain | Opus 5.5 · low | Sonnet 5.6 · medium | wenige Sätze, Philipp gibt sie frei |
+| Diktat → Notiz | Opus 5.5 · low | Opus 5.6 · medium | geht in die Akte, darauf baut jeder Bericht auf |
+| Rezept-Foto | Opus 5.5 · medium | Opus 5.6 · medium | Ziffern und Handschrift |
+| Therapiebericht | Opus 5.5 · medium | Opus 5.6 · medium | geht an die Arztpraxis |
+
+Vor dem Umstellen klären: **Opus 5.6 lässt sich nur mit 30 Tagen Datenspeicherung bei Anthropic nutzen**
+([Anthropic: Datenspeicherung je Modell](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention)). Sonnet 5.6
+und Opus 5.5 verlangen das nicht. Deshalb zwei Schritte: erst Gespräch und Brain, die drei anderen nach dieser Entscheidung.
+
+- Umstellen: in `wrangler.toml` das `#` vor der Zeile weg, `cd worker && npm test`, dann `npx wrangler deploy`. Der Test „live
+  alles beim Alten“ in `test/modelle.test.js` wird dabei mit Absicht rot und bekommt die neuen Werte.
+- Prüfen: `npx wrangler tail` offen lassen und jede Aufgabe einmal mit Testdaten auslösen. „Modell für … nicht nutzbar“ heißt:
+  Die API nimmt das neue Modell nicht an, `claude-opus-5-5` antwortet weiter.
+- Zurück: `#` wieder davor und neu ausspielen, oder `npx wrangler rollback`.
+- Aufwand: `low`, `medium`, `high`, `xhigh`, `max`. Dieselbe Stufe heißt je Modell etwas anderes, deshalb steht sie immer dabei.
 
 ## Datenschutz der Testversion
 - Nur Testdaten. Kürzel ohne Ziffer werden abgelehnt (Schutz vor Klarnamen); Beschreibung höchstens 60 Zeichen, fiktiv.

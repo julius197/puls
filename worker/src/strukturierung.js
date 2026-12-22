@@ -1,5 +1,6 @@
 // Strukturierung des Transkripts zur Physio-Notiz über die Anthropic API (Claude).
 import Anthropic from "@anthropic-ai/sdk";
+import { nachSchema } from "./modelle.js";
 import { NOTIZ_SCHEMA, SYSTEM_PROMPT, normalisieren } from "./notiz.js";
 
 /**
@@ -32,25 +33,21 @@ export function jsonAusText(text) {
   return null;
 }
 
+/** Antwort nach Schema lesen: Nur der letzte Textblock zählt – vor einem Wechsel aufs Ersatzmodell kann ein halbes JSON stehen (v2.12). */
+export const jsonAusAntwort = (antwort) => jsonAusText(antwort.content.filter((b) => b.type === "text").at(-1)?.text);
+
 export function claudeStrukturierung(env) {
   if (!env.ANTHROPIC_API_KEY) {
     return async () => { throw new StrukturFehler("KI ist auf dem Server noch nicht eingerichtet. Notiz bitte von Hand ausfüllen."); };
   }
   const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, maxRetries: 2, timeout: 90_000 });
-  const modell = env.ANTHROPIC_MODELL || "claude-opus-5-5";
-  const effort = env.ANTHROPIC_EFFORT || "low";
 
   return async (rohtext) => {
     let antwort;
     try {
-      antwort = await client.beta.messages.create({
-        model: modell,
-        max_tokens: 16000,
-        // Lehnt das Modell eine Anfrage ab, übernimmt serverseitig das empfohlene Ersatzmodell.
-        betas: ["server-side-fallback-2026-07-01"],
-        fallbacks: "default",
-        output_config: { effort, format: { type: "json_schema", schema: NOTIZ_SCHEMA } },
-        system: [{ type: "text", text: SYSTEM_PROMPT, cache_control: { type: "ephemeral" } }],
+      antwort = await nachSchema(client, env, "notiz", {
+        prompt: SYSTEM_PROMPT,
+        schema: NOTIZ_SCHEMA,
         // Transkript klar abgegrenzt; ein „</transkript>“ im Text kann die Grenze nicht verschieben
         messages: [{ role: "user", content: `<transkript>\n${rohtext.replace(/<\/?transkript>/gi, "")}\n</transkript>` }],
       });
@@ -65,8 +62,8 @@ export function claudeStrukturierung(env) {
     }
     if (antwort.stop_reason === "refusal") throw new StrukturFehler("Die KI hat diese Notiz nicht verarbeitet. Bitte Text prüfen.");
     if (antwort.stop_reason === "max_tokens") throw new StrukturFehler("Die Notiz ist zu lang für einen Durchgang.");
-    const text = antwort.content.filter((b) => b.type === "text").map((b) => b.text).join("");
-    const daten = jsonAusText(text);
+    if (antwort.stop_reason !== "end_turn") throw new StrukturFehler("Antwort der KI war unvollständig. Bitte noch einmal versuchen.");
+    const daten = jsonAusAntwort(antwort);
     if (!daten) throw new StrukturFehler("Antwort der KI war nicht lesbar. Bitte noch einmal versuchen.");
     return normalisieren(daten);
   };

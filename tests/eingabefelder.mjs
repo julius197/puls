@@ -1,7 +1,7 @@
 // v2.1.2: Eingabefelder ohne Anschnitt – Cursor, Text und Platzhalter (Chromium und WebKit, 320/390/1440 px, Hell/Dunkel).
 // Gemessen per Bildvergleich (Bild mit Cursor bzw. Schrift minus Bild ohne):
 //  · Haupt-Eingabe „Frag Puls oder diktiere …“ (320/390/1440 px): Textanfang ≥ 16 px vom Rahmen, Innenabstand im Textfeld
-//    links/rechts ≥ 18 px. Cursor am Zeilenanfang (leeres Feld ohne Platzhalter; vor Leerzeichen) so hoch wie ein freier
+//    links/rechts ≥ 18 px (v2.12: am Handy rechts ≥ 8 px, der Text endet ≥ 14 px vor dem nächsten Knopf). Cursor am Zeilenanfang (leeres Feld ohne Platzhalter; vor Leerzeichen) so hoch wie ein freier
 //    Cursor am Zeilenende und mindestens 85 % seiner Fläche – eine runde Schnittkante nimmt dem Cursor Fläche. „gyÄÖ“ so groß
 //    wie frei gesetzt. Platzhalter einzeilig wie eine vom Browser sauber mit „…“ gekürzte Vergleichszeile, mit Fokus ohne
 //    harte Kante rechts. 5 Zeilen ohne inneres Scrollen. Nirgends scrollWidth > clientWidth.
@@ -179,8 +179,10 @@ export async function eingabefelderPruefen({ chromium, webkit, basis, aus, pruef
       // Ausschnitt fürs Messen: 3 px innerhalb der runden Kante (deren Kantenglättung bleibt draußen), aber nie rechts vom
       // Textfeld-Anfang – im alten Stand begann der Text direkt an der Feldkante
       const innen = (g, max = Infinity) => { const x = Math.max(g.links, f.links + 3); return { x, width: Math.floor(Math.min(max, g.rechts - 3 - x)) }; };
-      pruefe(c.g1.inhaltLinks - f.links >= 16 && c.g1.pl >= 18 && c.g1.pr >= 18,
-        `${name}: Eingabe – Textanfang ${r2(c.g1.inhaltLinks - f.links)} px vom Rahmen (≥ 16), Innenabstand im Textfeld links ${c.g1.pl} / rechts ${c.g1.pr} px (≥ 18)`);
+      // Rechts steht der nächste Knopf: v2.12 gibt am Handy mehr Breite zum Schreiben (Mikrofon und Senden sind dort 48 px groß)
+      const luft = await page.evaluate((bis) => Math.min(...[...document.querySelectorAll("#eingabe button")].map((k) => k.getBoundingClientRect()).filter((k) => k.width).map((k) => k.left - bis)), c.g1.rechts - c.g1.pr);
+      pruefe(c.g1.inhaltLinks - f.links >= 16 && c.g1.pl >= 18 && c.g1.pr >= (mobil ? 8 : 18) && luft >= 14,
+        `${name}: Eingabe – Textanfang ${r2(c.g1.inhaltLinks - f.links)} px vom Rahmen (≥ 16), Innenabstand im Textfeld links ${c.g1.pl} (≥ 18) / rechts ${c.g1.pr} px (≥ ${mobil ? 8 : 18}), Text endet ${r2(luft)} px vor dem nächsten Knopf (≥ 14)`);
       pruefe(c.ok, `${name}: Eingabe – Cursor am Zeilenanfang nicht angeschnitten (${c.text})`);
       // „gyÄÖ“: Tinte so groß wie frei gesetzt (Ober-/Unterlängen, Umlaute, erster Buchstabe vollständig)
       const g1 = c.g1;

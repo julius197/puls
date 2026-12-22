@@ -3,8 +3,9 @@
 > **Seit v2.7 (10.12.2026) heißt die Assistentin Puls** (Philipp Engelhardt, 09.12.2026). Diese Datei hieß bis dahin
 > `GABI-V2-LOG.md`. Die Einträge bis v2.6 stehen unverändert da – mit dem damaligen Platzhalternamen und den damaligen
 > Branch-, Datei-, Worker- und Adressnamen (Befehle darin sind Geschichte, nicht mehr ausführen). Aktueller Stand:
-> Abschnitt „v2.10.1“ ganz unten vor „Offen“. **Live seit 21.12.2026, 15:03: v2.10.1 (Oberfläche main `ef9e6f3` + Worker
-> `bf67d2b9`)** – davor v2.10 (20.12.), v2.9 (16.12., nur Oberfläche), v2.6 + v2.7 und v2.8 mit dem gemeinsamen Brain (14.12.).
+> Abschnitte „v2.11“ und „v2.12“ ganz unten vor „Offen“. **Live seit 21.12.2026, 23:11: v2.11 (Oberfläche main `83b2876`, Log-Nachtrag
+> `27ca676`, Worker `2a5502ea`)** – davor v2.10.1 (21.12., 15:03), v2.10 (20.12.), v2.9 (16.12., nur Oberfläche), v2.6 + v2.7 und v2.8
+> mit dem gemeinsamen Brain (14.12.). **v2.12 (Puls als App) liegt auf dem Branch `nacht/2026-12-21`, nicht live.**
 
 Auftrag vom 08.11.2026: Gabi vom „Notara-Klon“ (Aufnahme-Knopf + Notizordner) zu einer Mischung aus Diktat und
 persönlichem Assistenten umbauen, kompletter Redesign im Stil von automati-real-estate. Branch `gabi-v2`, nicht `main`.
@@ -2143,6 +2144,212 @@ Claude auf dem Live-Worker (nur auf der Vorschau), echte Handys.
 - **Oberfläche:** `git checkout main && git rm -rq . && git checkout ef9e6f3 -- . && git commit -m "Zurück zu v2.10.1" && git push origin main`
   (`PULS-LOG.md` vom neuesten Stand nehmen). Reihenfolge egal, beide Mischungen sind geprüft (Klassik je 150/150). Datenbank: nichts nötig.
 
+## v2.12 – Puls als App, kein Diktat geht verloren (Nacht 21./22.12.2026, Branch `nacht/2026-12-21`, nicht live)
+
+Auftrag: Puls soll sich wie eine App anfühlen, die eine Therapeutin ohne Erklärung benutzt, und kein Diktat darf verloren gehen.
+Nur auf dem Branch: kein Merge, kein Deploy, keine Änderung an der Datenbank, kein echtes Claude. THEDEX und Zugänge bleiben aus.
+Kurzfassung mit Bildern und Videos: `NACHTBERICHT-2026-12-21.md`.
+
+### Was neu ist
+- **App-Hülle** (`sw.js`, `huelle.js`, `manifest.webmanifest`, `assets/start/`, Zeichen aus dem „P.“): installierbar auf iPhone und
+  Android, eigenes Fenster, Startbild, sichere Ränder. Der Service Worker hält nur die Dateien der Liste `HUELLE` vor, jede gegen ihre
+  SHA-256-Prüfsumme geprüft, `index.html` als letzte. Antworten der API, Notizen und Aufnahmen gehen immer an ihm vorbei. Die Liste
+  schreibt `cd worker && node dev/huelle_erzeugen.mjs` (nach jeder Änderung an App-Dateien, ein Test wacht darüber).
+- **Neue Fassung:** kommt vollständig oder gar nicht. Die offene Seite lädt neu, sobald nichts läuft, kein Patient fürs Diktat gewählt
+  ist und niemand hinschaut. Der Rückweg auf eine Fassung ohne `sw.js` räumt den Service Worker selbst weg (Test f).
+- **Warteschlange** (`warteschlange.js`, IndexedDB `puls-warteschlange`): Die Aufnahme liegt vom ersten Ton an auf dem Gerät, je Sekunde ein
+  Stück. Reihenfolge: Text im Eintrag sichern → ins Gespräch schreiben → Aufnahme löschen. Je Eintrag eine Leihe (45 s), damit zwei
+  Fenster nie doppelt senden. Gesendet wird nach Netz, Neuladen, App-Wechsel und Sperrbildschirm von selbst.
+- **Speichern ohne Netz:** Notiz und Änderung warten mit fester Nummer. Kommt die erste Anfrage doch noch an, entsteht keine zweite Notiz.
+- **Erste Schritte** (`einfuehrung.js`): Rundgang mit vier Karten, Seite „Hilfe“ mit zehn Fragen (`#/hilfe`), Anleitung „Puls als App“ je Gerät.
+  Puls kennt die neuen Wege (Bedienungswissen in `worker/src/chat.js`, dieselben Antworten in der Demo).
+- **Handy:** jede Tippfläche mindestens 44 px, Mikrofon und Senden 48 px, nichts unter Tastatur, Kamera oder Home-Leiste.
+- **Doppelt getippt zählt einmal** (`app.js`, Abschnitt gleichen Namens): Binnen 500 ms an derselben Stelle (32 px) zählt nur der erste
+  Tipp. Ausnahmen mit `data-mehrfach`: die Zoom-Knöpfe im Brain und der Graph selbst (dort holt der zweite Tipp den Punkt in die Mitte);
+  dazu Textfelder (Wort markieren). Halten am Mikrofon ist nicht betroffen.
+- **Netz-Rückkehr** (`NETZ` in `app.js`): Ohne Netz fragt Puls nach 3, 6, 12, 25, 45 und dann alle 60 Sekunden nach, dazu sofort bei der
+  Meldung des Browsers, beim Zurückkommen, beim Wechsel des Netzes und beim ersten Tipp auf den Bildschirm.
+- **Modell je Aufgabe** (`worker/src/modelle.js`, Zeilen in `wrangler.toml`): vorbereitet, alles auskommentiert, live bleibt `claude-opus-5-5`.
+
+### Entscheidungen
+| Entscheidung | Warum |
+|---|---|
+| „Abmelden“ löscht wartende Aufnahmen immer, auch wenn die Gespräche bleiben | Nach dem Abmelden gehört nichts mehr zu einer Person; die Rückfrage nennt die Zahl |
+| Andere offene Fenster bleiben beim Abmelden angemeldet | Julius' Entscheidung vom 09.11.2026 (Fix 17). Neu: Von dort kommt nichts mehr auf das Gerät, ein Hinweis sagt es |
+| Feste Notiz-Nummer statt Datenbank-Änderung | „nie doppelt“ ohne Migration: Kommt dieselbe Nummer noch einmal, liefert der Worker die vorhandene Notiz oder übernimmt eine inzwischen am Entwurf gemachte Korrektur. Hat jemand die Notiz seither geändert, meldet er das, statt sie zu überschreiben |
+| Gesprochenes wird immer nachgeholt, getippte Fragen nur bis 12 Stunden | Eine alte Frage will am nächsten Morgen niemand mehr beantwortet haben |
+| Versteckte Fenster senden nicht | Sonst sendet ein vergessener Tab, während die Therapeutin im anderen arbeitet |
+| Patientenliste bleibt nie auf dem Gerät | Datenschutz; ohne Netz bietet die Auswahl nur Kürzel aus den eigenen Gesprächen an |
+| Kein Feststell-Modus fürs Mikrofon | Philipp hatte sich über Aufnahmen beschwert, die weiterliefen |
+| „Stopp“ sitzt am Handy am Platz von „Senden“ | So bleibt das Mikrofon beim Halten unter dem Daumen |
+| Rundgang öffnet nicht in der Demo und nicht auf Geräten mit Gesprächen | Wer Puls schon kennt, wird nicht aufgehalten |
+| Doppeltipp-Regel gilt überall, nicht nur an den Knöpfen mit Fund | Eine Regel lässt sich merken und prüfen; eine Liste von Ausnahmen veraltet |
+| Kein automatisches Neuladen, solange ein Patient fürs Diktat gewählt ist | Sonst ginge das nächste Diktat ohne Patient los |
+| Der erste Besuch in Safari darf etwas länger dauern (0,4 s bei 1,5 Mbit/s, 1,1 s bei 0,4 Mbit/s) | 50 kB mehr beim ersten Mal, danach startet Puls vom Gerät (0,2 s) |
+
+### Funde und Behebung
+„alt“ = war schon in v2.11 so (live). Die übrigen kamen aus dem neuen Code dieser Nacht und waren nie live. Jeder Fund hat eine Prüfung,
+Ausnahmen stehen dabei.
+
+**Doppelt tippen und Daumen**
+| Fund | Behebung |
+|---|---|
+| alt: Doppeltipp auf „Behandlung diktieren“ wählte still den Patienten, der unter dem Finger auftauchte (9 von 9 Versuchen in der Demo, 3 von 3 mit 14 Patienten) | `app.js`: Der zweite Tipp löst nichts aus; `tests/doppeltipp.mjs` vergleicht in 26 Ansichten jeden Knopf einfach gegen doppelt |
+| alt: Doppeltipp auf „Rezept fotografieren“ öffnete am kleinen Handy die Kamera, auf „Notiz suchen“ ging die Tastatur gleich wieder zu, auf „Notizen“ landete man wieder im Gespräch; Häkchen, Filter und Aufklappen hoben sich auf | dieselbe Regel |
+| alt: Laptop: Doppelklick auf einen Patienten nahm dem Textfeld den Cursor | Eine fertige Auswahl fängt keine Klicks mehr ab |
+| alt, nur Demo: „Mit Server verbinden“ doppelt getippt löste auf der neu geladenen Seite schon „Weiter“ aus | Neu geladen wird erst nach 0,5 Sekunden |
+| alt: „Neuer Test-Patient“ mit Fehler: Der Cursor stand nirgends | Er steht im Kürzel-Feld |
+| alt: Beim Halten sprang das Mikrofon 54 px nach rechts, unter dem Daumen lag „Stopp“ | „Senden“ behält seinen Platz, „Stopp“ sitzt am Handy genau dort |
+| alt: „Zurück“ bei offenen Einstellungen wechselte die Seite dahinter, das Fenster blieb liegen | Fenster ohne Eingaben schließen mit |
+| alt: Langsames Gerät, zweites Feld schon angetippt: Der Cursor sprang zurück ins erste, der Text landete dort | `feldStarten` greift nur ein, solange niemand ein anderes Feld benutzt |
+| alt: Doppeltipp im Graphen ging auf beschäftigten Geräten verloren | Es zählt die Zeit des Fingers, nicht die der App |
+
+**Kein Diktat verloren**
+| Fund | Behebung |
+|---|---|
+| WLAN verbunden, aber dahinter kein Internet: Der Browser meldet die Rückkehr nicht, das Diktat wartete bis zu 3 Minuten | Puls fragt beim ersten Tipp und beim Zurückkommen sofort nach, sonst mindestens jede Minute (Fall 33) |
+| Sehr kurze fertige Aufnahmen (< 0,7 s) wurden beim zweiten Senden weggeworfen | Die Mindestlänge gilt nur beim Loslassen |
+| Abgerissene Antwort (200, halber Text) löschte die Aufnahme | Gelöscht wird erst, wenn der Text im Gespräch steht |
+| Gespräch nicht speicherbar, Ton trotzdem gelöscht | Der Eintrag bleibt, bis das Gespräch wirklich gesichert ist |
+| Gerät beim Start voll: Gesprächsliste leer, wartendes Diktat gesendet, gelöscht und nach dem Neustart nirgends | Die Ablage bleibt bei der Datenbank, wenn dort schon Gespräche liegen; Ersatz im Speicher zählt nicht als gesichert |
+| Fenster A geht mitten im Diktat zu, Fenster B ist offen: nichts gesendet, Abmelden in B löschte ohne Warnung | B übernimmt nach etwa 10 Sekunden und zählt die Aufnahme mit |
+| Abgelehnte Aufnahme, Gespräch nicht zu sichern, App zu: Aufnahme unsichtbar | Die Karte wird beim nächsten Start neu angelegt |
+| Speicher beim Start voll: wartende Aufnahmen unsichtbar, überlebten das Abmelden | Sie werden nachgeladen und mitgelöscht |
+| Zurück-Geste beim Halten: Diktat verlor den Patienten | Der Patient gehört ab dem ersten Ton zur Aufnahme |
+| Verstecktes, eingefrorenes oder gedrosseltes Fenster hielt die Sende-Sperre (bis für immer) | Leihe mit Ablauf, Freigabe beim Verstecken, Abbruch nach 3 Minuten |
+| iPhone während des Sendens in der Tasche: bis zu 3 Minuten „Wird gesendet …“ | Nach mehr als 60 Sekunden Pause wird gleich neu gesendet |
+| Verlorene Datenbank-Verbindung (iOS nach langer Pause) | wird neu geöffnet |
+| Uhr ging beim „Alle löschen“ vor: spätere Aufnahmen galten als gelöscht | Vergleich ohne Uhr; Teil „Uhr dazwischen zurückgestellt“ ohne eigene Prüfung |
+| Gesprochene Interview-Antwort vor geladenem Brain wurde als „inzwischen geklärt“ verworfen | Sie wartet, bis das Brain da ist |
+| Häkchen bei „Bitte prüfen“ gingen bei verspätetem zweiten Speichern verloren | Der Worker behält gesetzte Häkchen |
+| Frage ohne Netz: Statuszeile fehlte, nach schneller Rückkehr kam keine Antwort | Fragen werden nachgeholt |
+| „Alles gesendet.“ auch nach Verwerfen; Start ohne Netz ohne Patientenauswahl; Leihe-Freigabe traf laufendes Senden | je korrigiert |
+
+**Datenschutz**
+| Fund | Behebung |
+|---|---|
+| Abmelden in Fenster A, Fenster B schickte das wartende Diktat trotzdem | Abmelden gilt für alle wartenden Aufnahmen des Geräts |
+| alt: Nach „Abmelden + Gespräche löschen“ in A legte Fenster B den Text wieder auf das Gerät | Nach dem Abmelden schreibt kein Fenster mehr auf das Gerät |
+| Weggezogenes („Verworfen“) wurde nach gescheitertem Schreiben oder sofortigem Schließen später doch gesendet | Der Merker „verworfen“ wird zuerst geschrieben und beim Start geprüft |
+| Lokaler Testserver (nie live) gab im WLAN interne Dateien und Nachbarordner heraus | Positivliste `worker/dev/app_dateien.mjs`, im WLAN ohne KI-Schlüssel |
+
+**App-Hülle**
+| Fund | Behebung |
+|---|---|
+| Update hing für immer, wenn eine Fassung sich nie einrichten ließ | Nach 20 Minuten Geduld wird der Service Worker weggeräumt |
+| Nur `sw.js` geändert und Netz weg: der laufende Speicher wäre gelöscht worden; halber Speicher galt als „vorige Fassung“ | Kennung aus den Prüfsummen, `index.html` kommt als letzte |
+| Automatisches Neuladen vergaß den gewählten Patienten | Solange ein Patient gewählt ist, lädt nichts neu |
+| alt: Erster Besuch in Chrome lud 13 Skripte nacheinander; der Ladekreis blitzte auf | gleichzeitig (`defer`), Gestaltung zuerst, Kreis erst nach 0,4 s |
+| alt: Ohne https behauptete Chrome „Mikrofon ist nicht freigegeben“ | „Sichere Verbindung nötig“ |
+
+**Handy**
+| Fund | Behebung |
+|---|---|
+| alt: 21 Arten Tippflächen unter 44 px (Mikrofon 40, Kopieren 32, „Testversion“ 22 px) | Touch-Block in `style.css`, gemessen wird die wirkliche Trefferfläche |
+| alt: Tastatur offen: beim Bearbeiten eines Entwurfs nur 98 von 318 px frei | 258 px; Eingabeleiste und Hinweiszeilen weichen |
+| alt: iPhone quer: Notizen, Akte, Brain 35 px unter der Kamera; Anmeldeseite höher als der Bildschirm | sichere Ränder überall |
+| alt: iPhones vor iOS 16.4: Demo und Brain-Fragen fielen still aus (Lookbehind in regulären Ausdrücken) | ohne Lookbehind; auf einem echten alten Gerät ungeprüft |
+| alt: Löschen-Knopf am Rezept auf 20–29 px gequetscht; Rezeptfelder bei 320 px nur 54 px breit; Platzhalter und „TP-01“ abgeschnitten | eigene Regeln für 320 px |
+| alt: Umbenennen mit offener Tastatur am kleinsten Handy: Feld nur 20 % sichtbar | Es rollt in den freien Teil |
+| alt: Brain am älteren Handy: Beim Öffnen eines Eintrags sprang der Graph, statt zu gleiten (stockt das Gerät, 83–91 % des Wegs in einem Bild) | Kamera und Seite überspringen nach einem Stocken nichts mehr, höchstens ein Achtel der Dauer je Bild; Prüfung mit nachgestellter Bremse (`tests/brain-r1-graph.mjs`, „stockt“) |
+| alt: Langsam doppelt auf einen Punkt im Graphen getippt (320–500 ms): Der zweite Tipp öffnete einen anderen Eintrag oder einen Knopf im eben aufgegangenen Blatt | Im Graphen gelten jetzt dieselben 500 ms und 32 px wie in der App, die Fläche trägt `data-mehrfach`, und `app.js` merkt sich auch Tipps auf ihr; Prüfung „langsam doppelt getippt“ (`tests/brain-r1-graph.mjs`): vorher 2–3 von 16 falsch, jetzt 0 |
+
+**Erste Schritte, Demo, Worker**
+| Fund | Behebung |
+|---|---|
+| „Neu hier?“ fehlte beim ersten Start der installierten iPhone-App; Rundgang aus den Einstellungen ließ das Menü offen | je korrigiert |
+| Schließen-Kreuz im niedrigen Fenster weiß auf weiß; Fokus ging nach „Puls fragen“ und nach der Anleitung ins Leere | Farben und `fokusAuffangen` |
+| Demo: Alltagsfragen zu Netz, App und Hilfe landeten in der Notizsuche; „Hilfe“ und „Hinken“ wurden als „Hi“ begrüßt | Antworten ergänzt, ganze Wörter |
+| 18 missverständliche Texte (z. B. „Der Server nimmt gerade nichts an“) | neu geschrieben |
+| alt: Nach einem Wechsel aufs Ersatzmodell wurden alle Textblöcke zusammengeklebt („nicht lesbar“) | Nur der letzte Textblock zählt |
+| alt: Neue Stopp-Gründe (`schema_enforcement_failed`) nicht behandelt, `fallback`-Block fehlte im Verlauf | behandelt, je mit nachgebauter Antwort geprüft |
+
+
+### Getestet
+Chrome und Safari (WebKit) in Handy- bis Laptop-Größe, hell und dunkel, lokale Server, nur Testdaten, nichts
+gegen die Live-Adresse. Gezählt sind einzelne Prüfungen, beide Browser zusammen:
+
+| Prüfung (Chrome und Safari zusammen) | vorher (v2.11) | nachher (v2.12) | |
+|---|---|---|---|
+| Klassik-Test (Philipps Team, schnell und ungeduldig) | 150 | **150** |  |
+| Bewegung („nichts ploppt“) | 38 | **38** |  |
+| Aufnahme | 392 | **408** | neu: Mikrofon bleibt unter dem Daumen |
+| Abläufe | 324 | **332** | neu: Cursor springt nicht zurück |
+| Einstellungen | 94 | **94** |  |
+| Bericht und Rezept von Hand (v2.10) | 288 | **288** |  |
+| Bitte prüfen, Notiz ändern (v2.5) | 134 | **134** |  |
+| Eingabefelder | 134 | **134** |  |
+| Grundfunktionen (v2) | 564 | **114** |  |
+| Design (Kontrast, 320–1440 px, hell und dunkel) | 722 | **722** |  |
+| Umzug von der alten Adresse (v2.7) | 88 | **88** |  |
+| Namens-Wächter | 276 | **276** |  |
+| Zwei Geräte gleichzeitig | 110 | **110** |  |
+| Brain, neun Suiten | 1.843 | **1.865** | vorher 4 rot im Graphen (stockende Geräte), behoben |
+| THEDEX (Schalter nur im Test an) | 444 | **0** |  |
+| Eigene Zugänge (Schalter nur im Test an) | 388 | **0** |  |
+| **neu:** App-Hülle, Update, Rückweg | – | **66** |  |
+| **neu:** Warteschlange, 33 Fälle | – | **314** | Netz weg, Wegwischen, zwei Fenster, Speicher voll, Abmelden |
+| **neu:** Rundgang, Hilfe, Anleitung | – | **107** |  |
+| **neu:** Handy (Tippflächen, Tastatur, Ränder, eine Hand) | – | **892** | 70 Ansichten, 1.386 Tippflächen gemessen |
+| **neu:** Doppelt tippen in jeder Ansicht | – | **438** | jeder Knopf in 26 Ansichten einfach gegen doppelt |
+| **Browser-Prüfungen zusammen** | **5.989** | **6.570** | |
+| **Unit-Tests** | **1.112** | **1.551** | |
+
+- **Zufalls-Klicker** (`klassik-zweige`): vorher und nachher 960 zufällige Schritte, je 0 Befunde.
+- **Übergang:** alte Oberfläche + neuer Worker und neue Oberfläche + alter Worker, Klassik je 150 von 150.
+- **Umstieg mit den echten Dateien** beider Fassungen, v2.11 → v2.12 → Rückweg → v2.12: 32 von 32. Anmeldung, Gespräche und offener
+  Entwurf bleiben, ein wartendes Diktat geht nach dem Rückweg beim ersten Öffnen noch raus, keine Skriptfehler.
+- **Auslieferung:** 95 öffentliche Dateien (34 wie bisher, 61 neu: 52 Startbilder, 4 Zeichen, 5 Dateien der App), alles Interne ist über
+  `_config.yml` ausgeschlossen. Der Worker lässt sich bündeln (esbuild, nichts hochgeladen).
+- **Ladezeiten** (Median aus 3, Nachbau von GitHub Pages, Chrome · Safari): 1,5 Mbit/s erster Besuch 7,06 → 4,37 s · 4,04 → 4,42 s,
+  nächster Tag 4,28 → 0,19 s · 1,32 → 0,25 s; 0,4 Mbit/s erster Besuch 17,74 → 13,15 s · 12,18 → 13,28 s, nächster Tag
+  8,12 → 0,21 s · 2,18 → 0,23 s. Übertragen werden 438 → 490 kB.
+- **Rote Prüfungen unterwegs:** In der Schlussrunde waren einzelne Suiten rot oder brachen ab. Zweimal lag es an der App: Der Graph sprang auf
+  stockenden Geräten, und langsames Doppeltippen im Graphen öffnete einen anderen Eintrag (beides behoben und mit eigener Prüfung).
+  Sonst lag es an der Prüfung: Sie klickte in unter 500 ms zweimal auf dieselbe Stelle (das zählt jetzt als ein Tipp) oder maß auf dem
+  voll ausgelasteten Rechner zu früh oder zu spät. Die Suiten klicken jetzt im Tempo eines Menschen (`tests/hilfen.mjs`, Schalter
+  `tempo`), der Graph wird erst gemessen, wenn er steht, und Beschriftungen, Sperre und Zuklappen werden in der Seite selbst
+  mitgeschrieben. Die Tabelle zeigt den jeweils letzten Lauf.
+- **Stand der Läufe:** Die beiden letzten Korrekturen (`1cf5f4e`) betreffen nur den Graphen im Brain. Danach liefen noch einmal:
+  Klassik-Test, alle Brain-Prüfungen, Design, Grundfunktionen, Doppeltippen, Rundgang und Hilfe und alle Unit-Tests. Die übrigen Suiten liefen zuletzt an `ca66962`, dem Stand davor.
+- **Doppeltipp-Suite:** Safari-Engine auf Handy und Laptop (294), Chrome auf dem kleinen Handy (145).
+- **Nicht geprüft:** siehe Testgrenzen.
+
+### Testgrenzen
+- **Kein echtes iPhone, kein echtes Android-Handy.** Geprüft ist mit den Browser-Engines von Safari und Chrome in Handy-Größe, mit
+  nachgebauter Tastatur, nachgebautem Ton und abgeschaltetem Netz. Am Gerät offen: installieren, Diktat im Flugmodus, App mitten im
+  Diktat wegwischen, Sperrbildschirm, Tastatur, Mikrofon-Freigabe in der installierten App (Offen 68).
+- **iPhone und Hintergrund:** Safari kennt kein Nachsenden bei geschlossener App
+  ([MDN: SyncManager](https://github.com/mdn/browser-compat-data/blob/main/api/SyncManager.json)). Gesendet wird, sobald Puls wieder
+  offen ist. Eine Website, die man in Safari sieben Nutzungstage lang nicht anfasst, darf Safari samt Daten leeren; für Apps auf
+  dem Home-Bildschirm rechnet WebKit nicht damit ([WebKit](https://webkit.org/blog/10218/full-third-party-cookie-blocking-and-more/)).
+  Darum rät Puls am iPhone zur App. Sie hat einen eigenen Speicher ([web.dev](https://web.dev/learn/pwa/installation)), also dort
+  einmal neu anmelden.
+- **App mitten im Diktat wegwischen:** In Chromium bleibt alles bis zum letzten Stück, in WebKit fehlen die letzten 1–2 Sekunden.
+- **Kein echtes Claude, keine echte Spracherkennung.** Modellwechsel nur mit nachgebauten Antworten geprüft.
+- **Installationsanleitung:** Apple und Chrome nachgelesen, der Wortlaut im Samsung-Browser nicht.
+- WebKit im Test zeichnet die Glas-Unschärfe nicht (wie bisher, Offen 15).
+
+### Livegang v2.12 (nur nach Julius' Ja; Worker zuerst, keine Datenbank-Änderung)
+1. `cd worker && npx wrangler deploy` → `/api/status` meldet 2.12.0. Zuerst der Worker, weil erst er die feste Notiz-Nummer kennt
+   („nie doppelt“). Die alte Oberfläche läuft mit ihm weiter (geprüft).
+2. `git checkout main && git merge --ff-only nacht/2026-12-21 && git push origin main`
+3. Prüfen: `app.js?v=2.12.0` wird ausgeliefert, `sw.js` und `manifest.webmanifest` liefern 200, der Nachtbericht und alle internen
+   Pfade liefern 404.
+4. Am echten iPhone und Android die Liste aus Offen 68 durchgehen (10 Minuten).
+
+Offene Seiten der alten Fassung arbeiten weiter, nach dem nächsten Laden ist v2.12 da. Anmeldung, Gespräche und offene Entwürfe
+bleiben (geprüft mit den echten Dateien beider Fassungen).
+
+### Rückweg v2.12
+- **Oberfläche:** `git checkout main && git rm -rq . && git checkout 27ca676 -- . && git commit -m "Zurück zu v2.11" && git push origin main`
+  (`PULS-LOG.md` vom neuesten Stand nehmen).
+- **Worker:** `cd worker && npx wrangler rollback 2a5502ea-7381-4dbf-85be-03991dfcfbe3`. Erst die Oberfläche, dann der Worker.
+- **App-Hülle:** nichts zu tun. Fehlt `sw.js` im Netz, räumt sie sich beim nächsten Öffnen selbst weg.
+- **Wartende Diktate:** Beim ersten Öffnen nach dem Rückweg läuft noch v2.12 vom Gerät und schickt sie raus (geprüft). Nur auf einem Gerät,
+  auf dem die App-Hülle nie fertig eingerichtet war, bleiben sie liegen, bis v2.12 wiederkommt; „Abmelden“ in v2.11 löscht sie nicht.
+- Beide Mischungen sind geprüft. Datenbank: nichts nötig.
+
 ## Offen
 
 1. ~~**Echte Claude-Antworten live erproben**~~ – erledigt am 14.12.2026 (v2.8): Gespräch mit Werkzeugen, Bericht, Diktat (getippt und
@@ -2152,8 +2359,7 @@ Claude auf dem Live-Worker (nur auf der Vorschau), echte Handys.
 3. **Echtes iPhone**: Push-to-Talk, Tastatur und das unten klebende Eingabefeld nur in der Safari-Engine und mit
    Handy-Emulation getestet.
 4. ~~**Praxiswissen bestätigen**~~ – geht seit v2.8 in Puls selbst über „Brain füllen“, siehe 54.
-5. **Geschwindigkeit**: Opus 5.5 mit effort „low“. Falls es im Alltag zu langsam wirkt, wäre Sonnet 5.5 die schnellere
-   Wahl – Entscheidung bei Julius.
+5. **Geschwindigkeit**: Opus 5.5 mit effort „low“. → v2.12: Vorschlag Sonnet 5.6 fürs Gespräch, vorbereitet und nicht live, siehe 69.
 6. ~~Merge auf `main`~~ – erledigt am 08.11.2026 (v2 live). Rückweg zu v1 siehe „Live-Gang“.
 7. Später: Terminkalender/Praxissoftware (Baustein 2), Gesprächsverlauf über Geräte hinweg (bräuchte Konten statt
    gemeinsamem Code).
@@ -2161,7 +2367,8 @@ Claude auf dem Live-Worker (nur auf der Vorschau), echte Handys.
    erst nach Julius' OK. Am echten iPhone noch offen: Schublade, Umbenennen per Tipp, Abmelden mit Häkchen, Fokus.
 9. **Andere Tabs beim Abmelden nicht mit abgemeldet** („Fix 17“ – Julius 09.11.2026: nicht einbauen, bleibt offen):
    Ein zweiter offener Tab behält den Code im Speicher, bis er neu lädt. Mit Häkchen sind seine Gespräche aber vom
-   Gerät, er legt sie nicht wieder an.
+   Gerät, er legt sie nicht wieder an. → v2.12: Auch neue Gespräche dort kommen nach dem Abmelden nicht mehr auf das Gerät, und
+   Wartendes schickt der Tab nicht mehr.
 10. **Alt (schon in v2.0/v2.1, selten):** Wird mitten in einer Antwort neu geladen und schreibt danach ein zweiter Tab
    in dasselbe Gespräch, verschwindet die unterbrochene Antwort (die Frage bleibt). Was der Start aus der Notfall-Kopie
    nachträgt, erfahren andere offene Tabs nicht. Beides wäre eine eigene, größere Änderung an der Ablage.
@@ -2360,7 +2567,22 @@ Claude auf dem Live-Worker (nur auf der Vorschau), echte Handys.
 62. ~~**v2.10: Test mit echtem Claude.**~~ Gelaufen am 20.12. (Funde F1–F5) und am 21.12. gegen v2.11, siehe Abschnitt „v2.11“.
 63. **v2.10: Registereintrag „Rezept fotografieren oder von Hand eintragen“ in der Datenbank.** `supabase/seed_v28_brain.sql` ist neu
     erzeugt; die Live-Datenbank hat noch den alten Text. Wirkt nur auf die Fähigkeiten-Liste im Brain; einspielen nur mit Julius' Ja.
+    → v2.12 ändert dort auch „Behandlung diktieren“ (Diktat wartet ohne Netz auf dem Gerät).
 64. **v2.10: Sitzungen ohne Rezept (TP-04: 11–14).** Die Testdaten haben die Lücke absichtlich; im echten Betrieb ist das ein
     Abrechnungsthema – Philipp fragen, ob Puls das schon beim Speichern einer Notiz melden soll (nicht erst im Bericht).
-65. ~~**v2.10.1: „Keine Empfehlung diktiert“ doppelt in der Bericht-Karte.**~~ Behoben in v2.11 (Branch, noch nicht live).
+65. ~~**v2.10.1: „Keine Empfehlung diktiert“ doppelt in der Bericht-Karte.**~~ Behoben in v2.11 (live seit 21.12.2026).
 66. **Eigene Zugänge einschalten** (E3–E5 im Nachtbericht): erst Philipp zeigen, dann Migration, Geheimnis, Schalter im Worker und in `config.js`.
+67. **v2.12 live stellen** – nur nach Julius' Ja, Schritte im Abschnitt v2.12.
+68. **v2.12 auf echten Handys prüfen** (je ein iPhone und ein Android, 10 Minuten): auf den Startbildschirm legen und von dort starten ·
+    neu anmelden · im Flugmodus diktieren, Flugmodus aus → geht von selbst raus · App mitten im Diktat wegwischen und wieder öffnen →
+    Diktat ist da · während des Sendens sperren · Entwurf mit offener Tastatur bearbeiten · doppelt auf „Behandlung diktieren“ tippen →
+    nur die Auswahl geht auf.
+69. **Modellwechsel** (README „Modellwechsel“): (a) mit Philipp klären, ob 30 Tage Speicherung bei Anthropic für Opus 5.6 in Ordnung sind;
+    (b) `@anthropic-ai/sdk` aktualisieren (hier 1.1.0, aktuell 1.24.0); (c) 20–30 erfundene Diktate, Rezepte und Fragen alt gegen neu
+    mit echtem Claude vergleichen, auch die Zeit; (d) erst Gespräch und Brain umstellen, später Notiz, Rezept und Bericht.
+70. **Datenschutz-Antwort in der Hilfe gegenlesen** (`einfuehrung.js`, Frage „Wo liegen die Daten, und wer sieht sie?“): nennt Frankfurt, Cloudflare und
+    Anthropic (USA). Sie ist aus README und Code abgeleitet, nicht juristisch geprüft.
+71. **Wer gibt neuen Kolleginnen den Zugangscode?** Puls sagt auf Nachfrage nur, dass es ihn in der Praxis gibt; die Hilfe-Seite nennt
+    niemanden. Mit Philipp festlegen.
+72. **Ideen, nicht gebaut:** Ton vor dem Senden komprimieren (etwa ein Fünftel der Datenmenge, braucht einen Test mit echter
+    Spracherkennung) · getippten, nicht gesendeten Text beim Wegwischen behalten · Demo-Daten erst in der Demo laden (32 kB weniger).

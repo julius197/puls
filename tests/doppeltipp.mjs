@@ -57,7 +57,7 @@ const WEGE = {
   "Bericht": async (p) => { await fragen(p, "Bericht für TP-04"); await p.waitForSelector(".karte-bericht", { timeout: 20000 }); await warte(400); },
   "Rezept beginnen": async (p) => { await schnell(p, "rezept"); await p.waitForSelector(".rezept-start"); await warte(300); },
   "Rezept von Hand": async (p) => { await WEGE["Rezept beginnen"](p); await letzter(p, '[data-aktion="rezept-hand"]').click(); await p.waitForSelector(".karte-rezept"); await warte(300); },
-  "Rückfrage": async (p) => { await WEGE["Rezept von Hand"](p); await letzter(p, '[data-aktion="rezept-verwerfen"]').click(); await p.waitForSelector("#dialog-frage[open]"); },
+  "Rückfrage": async (p) => { await WEGE["Rezept von Hand"](p); await warte(550); await letzter(p, '[data-aktion="rezept-verwerfen"]').click(); await p.waitForSelector("#dialog-frage[open]"); },
   "Neuer Patient": async (p) => { await WEGE["Patient wählen"](p); await letzter(p, '[data-aktion="neuer-patient"]').click(); await p.waitForSelector("#dialog-patient[open]"); },
   "Menü": async (p) => { await fragen(p, "Was war bei TP-04 zuletzt?"); await warte(500); await menue(p); await warte(300); },
   "Einstellungen": einstellungen,

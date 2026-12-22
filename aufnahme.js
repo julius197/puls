@@ -203,6 +203,14 @@
       wachHalten(false);
     }
 
+    /** Losgelassen, bevor das Mikrofon da war: sagen, dass nichts aufgenommen ist – sonst glaubt man, das Diktat sei gesendet. */
+    function zuFrueh(mikrofonDa) {
+      if (a.phase !== "bereit") return; // inzwischen neu gedrückt
+      if (a.verwerfen) { if (mikrofonDa) beiHinweis("Aufnahme verworfen."); return; }
+      if (performance.now() - a.startZeit <= 700) beiHinweis("Halte das Mikrofon gedrückt, solange du sprichst.");
+      else beiHinweis(mikrofonDa ? "Das Mikrofon ist bereit. Jetzt gedrückt halten und sprechen." : "Noch nichts aufgenommen: Das Mikrofon startet noch.");
+    }
+
     async function start() {
       if (a.phase !== "bereit") return;
       const geht = moeglich();
@@ -212,8 +220,7 @@
       a.maxPegel = 0;
       a.dauer = undefined;
       const versuch = ++a.versuch;
-      const startZeit = performance.now();
-      a.startZeit = startZeit;
+      a.startZeit = performance.now();
       const verworfen = () => versuch !== a.versuch; // stopp()/abbrechen() während des Starts oder ein neuer Start
       setze("startet");
       let ctx = null;
@@ -228,8 +235,9 @@
       } catch (e) {
         freigeben(null);
         if (verworfen()) {
-          // schon losgelassen: eine Absage in der Freigabe-Abfrage trotzdem erklären, sonst still
-          if (a.phase === "bereit" && e && ["NotAllowedError", "SecurityError", "PermissionDeniedError"].includes(e.name)) beiFehler(fehlerAusMikrofon(e));
+          // schon losgelassen: trotzdem erklären (Absage in der Freigabe-Abfrage, belegt, antwortet nicht) – aufgenommen ist ja nichts
+          const abgesagt = Boolean(e) && ["NotAllowedError", "SecurityError", "PermissionDeniedError"].includes(e.name);
+          if (a.phase === "bereit" && (abgesagt || !a.verwerfen)) beiFehler(fehlerAusMikrofon(e));
           return;
         }
         setze("bereit");
@@ -240,7 +248,7 @@
         // schon losgelassen (z. B. während der Freigabe-Abfrage) – nichts aufnehmen, Mikrofon sofort wieder frei
         freigeben(stream);
         if (!verworfen()) setze("bereit");
-        if (a.phase === "bereit") beiHinweis(a.verwerfen ? "Aufnahme verworfen." : performance.now() - startZeit > 700 ? "Das Mikrofon ist bereit. Jetzt gedrückt halten und sprechen." : "Halte das Mikrofon gedrückt, solange du sprichst.");
+        zuFrueh(true);
         return;
       }
       const mime = formatWaehlen();
@@ -272,7 +280,7 @@
         analyser.smoothingTimeConstant = 0.6;
         ctx.createMediaStreamSource(stream).connect(analyser);
       } catch { analyser = null; }
-      if (verworfen()) { freigeben(stream); return; } // während des Wartens auf Safari losgelassen
+      if (verworfen()) { freigeben(stream); zuFrueh(true); return; } // während des Wartens auf Safari losgelassen
       try {
         rec.start(STUECK_MS);
       } catch (e) {
@@ -304,6 +312,7 @@
       if (a.phase === "startet") {
         a.versuch++;
         setze("bereit");
+        zuFrueh(false);
         return;
       }
       if (a.phase === "aufnahme" && a.rec) {

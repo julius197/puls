@@ -26,6 +26,8 @@
 //   O  Rekorder geht still aus (kein stop-Ereignis) → Loslassen räumt auf           (v2.5: rot – hängt)
 //   P  Textfeld hatte den Fokus (Tastatur offen), dann Mikrofon halten
 //   Q  stop-Ereignis kommt nie → Wächter schließt nach 4 s ab
+//   R  Losgelassen, bevor das Mikrofon bereit ist (langsam, antwortet nie, Ton-Prüfung hängt): Puls sagt, dass nichts
+//      aufgenommen ist, statt zu schweigen                                          (v2.11: rot – schweigt)
 // Aufruf: PLAYWRIGHT_MODUL=…/playwright-core/index.mjs node tests/v26-aufnahme.mjs [basis-url] [screenshot-ordner]
 //   Eingrenzen: PULS_MOTOREN=chromium,webkit  PULS_GERAETE=handy,laptop  PULS_FAELLE=A,F,…  PULS_MODI=gespraech,diktat
 import { mkdir } from "node:fs/promises";
@@ -42,7 +44,7 @@ await mkdir(aus, { recursive: true });
 const liste = (name, standard) => (process.env[name] || standard).split(",").map((s) => s.trim()).filter(Boolean);
 const MOTOREN = liste("PULS_MOTOREN", "chromium,webkit");
 const GERAETE = liste("PULS_GERAETE", "handy,laptop");
-const FAELLE = new Set(liste("PULS_FAELLE", "A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q"));
+const FAELLE = new Set(liste("PULS_FAELLE", "A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R"));
 const MODI = liste("PULS_MODI", "gespraech,diktat");
 const fehler = []; let n = 0;
 const pruefe = (ok, t) => { n++; if (!ok) { fehler.push(t); console.log(`✗ ${t}`); } else console.log(`✓ ${t}`); };
@@ -81,8 +83,8 @@ function attrappen() {
   }
   w.MediaRecorder = Rekorder;
   class Audio {
-    constructor() { this.state = "running"; }
-    resume() { return Promise.resolve(); }
+    constructor() { this.state = w.__tonHaengt ? "suspended" : "running"; }
+    resume() { return w.__tonHaengt ? new Promise(() => {}) : Promise.resolve(); }
     close() { this.state = "closed"; return Promise.resolve(); }
     createAnalyser() { return { fftSize: 512, smoothingTimeConstant: 0, getByteTimeDomainData(d) { for (let i = 0; i < d.length; i++) d[i] = 128 + Math.round(Math.sin(i / 2) * w.__pegel * 120); } }; }
     createMediaStreamSource() { return { connect() {} }; }
@@ -471,6 +473,42 @@ async function alleFaelle(motor, browser, geraet, modus) {
     await zeigerEreignis(page, "pointerup", { id: 111 });
     const ok = await page.waitForFunction(() => { const e = document.querySelector("#eingabe"); return !e.classList.contains("nimmt-auf") && !e.classList.contains("erkennt"); }, null, { timeout: 7000 }).then(() => true).catch(() => false);
     pruefe(ok, `${name}: der Wächter schließt ab (≤ 4 s), nichts hängt`);
+  });
+
+  await F("R", "Losgelassen, bevor das Mikrofon bereit ist", async (page, name) => {
+    const halten = async (id, ms) => { await zeigerEreignis(page, "pointerdown", { id }); await warte(ms); await zeigerEreignis(page, "pointerup", { id }); };
+    const sagt = (anfang, ms) => page.waitForFunction((m) => { const f = document.querySelector(".eingabe-fuss"); return f.textContent.startsWith(m) && f.getClientRects().length > 0; }, anfang, { timeout: ms, polling: 50 }).then(() => true, () => false);
+    const fussLeer = () => page.waitForFunction(() => !document.querySelector(".eingabe-fuss").classList.contains("hinweis"), null, { timeout: 12000 });
+    await page.evaluate(() => { window.__mikroMs = 3000; });
+    await halten(121, 1200);
+    pruefe(await sagt("Noch nichts aufgenommen", 1000), `${name}: langsames Mikrofon – sofort „Noch nichts aufgenommen“`);
+    pruefe(await sagt("Das Mikrofon ist bereit", 5000), `${name}: … und sobald es da ist: „Jetzt gedrückt halten und sprechen“`);
+    await fussLeer();
+    await page.evaluate(() => { window.__mikroMs = 2000; });
+    await halten(122, 120);
+    pruefe(await sagt("Halte das Mikrofon gedrückt", 1000), `${name}: nur getippt – gleich „Halte das Mikrofon gedrückt“`);
+    await sagt("Das Mikrofon ist bereit", 5000);
+    await fussLeer();
+    await page.evaluate(() => { window.__mikroMs = 40; window.__tonHaengt = true; });
+    await halten(123, 850);
+    pruefe(await sagt("Das Mikrofon ist bereit", 3000), `${name}: Ton-Prüfung hängt (Safari) – auch dann ein Hinweis`);
+    await page.evaluate(() => { window.__tonHaengt = false; });
+    await fussLeer();
+    if (geraet === "handy" && modus === "gespraech") {
+      await page.evaluate(() => { window.__mikroMs = 1e8; });
+      await halten(124, 1200);
+      pruefe(await sagt("Das Mikrofon reagiert nicht", 15000), `${name}: Mikrofon antwortet nie – nach 12 s „reagiert nicht, bitte nochmal drücken“`);
+      await page.evaluate(() => { window.__mikroMs = 40; });
+      await fussLeer();
+    }
+    const s = await zustand(page);
+    pruefe(s.starts === 0 && !s.nimmtAuf && s.offen === 0, `${name}: nichts aufgenommen, Mikrofon wieder frei (starts ${s.starts}, offen ${s.offen})`);
+    await zeigerEreignis(page, "pointerdown", { id: 125 });
+    const neu = await bisAufnahme(page).then(() => true, () => false);
+    await warte(900);
+    await zeigerEreignis(page, "pointerup", { id: 125 });
+    pruefe(neu && (await gestoppt(page)), `${name}: danach normal aufnehmen`);
+    await ruhe(page);
   });
 }
 

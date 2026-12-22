@@ -102,11 +102,13 @@ async function fragen(page, text) {
   await page.fill("#eingabe-text", text);
   await page.click("#senden");
 }
+/** Es läuft wirklich eine Aufnahme – nicht nur „Mikrofon startet …“ (auf vollen Rechnern braucht Chrome dafür Sekunden). */
+const aufnahmeLaeuft = (page) => page.waitForFunction(() => document.querySelector(".eingabe.nimmt-auf") && /^Loslassen/.test(document.querySelector("#aufnahme-text").textContent), null, { timeout: 15000 });
 async function mikroHalten(page, ms, beimHalten) {
   const k = await page.locator("#mikro").boundingBox();
   await page.mouse.move(k.x + k.width / 2, k.y + k.height / 2);
   await page.mouse.down();
-  await page.waitForSelector(".eingabe.nimmt-auf", { timeout: 8000 });
+  await aufnahmeLaeuft(page);
   await warte(ms / 2);
   if (beimHalten) await beimHalten();
   await warte(ms / 2);
@@ -514,7 +516,7 @@ if (teil("2")) { // Push-to-Talk-Kanten und Neuladen (Demo, Handy)
   const vorher = await nutzerZahl();
   await page.mouse.move(mx, my);
   await page.mouse.down();
-  await page.waitForSelector(".eingabe.nimmt-auf", { timeout: 8000 });
+  await aufnahmeLaeuft(page);
   await page.evaluate(() => { window.__vv.offsetTop = 0; });
   await page.mouse.move(mx, my - 300, { steps: 5 });
   await warte(900);
@@ -528,7 +530,7 @@ if (teil("2")) { // Push-to-Talk-Kanten und Neuladen (Demo, Handy)
   // b) echtes Wegziehen nach oben verwirft – mit „Rückgängig“
   await page.mouse.move(mx, my);
   await page.mouse.down();
-  await page.waitForSelector(".eingabe.nimmt-auf", { timeout: 8000 });
+  await aufnahmeLaeuft(page);
   await warte(500);
   await page.mouse.move(mx, my - 200, { steps: 5 });
   await warte(500);
@@ -2233,7 +2235,7 @@ if (!LIVE && teil("3")) {
   await page.click("#seite-neu");
   await page.focus("#mikro");
   await page.keyboard.down(" ");
-  await page.waitForSelector(".eingabe.nimmt-auf", { timeout: 8000 });
+  await aufnahmeLaeuft(page);
   await warte(1200);
   await abmelden();
   await page.click("#frage-ja");

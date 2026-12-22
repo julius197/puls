@@ -185,13 +185,14 @@ async function lauf(motor, browser, geraet, schema) {
       await rezeptStarten(page);
       await page.locator('[data-aktion="rezept-beispiel"][data-wert="eindeutig"]').last().click();
       await page.waitForSelector(".rezept-laedt", { timeout: 5000 });
-      const fertigVorher = await kartenZahl(page);
+      const FERTIG = ".karte-rezept:not(:has(.rezept-laedt))"; // die ladende Karte trägt dieselbe Klasse
+      const fertigVorher = await page.locator(FERTIG).count();
       await page.reload();
       await page.waitForSelector("#ansicht-chat:not([hidden])", { timeout: 20000 });
       // v2.12: Startet der Service Worker beim Neuladen erst (Safari), liest die alte Seite manchmal noch zu Ende – dann steht
       // die fertige Karte da. Beides ist richtig, nur ewig „Lese das Rezept …“ nicht.
-      const ok = await page.waitForFunction((v) => !document.querySelector(".rezept-laedt")
-        && (/Das Lesen wurde unterbrochen/.test(document.body.textContent) || document.querySelectorAll(".karte-rezept").length > v), fertigVorher, { timeout: 8000 }).then(() => true).catch(() => false);
+      const ok = await page.waitForFunction(([fertig, v]) => !document.querySelector(".rezept-laedt")
+        && (/Das Lesen wurde unterbrochen/.test(document.body.textContent) || document.querySelectorAll(fertig).length > v), [FERTIG, fertigVorher], { timeout: 8000 }).then(() => true).catch(() => false);
       pruefe(ok, `${tag} 4b: nach dem Neuladen „unterbrochen“ oder fertig gelesen – nie ewig „Lese das Rezept …“`);
     });
 

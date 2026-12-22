@@ -17,6 +17,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { zielPruefen } from "./ziel.mjs";
+import { schonGesehen } from "./hilfen.mjs";
 
 const pw = await import(process.env.PLAYWRIGHT_MODUL || "playwright");
 const WURZEL = resolve(fileURLToPath(new URL("..", import.meta.url)));
@@ -292,7 +293,7 @@ async function sonderfaelle(motor, browser) {
 }
 
 for (const motor of MOTOREN) {
-  const browser = await pw[motor].launch();
+  const browser = schonGesehen(await pw[motor].launch());
   try {
     for (const geraet of GERAETE) await lauf(motor, browser, geraet);
     await sonderfaelle(motor, browser);

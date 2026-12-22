@@ -35,6 +35,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { schonGesehen } from "./hilfen.mjs";
 
 const { chromium, webkit } = await import(process.env.PLAYWRIGHT_MODUL || "playwright");
 const WURZEL = resolve(fileURLToPath(new URL("..", import.meta.url)));
@@ -58,7 +59,7 @@ const bericht = { kontrast: [], glas: [], deckend: [], schriften: [], anfragen: 
 // Stil-Umschaltungen nicht mehr (Bild ohne Unschärfe, obwohl die Seite sie hat). PULS_CHROMIUM_SHELL=1: alte Shell.
 const CHROMIUM = process.env.PULS_CHROMIUM_SHELL === "1" ? {} : { channel: "chromium", args: ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist"] };
 const browser = {};
-for (const m of new Set([...MOTOREN, "chromium"])) browser[m] = await (m === "webkit" ? webkit.launch() : chromium.launch(CHROMIUM));
+for (const m of new Set([...MOTOREN, "chromium"])) browser[m] = schonGesehen(await (m === "webkit" ? webkit.launch() : chromium.launch(CHROMIUM)));
 const hilfe = await (await browser.chromium.newContext()).newPage(); // Pixel lesen (Canvas)
 
 /** Keine echte Sprachausgabe in Testbrowsern – nur eine stumme Attrappe. */

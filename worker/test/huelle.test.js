@@ -78,7 +78,7 @@ describe("Hülle: vollständig und nichts Internes", () => {
     const v = VERSION.replaceAll(".", "\\.");
     const erlaubt = [
       /^index\.html$/,
-      new RegExp(`^(darstellung|config|marke|kern|notizlogik|praxislogik|pdf|demo|aufnahme|gespraeche|warteschlange|huelle|app|thedex)\\.js\\?v=${v}$`),
+      new RegExp(`^(darstellung|config|marke|kern|notizlogik|praxislogik|pdf|demo|aufnahme|gespraeche|warteschlange|huelle|einfuehrung|app|thedex)\\.js\\?v=${v}$`),
       new RegExp(`^brain(-[a-z]+)?\\.(js|css)\\?v=${v}$`),
       new RegExp(`^style\\.css\\?v=${v}$`),
       /^assets\/favicon\.svg$/,

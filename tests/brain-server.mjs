@@ -15,6 +15,7 @@
 // Eingrenzen: PULS_MOTOREN, PULS_TEILE=1,2,…
 import { mkdir } from "node:fs/promises";
 import { zielPruefen } from "./ziel.mjs";
+import { schonGesehen } from "./hilfen.mjs";
 
 const pw = await import(process.env.PLAYWRIGHT_MODUL || "playwright");
 const [, , basis = "http://localhost:8790", bilder = ""] = process.argv;
@@ -74,7 +75,7 @@ const hol = (page, id) => page.evaluate((i) => { const k = window.PulsBrainAnsic
 const hats = (page, id, teil) => page.waitForFunction(([i, t]) => { const k = window.PulsBrainAnsicht.aktuell.brain?.hol(i); return k && k.inhalt.includes(t); }, [id, teil], { timeout: 12000 }).then(() => true, () => false);
 
 for (const motor of MOTOREN) {
-  const browser = await pw[motor].launch();
+  const browser = schonGesehen(await pw[motor].launch());
   const tag = (t) => `${motor} ${t}`;
   let laptop = null; let handy = null;
   await ablauf(tag("1"), async () => {

@@ -187,6 +187,15 @@
     return pruefungNormalisieren(ergebnis, unklar);
   }
 
+  /**
+   * v2.12: Derselbe Entwurf kommt noch einmal an (Funkloch beim Speichern). Häkchen, die inzwischen in der gespeicherten
+   * Notiz gesetzt wurden, bleiben – der Rest kommt aus dem Entwurf. normalisieren = die Bereinigung des Aufrufers.
+   */
+  function mitGespeichertenHaken(normalisieren, entwurf, gespeichert) {
+    const pruefung = zusammenfuehren({ basis: { pruefung: [] }, lokal: entwurf, server: gespeichert });
+    return normalisieren({ ...entwurf, pruefung });
+  }
+
   // ---------------------------------------------------------------------------------------------------------------
   // (B) Änderungsvorschlag: Liste von { abschnitt, vorher, nachher } – vorher leer = neue Zeile, nachher leer = Zeile weg
   // ---------------------------------------------------------------------------------------------------------------
@@ -278,7 +287,7 @@
 
   return {
     ABSCHNITTE, MAX_AENDERUNGEN, woerter, marken, stellenZuordnen, stelleOffen, pruefungNormalisieren, status, offenePunkte,
-    erledigtePunkte, mitStellen, setzen, zusammenfuehren, istKorrekturMeldung, aenderungPruefen, aenderungAnwenden,
+    erledigtePunkte, mitStellen, setzen, zusammenfuehren, mitGespeichertenHaken, istKorrekturMeldung, aenderungPruefen, aenderungAnwenden,
     vorherNachher, wortDiff,
   };
 });

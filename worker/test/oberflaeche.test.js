@@ -191,8 +191,8 @@ describe("Versionsstempel", () => {
   const geladen = [...html.matchAll(/<(?:script|link)\b[^>]*?\b(?:src|href)="([^"#?:]+)(?:\?v=([^"]*))?"/g)].map((m) => [m[1], m[2] || ""]);
 
   it("VERSION in app.js passt zu jedem ?v= in index.html (sonst lädt jeder Start einmal neu oder zeigt „aktualisiert“)", () => {
-    const eigene = [...html.matchAll(/(?:src|href)="(style\.css|darstellung\.js|config\.js|marke\.js|kern\.js|notizlogik\.js|praxislogik\.js|pdf\.js|demo\.js|aufnahme\.js|gespraeche\.js|warteschlange\.js|huelle\.js|app\.js)\?v=([^"]+)"/g)];
-    expect(eigene.map((m) => m[1]).sort()).toEqual(["app.js", "aufnahme.js", "config.js", "darstellung.js", "demo.js", "gespraeche.js", "huelle.js", "kern.js", "marke.js", "notizlogik.js", "pdf.js", "praxislogik.js", "style.css", "warteschlange.js"]);
+    const eigene = [...html.matchAll(/(?:src|href)="(style\.css|darstellung\.js|config\.js|marke\.js|kern\.js|notizlogik\.js|praxislogik\.js|pdf\.js|demo\.js|aufnahme\.js|gespraeche\.js|warteschlange\.js|huelle\.js|einfuehrung\.js|app\.js)\?v=([^"]+)"/g)];
+    expect(eigene.map((m) => m[1]).sort()).toEqual(["app.js", "aufnahme.js", "config.js", "darstellung.js", "demo.js", "einfuehrung.js", "gespraeche.js", "huelle.js", "kern.js", "marke.js", "notizlogik.js", "pdf.js", "praxislogik.js", "style.css", "warteschlange.js"]);
     for (const m of eigene) expect(`${m[1]}?v=${m[2]}`).toBe(`${m[1]}?v=${version}`);
   });
 
@@ -201,7 +201,7 @@ describe("Versionsstempel", () => {
     expect(encodeURIComponent(version)).toBe(version);
     // jede eigene Datei in index.html trägt den Stempel – keine ohne, keine mit einem alten (nur die fremde Bibliothek hat ihre eigene Nummer)
     const eigene = geladen.filter(([datei]) => !datei.startsWith("vendor/") && /\.(js|css)$/.test(datei));
-    expect(eigene).toHaveLength(14); // v2.4: dazu darstellung.js im <head>, v2.5: notizlogik.js, v2.6: marke.js + praxislogik.js, v2.12: huelle.js + warteschlange.js
+    expect(eigene).toHaveLength(15); // v2.4: dazu darstellung.js im <head>, v2.5: notizlogik.js, v2.6: marke.js + praxislogik.js, v2.12: huelle.js + warteschlange.js + einfuehrung.js
     for (const [datei, stempel] of eigene) expect(`${datei}?v=${stempel}`).toBe(`${datei}?v=${version}`);
     // v2.10: jsPDF lädt nicht mehr beim Start, sondern app.js holt es im Leerlauf bzw. beim ersten „PDF“
     expect(geladen.filter(([datei]) => datei.startsWith("vendor/"))).toEqual([]);

@@ -13,6 +13,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { schonGesehen } from "./hilfen.mjs";
 
 const warte = (ms) => new Promise((r) => setTimeout(r, ms));
 const r2 = (v) => Math.round(v * 100) / 100;
@@ -153,7 +154,7 @@ export async function eingabefelderPruefen({ chromium, webkit, basis, aus, pruef
   const motoren = [["chromium", chromium], ["safari", webkit]].filter(([m]) => !nur || nur.includes(m));
   pruefe(motoren.length > 0 && breiten.length > 0 && breiten.every((b) => b >= 300), `Eingabefelder: Auswahl ergibt Prüfungen (Browser ${motoren.map(([m]) => m).join(", ") || "keiner"}, Breiten ${breiten.join(", ") || "keine"})`);
   for (const [motor, typ] of motoren) {
-    const browser = await typ.launch();
+    const browser = schonGesehen(await typ.launch());
     const hilfe = await (await browser.newContext()).newPage();
     for (const breite of breiten) for (const schema of ["light", "dark"]) {
       const mobil = breite < 768, dsf = mobil ? 3 : 2;

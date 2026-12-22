@@ -20,6 +20,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { zielPruefen } from "./ziel.mjs";
+import { schonGesehen } from "./hilfen.mjs";
 
 const pw = await import(process.env.PLAYWRIGHT_MODUL || "playwright");
 const WURZEL = resolve(fileURLToPath(new URL("..", import.meta.url)));
@@ -448,7 +449,7 @@ const ROLLEN_DEF = {
 const ROLLEN_NAMEN = { P: "Philipp (Inhaber)", K: "Ältere Kollegin", A: "Azubi", R: "Rezeption", S: "Schnelltipper", M: "Missversteher" };
 
 for (const motor of MOTOREN) {
-  const browser = await pw[motor].launch();
+  const browser = schonGesehen(await pw[motor].launch());
   try {
     for (const r of ROLLEN) { aktuell = { rolle: ROLLEN_NAMEN[r], motor, geraet: "", weg: "" }; await ROLLEN_DEF[r](browser, motor); }
   } finally { await browser.close(); }

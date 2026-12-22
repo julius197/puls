@@ -15,6 +15,7 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { inflateSync } from "node:zlib";
 import { zielPruefen } from "./ziel.mjs";
+import { schonGesehen } from "./hilfen.mjs";
 
 const pw = await import(process.env.PLAYWRIGHT_MODUL || "playwright");
 const WURZEL = resolve(fileURLToPath(new URL("..", import.meta.url)));
@@ -260,7 +261,7 @@ async function lauf(motor, browser, geraet, schema) {
 }
 
 for (const motor of MOTOREN) {
-  const browser = await pw[motor].launch();
+  const browser = schonGesehen(await pw[motor].launch());
   try {
     for (const geraet of GERAETE) for (const schema of SCHEMAS) await lauf(motor, browser, geraet, schema);
   } finally { await browser.close(); }

@@ -18,6 +18,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { zielPruefen } from "./ziel.mjs";
 import { MIT_PATIENTEN } from "./brain-hilfe.mjs";
+import { schonGesehen } from "./hilfen.mjs";
 
 const pw = await import(process.env.PLAYWRIGHT_MODUL || "playwright");
 const [, , basis = "http://localhost:8790"] = process.argv;
@@ -666,7 +667,7 @@ async function fund6(browser, motor) {
 
 // ---------------------------------------------------------------------------
 for (const motor of MOTOREN) {
-  const browser = await pw[motor].launch();
+  const browser = schonGesehen(await pw[motor].launch());
   try {
     if (FUNDE.has("1")) await fund1(browser, motor);
     if (FUNDE.has("2")) await fund2(browser, motor);

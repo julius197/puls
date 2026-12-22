@@ -25,6 +25,7 @@ import { mkdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { zielPruefen } from "./ziel.mjs";
+import { schonGesehen } from "./hilfen.mjs";
 
 const pw = await import(process.env.PLAYWRIGHT_MODUL || "playwright");
 const WURZEL = resolve(fileURLToPath(new URL("..", import.meta.url)));
@@ -509,7 +510,7 @@ for (const motor of MOTOREN) {
   // Erzeugen drei Seiten desselben WebKit zugleich Ton, bleibt bei einer davon der Rekorder stehen
   const offen = Object.keys(FAELLE).filter((k) => NUR.has(k));
   const laufen = async () => {
-    const browser = await pw[motor].launch();
+    const browser = schonGesehen(await pw[motor].launch());
     for (let k = offen.shift(); k; k = offen.shift()) {
       const t = `${motor} ${k}`;
       let h = null;

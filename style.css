@@ -139,6 +139,7 @@
   --glanz-fuellung: inset 0 1px 0 rgba(255, 255, 255, 0.2); /* Lichtkante auf gefüllten Flächen: Knöpfe, Blase, Avatar, Senden */
   --auf-aufnahme: #ffffff;
   --schalter-knopf: #ffffff; /* runder Knopf im Schalter „Glas-Effekt“ (Hell und Dunkel) */
+  --buehne: var(--pw-marine); /* v2.12: Bühne hinter den Bildern im Rundgang */
   /* Abdunkeln hinter Dialogen und Schublade steht als fester Wert in ::backdrop (Abschnitt 10), weil ältere Safari dort
      keine Variablen erben: Hell rgba(7, 45, 83, 0.3), Dunkel rgba(1, 12, 26, 0.55) */
 
@@ -180,6 +181,7 @@
     --flaeche: #0b3461;
     --flaeche-2: #0e3a69;
     --feld: #0e3a69;
+    --buehne: #04203e;
     --fuell: #15406b;
     --fuell-2: #1c4b7a;
     --ring: rgba(255, 255, 255, 0.08);
@@ -1127,7 +1129,10 @@ dialog.einstellungen { width: min(520px, calc(100% - 24px)); overflow-y: auto; o
 
 /* Einstiege: unten links in der Seitenleiste, unten in der Schublade */
 .einstellungen-knopf { justify-content: flex-start; color: var(--text-2); }
-.seiten-fuss .einstellungen-knopf { min-height: 40px; margin: 0 -12px; padding: 0 12px; font-size: 14.5px; }
+.fuss-reihe { display: flex; gap: 4px; } /* v2.12: Einstellungen und Hilfe nebeneinander */
+.fuss-reihe .einstellungen-knopf:first-child { flex: 1; }
+.seiten-fuss .fuss-reihe { margin: 0 -12px; }
+.seiten-fuss .einstellungen-knopf { min-height: 40px; padding: 0 12px; font-size: 14.5px; }
 .einstellungen-knopf .symbol { width: 18px; height: 18px; }
 .schublade-fuss { flex: none; padding-top: 8px; border-top: 1px solid var(--linie); }
 .schublade-fuss .einstellungen-knopf { padding: 0 16px; }
@@ -1435,3 +1440,133 @@ dialog.einstellungen { width: min(520px, calc(100% - 24px)); overflow-y: auto; o
 .chips-leiste.leiste-frisch:not([hidden]) { animation: einblenden var(--t) var(--raus); } /* Klasse setzt app.js nur, wenn die Leiste im offenen Gespräch erscheint */
 /* v2.10: Hover und Auswahl überall gleich weich (Laptop) – diese Elemente wechselten bisher hart die Farbe */
 .gespraech-link, .seiten-patienten a, .quelle-s, .kandidat { transition: background-color var(--t-kurz) var(--raus), color var(--t-kurz) var(--raus), box-shadow var(--t-kurz) var(--raus); }
+
+/* ===================================================================================================================
+   v2.12 – Erste Schritte (einfuehrung.js): Rundgang, Hinweis auf der Startseite, „Als App“, Hilfe
+   =================================================================================================================== */
+/* Rundgang: vier Karten liegen übereinander in einem Feld – der Dialog ist von Anfang an so hoch wie die längste, beim
+   Weitergehen blendet nur der Inhalt über. Die marineblaue Bühne liegt fest dahinter (sonst schiene beim Überblenden
+   der Dialog durch). */
+/* deckend statt Glas: Hier wird gelesen, und hinter dem Text soll nichts durchscheinen */
+dialog.rundgang, dialog.app-anleitung { background: var(--glas-deckend); -webkit-backdrop-filter: none; backdrop-filter: none; }
+dialog.rundgang { width: min(440px, calc(100% - 24px)); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
+.rundgang-karten { display: grid; }
+.rundgang-karten::before { content: ""; grid-area: 1 / 1; align-self: start; aspect-ratio: 9 / 5; background: var(--buehne); }
+.rundgang-karte { grid-area: 1 / 1; position: relative; opacity: 0; visibility: hidden; transition: opacity var(--t-kurz) var(--rein), visibility 0s linear var(--t-kurz); }
+.rundgang-karte.aktiv { opacity: 1; visibility: visible; transition: opacity var(--t) var(--raus) var(--t-kurz), visibility 0s linear var(--t-kurz); }
+.rundgang-buehne { aspect-ratio: 9 / 5; }
+.rundgang-bild { width: 100%; height: 100%; }
+.rundgang-text { display: grid; gap: 8px; padding: 20px 24px 8px; }
+.rundgang-text h2 { font-size: 22px; line-height: 1.15; letter-spacing: -0.02em; text-wrap: balance; }
+.rundgang-text p { font-size: 15.5px; line-height: 1.5; color: var(--text); }
+.rundgang-text .rundgang-dazu { font-size: 14px; color: var(--text-2); }
+.rundgang-weg { position: absolute; z-index: 1; top: 4px; right: 4px; width: 44px; height: 44px; color: #ffffff; }
+.rundgang-weg:focus-visible { outline-color: #ffffff; outline-offset: -4px; }
+@media (hover: hover) and (pointer: fine) { .rundgang-weg:hover:not(:disabled) { background: rgba(255, 255, 255, 0.14); color: #ffffff; } }
+.rundgang-fuss { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; padding: 8px 16px 16px; }
+.rundgang-fuss .knopf:first-child { justify-self: start; }
+.rundgang-fuss .knopf:last-child { justify-self: end; min-width: 104px; }
+.rundgang-punkte { display: flex; gap: 8px; }
+.rundgang-punkte span { width: 8px; height: 8px; border-radius: 50%; background: var(--linie-2); transition: background-color var(--t) var(--raus); }
+.rundgang-punkte span.aktiv { background: var(--akzent-knopf); }
+:root[data-thema="dunkel"] .rundgang-punkte span.aktiv { background: var(--akzent-ton); }
+@media (max-width: 359.98px) {
+  .rundgang-text { padding: 18px 18px 6px; }
+  .rundgang-fuss { gap: 6px; padding: 6px 12px 12px; }
+  .rundgang-fuss .knopf { padding: 0 8px; font-size: 14.5px; }
+  .rundgang-fuss .knopf:last-child { min-width: 92px; padding: 0 12px; }
+  .rundgang-punkte { gap: 6px; }
+}
+/* Handy quer oder sehr flaches Fenster: Bild links, Text rechts */
+@media (max-height: 480px) and (min-width: 560px) {
+  dialog.rundgang { width: min(680px, calc(100% - 24px)); }
+  .rundgang-karten { background: linear-gradient(90deg, var(--buehne) 50%, transparent 50%); }
+  .rundgang-karten::before { display: none; }
+  .rundgang-karte { display: grid; grid-template-columns: 1fr 1fr; align-items: center; }
+  .rundgang-text { padding: 44px 24px 12px; }
+  .rundgang-weg { color: var(--text-2); }
+}
+/* Die Bilder: echte Bausteine der App in klein. Sie sehen hell wie dunkel gleich aus (ein Bild auf der Bühne). */
+.rundgang-bild text { font-family: var(--schrift); }
+.bild-karte { fill: #f8fafd; }
+.bild-karte.hinten { fill: #c3d3e6; stroke: var(--buehne); stroke-width: 2; }
+.bild-papier { fill: #ffffff; }
+.bild-linie { fill: #cbd8e6; }
+.bild-feld { fill: none; stroke: #b9c9da; stroke-width: 1; }
+.bild-marke { fill: #d6e7fb; }
+.bild-leiste { fill: #0f3f6f; }
+.bild-knopf { fill: #3391f0; }
+.bild-knopf.tief { fill: #1a6fd0; }
+.bild-druck { fill: none; stroke: #62cff4; stroke-width: 2; opacity: 0.7; }
+.bild-welle { fill: #62cff4; }
+.bild-sucher { fill: none; stroke: #62cff4; stroke-width: 3; stroke-linecap: round; }
+.bild-pfad { fill: none; stroke: #62cff4; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.bild-netz { fill: none; stroke: #4d7299; stroke-width: 1.5; }
+.bild-knoten { fill: #62cff4; }
+.bild-frage { fill: #1a6fd0; }
+.bild-balken { fill: #3391f0; }
+.bild-haken-grund { fill: #d6e7fb; }
+.bild-haken { fill: none; stroke: #15569f; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.bild-schrift { fill: none; stroke: #15569f; stroke-width: 1.5; stroke-linecap: round; }
+.symbol.bild-weiss { color: #ffffff; }
+.rundgang-bild .bild-titel { fill: #072d53; font: 700 14px var(--schrift-titel); }
+.rundgang-bild .bild-titel.klein { font-size: 11px; }
+.rundgang-bild .bild-wort { fill: #3b4858; font-size: 11.5px; font-weight: 500; }
+.rundgang-bild .bild-klein { fill: #15569f; font-size: 9.5px; font-weight: 500; }
+.rundgang-bild .bild-klein.fett { fill: #072d53; font-weight: 700; }
+.rundgang-bild .bild-zeit { fill: #ffffff; font-size: 12.5px; font-weight: 600; }
+.rundgang-bild .weiss { fill: #ffffff; }
+.rundgang-bild .mitte { text-anchor: middle; }
+
+/* Startseite: höchstens ein Hinweis – steht von Anfang an da, klappt beim Schließen sanft zusammen (einfuehrung.js) */
+.start-hinweis {
+  display: flex; align-items: center; gap: 12px; min-width: 0; padding: 8px 4px 8px 12px; border-radius: var(--r-karte);
+  background: var(--flaeche); box-shadow: var(--schatten);
+}
+.start-hinweis.geht { overflow: hidden; min-height: 0; padding-block: 0; }
+.start-hinweis img, .start-hinweis-symbol { flex: none; width: 36px; height: 36px; border-radius: 9px; }
+.start-hinweis-symbol { display: grid; place-items: center; background: var(--akzent-hell-2); color: var(--akzent-symbol); }
+.start-hinweis-text { flex: 1; min-width: 0; display: grid; line-height: 1.35; }
+.start-hinweis-text strong { font-size: 14.5px; font-weight: 600; color: var(--titel); }
+.start-hinweis-text > span { font-size: 13px; color: var(--text-2); }
+.start-hinweis .knopf { padding: 0 14px; font-size: 14px; }
+.start-hinweis .rund-knopf { width: 44px; height: 44px; margin-left: -8px; }
+@media (max-width: 359.98px) { .start-hinweis { gap: 10px; } .start-hinweis .knopf { padding: 0 12px; } .start-hinweis-text > span { display: none; } }
+
+/* „Als App“: Zeichen, ein Satz, die Schritte mit den Zeichen, die man im Browser wirklich sucht */
+.app-anleitung-kopf { display: flex; align-items: center; gap: 14px; }
+.app-anleitung-kopf img { width: 52px; height: 52px; border-radius: 13px; flex: none; }
+.app-anleitung-kopf div { display: grid; gap: 3px; min-width: 0; }
+.dialog-form .app-anleitung-kopf h2 { font-size: 20px; }
+.schritte { display: grid; gap: 2px; list-style: none; }
+.schritte li { display: flex; align-items: center; gap: 14px; min-height: 56px; font-size: 15.5px; line-height: 1.4; color: var(--text); }
+.schritte li > span:last-child { min-width: 0; }
+.schritt-symbol { flex: none; width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; background: var(--akzent-hell-2); color: var(--akzent-symbol); }
+.dialog-form .app-dazu { font-size: 13.5px; line-height: 1.45; padding-top: 14px; border-top: 1px solid var(--linie); }
+.dialog-form .app-adresse { padding: 12px 14px; border-radius: var(--r-m); background: var(--fuell); color: var(--titel); font-weight: 600; user-select: all; -webkit-user-select: all; overflow-wrap: anywhere; }
+
+/* Hilfe: eine Liste, eine Frage je Zeile; die Antwort klappt weich auf */
+.hilfe { width: 100%; max-width: calc(var(--spalte) + 2 * var(--rand)); margin: 0 auto; padding: 16px var(--rand) calc(48px + env(safe-area-inset-bottom)); display: grid; gap: 20px; align-content: start; }
+.hilfe-kopf { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; }
+.hilfe-liste { list-style: none; border-radius: var(--r-karte); background: var(--flaeche); box-shadow: var(--schatten); overflow: clip; }
+.hilfe-frage + .hilfe-frage { border-top: 1px solid var(--linie); }
+.hilfe-frage h2 { font: inherit; letter-spacing: 0; }
+.hilfe-frage h2 button {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 56px; padding: 10px 14px 10px 18px;
+  border: 0; background: none; text-align: left; font-size: 16px; font-weight: 600; line-height: 1.35; color: var(--titel);
+}
+.hilfe-frage h2 button:focus-visible { outline-offset: -3px; border-radius: var(--r-karte); }
+@media (hover: hover) and (pointer: fine) { .hilfe-frage h2 button:hover { background: var(--flaeche-2); } }
+.hilfe-frage .symbol { color: var(--text-3); transition: transform var(--t) var(--raus); }
+.hilfe-frage.offen .symbol { transform: rotate(180deg); }
+.hilfe-antwort { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows var(--t) var(--raus), visibility 0s linear var(--t); }
+.hilfe-frage.offen .hilfe-antwort { grid-template-rows: 1fr; visibility: visible; transition: grid-template-rows var(--t) var(--raus), visibility 0s; }
+.hilfe-antwort > div { min-height: 0; overflow: hidden; padding: 0 18px; font-size: 15.5px; line-height: 1.6; color: var(--text-2); }
+.hilfe-antwort > div > * { max-width: 62ch; margin-bottom: 12px; }
+.hilfe-antwort > div > :last-child { margin-bottom: 20px; }
+.hilfe-antwort strong { font-weight: 600; color: var(--text); }
+.hilfe-antwort ol { display: grid; gap: 6px; padding-left: 22px; }
+.hilfe-antwort li::marker { color: var(--text-3); font-variant-numeric: tabular-nums; }
+.hilfe-mehr { display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap; }
+.hilfe-mehr p { flex: 1 1 260px; color: var(--text-2); }
+@media (min-width: 1024px) { .hilfe { padding-top: 40px; } }

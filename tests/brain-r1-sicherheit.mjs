@@ -19,6 +19,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { zielPruefen } from "./ziel.mjs";
 import { MIT_PATIENTEN } from "./brain-hilfe.mjs";
+import { schonGesehen } from "./hilfen.mjs";
 
 const pw = await import(process.env.PLAYWRIGHT_MODUL || "playwright");
 const [, , basis = "http://localhost:8790"] = process.argv;
@@ -341,7 +342,7 @@ async function teil5(browser, motor, geraet) {
 
 // ---------------------------------------------------------------------------
 for (const motor of MOTOREN) {
-  const browser = await pw[motor].launch({ headless: true, ...(motor === "chromium" ? { args: ["--mute-audio"] } : {}) });
+  const browser = schonGesehen(await pw[motor].launch({ headless: true, ...(motor === "chromium" ? { args: ["--mute-audio"] } : {}) }));
   try {
     if (TEILE.has("2")) await teil2(browser, motor);
     if (TEILE.has("3")) await teil3(browser, motor);

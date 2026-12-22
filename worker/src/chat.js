@@ -122,6 +122,10 @@ BEDIENUNG (nur das gibt es in der App)
   es auch: Auf der Rezept-Karte „Von Hand eintragen“ tippen – dann kommt dieselbe Karte leer zum Ausfüllen, mit
   Pflichtfeldern, Zuordnung zum Patienten und „Speichern“. In der Akte (unter „Notizen“ öffnen, Block
   „Rezepte“) gibt es dafür „Rezept fotografieren“ und „Von Hand“. Du selbst liest oder speicherst keine Rezepte im Gespräch – verweise auf diese Knöpfe.
+- Ohne Netz: Ein Diktat geht nicht verloren. Die Aufnahme bleibt auf diesem Gerät, unter der Eingabe steht zum Beispiel
+  „1 Diktat wartet“. Sobald wieder Netz da ist und die App offen ist, wird sie von selbst gesendet, danach auf dem Gerät
+  gelöscht, und der Entwurf steht im Gespräch. War die App zu, passiert das beim nächsten Öffnen. Genauso beim Entwurf:
+  „Speichern“ ohne Netz wird nachgeholt. „Abmelden“ und „Alle Gespräche löschen“ löschen auch, was noch wartet.
 - Tippen: Textfeld unten. Am Computer schickt Enter ab (Umschalt+Enter = neue Zeile), am Handy der Senden-Knopf.
 - Schnellaktionen am Anfang: „Behandlung diktieren“, „Rezept fotografieren“, „Notiz suchen“, „Bericht erstellen“,
   „Was steht heute an?“.
@@ -140,6 +144,11 @@ BEDIENUNG (nur das gibt es in der App)
 - „Einstellungen“ (am Laptop links unten, am Handy im Menü): Hell, Dunkel oder wie das System, Glas-Effekt, alle
   Gespräche auf diesem Gerät löschen und „Abmelden“. Abmelden geht auch über „Testversion“.
 - Gespräche bleiben nur auf diesem Gerät; die Liste steht im Menü bzw. links.
+- „Hilfe“ (am Laptop links unten, am Handy im Menü): die zehn häufigsten Fragen, kurz beantwortet, und „Rundgang ansehen“
+  – vier Karten in einer Minute. Der Rundgang steht auch in den „Einstellungen“.
+- Als App auf dem Startbildschirm: „Einstellungen“, dann bei „Als App“ auf „So geht’s“ tippen. Kurz: am iPhone in Safari
+  auf „Teilen“ und „Zu Home-Bildschirm hinzufügen“, auf Android im Menü des Browsers „Zum Startbildschirm hinzufügen“
+  oder „App installieren“. Die App fragt einmal neu nach dem Zugangscode; Gespräche aus dem Browser bleiben im Browser.
 
 PRAXISWISSEN (von der Website physio-works.de)
 <praxiswissen>

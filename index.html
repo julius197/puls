@@ -115,6 +115,10 @@
     <symbol id="i-uhr" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
     <symbol id="i-dokument" viewBox="0 0 24 24"><path d="M7.5 3h6.5l5 5v10.5a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 5 18.5v-13A2.5 2.5 0 0 1 7.5 3z"/><path d="M14 3v5h5"/></symbol>
     <symbol id="i-zahnrad" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+    <symbol id="i-hilfe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.6a2.6 2.6 0 1 1 3.9 2.2c-.9.5-1.4 1-1.4 2M12 16.8v.2"/></symbol>
+    <symbol id="i-teilen" viewBox="0 0 24 24"><path d="M12 14.5v-11M8.6 6.7 12 3.4l3.4 3.3"/><path d="M8.5 10H7.2a1.7 1.7 0 0 0-1.7 1.7v7A1.7 1.7 0 0 0 7.2 20.4h9.6a1.7 1.7 0 0 0 1.7-1.7v-7a1.7 1.7 0 0 0-1.7-1.7h-1.3"/></symbol>
+    <symbol id="i-startbild" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4.2"/><path d="M12 8.5v7M8.5 12h7"/></symbol>
+    <symbol id="i-punkte" viewBox="0 0 24 24"><path d="M12 5.4v.2M12 11.9v.2M12 18.4v.2" stroke-width="2.8"/></symbol>
     <symbol id="i-menue" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></symbol>
     <symbol id="i-funke" viewBox="0 0 24 24"><path d="M12 3.5l1.7 4.8 4.8 1.7-4.8 1.7L12 16.5l-1.7-4.8L5.5 10l4.8-1.7z"/><path d="M18.5 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/></symbol>
   </svg>
@@ -154,7 +158,10 @@
       </div>
       <div class="seiten-patienten" id="seiten-patienten" aria-label="Test-Patienten"></div>
       <div class="seiten-fuss" id="seiten-fuss">
-        <button class="knopf leise einstellungen-knopf" type="button" id="seite-einstellungen" aria-haspopup="dialog" aria-controls="dialog-einstellungen"><svg class="symbol"><use href="#i-zahnrad"/></svg>Einstellungen</button>
+        <div class="fuss-reihe">
+          <button class="knopf leise einstellungen-knopf" type="button" id="seite-einstellungen" aria-haspopup="dialog" aria-controls="dialog-einstellungen"><svg class="symbol"><use href="#i-zahnrad"/></svg>Einstellungen</button>
+          <a class="knopf leise einstellungen-knopf" id="seite-hilfe" href="#/hilfe"><svg class="symbol"><use href="#i-hilfe"/></svg>Hilfe</a>
+        </div>
         <p class="angemeldet-als" id="seiten-angemeldet" hidden></p>
         <p id="seiten-fuss-text">Testversion · nur erfundene Testdaten, keine echten Patientendaten.</p>
       </div>
@@ -213,6 +220,8 @@
               <h1 class="gruss" id="gruss">Hallo, ich bin Puls<span class="akzent">.</span></h1>
               <p class="gruss-unter">Diktier eine Behandlung, fotografier ein Rezept oder lass dir einen Bericht schreiben.</p>
             </div>
+            <!-- v2.12: höchstens ein Hinweis („als App“ bzw. „Neu hier?“) – einfuehrung.js füllt ihn, bevor die Seite erscheint -->
+            <div class="start-hinweis" id="start-hinweis" role="note" hidden></div>
             <div class="vorschlaege" id="vorschlaege">
               <button class="vorschlag" type="button" data-schnell="diktat">
                 <span class="vorschlag-symbol"><svg class="symbol"><use href="#i-mikro"/></svg></span>
@@ -288,6 +297,9 @@
 
       <!-- Brain (Gedächtnis der Praxis) – Inhalt baut brain-ansicht.js, nur mit Schalter -->
       <section class="ansicht brain" id="ansicht-brain" hidden></section>
+
+      <!-- Hilfe (#/hilfe) – Inhalt baut einfuehrung.js -->
+      <section class="ansicht hilfe" id="ansicht-hilfe" hidden></section>
     </main>
   </div>
 
@@ -304,7 +316,10 @@
       <nav class="gespraeche-liste" id="schublade-liste" aria-labelledby="schublade-titel"></nav>
       <div class="schublade-fuss">
         <p class="angemeldet-als" id="schublade-angemeldet" hidden></p>
-        <button class="knopf leise voll einstellungen-knopf" type="button" id="schublade-einstellungen" aria-haspopup="dialog" aria-controls="dialog-einstellungen"><svg class="symbol"><use href="#i-zahnrad"/></svg>Einstellungen</button>
+        <div class="fuss-reihe">
+          <button class="knopf leise einstellungen-knopf" type="button" id="schublade-einstellungen" aria-haspopup="dialog" aria-controls="dialog-einstellungen"><svg class="symbol"><use href="#i-zahnrad"/></svg>Einstellungen</button>
+          <a class="knopf leise einstellungen-knopf" id="schublade-hilfe" href="#/hilfe"><svg class="symbol"><use href="#i-hilfe"/></svg>Hilfe</a>
+        </div>
       </div>
     </div>
   </dialog>
@@ -403,9 +418,28 @@
         <p class="einstellungen-hinweis" id="einstellungen-glas-system" hidden>Dein Gerät hat „Transparenz reduzieren“ oder „Bewegung reduzieren“ an – Puls zeigt darum deckende Flächen.</p>
       </section>
 
+      <section class="einstellungen-abschnitt" aria-labelledby="einstellungen-hilfe">
+        <h3 class="augenbraue" id="einstellungen-hilfe">Hilfe</h3>
+        <div class="einstellungen-zeile">
+          <span class="einstellungen-zeile-text"><strong>Rundgang</strong><span>Das Wichtigste in einer Minute.</span></span>
+          <button class="knopf sekundaer klein" type="button" id="einstellungen-rundgang" aria-label="Rundgang ansehen">Ansehen</button>
+        </div>
+        <div class="einstellungen-zeile">
+          <span class="einstellungen-zeile-text"><strong>Häufige Fragen</strong><span>Kurz und einfach erklärt.</span></span>
+          <button class="knopf sekundaer klein" type="button" id="einstellungen-fragen" aria-label="Häufige Fragen öffnen">Öffnen</button>
+        </div>
+        <div class="einstellungen-zeile">
+          <span class="einstellungen-zeile-text"><strong>Als App</strong><span id="einstellungen-app-text"></span></span>
+          <button class="knopf sekundaer klein" type="button" id="einstellungen-app" aria-label="So geht es als App">So geht’s</button>
+        </div>
+      </section>
+
       <section class="einstellungen-abschnitt" aria-labelledby="einstellungen-konto">
         <h3 class="augenbraue" id="einstellungen-konto">Konto und Gerät</h3>
-        <div class="einstellungen-zeile"><span class="einstellungen-zeile-text"><strong>Version</strong><span id="einstellungen-version"></span></span></div>
+        <div class="einstellungen-zeile">
+          <span class="einstellungen-zeile-text"><strong>Version</strong><span id="einstellungen-version"></span></span>
+          <button class="knopf primaer klein" type="button" id="einstellungen-jetzt-laden" hidden>Jetzt laden</button>
+        </div>
         <div class="einstellungen-zeile">
           <span class="einstellungen-zeile-text"><strong>Gespräche</strong><span>Gespräche werden nur auf diesem Gerät gespeichert.</span></span>
           <button class="knopf gefahr klein" type="button" id="einstellungen-alle-loeschen"><svg class="symbol"><use href="#i-muell"/></svg>Alle Gespräche löschen</button>
@@ -461,6 +495,7 @@
   <script src="gespraeche.js?v=2.12.0"></script>
   <script src="warteschlange.js?v=2.12.0"></script>
   <script src="huelle.js?v=2.12.0"></script>
+  <script src="einfuehrung.js?v=2.12.0"></script>
   <script src="app.js?v=2.12.0"></script>
 </body>
 </html>

@@ -16,6 +16,7 @@
 // Aufruf: PLAYWRIGHT_MODUL=… node tests/einstellungen.mjs [basis-url]   (Server: cd worker && npm run lokal oder npm run brain)
 //   PULS_MOTOREN=chromium,webkit
 import { zielPruefen } from "./ziel.mjs";
+import { schonGesehen } from "./hilfen.mjs";
 
 const pw = await import(process.env.PLAYWRIGHT_MODUL || "playwright");
 const [, , basis = "http://localhost:8788"] = process.argv;
@@ -53,7 +54,7 @@ const zu = async (page) => { await page.keyboard.press("Escape"); await page.wai
 const wahlKlicken = (page, wert) => page.click(`#dialog-einstellungen label.segment-wahl:has(input[value="${wert}"])`);
 
 for (const motor of MOTOREN) {
-  const browser = await pw[motor].launch();
+  const browser = schonGesehen(await pw[motor].launch());
 
   // 1 + 2 Öffnen, Breiten, Hell/Dunkel/System ohne Neuladen, Speichern
   for (const breite of [320, 390, 768, 1440]) {

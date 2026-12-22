@@ -22,6 +22,7 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { zielPruefen } from "./ziel.mjs";
 import { MIT_PATIENTEN, ohneBrain } from "./brain-hilfe.mjs";
+import { schonGesehen } from "./hilfen.mjs";
 
 const pw = await import(process.env.PLAYWRIGHT_MODUL || "playwright");
 const WURZEL = resolve(fileURLToPath(new URL("..", import.meta.url)));
@@ -1040,7 +1041,7 @@ async function teil5(browser, motor) {
 
 // ---------------------------------------------------------------------------
 for (const motor of MOTOREN) {
-  const browser = await pw[motor].launch();
+  const browser = schonGesehen(await pw[motor].launch());
   try {
     if (TEILE.has("1")) await teil1(browser, motor);
     if (TEILE.has("2")) {

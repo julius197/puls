@@ -13,6 +13,7 @@ import { spawn } from "node:child_process";
 import { mkdir, readFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { fileURLToPath } from "node:url";
+import { schonGesehen } from "./hilfen.mjs";
 
 const pw = await import(process.env.PLAYWRIGHT_MODUL || "playwright");
 const WURZEL = fileURLToPath(new URL("..", import.meta.url));
@@ -243,7 +244,7 @@ async function lauf(browser, motor, geraet, schema) {
 }
 
 for (const motor of MOTOREN) {
-  const browser = await pw[motor].launch();
+  const browser = schonGesehen(await pw[motor].launch());
   for (const geraet of GERAETE) for (const schema of SCHEMAS) {
     try { await lauf(browser, motor, geraet, schema); } catch (e) { pruefe(false, `${motor} ${geraet} ${schema}: abgebrochen – ${e.message.split("\n")[0]}`); }
   }

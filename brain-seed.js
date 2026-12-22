@@ -9,7 +9,7 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
   return {
-    "version": "e3f646c2c2f3",
+    "version": "76aaa3ee0ef1",
     "knoten": [
       {
         "id": "s-praxis",
@@ -811,12 +811,12 @@
       {
         "id": "diktat-entwurf",
         "name": "Behandlung diktieren",
-        "beschreibung": "Aus deinem Diktat macht Puls einen Notiz-Entwurf: Befund, Maßnahmen, Verlauf, Hausaufgaben.",
+        "beschreibung": "Aus deinem Diktat macht Puls einen Notiz-Entwurf: Befund, Maßnahmen, Verlauf, Hausaufgaben. Ohne Netz wartet die Aufnahme auf deinem Gerät und geht von selbst raus, sobald wieder Netz da ist.",
         "darf": "Puls schreibt den Entwurf und markiert Unklares. Gespeichert wird die Notiz erst, wenn du auf „Speichern“ tippst.",
         "stufe": "vorschlagen",
         "status": "aktiv",
         "daten": [
-          "Diktat (Text aus der Spracherkennung – die Aufnahme wird nicht gespeichert)",
+          "Diktat (Text aus der Spracherkennung – die Aufnahme liegt nur auf deinem Gerät, bis sie gesendet ist, und wird dann gelöscht)",
           "Behandlungsnotizen (nur Testdaten, Patienten nur als Kürzel)"
         ],
         "voraussetzungen": [

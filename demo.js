@@ -248,7 +248,12 @@
   // (ohne Brain: „Ob du ein Rezept brauchst …“, mit Brain eine Wissenslücke – „weiß ich nicht“ zur eigenen Funktion)
   // v2.10 Klassik-Test: auch mit Tippfehlern („rezpet per hand eintragn“) – Azubis schreiben schnell
   const REZ = "(?:rez\\w{0,2}p\\w{0,2}t(?!ion)\\w*|rezpet\\w*|recept\\w*|verordnung\\w*)";
+  // v2.12: ohne Netz, als App, Rundgang und Hilfe – dieselben Fakten wie im Prompt-Abschnitt BEDIENUNG
+  const APP = "(?:puls|die app|diese app|das programm|die seite|dich)";
   const FUNKTIONEN = [
+    { muster: /\b(kein|keine|keinen|ohne|schlechtes?|wenig|schwaches?)\s+(netz|internet|empfang|wlan|w-lan|verbindung)\b|(netz|internet|empfang|wlan|w-lan|verbindung)\s+(ist\s+)?(weg|aus|schlecht|abbricht|abbrechen|fehlt|futsch)|\boffline\b|funkloch|diktat(e)? wartet?|(geht|gehen|ging) .*(diktat|aufnahme)\w* verloren/, text: "Ein Diktat geht ohne Netz nicht verloren: Die Aufnahme bleibt auf diesem Gerät, unter der Eingabe steht zum Beispiel „1 Diktat wartet“. Sobald wieder Netz da ist und die App offen ist, wird sie von selbst gesendet und danach auf dem Gerät gelöscht. „Abmelden“ löscht auch, was noch wartet." },
+    { muster: new RegExp(`install\\w*|startbildschirm|home-?\\s?bildschirm|homescreen|als app\\b|(aufs?|auf (mein|das|dem|unser)\\w*) (handy|iphone|telefon|tablet|ipad)\\b.*(laden|holen|legen|bekomm\\w*|tun)|${APP} .*(app ?store|play ?store)|(app ?store|play ?store)`), text: "Öffne die „Einstellungen“ und tippe bei „Als App“ auf „So geht’s“ – dort steht die Anleitung für dein Gerät. Kurz: am iPhone in Safari auf „Teilen“ und „Zu Home-Bildschirm hinzufügen“, auf Android im Menü des Browsers „Zum Startbildschirm hinzufügen“ oder „App installieren“." },
+    { muster: /\brundgang|häufige\w* fragen|\bfaq\b|\bhilfe-?seite|einführung|erste schritte|\bwo (finde|gibt|ist|steht) .*\bhilfe\b/, text: "Unter „Hilfe“ (am Laptop links unten, am Handy im Menü) stehen die zehn häufigsten Fragen. Dort und in den „Einstellungen“ startest du auch den Rundgang – vier Karten, eine Minute." },
     { muster: new RegExp(`${REZ}.*(von hand|per hand|mit der hand|händisch|manuell|eintrag\\w*|eintipp\\w*|ohne foto)|(von hand|per hand|manuell|händisch).*${REZ}`), text: "Tipp auf „Rezept fotografieren“ und dann auf „Von Hand eintragen“ – dann kommt die Rezept-Karte leer zum Ausfüllen, mit Pflichtfeldern, Zuordnung zum Patienten und „Speichern“. In der Akte (unter „Notizen“ öffnen) steht „Von Hand“ im Block „Rezepte“." },
     { muster: new RegExp(`${REZ}.*(fotograf\\w*|\\bfoto|scann\\w*|einles\\w*|auslesen)|(fotograf\\w*|\\bfoto|scann\\w*).*${REZ}`), text: "Tipp auf „Rezept fotografieren“ und nimm ein Foto auf oder wähle eins – ich lese es aus und schlage vor, zu welchem Patienten es gehört. Gespeichert wird erst, wenn du es bestätigst." },
   ];
@@ -642,7 +647,8 @@
     if (funktion) return { art: "praxis", text: funktion.text };
     const praxis = PRAXIS.find((x) => x.muster.test(t));
     if (praxis) return { art: "praxis", text: praxis.text };
-    if (hat(/^(hallo|hi|hey|guten (morgen|tag|abend)|servus|moin|grüß)/)) return { art: "hallo" };
+    // v2.12: nur als ganzes Wort – „Hilfe“, „Hinken“ und „Hier …“ fangen auch mit „hi“ an und wurden begrüßt statt beantwortet
+    if (hat(/^(?:(?:hallo|hi|hey|guten (?:morgen|tag|abend)|servus|moin)(?![a-zäöüß])|grüß)/)) return { art: "hallo" };
     const kurz = t.length <= 40; // Smalltalk nur bei kurzen Nachrichten – sonst ist es eine Frage
     if (kurz && hat(/\b(danke|dankeschön|merci|super|prima|klasse|perfekt|top)\b|vielen dank/)) return { art: "danke" };
     if (kurz && hat(/\b(tschüss|tschüs|ciao|bye)\b|bis (morgen|später|bald|dann)|schönen (abend|tag|feierabend)|gute nacht/)) return { art: "tschuess" };
@@ -1231,11 +1237,14 @@
         if (istLeer(strukturiert) && !rohtext) throw new DemoFehler(400, "Die Notiz ist leer.");
         // v2.12 wie im Worker: feste Notiz-ID vom Gerät – dieselbe ID legt nie eine zweite Notiz an
         const wunschId = body && body.id;
+        if (wunschId !== undefined && !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(String(wunschId))) throw new DemoFehler(400, "Ungültige Notiz.");
         const da = wunschId ? d.notizen.find((x) => x.id === wunschId) : null;
         if (da) {
-          const gleich = da.patient_id === patient.id && da.rohtext === rohtext && JSON.stringify(normalisieren(da.strukturiert)) === JSON.stringify(strukturiert);
+          const gespeichert = normalisieren(da.strukturiert);
+          const beides = NL.mitGespeichertenHaken(normalisieren, strukturiert, gespeichert); // inzwischen gesetzte Häkchen bleiben
+          const gleich = da.patient_id === patient.id && da.rohtext === rohtext && JSON.stringify(gespeichert) === JSON.stringify(beides);
           if (!gleich && (da.patient_id !== patient.id || da.geaendert_am)) throw new DemoFehler(409, "Diese Notiz ist schon gespeichert und wurde inzwischen geändert. Bitte im Notizordner nachsehen.");
-          if (!gleich) { Object.assign(da, { rohtext, strukturiert, suchtext: suchtext(patient, rohtext, strukturiert) }); merken(d); }
+          if (!gleich) { Object.assign(da, { rohtext, strukturiert: beides, suchtext: suchtext(patient, rohtext, strukturiert) }); merken(d); }
           return { notiz: mitPatient(d, da), schonDa: true };
         }
         const n = { id: wunschId || uuid(), patient_id: patient.id, rohtext, strukturiert, suchtext: suchtext(patient, rohtext, strukturiert), erstellt_am: new Date(jetzt()).toISOString(), geaendert_am: null };

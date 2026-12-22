@@ -112,6 +112,9 @@
     einstellungenGlas: $("#einstellungen-glas"), einstellungenGlasSystem: $("#einstellungen-glas-system"), einstellungenVersion: $("#einstellungen-version"),
     einstellungenAlleLoeschen: $("#einstellungen-alle-loeschen"), einstellungenAbmelden: $("#einstellungen-abmelden"), einstellungenVerbinden: $("#einstellungen-verbinden"),
     einstellungenAbmeldenText: $("#einstellungen-abmelden-text"),
+    // v2.12: Erste Schritte (einfuehrung.js) und neue Fassung laden
+    hilfe: $("#ansicht-hilfe"), startHinweis: $("#start-hinweis"), einstellungenRundgang: $("#einstellungen-rundgang"), einstellungenFragen: $("#einstellungen-fragen"),
+    einstellungenApp: $("#einstellungen-app"), einstellungenAppText: $("#einstellungen-app-text"), einstellungenJetztLaden: $("#einstellungen-jetzt-laden"),
     // v2.11-Prototyp: eigene Zugänge
     seitenAngemeldet: $("#seiten-angemeldet"), schubladeAngemeldet: $("#schublade-angemeldet"), zugangEigener: $("#zugang-eigener"),
     einstZugaenge: $("#einstellungen-zugaenge"), zugaengeHinweis: $("#zugaenge-hinweis"), zugaengeListe: $("#zugaenge-liste"), zugangNeu: $("#zugang-neu"),
@@ -228,7 +231,11 @@
   function dialogAuf(d) {
     const f = schliessend.get(d);
     if (f) f();
-    if (!d.open) d.showModal();
+    if (d.open) return;
+    d.showModal();
+    // Safari zeichnet um den ersten Knopf einen Ring, auch wenn der Dialog angetippt wurde – den gibt es nur mit Tastatur
+    const a = document.activeElement;
+    if (perZeiger && a && a !== d && d.contains(a) && !a.matches("input, textarea, select")) { a.blur(); a.focus({ preventScroll: true, focusVisible: false }); }
   }
   /** Esc schließt sanft – außer der Dialog hat Esc schon selbst behandelt (preventDefault). */
   function sanftSchliessen(d) {
@@ -236,6 +243,12 @@
     d.addEventListener("cancel", (e) => { if (e.defaultPrevented) return; e.preventDefault(); dialogZu(d, ""); });
   }
   for (const d of [el.dialogFrage, el.dialogPatient, el.dialogAkte, el.dialogInfo, el.einstellungen]) sanftSchliessen(d);
+  /** Später gebaute Dialoge (Brain, Rundgang, „Als App“) bekommen dieselben Regeln: Esc sanft, Hinweise nach vorn. */
+  function dialogAnmelden(d) {
+    DIALOGE.push(d);
+    sanftSchliessen(d);
+    d.addEventListener("close", () => { if (el.toasts.parentNode === d) toastsNachVorn(); });
+  }
   // Knöpfe in form method="dialog" (Fertig, Verstanden, OK, Abbrechen): erst sanft zu, dann close mit ihrem Wert. Formulare
   // mit eigenem Absenden (Patient, Akte) rufen preventDefault – die bleiben unberührt.
   document.addEventListener("submit", (e) => {
@@ -522,7 +535,7 @@
   function ansichtZeigen(name) {
     const vorher = gezeigteAnsicht;
     gezeigteAnsicht = name;
-    const ansichten = { laden: el.laden, zugang: el.zugang, offline: el.offline, chat: el.chat, notizen: el.notizen, brain: el.brain };
+    const ansichten = { laden: el.laden, zugang: el.zugang, offline: el.offline, chat: el.chat, notizen: el.notizen, brain: el.brain, hilfe: el.hilfe };
     for (const [n, knoten] of Object.entries(ansichten)) {
       if (n !== name) {
         if (!knoten.hidden) beruhigen(knoten);
@@ -536,7 +549,7 @@
     // schnellen Hin und Her wirkte wie Blinken). Danach steht eine Seite sofort da – und seit v2.9 kommt auch nichts mehr
     // hinterher (die Karten blenden nicht mehr einzeln ein): ein Wechsel ist genau eine ruhige Veränderung.
     if (vorher === "laden" && name !== "laden" && neu) seiteEinblenden(neu);
-    const mitKopf = name === "chat" || name === "notizen" || name === "brain";
+    const mitKopf = name === "chat" || name === "notizen" || name === "brain" || name === "hilfe";
     el.kopf.hidden = !mitKopf;
     el.app.classList.toggle("ohne-seite", !mitKopf);
     if (!mitKopf) schubladeSchliessen(true);
@@ -597,6 +610,7 @@
       zugang = code;
       speicher.schreiben("lokal", "puls.zugang", code);
       el.zugangCode.value = "";
+      neuAngemeldet = true;
       starten();
     } catch (f) {
       zugangZeigen(f.status === 401 ? (ZUGAENGE_AN && /gesperrt|gemeinsame Code/.test(f.message) ? f.message : "Der Zugangscode stimmt nicht.") : f.message);
@@ -605,6 +619,8 @@
       el.zugangWeiter.textContent = "Weiter";
     }
   });
+
+  let neuAngemeldet = false; // eben den Code eingegeben (nicht: von selbst weiter angemeldet)
 
   const DEMO_TEXTE = {
     param: "Demo mit Beispieldaten und vorbereiteten Antworten (ohne KI) – nichts geht an einen Server.",
@@ -712,8 +728,7 @@
           K, esc, symbol, toast, frage, ersetzen, fokusSetzen, neueId, version: VERSION, chat,
           demo: () => modus.demo, laptop: LAPTOP, wenigBewegung: WENIG_BEWEGUNG,
           el: { ansicht: el.brain, nachrichten: el.nachrichten, chipsLeiste: el.chipsLeiste, willkommen: el.willkommen },
-          dialogAnmelden: (d) => { DIALOGE.push(d); sanftSchliessen(d); d.addEventListener("close", () => { if (el.toasts.parentNode === d) toastsNachVorn(); }); },
-          dialogZu, dialogAuf,
+          dialogAnmelden, dialogZu, dialogAuf,
           api,
           patienten: async () => chat.patienten || (await patientenLaden().then(() => chat.patienten, () => [])) || [],
           notizen: async () => ((await api("/api/notizen")) || {}).notizen || [],
@@ -776,9 +791,12 @@
       ichLaden(); // v2.11-Prototyp: „angemeldet als …“ (ohne Zugänge: nichts)
       const patienten = patientenLaden().catch(() => {});
       gruessen();
+      EINFUEHRUNG.hinweisZeichnen(); // vor dem ersten Bild: Er steht gleich da und schiebt später nichts weg
       await route();
       nachsenden({ sofort: true });
       standZeigen();
+      if (EINFUEHRUNG.rundgangFaellig({ neuAngemeldet, gespraeche: verlauf.eintraege.length })) EINFUEHRUNG.rundgangZeigen();
+      neuAngemeldet = false;
       patienten.then(v1EntwurfUebernehmen); // erst nach der Adresse: der alte Entwurf landet im gezeigten Gespräch
       AUFNAHME.rechtBeobachten((s) => { mikroGesperrt = s === "denied"; });
     })().finally(() => { startLaeuft = null; });
@@ -892,7 +910,12 @@
     for (const r of el.einstellungen.querySelectorAll('input[name="thema"]')) r.checked = r.value === w.thema;
     el.einstellungenGlas.checked = w.glas;
     el.einstellungenGlasSystem.hidden = !SYSTEM_DECKEND.matches;
-    el.einstellungenVersion.textContent = `${MARKE.NAME} ${VERSION}${modus.demo ? " · Demo" : ""}`;
+    const neu = HUELLE.neueFassung();
+    el.einstellungenVersion.textContent = `${MARKE.NAME} ${VERSION}${modus.demo ? " · Demo" : ""}${neu ? ". Eine neue Version ist da." : ""}`;
+    el.einstellungenJetztLaden.hidden = !neu;
+    const alsApp = EINFUEHRUNG.appStand();
+    el.einstellungenAppText.textContent = alsApp.text;
+    el.einstellungenApp.hidden = !alsApp.knopf;
     el.einstellungenAlleLoeschen.disabled = !verlauf.eintraege.length;
     el.einstellungenAbmelden.hidden = modus.demo || !zugang;
     el.einstellungenVerbinden.hidden = !modus.demo;
@@ -924,6 +947,10 @@
   el.einstellungenAlleLoeschen.addEventListener("click", () => { ausEinstellungen(); alleGespraecheLoeschenFragen(einstellungenOeffner); });
   el.einstellungenAbmelden.addEventListener("click", async () => { ausEinstellungen(); await abmeldenFragen(); });
   el.einstellungenVerbinden.addEventListener("click", mitServerVerbinden);
+  el.einstellungenRundgang.addEventListener("click", () => { ausEinstellungen(); EINFUEHRUNG.rundgangZeigen(); });
+  el.einstellungenApp.addEventListener("click", () => { ausEinstellungen(); EINFUEHRUNG.appZeigen(); });
+  el.einstellungenFragen.addEventListener("click", () => { dialogZu(el.einstellungen); schubladeSchliessen(); location.hash = "#/hilfe"; });
+  el.einstellungenJetztLaden.addEventListener("click", () => HUELLE.jetztLaden());
 
   // ---------- v2.11-Prototyp: eigene Zugänge pro Person (config.js `zugaenge: true`; live aus) ----------
   // Jede Person meldet sich mit ihrem eigenen Code an (die Zugangsseite bleibt dieselbe: ein Feld). Puls zeigt „angemeldet
@@ -1148,6 +1175,7 @@
         const demoKanal = VERLAUF.kanal("puls-demo-gespraeche", () => {}); // offene Demo-Tabs: alles gelöscht
         demoKanal.senden({ art: "geleert" });
         setTimeout(() => demoKanal.schliessen(), 500);
+        EINFUEHRUNG.anbieten(); // das Gerät bekommt vielleicht jemand anderes: den Rundgang anbieten
       }
       // Brain: Ablage schließen; mit Häkchen das Brain-Wissen dieses Geräts sofort löschen (echt und Demo)
       if (BRAIN && !(await BRAIN.abmelden({ loeschen: brainLoeschen })) && brainLoeschen) toast(`Das Brain ließ sich nicht vollständig löschen – ${MARKE.NAME} holt es beim nächsten Start nach.`, { art: "fehler", dauer: 8000 });
@@ -1176,19 +1204,19 @@
   }
 
   // ==========================================================
-  // 4 Navigation: #/ = neues Gespräch · #/gespraech/<id> = gespeichertes Gespräch · #/notizen …
+  // 4 Navigation: #/ = neues Gespräch · #/gespraech/<id> = gespeichertes Gespräch · #/notizen … · #/brain … · #/hilfe
   //   In der Adresse steht nur die ID – nie ein Gesprächsinhalt.
   // ==========================================================
   let letzterHash = location.hash || "#/";
   let routeLaeuft = false;
   const jetzigerHash = () => location.hash || "#/";
-  /** Notizordner oder Brain: Bereiche neben dem Gespräch – dort bleibt die Adresse, wenn sich das offene Gespräch ändert. */
-  const nebenGespraech = () => jetzigerHash().startsWith("#/notizen") || jetzigerHash().startsWith("#/brain");
+  /** Notizordner, Brain oder Hilfe: Bereiche neben dem Gespräch – dort bleibt die Adresse, wenn sich das offene Gespräch ändert. */
+  const nebenGespraech = () => /^#\/(notizen|brain|hilfe)/.test(jetzigerHash());
   const GESPRAECH_ADRESSE = /^#\/gespraech\/([0-9A-Za-z-]{8,64})$/;
 
   /** Bereich umschalten (Gespräch ↔ Notizen) – erst, wenn der neue Inhalt bereitsteht: kein leerer Zwischenzustand. */
   function bereichZeigen(notizen) {
-    const bereich = notizen === "brain" ? "brain" : notizen ? "notizen" : "chat";
+    const bereich = notizen === "brain" || notizen === "hilfe" ? notizen : notizen ? "notizen" : "chat";
     ansichtZeigen(bereich);
     for (const a of document.querySelectorAll(".navi a")) {
       if (a.dataset.navi === bereich) a.setAttribute("aria-current", "page");
@@ -1233,6 +1261,14 @@
         bereichZeigen("brain");
         BRAIN.zeigen();
         if (!vorher.startsWith("#/brain")) window.scrollTo(0, 0);
+        return;
+      }
+      if (ziel === "#/hilfe" || ziel.startsWith("#/hilfe/")) {
+        letzterHash = ziel;
+        const frageNr = EINFUEHRUNG.hilfeZeigen(ziel);
+        bereichZeigen("hilfe");
+        window.scrollTo(0, 0);
+        if (frageNr) document.getElementById(`hilfe-${frageNr}`).scrollIntoView({ block: "center" });
         return;
       }
       if (ziel.startsWith("#/notizen")) {
@@ -5526,6 +5562,15 @@
     return !entwuerfeVon(chat.gespraech, { nurBearbeitet: true }).length && !rezeptInArbeit.size;
   }
   const HUELLE = window.PulsHuelle.erstelle({ version: VERSION, ruhig: allesRuhig });
+  HUELLE.beiAenderung(() => { if (el.einstellungen.open) einstellungenFuellen(); });
+
+  // ---------- Erste Schritte (v2.12, einfuehrung.js): Rundgang, Hilfe, „als App“ ----------
+  const EINFUEHRUNG = window.PulsEinfuehrung.erstelle({
+    esc, symbol, speicher, toast, kopieren, dialogAuf, dialogZu, dialogAnmelden, huelle: HUELLE, wenigBewegung: WENIG_BEWEGUNG,
+    brain: () => BRAIN_AN, demo: () => modus.demo,
+    zumGespraech: () => { location.hash = chatHash(); if (!GROB) el.text.focus(); },
+    el: { startHinweis: el.startHinweis, hilfe: el.hilfe },
+  });
 
   // Los geht's
   eingabeAktualisieren();

@@ -46,11 +46,11 @@ const FAEHIGKEITEN_ROH = [
   {
     id: "diktat-entwurf",
     name: "Behandlung diktieren",
-    beschreibung: "Aus deinem Diktat macht Puls einen Notiz-Entwurf: Befund, Maßnahmen, Verlauf, Hausaufgaben.",
+    beschreibung: "Aus deinem Diktat macht Puls einen Notiz-Entwurf: Befund, Maßnahmen, Verlauf, Hausaufgaben. Ohne Netz wartet die Aufnahme auf deinem Gerät und geht von selbst raus, sobald wieder Netz da ist.",
     darf: "Puls schreibt den Entwurf und markiert Unklares. Gespeichert wird die Notiz erst, wenn du auf „Speichern“ tippst.",
     stufe: "vorschlagen",
     status: "aktiv",
-    daten: ["Diktat (Text aus der Spracherkennung – die Aufnahme wird nicht gespeichert)", TESTDATEN],
+    daten: ["Diktat (Text aus der Spracherkennung – die Aufnahme liegt nur auf deinem Gerät, bis sie gesendet ist, und wird dann gelöscht)", TESTDATEN],
     voraussetzungen: ["Zugangscode", "KI-Schlüssel auf dem Server"],
     werkzeuge: ["notiz_entwurf_erstellen"],
     aktionen: ["diktat"],

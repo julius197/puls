@@ -17,6 +17,7 @@
 // Auswahl: PULS_MOTOREN=chromium,webkit · PULS_FUNDE=1,2,3,6,7,8,9,10,11
 import { zielPruefen } from "./ziel.mjs";
 import { MIT_PATIENTEN } from "./brain-hilfe.mjs";
+import { schonGesehen } from "./hilfen.mjs";
 
 const pw = await import(process.env.PLAYWRIGHT_MODUL || "playwright");
 const [, , basis = "http://localhost:8790"] = process.argv;
@@ -935,7 +936,7 @@ async function fund11(browser, motor) {
 // ---------------------------------------------------------------------------
 const ABLAUF = [["1", fund1], ["2", fund2], ["3", fund3], ["6", fund6], ["7", fund7], ["8", fund8], ["9", fund9], ["10", fund10], ["11", fund11]];
 for (const motor of MOTOREN) {
-  const browser = await pw[motor].launch();
+  const browser = schonGesehen(await pw[motor].launch());
   try {
     for (const [nr, lauf] of ABLAUF) {
       if (!FUNDE.has(nr)) continue;

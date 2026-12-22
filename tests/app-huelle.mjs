@@ -17,6 +17,7 @@ import { extname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { zielPruefen } from "./ziel.mjs";
 import { swText } from "../worker/dev/huelle_erzeugen.mjs";
+import { schonGesehen } from "./hilfen.mjs";
 
 const pw = await import(process.env.PLAYWRIGHT_MODUL || "playwright");
 const [, , basis = "http://localhost:8788"] = process.argv;
@@ -379,7 +380,7 @@ const ABSCHNITTE = {
 try {
   for (const motor of MOTOREN) {
     const t0 = Date.now();
-    const browser = await pw[motor].launch();
+    const browser = schonGesehen(await pw[motor].launch());
     for (const [name, lauf] of Object.entries(ABSCHNITTE)) {
       if (!NUR.includes(name)) continue;
       try { await lauf(browser, motor); } catch (e) { pruefe(false, `${motor} ${name}: abgebrochen – ${e.message.split("\n")[0]}`); }

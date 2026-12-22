@@ -146,7 +146,7 @@ describe("Name an einer Stelle für zusammengesetzte Texte", () => {
   // technische Namen (Kopfzeile, globale Module wie window.PulsKern) zählen nicht
   const festerName = (t) => /\bPuls\b/.test(t.replace(/X-Puls-Zugang|\bPuls[A-Z]\w*/g, ""));
   it("kein String in Oberfläche, Demo und PDF schreibt „Puls“ fest hin (dort gilt MARKE.NAME)", () => {
-    for (const datei of ["app.js", "demo.js", "pdf.js", "kern.js", "gespraeche.js", "aufnahme.js", "notizlogik.js", "praxislogik.js", "warteschlange.js", "huelle.js"]) {
+    for (const datei of ["app.js", "demo.js", "pdf.js", "kern.js", "gespraeche.js", "aufnahme.js", "notizlogik.js", "praxislogik.js", "warteschlange.js", "huelle.js", "einfuehrung.js"]) {
       expect(texte(datei).filter(festerName), datei).toEqual([]);
     }
   });

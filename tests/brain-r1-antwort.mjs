@@ -10,6 +10,7 @@
 // Auswahl: PULS_MOTOREN=chromium,webkit
 import { zielPruefen } from "./ziel.mjs";
 import { MIT_PATIENTEN } from "./brain-hilfe.mjs";
+import { schonGesehen } from "./hilfen.mjs";
 
 const pw = await import(process.env.PLAYWRIGHT_MODUL || "playwright");
 const [, , basis = "http://localhost:8790"] = process.argv;
@@ -200,7 +201,7 @@ async function teilB(browser, motor) {
 }
 
 for (const motor of MOTOREN) {
-  const browser = await pw[motor].launch();
+  const browser = schonGesehen(await pw[motor].launch());
   try {
     await teilA(browser, motor);
     await teilB(browser, motor);

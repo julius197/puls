@@ -622,11 +622,13 @@ export function erstelleApp({ speicher, transkribieren, strukturieren, chatten =
       } catch (e) {
         const da = wunschId && e instanceof SpeicherFehler && e.status === 409 ? await speicher.notiz(wunschId) : null;
         if (!da) throw e;
-        const schonDa = { ...normalisieren(da.strukturiert) };
-        if (da.patient_id === patient.id && da.rohtext === rohtext && JSON.stringify(schonDa) === JSON.stringify(strukturiert)) return json({ notiz: da, schonDa: true });
+        // Häkchen bei „Bitte prüfen“ setzen kein geaendert_am – hat inzwischen jemand eins gesetzt, bleibt es
+        const gespeichert = normalisieren(da.strukturiert);
+        const beides = NL.mitGespeichertenHaken(normalisieren, strukturiert, gespeichert);
+        if (da.patient_id === patient.id && da.rohtext === rohtext && JSON.stringify(gespeichert) === JSON.stringify(beides)) return json({ notiz: da, schonDa: true });
         // derselbe Entwurf, vor dem zweiten Versuch noch korrigiert – solange die Notiz seitdem niemand angefasst hat
         if (da.patient_id !== patient.id || da.geaendert_am) throw new HttpFehler(409, "Diese Notiz ist schon gespeichert und wurde inzwischen geändert. Bitte im Notizordner nachsehen.");
-        const notiz = await speicher.notizAendern(wunschId, inhalt);
+        const notiz = await speicher.notizAendern(wunschId, { ...inhalt, strukturiert: beides });
         if (!notiz) throw e;
         return json({ notiz, schonDa: true });
       }

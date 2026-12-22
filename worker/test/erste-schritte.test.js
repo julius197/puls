@@ -221,6 +221,20 @@ describe("Hilfe: die häufigsten Fragen", () => {
     }
   });
 
+  it("ohne https (Handy im selben WLAN) nennt Puls den wahren Grund – Chrome meldet dort „nicht freigegeben“", async () => {
+    const gemeldet = async (sicher) => {
+      const w = { navigator: { userAgent: "Mozilla/5.0 (Linux; Android 15) Chrome/143.0", permissions: { query: async () => ({ state: "denied" }) } }, isSecureContext: sicher, console };
+      w.window = w; w.matchMedia = () => ({ matches: false });
+      vm.runInNewContext(lies("aufnahme.js"), w);
+      const zustaende = [];
+      await w.PulsAufnahme.rechtBeobachten((s) => zustaende.push(s));
+      return { zustaende, grund: w.PulsAufnahme.moeglich() };
+    };
+    const ohne = await gemeldet(false);
+    expect(ohne.zustaende).toEqual([]);
+    expect(ohne.grund.titel).toBe("Sichere Verbindung nötig");
+    expect((await gemeldet(true)).zustaende).toEqual(["denied"]); // mit https bleibt alles, wie es war
+  });
   it("die echten Mikrofon-Schritte aus aufnahme.js (iPhone, Android, Computer) sind nicht länger als 32 Wörter", () => {
     for (const [userAgent, alsApp] of [["iPhone", true], ["iPhone", false], ["Android", true], ["Android", false], ["Macintosh", false]]) {
       const w = { navigator: { userAgent, standalone: alsApp, maxTouchPoints: 0 }, matchMedia: () => ({ matches: alsApp }), PulsMarke: MARKE };

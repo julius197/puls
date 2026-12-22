@@ -86,6 +86,7 @@
 
   /** Mikrofon-Recht beobachten (wo möglich): ruft beiAenderung("denied" | "granted" | "prompt"). */
   async function rechtBeobachten(beiAenderung) {
+    if (!window.isSecureContext) return; // ohne https meldet Chrome „denied“ – den wahren Grund nennt moeglich() (v2.12)
     try {
       const recht = await navigator.permissions.query({ name: "microphone" });
       beiAenderung(recht.state);

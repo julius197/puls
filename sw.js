@@ -25,7 +25,7 @@ const HUELLE = {
   "praxislogik.js?v=2.12.0": "o/IKj+Xf5E+XfgNGbmSc7ZhTB9BQclE6c8oYXtidS6Y=",
   "pdf.js?v=2.12.0": "NpJj7vvw1o9OSLclXnEzNrQczJAASR2EAX5PnFYGRII=",
   "demo.js?v=2.12.0": "6AGyd2xwuknULjHwDk4sH7kZNZwlFhWOJ4hWYWlNZBE=",
-  "aufnahme.js?v=2.12.0": "OKnenp8Q59UJShxXRS6eCq3R3RbBD5rTfMkm0CX1u58=",
+  "aufnahme.js?v=2.12.0": "X/CRxWl9+0oWZZhfRq9sJ+Z9iAvTZdFMV6j4io26+d8=",
   "gespraeche.js?v=2.12.0": "I1JVSd6tQOA5UXlQVRiIVqI5f4r+79lwNjGkoG8BZ/w=",
   "warteschlange.js?v=2.12.0": "BwV31zZMofF1TqYeRLCTEzk4AsAgpVjQjFhcMKN6oc0=",
   "huelle.js?v=2.12.0": "T7uTtqDWSxqVOt7Z3lqwXsl6tF/9H79bS8gx7OtUSps=",

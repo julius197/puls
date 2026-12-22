@@ -91,7 +91,7 @@
       // Wortlaut wie in Apples Benutzerhandbuch (iOS 18, 26 und 27, gelesen am 22.12.2026). Je nach Anordnung der Leisten
       // steht „Teilen“ gleich da oder erst in dem Menü neben der Adresse.
       const wo = browser === "safari" ? (ipad ? "Tippe oben auf **Teilen**." : "Tippe auf **Teilen**. Siehst du das Zeichen nicht, öffne zuerst das Menü neben der Adresse.") : "Öffne das Menü des Browsers und tippe auf **Teilen**.";
-      return { titel: `${NAME} als App`, einleitung: "In drei Schritten auf den Startbildschirm.",
+      return { titel: `${NAME} als App`, einleitung: "In drei Schritten auf den Home-Bildschirm.",
         schritte: [S("teilen", wo), S("startbild", "Tippe weiter unten in der Liste auf **Zu Home-Bildschirm hinzufügen**."), S("haken", "Tippe auf **Hinzufügen**. Steht dort „Als Web-App öffnen“, lass es an.")],
         dazu: "Die App fragt einmal neu nach dem Zugangscode. Deine bisherigen Gespräche bleiben hier im Browser." };
     }
@@ -99,12 +99,12 @@
       if (knopf) return { titel: `${NAME} als App`, einleitung: `Ein Tipp genügt, dann startet ${NAME} wie jede andere App.`, installieren: true, schritte: [] };
       const schritte = browser === "samsung" ? [S("menue", "Tippe unten rechts auf **≡**."), S("startbild", "Wähle **Seite hinzufügen zu** und dann **Startbildschirm**."), S("haken", "Bestätige mit **Hinzufügen**.")]
         : browser === "firefox" ? [S("punkte", "Tippe auf die drei Punkte **⋮**."), S("startbild", "Wähle **Zum Startbildschirm hinzufügen**."), S("haken", "Bestätige mit **Hinzufügen**.")]
-          : [S("punkte", "Tippe oben rechts auf die drei Punkte **⋮**."), S("startbild", "Wähle **Zum Startbildschirm hinzufügen** oder **App installieren**."), S("haken", "Bestätige mit **Installieren**.")];
+          : [S("punkte", "Tippe oben rechts auf die drei Punkte **⋮**."), S("startbild", "Wähle **Zum Startbildschirm hinzufügen** oder **App installieren**."), S("haken", "Bestätige mit **Installieren** oder **Hinzufügen**.")];
       return { titel: `${NAME} als App`, einleitung: "In drei Schritten auf den Startbildschirm.", schritte };
     }
     if (knopf) return { titel: `${NAME} als App`, einleitung: `Ein Klick genügt, dann hat ${NAME} ein eigenes Fenster.`, installieren: true, schritte: [] };
     if (browser === "safari") return { titel: `${NAME} als App`, einleitung: `So bekommt ${NAME} ein eigenes Fenster.`, schritte: [S("menue", "Öffne oben im Menü **Ablage**."), S("startbild", "Wähle **Zum Dock hinzufügen**."), S("haken", "Bestätige mit **Hinzufügen**.")] };
-    if (browser === "firefox") return { titel: `${NAME} als App`, einleitung: "Firefox kann das am Computer nicht. So geht es trotzdem:", kopieren: true, schritte: [S("kopieren", "Kopiere die Adresse."), S("suche", "Öffne sie in **Chrome**, **Edge** oder **Safari**."), S("startbild", `Öffne dort die Einstellungen von ${NAME} und tippe bei **Als App** auf **So geht’s**.`)] };
+    if (browser === "firefox") return { titel: `${NAME} als App`, einleitung: "Firefox kann das am Computer nicht. So geht es trotzdem:", kopieren: true, schritte: [S("kopieren", "Kopiere die Adresse."), S("suche", "Öffne sie in **Chrome**, **Edge** oder **Safari**."), S("startbild", `Öffne dort die Einstellungen von ${NAME} und klicke bei **Als App** auf **So geht’s**.`)] };
     return { titel: `${NAME} als App`, einleitung: `So bekommt ${NAME} ein eigenes Fenster.`, schritte: [S("startbild", "Klick rechts in der Adresszeile auf das Zeichen zum Installieren."), S("haken", "Bestätige mit **Installieren**.")] };
   }
 
@@ -115,11 +115,11 @@
   function fragen({ brain, mikroSchritte, iphone, demo }) {
     return [
       { id: "diktieren", frage: "Wie diktiere ich eine Behandlung?", antwort: [
-        ["Tippe auf **Behandlung diktieren** und wähle, um wen es geht.", "Halte das Mikrofon gedrückt und erzähl, was ihr gemacht habt. Bis zu fünf Minuten am Stück.", `Lass los. ${NAME} schreibt mit und sortiert nach Befund, Maßnahmen, Verlauf und Hausaufgaben.`, "Lies drüber und tippe auf **Speichern**."],
+        ["Tippe auf **Behandlung diktieren** und wähle, um wen es geht.", "Halte das Mikrofon gedrückt und erzähl, was ihr gemacht habt. Bis zu fünf Minuten am Stück.", `Lass los. ${NAME} schreibt mit und sortiert nach Befund, Maßnahmen, Verlauf und Hausaufgaben.`, "Lies drüber und tippe auf **Speichern**. Danach steht die Notiz unter **Notizen**."],
         "Verhaspelt? Zieh den Finger beim Halten nach links oder oben weg und lass los. Dann wird nichts gesendet. Tippen statt sprechen geht auch."] },
       { id: "patient", frage: `Woher weiß ${NAME}, um wen es geht?`, antwort: [
         `Über das Kürzel, zum Beispiel TP-01. Du wählst es vor dem Diktat aus oder sagst es einfach mit: „TP-01, Knie rechts, heute …“. Fehlt es, fragt ${NAME} nach.`,
-        "Namen brauchst du beim Diktieren nicht."] },
+        "Namen brauchst du beim Diktieren nicht. Fehlt jemand in der Liste, tippe unter **Notizen** auf **Neuer Test-Patient**."] },
       { id: "netz", frage: "Was passiert, wenn das Netz weg ist?", antwort: [
         "Dein Diktat geht nicht verloren. Sprich einfach weiter wie immer: Die Aufnahme bleibt auf deinem Gerät, und unter der Eingabe steht zum Beispiel „1 Diktat wartet“. Ist das Netz wieder da, wird sie von selbst gesendet und der Entwurf geschrieben.",
         `${iphone ? "Auf dem iPhone geht das nur, solange" : "Das geht, solange"} ${NAME} offen und zu sehen ist. War die App zu, wird es beim nächsten Öffnen nachgeholt.`,
@@ -129,13 +129,13 @@
         "Schon gespeichert: Öffne die Notiz unter **Notizen** und tippe auf **Bearbeiten**. Oder sag es: „Ändere bei TP-01 die Flexion auf 110 Grad.“"] },
       { id: "rezept", frage: "Wie kommt ein Rezept in die Akte?", antwort: [
         ["Tippe auf **Rezept fotografieren** und nimm das ganze Blatt auf, möglichst gerade und hell.", `Prüf, was ${NAME} gelesen hat, und bestätige, zu wem es gehört.`, "Tippe auf **Speichern**."],
-        "Ohne Foto geht es auch: Tippe auf der Rezept-Karte auf **Von Hand eintragen**."] },
+        "Ohne Foto geht es auch: Tippe auf **Rezept fotografieren** und dann auf **Von Hand eintragen**."] },
       { id: "bericht", frage: "Wie bekomme ich einen Therapiebericht?", antwort: [
-        "Sag oder tippe zum Beispiel „Bericht für TP-01“. Der Bericht entsteht aus den gespeicherten Notizen und passt auf eine Seite. Mit **Als PDF** sicherst du ihn als Datei.",
+        "Sag oder tippe zum Beispiel „Bericht für TP-01“. Der Bericht entsteht aus den gespeicherten Notizen und passt auf eine Seite. Mit **Als PDF** sicherst du ihn als Datei, dahinter folgt ein Blatt mit den Belegen.",
         "Was nicht in den Notizen steht, soll auch nicht im Bericht stehen. **Belege zeigen** blendet ein, aus welcher Sitzung eine Angabe stammt. Lies ihn immer selbst, bevor du ihn weitergibst."] },
       ...(brain ? [{ id: "brain", frage: "Was ist das Brain?", antwort: [
-        `Das gemeinsame Wissen der Praxis: Zeiten, Standorte, Leistungen, Abläufe. Frag einfach, zum Beispiel „Wann ist das Telefon besetzt?“. ${NAME} antwortet nur aus dem Brain und nennt die Quelle.`,
-        "Weiß es etwas nicht, bring es ihm bei: „Merke dir: …“. Alle im Team sehen dasselbe. Patientendaten und Passwörter gehören nicht hinein."] }] : []),
+        `Das gemeinsame Wissen der Praxis: Zeiten, Standorte, Leistungen, Abläufe. Frag einfach, zum Beispiel „Wann ist jemand am Telefon?“. Solche Fragen beantwortet ${NAME} nur aus dem Brain und nennt die Quelle.`,
+        "Weiß es etwas nicht, bring es ihm bei: „Merke\u00a0dir:\u00a0…“. Alle im Team sehen dasselbe. Patientendaten und Passwörter gehören nicht hinein."] }] : []),
       { id: "mikrofon", frage: "Das Mikrofon geht nicht. Was tun?", antwort: [
         `Beim ersten Mal fragt das Gerät, ob ${NAME} das Mikrofon benutzen darf. Erlaube es und halte den Knopf dann noch einmal gedrückt.`,
         "Hast du es einmal abgelehnt, schaltest du es so wieder frei:",
@@ -145,7 +145,7 @@
         { knopf: "app", text: "Anleitung zeigen" }] },
       { id: "daten", frage: "Wo liegen die Daten, und wer sieht sie?", antwort: demo ? [
         "Das hier ist die Demo: Alles liegt nur in diesem Browser, nichts geht an einen Server. In den Einstellungen kommst du über **Mit Server verbinden** zurück."] : [
-        `Notizen, Akten${brain ? " und das Brain" : ""} liegen auf einem Server in Frankfurt. Alle mit dem Zugangscode der Praxis sehen dasselbe. Deine Gespräche bleiben nur auf diesem Gerät.`,
+        `Notizen, Akten${brain ? " und das Brain" : ""} liegen auf einem Server in Frankfurt. Alle mit dem Zugangscode der Praxis sehen dasselbe. Deine Gespräche werden nur auf diesem Gerät gespeichert.`,
         "Den Ton eines Diktats braucht es nur zum Mitschreiben, danach wird er gelöscht. Zum Mitschreiben geht er an Cloudflare, zum Verstehen gehen Text und Rezept-Fotos an Anthropic in den USA.",
         "Darum gilt, solange „Testversion“ dabeisteht: nur erfundene Daten, keine echten Patienten. Gibst du das Gerät weiter, melde dich in den Einstellungen ab."] },
     ];
@@ -167,6 +167,7 @@
       document.body.append(d);
       dialogAnmelden(d);
       d.addEventListener("click", (e) => { if (e.target === d) dialogZu(d); }); // daneben getippt
+      d.addEventListener("close", () => app.fokusAuffangen());
       return d;
     }
 
@@ -289,7 +290,7 @@
       const k = el.startHinweis;
       if (k.dataset.art === "rundgang") merken(RUNDGANG, "gesehen"); else merken(APP_HINWEIS, "weg");
       k.dataset.art = ""; // ab jetzt nimmt er keinen Tipp mehr an
-      const fertig = () => { k.hidden = true; k.innerHTML = ""; k.classList.remove("geht"); };
+      const fertig = () => { k.hidden = true; k.innerHTML = ""; k.classList.remove("geht"); app.fokusAuffangen(); };
       if (app.wenigBewegung.matches || !k.animate) { fertig(); return; }
       // sanft zusammenklappen (200 ms), damit die Knöpfe darunter nicht springen – der Abstand geht mit
       const abstand = parseFloat(getComputedStyle(k.parentElement).rowGap) || 0;
@@ -345,7 +346,7 @@
           ${a.installieren ? '<button class="knopf leise" type="button" data-app="zu">Später</button><button class="knopf primaer" type="button" data-app="installieren">Installieren</button>' : '<button class="knopf primaer" type="button" data-app="zu">Verstanden</button>'}</div>`;
     }
     /** Für die Einstellungen: was in der Zeile steht. */
-    const appStand = () => (!huelle ? null : huelle.installiert() ? { text: "Du benutzt sie gerade als App.", knopf: "" } : { text: "Startet vom Startbildschirm, auch ohne Netz.", knopf: "So geht’s" });
+    const appStand = () => (!huelle ? null : huelle.installiert() ? { text: "Du benutzt sie gerade als App.", knopf: "" } : { text: huelle.geraet.art === "computer" ? "Eigenes Fenster, startet auch ohne Netz." : `Startet vom ${huelle.geraet.art === "iphone" ? "Home-Bildschirm" : "Startbildschirm"}, auch ohne Netz.`, knopf: "So geht’s" });
 
     // ---------- Hilfe-Seite ----------
     function hilfeZeigen(adresse) {

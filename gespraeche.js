@@ -326,7 +326,12 @@
       async bereit() {
         await verbinden();
         // Schreibprobe: manche privaten Fenster öffnen die Datenbank, lassen aber nicht schreiben
-        await tx(["meta"], "readwrite", (t) => { const s = t.objectStore("meta"); s.put({ id: PROBE }); s.delete(PROBE); });
+        try { await tx(["meta"], "readwrite", (t) => { const s = t.objectStore("meta"); s.put({ id: PROBE }); s.delete(PROBE); }); } catch (e) {
+          // v2.12: Liegen hier schon Gespräche, ist nur das Gerät voll. Dann bleibt es bei dieser Ablage – lesen und löschen
+          // gehen weiter. In einer Ersatzablage wäre die Liste leer, und was dort hineinkäme, fände der nächste Start nicht.
+          const da = await tx(["meta"], "readonly", (t, erg) => { const r = t.objectStore("meta").count(); r.onsuccess = () => { erg.wert = r.result; }; });
+          if (!da) throw e;
+        }
       },
       liste: () => tx(["meta"], "readonly", (t, e) => {
         const r = t.objectStore("meta").getAll();

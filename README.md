@@ -123,6 +123,7 @@ worker/                         Cloudflare Worker = einzige Stelle mit Schlüsse
   src/notiz.js                  Physio-Prompt, Schema, Normalisierung, Kürzel-Regeln
   src/speicher.js               Supabase (PostgREST) + Arbeitsspeicher-Variante
   dev/lokal.mjs                 lokaler Modus ohne Konten (Demo-Assistent, wenn kein KI-Schlüssel da ist)
+  dev/app_dateien.mjs           v2.12: welche Dateien der lokale Server herausgibt (nur die App – wichtig mit PULS_WLAN=1)
   dev/huelle_erzeugen.mjs       schreibt Version und Prüfsummen der App-Dateien in sw.js – nach jeder Änderung an einer App-Datei
   dev/icons_erzeugen.mjs        zeichnet App-Zeichen und iPhone-Startbilder aus dem „P.“
   dev/vorschau.mjs              Oberfläche lokal gegen den echten Worker (zum Testen eines Branches)
@@ -150,7 +151,7 @@ tests/v25.mjs                   v2.5: Prüfliste und Notiz per Gespräch ändern
 tests/einstellungen.mjs         v2.4 Einstellungen: öffnen, Hell/Dunkel/System sofort + gespeichert, kein Aufblitzen, Glas an/aus,
                                 Abmelden/Löschen, Tastatur/Fokus, Handy-Schublade, 320–1440 px
 tests/app-huelle.mjs            v2.12: Service Worker – Start ohne Netz, neue Fassung, Rückweg, falsche Datei, erster Besuch bei langsamem Netz
-tests/warteschlange.mjs         v2.12: 28 Fälle – Netz weg, Neuladen, zwei Fenster, Speicher voll, Abmelden, Wegwischen mitten im Diktat
+tests/warteschlange.mjs         v2.12: 32 Fälle – Netz weg, Neuladen, zwei Fenster, Speicher voll, Abmelden, Wegwischen mitten im Diktat
 tests/erste-schritte.mjs        v2.12: Rundgang, Hilfe, Anleitung „als App“, Fragen zur Bedienung
 tests/handy.mjs                 v2.12: jede Tippfläche ≥ 44 px, nichts unter Tastatur, Home-Leiste oder Kamera, mit einer Hand
 tests/design-leistung.mjs       Scrollen mit Glas: 50 Nachrichten, Frame-Zeiten in Chromium (Ziel: kein Frame > 33 ms)
@@ -483,7 +484,7 @@ auskommentiert, also läuft überall `claude-opus-5-5` wie bisher.
 
 | Aufgabe | heute | Vorschlag | Warum |
 |---|---|---|---|
-| Gespräch, Fragen, Suche | Opus 5.5 · low | Sonnet 5.6 · medium | kurze Antworten aus gefundenen Notizen; schneller und halber Preis |
+| Gespräch, Fragen, Suche | Opus 5.5 · low | Sonnet 5.6 · medium | kurze Antworten aus gefundenen Notizen; halber Preis (ob es auch schneller ist, vorher messen) |
 | Vorschlag fürs Brain | Opus 5.5 · low | Sonnet 5.6 · medium | wenige Sätze, Philipp gibt sie frei |
 | Diktat → Notiz | Opus 5.5 · low | Opus 5.6 · medium | geht in die Akte, darauf baut jeder Bericht auf |
 | Rezept-Foto | Opus 5.5 · medium | Opus 5.6 · medium | Ziffern und Handschrift |
@@ -495,8 +496,9 @@ und Opus 5.5 verlangen das nicht. Deshalb zwei Schritte: erst Gespräch und Brai
 
 - Umstellen: in `wrangler.toml` das `#` vor der Zeile weg, `cd worker && npm test`, dann `npx wrangler deploy`. Der Test „live
   alles beim Alten“ in `test/modelle.test.js` wird dabei mit Absicht rot und bekommt die neuen Werte.
-- Prüfen: `npx wrangler tail` offen lassen und jede Aufgabe einmal mit Testdaten auslösen. „Modell für … nicht nutzbar“ heißt:
-  Die API nimmt das neue Modell nicht an, `claude-opus-5-5` antwortet weiter.
+- Prüfen: `npx wrangler tail` offen lassen und jede Aufgabe einmal mit Testdaten auslösen. Im Log steht je Antwort „Modell für
+  notiz: claude-opus-5-6 hat geantwortet.“ Steht dort „… ging nicht (…) – claude-opus-5-5 übernimmt.“, hat die API das neue
+  Modell nicht angenommen; Puls arbeitet mit dem bisherigen weiter.
 - Zurück: `#` wieder davor und neu ausspielen, oder `npx wrangler rollback`.
 - Aufwand: `low`, `medium`, `high`, `xhigh`, `max`. Dieselbe Stufe heißt je Modell etwas anderes, deshalb steht sie immer dabei.
 

@@ -1497,7 +1497,12 @@ dialog.rundgang { width: min(440px, calc(100% - 24px)); overflow-y: auto; oversc
   .rundgang-karten::before { display: none; }
   .rundgang-karte { display: grid; grid-template-columns: 1fr 1fr; align-items: center; }
   .rundgang-text { padding: 44px 24px 12px; }
+  /* Das Kreuz liegt hier auf der Karte, nicht auf der dunklen Bühne */
   .rundgang-weg { color: var(--text-2); }
+  .rundgang-weg:focus-visible { outline-color: var(--fokus); }
+}
+@media (max-height: 480px) and (min-width: 560px) and (hover: hover) and (pointer: fine) {
+  .rundgang-weg:hover:not(:disabled) { background: var(--fuell); color: var(--text); }
 }
 /* Die Bilder: echte Bausteine der App in klein. Sie sehen hell wie dunkel gleich aus (ein Bild auf der Bühne). */
 .rundgang-bild text { font-family: var(--schrift); }

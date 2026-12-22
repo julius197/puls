@@ -19,7 +19,9 @@ const WORKER = join(dirname(fileURLToPath(import.meta.url)), "..");
 const TOML = readFileSync(join(WORKER, "wrangler.toml"), "utf8");
 const zeilen = (re) => Object.fromEntries([...TOML.matchAll(re)].map((m) => [m[1], m[2]]));
 const LIVE = zeilen(/^([A-Z_]+) = "([^"]*)"$/gm); // was der Worker beim Ausspielen bekommt
-const VORSCHLAG = zeilen(/^#(MODELL_[A-Z]+) = "([^"]*)"$/gm); // steht nur als Kommentar da
+// Mit und ohne # davor: Wer umstellt, bekommt genau einen roten Test („live alles beim Alten“) – die übrigen prüfen weiter beide Fassungen
+const VORSCHLAG = zeilen(/^#?(MODELL_[A-Z]+) = "([^"]*)"$/gm);
+const BISHER = Object.fromEntries(Object.entries(LIVE).filter(([k]) => !k.startsWith("MODELL_")));
 const OPUS = "claude-opus-5-6";
 const SONNET = "claude-sonnet-5-6";
 const GEHEIM = "Schulter rechts, Flexion 120 Grad"; // Testdiktat – darf in keinem Log stehen
@@ -66,7 +68,7 @@ const NACH_SCHEMA = {
   bericht: { ruf: (env) => claudeBericht(env)({ patient: { kuerzel: "TP-01" }, verdichtung: PRAXIS.verlaufVerdichten([SITZUNG]), verordnung: null }), gut: BERICHT, ergebnis: BERICHT, schema: BERICHT_SCHEMA, aufwandAlt: "medium" },
   brain: { ruf: (env) => claudeBrainVorschlag(env)({ knoten: { id: "k", titel: "Parken", inhalt: "" }, antwort: GEHEIM }), gut: { inhalt: "Parken im Hof." }, ergebnis: { inhalt: "Parken im Hof." }, schema: BRAIN_VORSCHLAG_SCHEMA, aufwandAlt: "low" },
 };
-const KI = { ...LIVE, ANTHROPIC_API_KEY: "sk-test" };
+const KI = { ...BISHER, ANTHROPIC_API_KEY: "sk-test" };
 const NEU = { ...KI, ...VORSCHLAG }; // so sähe es nach der Freigabe aus
 
 describe("Einstellung: eine Stelle, live alles beim Alten", () => {
@@ -85,9 +87,9 @@ describe("Einstellung: eine Stelle, live alles beim Alten", () => {
     }
   });
 
-  it("der Vorschlag steht nur als Kommentar da, ist aber vollständig und gültig; darunter bleibt das bisherige Modell", () => {
+  it("der Vorschlag ist vollständig und gültig; darunter bleibt das bisherige Modell", () => {
     expect(Object.keys(VORSCHLAG).sort()).toEqual(Object.values(AUFGABEN).map((a) => a.zeile).sort());
-    const wahl = Object.fromEntries(Object.keys(AUFGABEN).map((a) => [a, modellFuer({ ...LIVE, ...VORSCHLAG }, a)]));
+    const wahl = Object.fromEntries(Object.keys(AUFGABEN).map((a) => [a, modellFuer({ ...BISHER, ...VORSCHLAG }, a)]));
     expect(Object.fromEntries(Object.entries(wahl).map(([a, w]) => [a, `${w.modell}:${w.aufwand}`]))).toEqual({
       gespraech: `${SONNET}:medium`, brain: `${SONNET}:medium`, notiz: `${OPUS}:medium`, rezept: `${OPUS}:medium`, bericht: `${OPUS}:medium`,
     });
@@ -98,11 +100,11 @@ describe("Einstellung: eine Stelle, live alles beim Alten", () => {
 
   it("eine Aufgabe lässt sich allein umstellen; ein Tippfehler gilt nicht und steht im Log", () => {
     const l = logs();
-    expect(modellFuer({ ...LIVE, MODELL_REZEPT: ` ${OPUS}:high ` }, "rezept")).toMatchObject({ modell: OPUS, aufwand: "high" });
-    expect(modellFuer({ ...LIVE, MODELL_REZEPT: `${OPUS}:high` }, "bericht").modell).toBe(BISHERIGES_MODELL);
+    expect(modellFuer({ ...BISHER, MODELL_REZEPT: ` ${OPUS}:high ` }, "rezept")).toMatchObject({ modell: OPUS, aufwand: "high" });
+    expect(modellFuer({ ...BISHER, MODELL_REZEPT: `${OPUS}:high` }, "bericht").modell).toBe(BISHERIGES_MODELL);
     expect(l()).toEqual([]);
     for (const falsch of [OPUS, `${OPUS}:mittel`, "opus:low", `${OPUS}:medium;`, `${OPUS} medium`]) {
-      expect(modellFuer({ ...LIVE, MODELL_NOTIZ: falsch }, "notiz"), falsch).toEqual({ modell: BISHERIGES_MODELL, aufwand: "low", rueckfall: null });
+      expect(modellFuer({ ...BISHER, MODELL_NOTIZ: falsch }, "notiz"), falsch).toEqual({ modell: BISHERIGES_MODELL, aufwand: "low", rueckfall: null });
     }
     expect(l()).toHaveLength(5);
     expect(l()[0]).toBe('Einstellung MODELL_NOTIZ nicht verstanden (Form: "modell:aufwand") – sie gilt nicht.');
@@ -132,12 +134,21 @@ describe.each(Object.keys(NACH_SCHEMA))("Antwort nach Schema: %s", (name) => {
     expect(k.messages.at(-1).role).toBe("user"); // keine vorgeschriebene Antwort (400 auf neuen Modellen)
   });
 
+  it("im Log steht, welches Modell geantwortet hat – nur bei einem neuen, und nie ein Inhalt", async () => {
+    const l = logs();
+    api(antwort("end_turn", JSON.stringify(gut)), antwort("end_turn", JSON.stringify(gut)));
+    await ruf(NEU);
+    expect(l()).toEqual([`Modell für ${name}: egal hat geantwortet.`]); // „egal“ nennt sich die nachgebaute Antwort
+    await ruf(KI);
+    expect(l()).toHaveLength(1);
+  });
+
   it.each([[400, "invalid_request_error"], [403, "permission_error"], [404, "not_found_error"]])("API nimmt das neue Modell nicht an (%i): Das bisherige antwortet, im Log kein Inhalt", async (status, type) => {
     const l = logs();
     const a = api(absage(status, type), antwort("end_turn", JSON.stringify(gut)));
     expect(await ruf(NEU)).toEqual(ergebnis);
     expect(a.koerper(1)).toEqual({ ...a.koerper(0), model: BISHERIGES_MODELL, output_config: { ...a.koerper(0).output_config, effort: aufwandAlt } });
-    expect(l()).toEqual([`Modell für ${name}: ${neu.modell} nicht nutzbar (${status} ${type} req_7) – ${BISHERIGES_MODELL} übernimmt.`]);
+    expect(l()).toEqual([`Modell für ${name}: ${neu.modell} ging nicht (${status} ${type} req_7) – ${BISHERIGES_MODELL} übernimmt.`]);
   });
 
   it("neue Modelle können ohne passende Antwort enden (schema_enforcement_failed): verwerfen, das bisherige antwortet", async () => {
@@ -145,7 +156,7 @@ describe.each(Object.keys(NACH_SCHEMA))("Antwort nach Schema: %s", (name) => {
     const a = api(antwort("schema_enforcement_failed", JSON.stringify({ ...gut, befund: ["erfunden"] })), antwort("end_turn", JSON.stringify(gut)));
     expect(await ruf(NEU)).toEqual(ergebnis);
     expect(a.mock).toHaveBeenCalledTimes(2);
-    expect(l()).toEqual([`Modell für ${name}: ${neu.modell} nicht nutzbar (schema_enforcement_failed) – ${BISHERIGES_MODELL} übernimmt.`]);
+    expect(l()).toEqual([`Modell für ${name}: ${neu.modell} ging nicht (schema_enforcement_failed) – ${BISHERIGES_MODELL} übernimmt.`]);
   });
 
   it("scheitern beide, kommt eine verständliche Meldung – ein Bruchstück wird nie als Ergebnis gelesen", async () => {
@@ -192,9 +203,10 @@ describe("Gespräch", () => {
   const ohneVerbrauch = (l) => l().filter((z) => !z.startsWith("Claude Gespräch:"));
 
   it("neues Modell mit eigenem Aufwand, Werkzeug-Runde: Der Verlauf wächst nur hinten, der Anfang bleibt gleich", async () => {
-    logs();
+    const l = logs();
     const r = await lauf(NEU, strom([{ type: "thinking", signature: "s1" }, suche], "tool_use"), strom([{ type: "text", text: "TP-01 ist da." }], "end_turn"));
     expect(r.fehler).toBeNull();
+    expect(ohneVerbrauch(l)).toEqual(Array(2).fill("Modell für gespraech: egal hat geantwortet.")); // je Runde eine Zeile
     expect(r.text).toBe("TP-01 ist da.");
     const [eins, zwei] = [r.koerper(0), r.koerper(1)];
     expect(eins).toMatchObject({ model: SONNET, output_config: { effort: "medium" }, fallbacks: "default", stream: true });
@@ -209,7 +221,7 @@ describe("Gespräch", () => {
     expect(r.fehler).toBeNull();
     expect(r.text).toBe("TP-01 ist da.");
     expect([0, 1, 2].map((i) => `${r.koerper(i).model}:${r.koerper(i).output_config.effort}`)).toEqual([`${SONNET}:medium`, "claude-opus-5-5:low", "claude-opus-5-5:low"]);
-    expect(ohneVerbrauch(l)).toEqual([`Modell für gespraech: ${SONNET} nicht nutzbar (404 not_found_error req_7) – ${BISHERIGES_MODELL} übernimmt.`]);
+    expect(ohneVerbrauch(l)).toEqual([`Modell für gespraech: ${SONNET} ging nicht (404 not_found_error req_7) – ${BISHERIGES_MODELL} übernimmt.`]);
   });
 
   it("Absage erst nach dem Werkzeug: Das bisherige Modell macht mit demselben Verlauf weiter, das Werkzeug läuft nicht doppelt", async () => {

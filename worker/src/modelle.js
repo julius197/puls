@@ -45,10 +45,15 @@ export function modellFuer(env, aufgabe) {
 /** Nimmt die API das Modell oder seine Einstellungen grundsätzlich nicht an? Wiederholen hilft dann nicht, das bisherige Modell schon. */
 export const modellAbgelehnt = (e) => e instanceof Anthropic.APIError && [400, 403, 404].includes(e.status);
 
+/** Läuft ein neues Modell, steht je Antwort im Log, welches wirklich geantwortet hat – so ist ein Wechsel zu sehen. Nie Inhalte. */
+export function modellMelden(aufgabe, wahl, antwort) {
+  if (wahl.rueckfall) console.log(`Modell für ${aufgabe}: ${antwort.model} hat geantwortet.`);
+}
+
 /** Wechsel auf das bisherige Modell protokollieren (für `wrangler tail`) – nie Inhalte, nur Grund und Anfrage-Nummer. */
 export function rueckfallMelden(aufgabe, wahl, grund) {
   const g = typeof grund === "string" ? grund : `${grund.status} ${grund.error?.error?.type || "api_error"} ${grund.requestID ?? ""}`.trim();
-  console.log(`Modell für ${aufgabe}: ${wahl.modell} nicht nutzbar (${g}) – ${wahl.rueckfall.modell} übernimmt.`);
+  console.log(`Modell für ${aufgabe}: ${wahl.modell} ging nicht (${g}) – ${wahl.rueckfall.modell} übernimmt.`);
 }
 
 /**
@@ -70,7 +75,7 @@ export async function nachSchema(client, env, aufgabe, { prompt, schema, message
   let grund;
   try {
     const antwort = await anfrage(wahl);
-    if (antwort.stop_reason !== "schema_enforcement_failed") return antwort;
+    if (antwort.stop_reason !== "schema_enforcement_failed") { modellMelden(aufgabe, wahl, antwort); return antwort; }
     grund = antwort.stop_reason;
   } catch (e) {
     if (!modellAbgelehnt(e)) throw e; // Ausfall, Überlastung, Zeitüberschreitung: wie bisher melden

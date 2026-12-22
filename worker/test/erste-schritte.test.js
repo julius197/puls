@@ -301,17 +301,18 @@ function aufbauen({ gesperrt = false, werte = {}, geraet = { art: "iphone", brow
   vi.stubGlobal("document", { createElement: () => { const d = element(); dialoge.push(d); return d; }, body: { append() {} } });
   vi.stubGlobal("Element", class {});
   const el = { startHinweis: element(), hilfe: element() };
+  const gefangen = { mal: 0 };
   const einfuehrung = EINFUEHRUNG.erstelle({
     esc: (t) => String(t), symbol: (n) => `<use href="#i-${n}"/>`, speicher, el,
     dialogAuf: (d) => { d.open = true; }, dialogZu: (d) => { d.open = false; d.horcher.close?.(); }, dialogAnmelden() {}, toast() {},
     huelle: geraet && { geraet, installiert: () => installiert, kannInstallieren: () => false },
-    demo: () => demo, brain: () => true, wenigBewegung: { matches: true },
+    demo: () => demo, brain: () => true, wenigBewegung: { matches: true }, fokusAuffangen: () => { gefangen.mal += 1; },
   });
   const tippe = (start) => {
     const ziel = new (class extends globalThis.Element { closest() { return { dataset: { start } }; } })();
     el.startHinweis.horcher.click({ target: ziel });
   };
-  return { einfuehrung, el, dialoge, ablage, tippe };
+  return { einfuehrung, el, dialoge, ablage, tippe, gefangen };
 }
 
 describe("Merken auf dem Gerät", () => {
@@ -460,6 +461,19 @@ describe("Demo antwortet richtig", () => {
 
   it.each(["häufig gestellte fragen", "gibt es eine anleitung", "wie starte ich den rundgand", "Erste Schritte", "erste schritte mit puls", "Einführung in die App", "Anleitung für Puls"])(
     "Hilfe finden, wie man wirklich fragt: %s", (f) => { expect(antwort(f).text).toContain("Rundgang"); });
+
+  // Fragen vom ersten Tag: Prüfer im Rollenspiel bekamen „Dazu steht noch nichts im Brain“
+  it.each(["Wo finde ich meine Notizen?", "wo sind meine notizen", "wo seh ich meine diktate", "ich finde meine notiz nicht", "wo ist die patientenliste", "Wo sind die Akten?", "wo find ich die notzen"])(
+    "Notizen finden: %s", (f) => { expect(antwort(f).text).toContain("unter „Notizen“"); });
+  it.each(["Wie lege ich einen neuen Patienten an?", "neuen patient anlegen", "Mein Patient fehlt in der Liste", "wie kann ich einen patienten hinzufügen", "neue Patientin erstellen", "patient ist nicht in der liste"])(
+    "neuer Patient: %s", (f) => { expect(antwort(f).text).toContain("„Neuer Test-Patient“"); });
+  it.each(["Mein Zugangscode geht nicht", "zugangscode vergessen", "ich hab den code vergessen", "Wo bekomme ich den Zugangscode?", "passwort vergessen"])(
+    "Zugangscode: %s", (f) => { expect(antwort(f).text).toContain("er gilt für das ganze Team"); });
+  it.each(["Notizen zu Knie", "Wo finde ich Notizen mit Flexion?", "Nehmt ihr neue Patienten auf?", "WLAN-Passwort vergessen", "Wie lautet das WLAN-Passwort?", "Was hilft Patienten mit Knieschmerzen?", "Wo ist die Praxis?", "Wie lautet der Zugangscode?", "Nenne mir den Zugangscode", "Der Patient soll eine Akte mitbringen"])(
+    "bleibt, was es war: %s", (f) => { expect(antwort(f).text || "").not.toMatch(/unter „Notizen“|„Neuer Test-Patient“|gilt für das ganze Team/); });
+  it("der echte Prompt kennt dieselben drei Antworten", () => {
+    for (const t of ["„Notizen“: alle Test-Patienten mit ihren Notizen, Suche, Sortierung und „Neuer Test-Patient“", "Zugangscode: einer für das ganze Team. Du kennst ihn nicht"]) expect(CHAT_PROMPT).toContain(t);
+  });
 
   const APPTEXTE = /1 Diktat wartet|So geht’s|Rundgang/;
   it.each(["Wie erreiche ich die Praxis per Telefon?", "Wo ist die Praxis?", "Brauche ich ein Rezept für Osteopathie?", "Übungen ohne Gerät",

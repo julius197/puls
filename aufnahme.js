@@ -45,16 +45,16 @@
   const HILFE_SCHRITTE = IOS && ALS_APP ? [
     `${NAME} ganz schließen (App-Übersicht, nach oben wischen) und neu öffnen – dann fragt das iPhone noch einmal.`,
     "„Erlauben“ antippen.",
-    "Kommt keine Frage: iPhone-Einstellungen → (Apps →) Safari → Mikrofon → „Fragen“ oder „Erlauben“.",
+    "Kommt keine Frage: iPhone-Einstellungen → Apps → Safari → Mikrofon → „Erlauben“. Ältere iPhones haben „Safari“ gleich in den Einstellungen.",
   ] : ANDROID && ALS_APP ? [
     "Chrome öffnen → Menü ⋮ → Einstellungen → Website-Einstellungen → Mikrofon.",
-    `Bei ${NAME} „Zulassen“ wählen.`,
+    "„puls.automatilabs.de“ antippen und „Zulassen“ wählen.",
     "Darf Chrome selbst nicht aufnehmen: Android-Einstellungen → Apps → Chrome → Berechtigungen → Mikrofon.",
     `${NAME} schließen und neu öffnen.`,
   ] : IOS ? [
     "In der Adressleiste links auf „aA“ bzw. das Seiten-Symbol tippen.",
     "„Website-Einstellungen“ → „Mikrofon“ → „Erlauben“ wählen.",
-    "Steht dort nichts: iPhone-Einstellungen → (Apps →) Safari → Mikrofon → „Erlauben“.",
+    "Steht dort nichts: iPhone-Einstellungen → Apps → Safari → Mikrofon → „Erlauben“. Ältere iPhones haben „Safari“ gleich in den Einstellungen.",
     "Seite neu laden und das Mikrofon wieder gedrückt halten.",
   ] : ANDROID ? [
     "Links in der Adressleiste auf das Schloss- oder Regler-Symbol tippen.",

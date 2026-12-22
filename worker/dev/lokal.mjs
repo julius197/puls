@@ -12,12 +12,13 @@
 //   PULS_GEMEINSAMER_CODE=aus         → (mit Zugängen) „test“ gilt nicht mehr, sobald es einen Inhaber gibt
 //   PULS_WLAN=1                       → auch vom Handy im selben WLAN erreichbar (die Adresse steht beim Start da). Ohne https
 //                                       geben Handys dort weder Mikrofon noch Service Worker frei: ansehen ja, diktieren nein.
+//                                       Ein KI-Schlüssel gilt dabei nicht (Demo-Assistent), sonst zahlte Puls für jeden im Netz.
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { readFile, writeFile, mkdtemp, rm } from "node:fs/promises";
 import { execFile } from "node:child_process";
 import { networkInterfaces, tmpdir } from "node:os";
-import { extname, join, normalize, resolve } from "node:path";
+import { extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { erstelleApp } from "../src/app.js";
 import { arbeitsspeicher } from "../src/speicher.js";
@@ -30,6 +31,7 @@ import { arbeitsspeicherBrain, kontextVomServer } from "../src/brain_abruf.js";
 import { arbeitsspeicherZugaenge } from "../src/zugaenge.js";
 import { WHISPER_PROMPT, bereinigen } from "../src/transkription.js";
 import { normalisieren } from "../src/notiz.js";
+import { appDatei } from "./app_dateien.mjs";
 import { swText } from "./huelle_erzeugen.mjs";
 
 const WURZEL = resolve(fileURLToPath(new URL("../..", import.meta.url)));
@@ -59,7 +61,7 @@ const WLAN = process.env.PULS_WLAN === "1" ? Object.values(networkInterfaces()).
 const ENV = {
   PULS_ZUGANGSCODE: process.env.PULS_ZUGANGSCODE || "test",
   ERLAUBTE_ORIGINS: [`http://localhost:${PORT}`, `http://127.0.0.1:${PORT}`, ...WLAN].join(","),
-  ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY || "",
+  ANTHROPIC_API_KEY: WLAN.length ? "" : process.env.ANTHROPIC_API_KEY || "", // im WLAN nie: Sonst löste jeder im selben Netz Kosten aus
   ANTHROPIC_MODELL: process.env.ANTHROPIC_MODELL || "",
   ...Object.fromEntries(Object.values(AUFGABEN).flatMap((a) => [a.zeile, a.aufwand]).map((n) => [n, process.env[n] || ""])), // Modell und Aufwand je Aufgabe (src/modelle.js)
   AI: { lokal: true },
@@ -167,10 +169,10 @@ createServer(async (req, res) => {
       res.end(swText({ ersatz: { "config.js": CONFIG_JS } }));
       return;
     }
-    const pfad = normalize(join(WURZEL, url.pathname === "/" ? "index.html" : decodeURIComponent(url.pathname)));
-    if (!pfad.startsWith(WURZEL) || /[\\/](worker|supabase|tests|\.git)([\\/]|$)/.test(pfad.slice(WURZEL.length))) throw Object.assign(new Error(), { code: "ENOENT" });
-    const inhalt = await readFile(pfad);
-    res.writeHead(200, { "Content-Type": TYPEN[extname(pfad)] || "application/octet-stream", "Cache-Control": "no-store" });
+    const datei = appDatei(url.pathname);
+    if (!datei) throw Object.assign(new Error(), { code: "ENOENT" });
+    const inhalt = await readFile(join(WURZEL, datei));
+    res.writeHead(200, { "Content-Type": TYPEN[extname(datei)] || "application/octet-stream", "Cache-Control": "no-store" });
     res.end(inhalt);
   } catch (e) {
     res.writeHead(e.code === "ENOENT" ? 404 : 500, { "Content-Type": "text/plain; charset=utf-8" });

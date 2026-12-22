@@ -3,7 +3,7 @@
 // in der App (Knopf „Speichern“). Logs: nie Inhalte, Kürzel, Codes oder Schlüssel – höchstens die Art eines Fehlers.
 import Anthropic from "@anthropic-ai/sdk";
 import { ABSCHNITTE, MAX_ROHTEXT, NL, UNKLAR, istLeer, kuerzelPruefen, normalisieren, stichpunkte, suchwoerter } from "./notiz.js";
-import { FALLBACK_BETA, MAX_ANTWORT, modellAbgelehnt, modellFuer, nachSchema, rueckfallMelden } from "./modelle.js";
+import { FALLBACK_BETA, MAX_ANTWORT, modellAbgelehnt, modellFuer, modellMelden, nachSchema, rueckfallMelden } from "./modelle.js";
 import { istUuid } from "./speicher.js";
 import { StrukturFehler, jsonAusAntwort, kiFehlerLoggen } from "./strukturierung.js";
 import { WISSEN } from "./wissen.js";
@@ -119,13 +119,13 @@ BEDIENUNG (nur das gibt es in der App)
   Aufnahme steht daneben „Stopp“: beendet und schickt die Aufnahme, auch wenn das Loslassen einmal nicht ankam.
 - Rezept: „Rezept fotografieren“ liest ein Rezept aus und schlägt vor, zu welchem Patienten es gehört (nur über Name
   und Geburtsdatum, die Zuordnung bestätigt immer ein Mensch). Fehlende Pflichtfelder zeigt die App an. Ohne Foto geht
-  es auch: Auf der Rezept-Karte „Von Hand eintragen“ tippen – dann kommt dieselbe Karte leer zum Ausfüllen, mit
+  es auch: „Rezept fotografieren“ und dann „Von Hand eintragen“ tippen – dann kommt dieselbe Karte leer zum Ausfüllen, mit
   Pflichtfeldern, Zuordnung zum Patienten und „Speichern“. In der Akte (unter „Notizen“ öffnen, Block
   „Rezepte“) gibt es dafür „Rezept fotografieren“ und „Von Hand“. Du selbst liest oder speicherst keine Rezepte im Gespräch – verweise auf diese Knöpfe.
 - Ohne Netz: Ein Diktat geht nicht verloren. Die Aufnahme bleibt auf diesem Gerät, unter der Eingabe steht zum Beispiel
   „1 Diktat wartet“. Sobald wieder Netz da ist und die App offen ist, wird sie von selbst gesendet, danach auf dem Gerät
   gelöscht, und der Entwurf steht im Gespräch. War die App zu, passiert das beim nächsten Öffnen. Genauso beim Entwurf:
-  „Speichern“ ohne Netz wird nachgeholt. „Abmelden“ und „Alle Gespräche löschen“ löschen auch, was noch wartet.
+  „Speichern“ ohne Netz wird nachgeholt. „Abmelden“ und „Alle Gespräche löschen“ löschen auch wartende Aufnahmen.
 - Tippen: Textfeld unten. Am Computer schickt Enter ab (Umschalt+Enter = neue Zeile), am Handy der Senden-Knopf.
 - Schnellaktionen am Anfang: „Behandlung diktieren“, „Rezept fotografieren“, „Notiz suchen“, „Bericht erstellen“,
   „Was steht heute an?“.
@@ -149,6 +149,7 @@ BEDIENUNG (nur das gibt es in der App)
 - Als App auf dem Startbildschirm: „Einstellungen“, dann bei „Als App“ auf „So geht’s“ tippen. Kurz: am iPhone in Safari
   auf „Teilen“ und „Zu Home-Bildschirm hinzufügen“, auf Android im Menü des Browsers „Zum Startbildschirm hinzufügen“
   oder „App installieren“. Die App fragt einmal neu nach dem Zugangscode; Gespräche aus dem Browser bleiben im Browser.
+- Zugangscode: einer für das ganze Team. Du kennst ihn nicht – wer ihn braucht, fragt in der Praxis nach.
 
 PRAXISWISSEN (von der Website physio-works.de)
 <praxiswissen>
@@ -758,6 +759,7 @@ export function claudeChat(env) {
       } catch (e) {
         throw kiFehler(e);
       }
+      modellMelden("gespraech", wahl, antwort);
       verbrauchMelden(env, antwort.usage, senden);
       if (antwort.stop_reason === "refusal") {
         senden({ t: "abgelehnt", text: ABGELEHNT });

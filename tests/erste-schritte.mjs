@@ -544,6 +544,30 @@ for (const motor of MOTOREN) {
       await zu(ctx);
     }
     {
+      // Mit der Tastatur: Der Knopf, der die Anleitung geöffnet hat, ist danach weg – der Fokus landet auf der ersten Kachel, nicht im Leeren
+      const { ctx, page } = await geraet(browser, { ua: UA.android, angemeldet: true, lager: basisLager });
+      const wo = () => page.evaluate(() => { const a = document.activeElement; const erste = [...document.querySelectorAll("#ansicht-chat .vorschlag")].find((k) => k.getClientRects().length); return a === erste ? "erste Kachel" : a === document.body ? "body" : a.id || a.className || a.tagName; });
+      await laden(page);
+      await page.focus(`${HINWEIS} [data-start="app"]`);
+      await page.keyboard.press("Enter");
+      await page.waitForSelector("#dialog-app[open]");
+      await page.waitForSelector(HINWEIS, { state: "hidden" });
+      await ausgelaufen(page);
+      await page.keyboard.press("Escape");
+      await warteZu(page, "#dialog-app");
+      await zweiBilder(page);
+      const nachAnleitung = await wo();
+      await page.evaluate(() => localStorage.removeItem("puls.app-hinweis"));
+      await neuLaden(page);
+      await page.focus(`${HINWEIS} [data-start="weg"]`);
+      await page.keyboard.press("Enter");
+      await page.waitForSelector(HINWEIS, { state: "hidden" });
+      await zweiBilder(page);
+      const nachWeg = await wo();
+      pruefe(nachAnleitung === "erste Kachel" && nachWeg === "erste Kachel", `${motor}: mit der Tastatur – nach „So geht’s“ und Esc wie nach „×“ steht der Fokus auf der ersten Kachel (${nachAnleitung}, ${nachWeg})`);
+      await zu(ctx);
+    }
+    {
       // drei verschiedene Tage, mehrmals am Tag zählt einmal
       const { ctx, page } = await geraet(browser, { ua: UA.android, angemeldet: true, lager: basisLager });
       const tag = (t) => page.clock.setFixedTime(new Date(2027, 0, t, 10, 0, 0));
@@ -720,6 +744,14 @@ for (const motor of MOTOREN) {
       });
       const passt = schema === "dark" ? k.thema === "dunkel" && k.grundHell < 0.2 : k.thema === "hell" && k.grundHell > 0.8;
       pruefe(passt && k.frage >= 4.5 && k.antwort >= 4.5, `${motor} Hilfe am Laptop (Fußleiste), ${schema === "dark" ? "dunkel" : "hell"}: passender Grund, Kontrast Frage ${k.frage}:1, Antwort ${k.antwort}:1`);
+      if (schema === "light") {
+        await page.focus('#ansicht-hilfe [data-hilfe="fragen"]');
+        await page.keyboard.press("Enter");
+        await page.waitForSelector(CHAT);
+        await zweiBilder(page);
+        const feld = await page.evaluate(() => document.activeElement.id || document.activeElement.tagName);
+        pruefe(feld === "eingabe-text", `${motor} Hilfe am Laptop: „fragen“ führt ins Gespräch, der Cursor steht schon im Textfeld (${feld})`);
+      }
       await zu(ctx);
     }
   });
@@ -824,6 +856,31 @@ for (const motor of MOTOREN) {
         return [!u.length, `${wo}: Rundgang, Hinweis, Anleitung und Hilfe passen${handy ? " (Knöpfe ≥ 44 px)" : ""}${u.length ? ` – ${u.slice(0, 5).join(" · ")}${u.length > 5 ? ` · +${u.length - 5}` : ""}` : ""}`];
       }));
       for (const [ok, t] of paar) pruefe(ok, t);
+    }
+    // Computer mit niedrigem Fenster: Das Kreuz liegt hier auf der Karte statt auf der dunklen Bühne – im Hellen war es
+    // unter der Maus und mit Tastatur-Fokus weiß auf weiß
+    for (const schema of ["light", "dark"]) {
+      const { ctx, page } = await mitRundgang(browser, { breite: 1000, hoehe: 420, schema, beruehrung: false });
+      const kontrast = (was) => page.evaluate((was) => {
+        const zahl = (f) => { const z = f.match(/[\d.]+/g).map(Number); return { rgb: z.slice(0, 3), deckt: (z[3] ?? 1) > 0.99 }; };
+        const hell = (rgb) => { const [r, g, b] = rgb.map((v) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+        const k = document.querySelector("#dialog-rundgang .rundgang-weg"), s = getComputedStyle(k);
+        const eigen = zahl(s.backgroundColor);
+        const grund = eigen.deckt ? eigen : zahl(getComputedStyle(k.closest("dialog")).backgroundColor);
+        const [a, b] = [hell(zahl(was === "rahmen" ? s.outlineColor : s.color).rgb), hell(grund.rgb)].sort((x, y) => y - x);
+        return Math.round(((a + 0.05) / (b + 0.05)) * 10) / 10;
+      }, was);
+      await page.hover(`${RUND} .rundgang-weg`);
+      await warte(300); await ausgelaufen(page);
+      const maus = await kontrast("zeichen");
+      await page.mouse.move(5, 5);
+      let da = false;
+      // Safari springt mit Tab nur über Felder, mit ⌥+Tab auch über Knöpfe
+      for (let i = 0; i < 8 && !da; i++) { await page.keyboard.press(motor === "webkit" ? "Alt+Tab" : "Tab"); da = await page.evaluate(() => document.activeElement.matches("#dialog-rundgang .rundgang-weg:focus-visible")); }
+      await warte(300);
+      const rahmen = da ? await kontrast("rahmen") : 0;
+      pruefe(maus >= 3 && rahmen >= 3, `${motor} 1000×420 ${schema === "dark" ? "dunkel" : "hell"}: Kreuz im Rundgang gut zu sehen – unter der Maus ${maus}:1, Fokusrahmen ${rahmen}:1`);
+      await zu(ctx);
     }
   });
 

@@ -1,7 +1,8 @@
 // v2.12 – die App-Hülle im Browser (Chromium + WebKit): Service Worker, Start ohne Netz, neue Fassungen, Rückweg. Nur lokal.
 //  a  Nach dem Anmelden bedient der Service Worker die Seite, im Speicher liegt genau die Liste – nach Benutzung nichts von der API
 //  b  Netz aus + neu laden: in unter 3 s da, angemeldet, vollständig      c  Server weg + neu laden: ebenso
-//  d  Neue Version bei offener Seite: nie mitten im Tippen/Dialog; genau einmal von selbst nach einer Minute im Hintergrund
+//  d  Neue Version bei offener Seite: nie mitten im Tippen/Dialog und nicht, solange ein Patient fürs Diktat gewählt ist; genau
+//     einmal von selbst nach einer Minute im Hintergrund
 //  e  Neue Version + F5: spätestens beim zweiten Laden da                 f  Rückweg auf eine Fassung ohne sw.js räumt alles weg
 //  g  Falsche Datei: alte Fassung läuft weiter, kein halber Speicher; richtig geliefert kommt die neue
 //     Bleibt eine Prüfsumme dauerhaft falsch, gibt die Seite den Service Worker nach der Geduld (huelle.js) auf
@@ -276,9 +277,17 @@ const ABSCHNITTE = {
     await page.waitForSelector("#dialog-einstellungen[open]");
     await page.evaluate(() => { document.querySelector("#eingabe-text").value = ""; });
     await bleibt("ein Dialog offen ist");
-    // eben bedient, dann kurz weg: unter einer Minute passiert nichts
     await page.keyboard.press("Escape");
     await page.waitForFunction(() => !document.querySelector("#dialog-einstellungen").open);
+    // „Diktat für TP-01“ ist gewählt, dann klingelt das Telefon: Nach einem Neuladen spräche sie ohne Patient weiter
+    await page.locator('[data-schnell="diktat"]:visible').first().click();
+    await page.locator('[data-aktion="waehle"]:visible').last().click();
+    await page.waitForSelector("#modus-pill:not([hidden])");
+    await bleibt("ein Patient fürs Diktat gewählt ist");
+    pruefe(/TP-01/.test(await page.textContent("#modus-text")), `${motor} d: … und danach ist er noch gewählt`);
+    await page.click("#modus-weg");
+    await page.waitForSelector("#modus-pill", { state: "hidden" });
+    // eben bedient, dann kurz weg: unter einer Minute passiert nichts
     await page.evaluate(() => { window.__sicht(false); dispatchEvent(new KeyboardEvent("keydown")); });
     await weglegen(page, 30_000);
     await warte(1000);

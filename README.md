@@ -24,6 +24,12 @@ Alter oder andere Merkmale, die nicht in der Notiz stehen.
 Frage ganz, nennt die Quellen, merkt sich Lücken und macht aus „Merke dir …“ / „Ändere …“ einen Vorschlag; gespeichert wird
 erst mit „Übernehmen“. Der Schalter über die Adresse (`?brain=1`) ist weg. Einzelheiten: [Brain](#brain--das-gedächtnis-der-praxis-seit-v28-für-alle).
 
+**v2.12 – Puls als App (Nacht 21.12.2026, nur auf dem Branch `nacht/2026-12-21`, nicht live):** Puls lässt sich auf den
+Startbildschirm legen und startet vom Gerät, auch ohne Netz. **Kein Diktat geht verloren:** Jede Aufnahme liegt ab dem ersten
+Ton auf dem Gerät, wird nachgeschickt, sobald das Netz wieder da ist, und danach dort gelöscht. Dazu ein kurzer Rundgang, eine
+Seite „Hilfe“, größere Tippflächen am Handy und ein schnellerer erster Besuch. Das Modell je Aufgabe ist einstellbar, genutzt
+wird weiter das bisherige. Einzelheiten: `PULS-LOG.md`, Abschnitt „v2.12“, und `NACHTBERICHT-2026-12-21.md`.
+
 **v2.11 (live seit 21.12.2026):** Der Worker prüft jeden Bericht nach: Zitate nur wörtlich, unter „Behandlungsbeginn“ nur der
 Beginn, Pläne unter „Offene Punkte“, vollständige Belege. Einzelheiten: `PULS-LOG.md`, Abschnitt „v2.11“.
 
@@ -68,6 +74,8 @@ Adresse: **https://puls.automatilabs.de** (Branch `main`; die alte Adresse leite
 > und `VERSION` oben in `app.js` gleich setzen (ein Test prüft das) – GitHub Pages lässt Dateien 10 Minuten im Browser-Cache;
 > passen Seite und Skript nicht zusammen, lädt die App einmal neu. Die Brain-Dateien stehen nicht in `index.html`: `app.js`
 > lädt sie mit `?v=VERSION` nach (Liste `BRAIN_DATEIEN`).
+> **Danach immer** `cd worker && node dev/huelle_erzeugen.mjs` (v2.12): schreibt Version und Prüfsummen in `sw.js`, sonst hält der
+> Service Worker die alte Fassung fest (ein Test ist so lange rot). Das gilt nach jeder Änderung an einer App-Datei.
 > Pages liefert nur die App aus: Notizen, Worker, Tests und Screenshots stehen in `_config.yml` unter `exclude` –
 > neue Dateien oder Ordner, die nicht zur App gehören, dort ergänzen.
 
@@ -83,6 +91,10 @@ notizlogik.js                   v2.5: Prüfliste („Bitte prüfen“ abhaken, i
 darstellung.js                  Hell/Dunkel/System und Glas-Effekt vor dem ersten Bild (data-thema, data-glas, theme-color)
 app.js                          Gespräch, Gesprächsverlauf, Karten (Entwurf, Bericht), Push-to-Talk, Notizordner, Start/Zugang/Demo
 gespraeche.js                   Gesprächsverlauf: Ablage nur im Browser (IndexedDB → localStorage), Titel, Gruppen, Limit 50
+warteschlange.js                v2.12: Aufnahmen auf dem Gerät, bis sie angekommen sind (IndexedDB, Stücke je Sekunde, Sende-Leihe je Fenster)
+huelle.js, sw.js                v2.12: App-Hülle – der Service Worker hält nur die App-Dateien vor, nie Antworten der API; neue Fassungen ruhig übernehmen
+einfuehrung.js                  v2.12: Erste Schritte – Rundgang, Seite „Hilfe“, Anleitung „Puls als App“
+manifest.webmanifest            v2.12: Name, Farben und Zeichen für den Startbildschirm (Android; iPhone liest die <link>/<meta> in index.html)
 kern.js                         reine Hilfen: sicherer Text (Markdown-Ersatz), NDJSON-Leser, Verlauf für den Server, Datum
 aufnahme.js                     Aufnahme: MediaRecorder → WAV 16 kHz mono, Mikrofon-Hilfe je Gerät, Wake Lock
 demo.js                         Demo-Modus: Fake-API, Demo-Assistent ohne KI, erfundene Testdaten (Quelle für seed_test.sql)
@@ -99,17 +111,20 @@ brain-gespraech.js              Brücke zum Gespräch: Kontext je Frage, Quellen
 knowledge/brain_zerlegung.mjs   Plan: welcher Punkt der Wissensdatei wird welcher Knoten (jeder „TODO prüfen“-Punkt eine Frage)
 knowledge/physioworks.md        Wissen über die Praxis (von physio-works.de, Unklares als „TODO prüfen“)
 vendor/jspdf.umd.min.js         PDF-Erzeugung im Browser (jsPDF 4.2.1, MIT) – seit v2.10 nachgeladen (Leerlauf / erstes „PDF“)
-assets/                         Favicon, Apple-Touch-Icon, Schriften DM Sans + Red Hat Display 700 (OFL, lokal)
+assets/                         Favicon, App-Zeichen und iPhone-Startbilder (erzeugt: worker/dev/icons_erzeugen.mjs), Schriften DM Sans + Red Hat Display 700 (OFL, lokal)
 worker/                         Cloudflare Worker = einzige Stelle mit Schlüsseln
   src/app.js                    Routen, Zugangscode, CORS, Eingabeprüfung, NDJSON-Strom, Sicherheits-Header
   src/chat.js                   Assistent: Systemprompt, Werkzeuge, Gesprächsschleife mit Claude, Bericht
   src/wissen.js                 erzeugt aus knowledge/physioworks.md (node dev/wissen_erzeugen.mjs)
+  src/modelle.js                v2.12: welches Claude-Modell welche Aufgabe übernimmt – die einzige Stelle mit Modellnamen
   src/begrenzer.js              Rate-Limit je IP, Sperre nach falschen Zugangscodes
   src/transkription.js          Spracherkennung: Workers AI, Whisper large v3 turbo (Deutsch)
   src/strukturierung.js         Diktat → Notiz mit Claude (strukturierte JSON-Ausgabe)
   src/notiz.js                  Physio-Prompt, Schema, Normalisierung, Kürzel-Regeln
   src/speicher.js               Supabase (PostgREST) + Arbeitsspeicher-Variante
   dev/lokal.mjs                 lokaler Modus ohne Konten (Demo-Assistent, wenn kein KI-Schlüssel da ist)
+  dev/huelle_erzeugen.mjs       schreibt Version und Prüfsummen der App-Dateien in sw.js – nach jeder Änderung an einer App-Datei
+  dev/icons_erzeugen.mjs        zeichnet App-Zeichen und iPhone-Startbilder aus dem „P.“
   dev/vorschau.mjs              Oberfläche lokal gegen den echten Worker (zum Testen eines Branches)
   dev/seed_erzeugen.mjs         schreibt supabase/seed_test.sql und supabase/reset_test.sql aus demo.js
   dev/brain_seed_erzeugen.mjs   schreibt brain-seed.js und supabase/seed_v28_brain.sql (Wissensdatei, Kernregeln, Register, Roadmap)
@@ -134,6 +149,10 @@ tests/v25.mjs                   v2.5: Prüfliste und Notiz per Gespräch ändern
                                 Neuladen, zwei Tabs, gelöschte/geänderte Notiz, Abmelden während des Speicherns
 tests/einstellungen.mjs         v2.4 Einstellungen: öffnen, Hell/Dunkel/System sofort + gespeichert, kein Aufblitzen, Glas an/aus,
                                 Abmelden/Löschen, Tastatur/Fokus, Handy-Schublade, 320–1440 px
+tests/app-huelle.mjs            v2.12: Service Worker – Start ohne Netz, neue Fassung, Rückweg, falsche Datei, erster Besuch bei langsamem Netz
+tests/warteschlange.mjs         v2.12: 28 Fälle – Netz weg, Neuladen, zwei Fenster, Speicher voll, Abmelden, Wegwischen mitten im Diktat
+tests/erste-schritte.mjs        v2.12: Rundgang, Hilfe, Anleitung „als App“, Fragen zur Bedienung
+tests/handy.mjs                 v2.12: jede Tippfläche ≥ 44 px, nichts unter Tastatur, Home-Leiste oder Kamera, mit einer Hand
 tests/design-leistung.mjs       Scrollen mit Glas: 50 Nachrichten, Frame-Zeiten in Chromium (Ziel: kein Frame > 33 ms)
 screenshots/                    Screenshots aus tests/v2.mjs, screenshots/design/ aus tests/design.mjs, screenshots/brain/ aus tests/brain.mjs
 tests/brain.mjs                 Brain Ende-zu-Ende (Playwright): Graph, Liste, Editor, Gespräch, Interview, zwei Tabs, lokale API
@@ -154,7 +173,9 @@ Bericht). **Diktat:** Aufnahme → WAV → `/api/transkribieren` (Whisper bei Cl
 Schlüssel. **Gespräche** liegen nur im Browser dieses Geräts (IndexedDB „puls“, Demo getrennt in „puls-demo“; ohne
 IndexedDB localStorage): der Worker bekommt pro Frage nur den Verlauf zum Antworten und speichert nichts davon. In der
 Adresse steht nur die Gesprächs-ID, im Seitentitel nichts vom Inhalt (der Titel landet sonst im Browserverlauf und in dessen
-Synchronisierung). Die Aufnahme wird nirgends gespeichert (bis zum Senden nur im Arbeitsspeicher des Tabs).
+Synchronisierung). **Aufnahmen** (v2.12) liegen vom ersten Ton an auf dem Gerät (IndexedDB „puls-warteschlange“), damit weder ein
+Funkloch noch ein Wegwischen sie kostet. Ist der Text im Gespräch, wird die Aufnahme sofort gelöscht; auf dem Server wird sie nie
+gespeichert. Ohne Netz wartet sie („1 Diktat wartet …“) und geht von selbst raus, sobald Puls offen ist und das Netz trägt.
 
 ## Brain – das Gedächtnis der Praxis (seit v2.8 für alle)
 
@@ -322,6 +343,10 @@ Gespräch läuft über den Demo-Assistenten – aber mit dem echten Worker-Code 
 Optional: `ANTHROPIC_API_KEY=… npm run lokal` (echte Strukturierung und echtes Gespräch mit Claude) und
 `PULS_WHISPER_CMD="python3 dev/whisper_lokal.py"` (echte Spracherkennung lokal, braucht `mlx-whisper` auf Apple Silicon).
 
+**Auf dem Handy im selben WLAN ansehen** (v2.12): `PULS_WLAN=1 npm run lokal` – die Adresse fürs Handy steht beim Start im
+Terminal. Ohne https geben Handys dort weder Mikrofon noch Service Worker frei: ansehen und tippen ja, diktieren und
+installieren erst auf einer https-Adresse.
+
 **Gegen den echten Worker testen** (einen Branch vor dem Merge prüfen, echter Zugangscode; Live-Fehler der KI sieht man
 parallel mit `npx wrangler tail` – dort stehen nur Status, Fehlerart und Request-ID, nie Inhalte):
 ```bash
@@ -352,6 +377,11 @@ node dev/seed_erzeugen.mjs                 # seed_test.sql neu schreiben, wenn d
 node dev/wissen_erzeugen.mjs               # src/wissen.js neu schreiben, wenn knowledge/physioworks.md geändert wurde
 # Ende-zu-Ende (npm run lokal muss laufen; Playwright mit Chromium + WebKit):
 PLAYWRIGHT_MODUL=/pfad/zu/playwright/index.mjs node tests/v2.mjs [diktat.wav] [screenshots/]
+# v2.12 App-Hülle, Warteschlange, Erste Schritte, Handy (nur ein Motor: PULS_MOTOREN=webkit; weitere Schalter im Kopf der Dateien):
+PLAYWRIGHT_MODUL=/pfad/zu/playwright/index.mjs node tests/app-huelle.mjs [http://localhost:8788]
+PLAYWRIGHT_MODUL=/pfad/zu/playwright/index.mjs node tests/warteschlange.mjs [http://localhost:8788]
+PLAYWRIGHT_MODUL=/pfad/zu/playwright/index.mjs node tests/erste-schritte.mjs [http://localhost:8788]
+PLAYWRIGHT_MODUL=/pfad/zu/playwright/index.mjs node tests/handy.mjs [http://localhost:8788] [screenshots/]
 # nur die Eingabefelder (Chromium + WebKit, 320/390/1440, Hell/Dunkel; einzeln: PULS_MOTOREN=chromium PULS_BREITEN=320):
 PLAYWRIGHT_MODUL=/pfad/zu/playwright/index.mjs node tests/eingabefelder.mjs [screenshots/eingabefelder] [http://localhost:8788]
 # Design (Chromium + WebKit, Hell/Dunkel; ~30 min; eingrenzen mit PULS_MOTOREN, PULS_SCHEMEN, PULS_BREITEN, PULS_TEILE=A,D,E,F,G,H;
@@ -489,6 +519,10 @@ und Opus 5.5 verlangen das nicht. Deshalb zwei Schritte: erst Gespräch und Brai
   die Gespräche – auch wenn der Tab danach gleich zugeht; was gerade gespeichert wird, wartet die App noch ab (v2.1.1).
   Ein Gespräch, das ein Tab gelöscht hat, legt ein anderer Tab nicht wieder an. Entwürfe sind bis zum Klick auf
   „Speichern“ nur Teil des Gesprächs auf dem Gerät.
+- **Aufnahmen auf dem Gerät** (v2.12): nur, bis ihr Text im Gespräch steht, dann sofort gelöscht. „Abmelden“ löscht wartende
+  Aufnahmen immer (die Rückfrage nennt die Zahl), „Alle Gespräche löschen“ ebenso. Wer den Code verliert (abgelaufen, geändert),
+  verliert keine Aufnahme: Sie wartet bis zur nächsten Anmeldung. Die Patientenliste bleibt nie auf dem Gerät.
+- **App-Hülle** (v2.12): Der Service Worker speichert nur die App-Dateien aus `sw.js`, nie eine Antwort der API (Tests prüfen das).
 - Die App schickt nie eine Anfrage ohne Zugangscode an den Worker (er zählte sie als Fehlversuch) – v2.1.1.
 - Puls hat kein Werkzeug zum Speichern, Ändern oder Löschen – das macht nur die Therapeutin per Knopf.
 - **Brain (v2.8):** Praxiswissen liegt gemeinsam in Supabase (Frankfurt), RLS an, erreichbar nur über den Worker mit
@@ -504,17 +538,18 @@ und Opus 5.5 verlangen das nicht. Deshalb zwei Schritte: erst Gespräch und Brai
   Größenlimits (Aufnahme ≤ 5 Minuten, JSON ≤ 300 KB, Gespräch ≤ 40 Nachrichten, höchstens 6 Werkzeug-Runden),
   Eingaben werden auf Typ geprüft.
 
-## Was geht · was fehlt (Stand v2.9)
+## Was geht · was fehlt (Stand v2.12)
 **Geht:** Gesprächsverlauf (mehrere Gespräche, nur auf dem Gerät, eigene Adressen, Umbenennen, Löschen, Limit 50),
 Gesprächs-erste Oberfläche mit Schnellaktionen, Push-to-Talk (Finger, Maus, Leertaste; Wegziehen verwirft),
 Antworten live mit Tipp-Animation, Quellen, Kopieren, Vorlesen, Stopp, Wiederholen; Diktat → Entwurf → Bearbeiten →
 Speichern nach Bestätigung; Fragen zu Notizen und Test-Patienten; Verlaufsbericht und Zusammenfassung als Karte und PDF;
 Fragen zur Praxis aus dem Brain, mit Quellen; „Was steht heute an?“ (Notizen und unklare Stellen, ohne Kalender);
 Notizordner mit Karten, Suche, Bearbeiten, Löschen, PDF; Zugang, Offline, Mikrofon-Hilfe, Lade- und Leerzustände;
-Hell/Dunkel; Handy und Laptop; Demo-Modus mit komplettem Assistenten.
+Hell/Dunkel; Handy und Laptop; Demo-Modus mit komplettem Assistenten; als App auf dem Startbildschirm, Start ohne Netz, Diktate
+warten auf dem Gerät, bis sie angekommen sind; Rundgang und Hilfe (v2.12, noch nicht live).
 
 **Fehlt bewusst / später:** Anbindung an die Praxissoftware und Terminkalender (Baustein 2), echte Benutzerkonten statt
-gemeinsamem Zugangscode, Rollen/Protokoll, EU-only-Verarbeitung für KI und Spracherkennung, Offline-Betrieb,
+gemeinsamem Zugangscode, Rollen/Protokoll, EU-only-Verarbeitung für KI und Spracherkennung, Antworten und Notizen ganz ohne Netz,
 Aufbewahrungsfristen, Gesprächsverlauf über Geräte hinweg (bräuchte eigene Konten – mit einem gemeinsamen Code nicht
 vertretbar).
 

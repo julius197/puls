@@ -4,7 +4,27 @@
 //   const browser = schonGesehen(await chromium.launch());
 // { umleiten: true } für Suiten, die Anfragen abfangen (page.route): In WebKit greift das nicht, sobald der Service Worker die
 // Seite steuert – darum bleibt er dort aus. Den Service Worker selbst prüfen app-huelle, klassik und zweige.
-export function schonGesehen(browser, { umleiten = false } = {}) {
+// Doppelt getippt zählt einmal (500 ms, gleiche Stelle). Klickt ein Test schneller als ein Mensch, geht der zweite Klick darum
+// ins Leere. Drei Hilfen: PULS_HINWEISE=1 schreibt solche Stellen ins Protokoll („· Doppeltipp: …“), eine Pause von 550 ms
+// behebt eine einzelne, und { tempo: true } gibt der ganzen Suite das Tempo eines Menschen – zwischen zwei Klicks derselben
+// Seite vergehen dann mindestens 520 ms. Nicht für Suiten, die absichtlich hastig klicken (klassik, zweige, doppeltipp).
+const HINWEISE = process.env.PULS_HINWEISE === "1";
+function menschenTempo(page) {
+  const rahmen = Object.getPrototypeOf(page.mainFrame());
+  page.mitTempo = true;
+  if (rahmen.mitTempo) return;
+  rahmen.mitTempo = true;
+  for (const art of ["click", "tap"]) {
+    const sofort = rahmen[art];
+    rahmen[art] = async function (...a) {
+      const p = this.page();
+      const rest = p.mitTempo && p.letzterKlick ? 520 - (Date.now() - p.letzterKlick) : 0;
+      if (rest > 0) await new Promise((r) => setTimeout(r, rest));
+      try { return await sofort.apply(this, a); } finally { p.letzterKlick = Date.now(); }
+    };
+  }
+}
+export function schonGesehen(browser, { umleiten = false, tempo = false } = {}) {
   const neu = browser.newContext.bind(browser);
   browser.newContext = async (optionen = {}) => {
     const ctx = await neu(umleiten ? { serviceWorkers: "block", ...optionen } : optionen);
@@ -14,6 +34,25 @@ export function schonGesehen(browser, { umleiten = false } = {}) {
         if (!localStorage.getItem("puls.app-hinweis")) localStorage.setItem("puls.app-hinweis", "weg");
       } catch { /* privates Fenster o. ä. */ }
     });
+    if (HINWEISE) await ctx.addInitScript(() => {
+      let v = null;
+      addEventListener("click", (e) => {
+        if (!e.isTrusted || !e.detail) return;
+        const j = { t: e.timeStamp, x: e.clientX, y: e.clientY, z: e.target.closest && e.target.closest("button, a, label") };
+        if (v && j.t - v.t < 500 && Math.hypot(j.x - v.x, j.y - v.y) < 32) console.debug(`[Doppeltipp] ${Math.round(j.t - v.t)} ms: ${j.z ? (j.z.textContent.trim() || j.z.getAttribute("aria-label") || j.z.id).slice(0, 60) : e.target.tagName}`);
+        v = j;
+      }, true);
+    });
+    // Geht eine Seite zu, während sie sw.js holt, meldet WebKit das als „pageerror“ – die App fängt es ab, ein Skriptfehler ist es nicht
+    const seite = ctx.newPage.bind(ctx);
+    ctx.newPage = async () => {
+      const p = await seite();
+      if (tempo) menschenTempo(p);
+      const auf = p.on.bind(p);
+      if (HINWEISE) auf("console", (m) => { if (m.text().startsWith("[Doppeltipp]")) console.log(`· ${m.text().slice(1).replace("]", ":")}`); });
+      p.on = (name, f) => auf(name, name === "pageerror" ? (e) => { if (!/sw\.js due to access control checks/.test(e.message)) f(e); } : f);
+      return p;
+    };
     return ctx;
   };
   return browser;

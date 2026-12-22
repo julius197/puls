@@ -936,7 +936,7 @@ async function fund11(browser, motor) {
 // ---------------------------------------------------------------------------
 const ABLAUF = [["1", fund1], ["2", fund2], ["3", fund3], ["6", fund6], ["7", fund7], ["8", fund8], ["9", fund9], ["10", fund10], ["11", fund11]];
 for (const motor of MOTOREN) {
-  const browser = schonGesehen(await pw[motor].launch());
+  const browser = schonGesehen(await pw[motor].launch(), { tempo: true });
   try {
     for (const [nr, lauf] of ABLAUF) {
       if (!FUNDE.has(nr)) continue;

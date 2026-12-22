@@ -179,7 +179,7 @@ for (const motor of MOTOREN) {
     const vorher = await glas();
     const hinweis = await page.isVisible("#einstellungen-glas-system");
     await page.click("#einstellungen-glas");
-    await warte(150);
+    await warte(600); // zwei einzelne Klicks – schneller hintereinander zählen sie als einer (Doppeltipp-Schutz)
     const aus = await glas();
     const gespeichert = await page.evaluate(() => localStorage.getItem("puls.darstellung"));
     await page.click("#einstellungen-glas");

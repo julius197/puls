@@ -78,7 +78,7 @@ async function lauf(browser, motor, geraet) {
   const page = await ctx.newPage();
   const tag = `${motor}/${geraet}`;
   const ploppt = async (schritt) => {
-    await warte(450);
+    await warte(550); // länger als jede Bewegung – und als ein Doppeltipp (zweimal dieselbe Stelle binnen 500 ms zählt einmal)
     const l = await page.evaluate(() => window.__ploppt.splice(0));
     pruefe(l.length === 0, `${tag} ${schritt}: weich${l.length ? ` – ploppt: ${[...new Set(l)].join("; ")}` : ""}`);
   };

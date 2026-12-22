@@ -667,7 +667,7 @@ async function fund6(browser, motor) {
 
 // ---------------------------------------------------------------------------
 for (const motor of MOTOREN) {
-  const browser = schonGesehen(await pw[motor].launch());
+  const browser = schonGesehen(await pw[motor].launch(), { tempo: true });
   try {
     if (FUNDE.has("1")) await fund1(browser, motor);
     if (FUNDE.has("2")) await fund2(browser, motor);

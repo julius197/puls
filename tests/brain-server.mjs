@@ -75,7 +75,7 @@ const hol = (page, id) => page.evaluate((i) => { const k = window.PulsBrainAnsic
 const hats = (page, id, teil) => page.waitForFunction(([i, t]) => { const k = window.PulsBrainAnsicht.aktuell.brain?.hol(i); return k && k.inhalt.includes(t); }, [id, teil], { timeout: 12000 }).then(() => true, () => false);
 
 for (const motor of MOTOREN) {
-  const browser = schonGesehen(await pw[motor].launch(), { umleiten: true });
+  const browser = schonGesehen(await pw[motor].launch(), { umleiten: true, tempo: true });
   const tag = (t) => `${motor} ${t}`;
   let laptop = null; let handy = null;
   await ablauf(tag("1"), async () => {

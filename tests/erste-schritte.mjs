@@ -696,6 +696,7 @@ for (const motor of MOTOREN) {
         const lies = () => knopf.evaluate((k) => { const a = document.getElementById(k.getAttribute("aria-controls")); return { aria: k.getAttribute("aria-expanded"), inert: a.inert, sicht: getComputedStyle(a).visibility, hoehe: a.getBoundingClientRect().height }; });
         await knopf.click(); await ausgelaufen(page);
         const a = await lies();
+        await warte(550); // zwei einzelne Tipps – schneller hintereinander zählen sie als einer (Doppeltipp-Schutz)
         await knopf.click(); await ausgelaufen(page);
         const b = await lies();
         if (!(a.aria === "true" && !a.inert && a.sicht === "visible" && a.hoehe > 30 && b.aria === "false" && b.inert && b.sicht === "hidden" && b.hoehe < 1)) schlecht.push(`${i + 1}: ${JSON.stringify([a, b])}`);
@@ -793,6 +794,7 @@ for (const motor of MOTOREN) {
     await einstellungen(page, 390);
     await page.click("#einstellungen-app");
     await page.waitForSelector("#dialog-app[open]"); await ausgelaufen(page);
+    await warte(550); // „Verstanden“ liegt da, wo eben „So geht’s“ war – schneller hintereinander wäre es ein Doppeltipp
     await page.click('#dialog-app [data-app="zu"]');
     await warteZu(page, "#dialog-app"); await ausgelaufen(page); await warte(500);
     pruefe(await startMasse(page) === vorher, `${motor}: ebenso nach Öffnen und Schließen der Anleitung`);

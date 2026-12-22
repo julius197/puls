@@ -343,7 +343,7 @@ async function teil5(browser, motor, geraet) {
 
 // ---------------------------------------------------------------------------
 for (const motor of MOTOREN) {
-  const browser = schonGesehen(await pw[motor].launch({ headless: true, ...(motor === "chromium" ? { args: ["--mute-audio"] } : {}) }), { umleiten: true });
+  const browser = schonGesehen(await pw[motor].launch({ headless: true, ...(motor === "chromium" ? { args: ["--mute-audio"] } : {}) }), { umleiten: true, tempo: true });
   try {
     if (TEILE.has("2")) await teil2(browser, motor);
     if (TEILE.has("3")) await teil3(browser, motor);

@@ -29,6 +29,7 @@ const [HOCHKANT, QUER] = [process.env.PULS_LAGE !== "quer", process.env.PULS_LAG
 const fehler = []; let n = 0;
 const pruefe = (ok, t, zusatz = "") => { n++; if (!ok) { fehler.push(t); console.log(`✗ ${t}${zusatz ? ` – ${zusatz}` : ""}`); } else console.log(`✓ ${t}`); };
 const warte = (ms) => new Promise((r) => setTimeout(r, ms));
+const MENSCH = 550; // ms zwischen zwei Tipps – schneller an derselben Stelle zählen sie als einer (Doppeltipp-Schutz)
 const HOEHE = { 320: 568, 360: 640, 375: 667, 390: 844, 430: 932 };
 
 const KENNUNG = {
@@ -235,7 +236,7 @@ async function alleAnsichten(b, motor, breite, t, mehr = {}) {
   await ansicht(page, "Entwurf bearbeiten", t, async () => { await zuletzt(page, '.karte-entwurf button:has-text("Bearbeiten")').click(); await page.waitForSelector(".karte-entwurf textarea"); });
   await ansicht(page, "Entwurf gespeichert", t, async () => {
     await zuletzt(page, '.karte-entwurf button:has-text("Übernehmen")').click();
-    await warte(300);
+    await warte(MENSCH); // „Speichern“ liegt da, wo eben „Übernehmen“ war
     await zuletzt(page, '.karte-entwurf button:has-text("Speichern")').click();
     await page.waitForFunction(() => [...document.querySelectorAll(".karte-entwurf")].pop().innerText.includes("Gespeichert") || [...document.querySelectorAll(".karte-entwurf")].pop().classList.contains("erledigt"), null, { timeout: 10000 });
   });
@@ -323,7 +324,8 @@ async function schreibstelle(page, wo, t, { feld, knopf, text = "Test", danach, 
     const sichtbar = await f.evaluate(frei);
     if (process.env.PULS_BILDER === "1") await page.screenshot({ path: join(aus, `K ${t} ${wo}.png`.replace(/[ ,()/]+/g, "-")) });
     pruefe(sichtbar >= 95, `${t} ${wo}: Tastatur offen, das Feld ist ganz zu sehen`, `${sichtbar} %`);
-    if (text) { await page.keyboard.press("End"); await page.keyboard.type(text); pruefe((await f.inputValue()).includes(text), `${t} ${wo}: Getipptes landet im Feld`); }
+    // Cursor ans Textende – ohne die Taste „Ende“: Auf dem Mac scrollt sie die ganze Seite, am Handy gibt es sie nicht
+    if (text) { await f.evaluate((e) => { try { e.setSelectionRange(e.value.length, e.value.length); } catch { /* Datumsfeld o. ä. */ } }); await page.keyboard.type(text); pruefe((await f.inputValue()).includes(text), `${t} ${wo}: Getipptes landet im Feld`); }
     if (!knopf) return;
     const k = page.locator(knopf).last();
     if (zugleich) pruefe((await k.evaluate(frei)) >= 95, `${t} ${wo}: Knopf ist mit offener Tastatur ohne Scrollen zu sehen`, `${await k.evaluate(frei)} %`);
@@ -355,12 +357,15 @@ async function teilK(b, motor, breite) {
 
   // Entwurf bearbeiten: jedes Feld, dann Übernehmen
   await page.locator('[data-schnell="diktat"]:visible').first().click();
+  await warte(MENSCH);
   await zuletzt(page, '[data-aktion="waehle"]:has-text("TP-01")').click();
+  await warte(MENSCH);
   await page.click('[data-aktion="beispiel"]');
   await page.waitForSelector(".karte-entwurf", { timeout: 20000 });
   await page.waitForFunction(() => !document.querySelector("#senden.stoppt"));
   await zuletzt(page, '.karte-entwurf button:has-text("Bearbeiten")').click();
   await page.waitForSelector(".karte-entwurf textarea");
+  await warte(MENSCH);
   const teile = await page.locator(".karte-entwurf textarea").evaluateAll((x) => x.map((e) => e.dataset.abschnitt));
   for (const [i, teil] of teile.entries()) {
     const letzter = i === teile.length - 1;
@@ -369,8 +374,10 @@ async function teilK(b, motor, breite) {
   }
   // Rezept von Hand: jedes Feld
   await page.locator('[data-schnell="rezept"]:visible').first().click();
+  await warte(MENSCH);
   await zuletzt(page, '[data-aktion="rezept-hand"]').click();
   await page.waitForSelector(".karte-rezept [data-rezeptfeld]");
+  await warte(MENSCH);
   for (const name of await page.locator(".karte-rezept [data-rezeptfeld]:is(input:not([type=checkbox]), textarea)").evaluateAll((x) => x.map((e) => e.dataset.rezeptfeld))) {
     await schreibstelle(page, `Rezept, ${name}`, t, { feld: `.karte-rezept [data-rezeptfeld="${name}"]`, text: "1" });
   }
@@ -380,8 +387,10 @@ async function teilK(b, motor, breite) {
   await warte(500);
   // Dialog: Neuer Test-Patient
   await page.locator('[data-schnell="diktat"]:visible').first().click();
+  await warte(MENSCH);
   await zuletzt(page, '[data-aktion="neuer-patient"]').click();
   await page.waitForSelector("#dialog-patient[open]");
+  await warte(MENSCH);
   await schreibstelle(page, "Neuer Test-Patient, Beschreibung", t, { feld: "#patient-pseudonym", text: "erfunden" });
   await schreibstelle(page, "Neuer Test-Patient, Kürzel", t, { feld: "#patient-kuerzel", text: "TP-77", knopf: "#patient-anlegen", danach: () => page.waitForFunction(() => !document.querySelector("#dialog-patient[open]")) });
   await warte(500);
@@ -400,13 +409,17 @@ async function teilK(b, motor, breite) {
   await page.fill("#suche", "");
   await warte(600);
   await page.locator('#ansicht-notizen a[href*="#/notizen/"]:has-text("TP-04")').first().click();
+  await warte(MENSCH);
   await page.click('[data-ordner="stammdaten"]');
   await page.waitForSelector("#dialog-akte[open]");
+  await warte(MENSCH);
   for (const name of (await page.locator("#dialog-akte input.eingabefeld").evaluateAll((x) => x.map((e) => e.name)))) await schreibstelle(page, `Stammdaten, ${name}`, t, { feld: `#dialog-akte [name="${name}"]`, text: null });
   await schreibstelle(page, "Stammdaten speichern", t, { feld: "#dialog-akte input.eingabefeld", text: null, knopf: "#dialog-akte button[type=submit]", danach: () => page.waitForFunction(() => !document.querySelector("#dialog-akte[open]")) });
   await page.locator("#ansicht-notizen .notiz-karte").first().click();
+  await warte(MENSCH);
   await page.locator('#ansicht-notizen .leser-aktionen button:has-text("Bearbeiten")').first().click();
   await page.waitForSelector("#ansicht-notizen textarea");
+  await warte(MENSCH);
   await schreibstelle(page, "Notiz bearbeiten", t, { feld: "#ansicht-notizen textarea", text: " getippt", knopf: '#ansicht-notizen button:has-text("Speichern")', danach: () => page.waitForFunction(() => !document.querySelector("#ansicht-notizen textarea")) });
   // Brain: suchen, Eintrag bearbeiten
   await gehZu(page, "#/brain");

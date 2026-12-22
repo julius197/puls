@@ -244,7 +244,7 @@ async function lauf(browser, motor, geraet, schema) {
 }
 
 for (const motor of MOTOREN) {
-  const browser = schonGesehen(await pw[motor].launch());
+  const browser = schonGesehen(await pw[motor].launch(), { tempo: true });
   for (const geraet of GERAETE) for (const schema of SCHEMAS) {
     try { await lauf(browser, motor, geraet, schema); } catch (e) { pruefe(false, `${motor} ${geraet} ${schema}: abgebrochen – ${e.message.split("\n")[0]}`); }
   }

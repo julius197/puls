@@ -827,6 +827,7 @@ const FAELLE = {
     const karte = await page.locator("#nachrichten .hinweis-box").innerText();
     pruefe(/diktieren geht trotzdem/.test(karte) && /TP-01/.test(karte) && !/konnten nicht geladen/.test(karte), `${t} statt einer Sackgasse: diktieren geht trotzdem`, karte.replace(/\n/g, " / "));
     await page.screenshot({ path: join(aus, `${motor}-28-ohne-liste.png`) });
+    await warte(550); // der Patient liegt da, wo eben „Behandlung diktieren“ war – schneller hintereinander wäre es ein Doppeltipp
     await page.locator('#nachrichten .chip[data-aktion="waehle"]', { hasText: "TP-01" }).click();
     await page.waitForSelector(".modus-pill:not([hidden])", { timeout: 6000 });
     await aufnehmen(page);

@@ -69,9 +69,10 @@ const hakenKlicken = (page, i) => page.locator(".pruef-haken").nth(i).click();
 async function bearbeiten(page, abschnitt, text) {
   await page.click('[data-leser="bearbeiten"]');
   await page.fill(`textarea[data-abschnitt="${abschnitt}"]`, text);
+  await warte(550); // „Speichern“ liegt genau da, wo eben „Bearbeiten“ war – schneller hintereinander wäre es ein Doppeltipp
   await page.click('[data-leser="sichern"]');
   await page.waitForSelector("[data-pruefliste]", { timeout: 10000 });
-  await warte(300);
+  await warte(550);
 }
 
 // echter Server: Test-Patient und Notizen direkt über die API anlegen (nur Testdaten)

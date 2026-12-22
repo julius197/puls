@@ -261,7 +261,7 @@ async function lauf(motor, browser, geraet, schema) {
 }
 
 for (const motor of MOTOREN) {
-  const browser = schonGesehen(await pw[motor].launch(), { umleiten: true });
+  const browser = schonGesehen(await pw[motor].launch(), { umleiten: true, tempo: true });
   try {
     for (const geraet of GERAETE) for (const schema of SCHEMAS) await lauf(motor, browser, geraet, schema);
   } finally { await browser.close(); }

@@ -168,7 +168,7 @@ const angekommen = (page) => page.waitForFunction(() => {
 const ruhigWarten = (page) => page.waitForFunction(() => !document.querySelector("#senden.stoppt") && !document.querySelector(".von-puls .tippen") && !document.querySelector(".eingabe.erkennt"), null, { timeout: 20000 });
 
 const MIC = ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", `--use-file-for-fake-audio-capture=${audio}`, "--autoplay-policy=no-user-gesture-required", "--mute-audio"];
-const chrome = schonGesehen(await chromium.launch({ args: MIC }), { umleiten: true });
+const chrome = schonGesehen(await chromium.launch({ args: MIC }), { umleiten: true, tempo: true });
 
 // ---------------------------------------------------------------------------
 // 1 Demo-Modus komplett – Handy und Laptop, Hell und Dunkel
@@ -2258,7 +2258,7 @@ await chrome.close();
 // ---------------------------------------------------------------------------
 if (!LIVE && teil("3b")) {
   for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
-    const b = schonGesehen(await engine.launch(), { umleiten: true });
+    const b = schonGesehen(await engine.launch(), { umleiten: true, tempo: true });
     // serviceWorkers „block“: WebKit leitet Anfragen einer vom Service Worker (v2.12) gesteuerten Seite an page.route vorbei –
     // die nachgestellten Netzfehler kämen nach dem Neuladen nie an. Die App-Hülle prüft tests/app-huelle.mjs
     const c = await b.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: "block" });
@@ -2338,7 +2338,7 @@ if (!LIVE && teil("3b")) {
 // ---------------------------------------------------------------------------
 if (!LIVE && teil("3c")) {
   for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
-    const b = schonGesehen(await engine.launch(), { umleiten: true });
+    const b = schonGesehen(await engine.launch(), { umleiten: true, tempo: true });
     const ohneCode = [];
     const kontext = async () => {
       const c = await b.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: "block" }); // wie in 3b: sonst greift route in WebKit nicht
@@ -2698,7 +2698,7 @@ if (!LIVE && teil("3c")) {
 // 4 Safari-Engine (WebKit): Demo ohne Mikrofon bis zum PDF
 // ---------------------------------------------------------------------------
 if (teil("4")) {
-  const safari = schonGesehen(await webkit.launch(), { umleiten: true });
+  const safari = schonGesehen(await webkit.launch(), { umleiten: true, tempo: true });
   const ctx = await safari.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, acceptDownloads: true });
   await stumm(ctx);
   const page = await ctx.newPage();
@@ -2740,7 +2740,7 @@ if (teil("4")) {
 //    nie ein Ring um die ganze Schublade. WebKit und Chromium, Tippen und Tastatur; dazu Safari am Laptop (Maus).
 // ---------------------------------------------------------------------------
 if (teil("4b")) for (const [name, typ] of [["safari", webkit], ["chromium", chromium]]) {
-  const browser = schonGesehen(await typ.launch(), { umleiten: true });
+  const browser = schonGesehen(await typ.launch(), { umleiten: true, tempo: true });
   for (const art of ["tippen", "tastatur"]) {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, ...(art === "tippen" ? { isMobile: true, hasTouch: true } : {}) });
     await stumm(ctx);

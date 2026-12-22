@@ -23,6 +23,7 @@
   /** Fehler des Servers (5xx, 429): so oft von selbst, danach nur noch von Hand – sonst liefe es bei einer Störung endlos. */
   const MAX_SERVERFEHLER = 8;
   const LEIHE_MS = 45 * SEKUNDE; // wird beim Senden laufend verlängert
+  const DROSSEL_MS = 90 * SEKUNDE; // im Hintergrund gehen die Uhren einer Seite nur einmal je Minute: so lange länger gilt ihre Leihe
   const HERZSCHLAG_MS = 10 * SEKUNDE; // so lange darf eine laufende Aufnahme schweigen, bevor sie als abgerissen gilt
   const MIN_DAUER_MS = 700; // wie aufnahme.js: kürzer war ein Versehen
   const STUMM_UNTER = 0.015; // wie aufnahme.js: darunter kam kein Ton an (die Spracherkennung erfindet sonst Text)
@@ -55,12 +56,18 @@
     if (e.zustand === "laeuft") {
       if (e.seite === seite) return true; // nimmt hier gerade auf
       if (lebende && !lebende.has(e.seite)) return false;
-      return jetzt - (Number(e.stand) || 0) < (lebende ? 3 * HERZSCHLAG_MS : HERZSCHLAG_MS);
+      return Math.abs(jetzt - (Number(e.stand) || 0)) < (lebende ? 3 * HERZSCHLAG_MS : HERZSCHLAG_MS); // Betrag: Die Uhr kann inzwischen gestellt sein
     }
     const l = e.leihe;
-    if (!l || l.seite === seite || !(l.bis > jetzt)) return false;
-    return lebende ? lebende.has(l.seite) : true;
+    if (!l || l.seite === seite) return false;
+    const rest = (Number(l.bis) || 0) - jetzt;
+    if (rest > 2 * LEIHE_MS) return false; // so weit im Voraus leiht niemand – die Uhr ging damals vor
+    return lebende ? lebende.has(l.seite) && rest > -DROSSEL_MS : rest > 0;
   }
+
+  /** Ist der nächste Versuch dran? Liegt er weiter voraus als die längste Pause, ging die Uhr damals vor – dann sofort. */
+  const LAENGSTE_PAUSE = Math.round(ABSTAND[ABSTAND.length - 1] * 1.3);
+  const faellig = (naechster, jetzt = Date.now()) => { const n = Number(naechster) || 0; return n <= jetzt || n > jetzt + 2 * LAENGSTE_PAUSE; };
 
   /** Reihenfolge: das älteste Diktat zuerst. */
   const nachAlter = (a, b) => (Number(a.erstellt) || 0) - (Number(b.erstellt) || 0) || String(a.id).localeCompare(String(b.id));
@@ -95,7 +102,8 @@
   // ------------------------------------------------------------------
   // Ablage: IndexedDB (eintraege, stuecke) – sonst nur dieser Tab (Arbeitsspeicher, wird ehrlich so gesagt)
   //   alle() · neu(e) · aendern(id, felder, { wenn }) → neuer Stand | null (wenn sagt nein) | undefined (gibt es nicht mehr) ·
-  //   stueck(id, nr, puffer, felder) → true | false · stuecke(id) → [ArrayBuffer] · loeschen(id) · leeren() · schliessen()
+  //   stueck(id, nr, puffer, felder) → true | false · stuecke(id) → [ArrayBuffer] · ohneTon(id): nur die Stücke löschen ·
+  //   loeschen(id) · leeren() · schliessen()
   // aendern und stueck legen nie etwas neu an: Gelöschtes bleibt gelöscht, auch wenn ein Schreiben noch unterwegs war.
   // ------------------------------------------------------------------
   const DB = (demo) => (demo ? "puls-demo-warteschlange" : "puls-warteschlange");
@@ -123,22 +131,42 @@
   function idbAblage(name, umgebung) {
     const idb = umgebung.indexedDB;
     let db = null;
+    let zu = false;
     const bereich = (id) => umgebung.IDBKeyRange.bound([id, 0], [id, Infinity]);
+    async function verbinden() {
+      const d = await dbOeffnen(name, idb);
+      d.onclose = () => { if (db === d) db = null; };
+      db = d;
+    }
     // Ergebnis erst bei „complete“ melden – erst dann ist geschrieben
-    const tx = (stores, art, arbeit) => new Promise((ok, nein) => {
+    const einmal = (stores, art, arbeit) => new Promise((ok, nein) => {
       let t;
       try { t = db.transaction(stores, art); } catch (e) { nein(e); return; }
       const ergebnis = { wert: undefined };
       t.oncomplete = () => ok(ergebnis.wert);
-      t.onerror = () => nein(t.error || new Error("IndexedDB"));
+      t.onerror = (ev) => nein(t.error || (ev && ev.target && ev.target.error) || new Error("IndexedDB")); // t.error steht erst nach dem Abbruch fest
       t.onabort = () => nein(t.error || new Error("IndexedDB abgebrochen"));
       try { arbeit(t, ergebnis); } catch (e) { try { t.abort(); } catch { /* schon zu */ } nein(e); }
     });
+    /**
+     * iOS trennt die Verbindung zu IndexedDB manchmal, während die App im Hintergrund liegt („Connection to Indexed Database
+     * server lost“). Dann einmal neu öffnen und denselben Vorgang wiederholen – geschrieben war davon noch nichts.
+     */
+    async function tx(stores, art, arbeit) {
+      try {
+        if (!db && !zu) await verbinden();
+        return await einmal(stores, art, arbeit);
+      } catch (e) {
+        if (zu || !/^(InvalidStateError|UnknownError)$/.test((e && e.name) || "")) throw e;
+        await verbinden();
+        return einmal(stores, art, arbeit);
+      }
+    }
     return {
       art: "indexeddb",
       async bereit() {
-        db = await dbOeffnen(name, idb);
-        await tx(["eintraege"], "readwrite", (t) => { const s = t.objectStore("eintraege"); s.put({ id: "__probe" }); s.delete("__probe"); }); // private Fenster: öffnen ja, schreiben nein
+        await verbinden();
+        await tx(["eintraege"], "readonly", (t) => { t.objectStore("eintraege").count(); });
       },
       alle: () => tx(["eintraege"], "readonly", (t, e) => { const r = t.objectStore("eintraege").getAll(); r.onsuccess = () => { e.wert = (r.result || []).filter((x) => x && x.id !== "__probe").sort(nachAlter); }; }),
       neu: (eintrag) => tx(["eintraege"], "readwrite", (t) => { t.objectStore("eintraege").put(bereinigt(eintrag)); }),
@@ -164,9 +192,10 @@
         };
       }),
       stuecke: (id) => tx(["stuecke"], "readonly", (t, e) => { const r = t.objectStore("stuecke").getAll(bereich(id)); r.onsuccess = () => { e.wert = (r.result || []).sort((a, b) => a.nr - b.nr).map((x) => x.puffer); }; }),
+      ohneTon: (id) => tx(["stuecke"], "readwrite", (t) => { t.objectStore("stuecke").delete(bereich(id)); }),
       loeschen: (id) => tx(["eintraege", "stuecke"], "readwrite", (t) => { t.objectStore("eintraege").delete(id); t.objectStore("stuecke").delete(bereich(id)); }),
       leeren: () => tx(["eintraege", "stuecke"], "readwrite", (t) => { t.objectStore("eintraege").clear(); t.objectStore("stuecke").clear(); }),
-      schliessen() { try { db.close(); } catch { /* schon zu */ } },
+      schliessen() { zu = true; try { db.close(); } catch { /* schon zu */ } },
     };
   }
 
@@ -195,6 +224,7 @@
         return true;
       },
       async stuecke(id) { return [...(teile.get(id) || new Map())].sort((a, b) => a[0] - b[0]).map(([, p]) => p); },
+      async ohneTon(id) { teile.delete(id); },
       async loeschen(id) { eintraege.delete(id); teile.delete(id); },
       async leeren() { eintraege.clear(); teile.clear(); },
       schliessen() {},
@@ -203,7 +233,11 @@
 
   const UMGEBUNG = () => (typeof self !== "undefined" ? self : globalThis);
 
-  /** Beste verfügbare Ablage. Demo und echter Betrieb getrennt. Ein Löschen, das beim Abmelden hing, wird zuerst nachgeholt. */
+  /**
+   * Beste verfügbare Ablage. Demo und echter Betrieb getrennt. Ein Löschen, das beim Abmelden hing, wird zuerst nachgeholt.
+   * Lässt sich IndexedDB öffnen und lesen, gilt sie – auch wenn der Speicher gerade voll ist: Was dort wartet, muss zu sehen,
+   * zu senden und zu löschen sein. Scheitert ein Schreiben, lebt nur diese eine Aufnahme bloß im Fenster (app.js, nurHier).
+   */
   async function oeffnen({ demo = false, umgebung = UMGEBUNG() } = {}) {
     try {
       if (umgebung.indexedDB && umgebung.IDBKeyRange) {
@@ -214,7 +248,7 @@
         if (offen) { await a.leeren(); try { umgebung.localStorage.removeItem(MARKE(demo)); } catch { /* egal */ } }
         return a;
       }
-    } catch { /* gesperrt oder voll: nur dieser Tab */ }
+    } catch { /* gesperrt oder sie antwortet nicht: nur dieser Tab */ }
     return speicherAblage();
   }
 
@@ -247,8 +281,8 @@
   }
 
   return {
-    ABSTAND, MAX_SERVERFEHLER, LEIHE_MS, HERZSCHLAG_MS, MIN_DAUER_MS, STUMM_UNTER,
-    naechsterVersuch, einordnen, belegt, nachAlter, lohntSich, mmss, istDiktat, benennen, standText,
+    ABSTAND, MAX_SERVERFEHLER, LEIHE_MS, DROSSEL_MS, HERZSCHLAG_MS, MIN_DAUER_MS, STUMM_UNTER,
+    naechsterVersuch, einordnen, belegt, faellig, nachAlter, lohntSich, mmss, istDiktat, benennen, standText,
     oeffnen, idbAblage, speicherAblage, resteLoeschen,
   };
 });

@@ -10,7 +10,7 @@
   const NAME = (wurzel.PulsMarke || { NAME: "die App" }).NAME;
   const ADRESSE = "puls.automatilabs.de";
   const RUNDGANG = "puls.rundgang"; //      "offen" (angefangen) | "gesehen" | "anbieten" (Gerät weitergegeben)
-  const APP_HINWEIS = "puls.app-hinweis"; // "weg", sobald er einmal angetippt oder ausgeblendet wurde
+  const APP_HINWEIS = "puls.app-hinweis"; // "<Tage>|<Datum>", solange er sich zeigt (höchstens drei Tage) · "weg": angetippt, ausgeblendet oder lange genug zu sehen
 
   // ==========================================================
   // Rundgang: vier Bilder, vier Sätze
@@ -104,7 +104,7 @@
     }
     if (knopf) return { titel: `${NAME} als App`, einleitung: `Ein Klick genügt, dann hat ${NAME} ein eigenes Fenster.`, installieren: true, schritte: [] };
     if (browser === "safari") return { titel: `${NAME} als App`, einleitung: `So bekommt ${NAME} ein eigenes Fenster.`, schritte: [S("menue", "Öffne oben im Menü **Ablage**."), S("startbild", "Wähle **Zum Dock hinzufügen**."), S("haken", "Bestätige mit **Hinzufügen**.")] };
-    if (browser === "firefox") return { titel: `${NAME} als App`, einleitung: "Firefox kann das am Computer nicht. So geht es trotzdem:", kopieren: true, schritte: [S("kopieren", "Kopiere die Adresse."), S("suche", "Öffne sie in **Chrome**, **Edge** oder **Safari**."), S("startbild", `Wähle dort in den Einstellungen von ${NAME} **Als App installieren**.`)] };
+    if (browser === "firefox") return { titel: `${NAME} als App`, einleitung: "Firefox kann das am Computer nicht. So geht es trotzdem:", kopieren: true, schritte: [S("kopieren", "Kopiere die Adresse."), S("suche", "Öffne sie in **Chrome**, **Edge** oder **Safari**."), S("startbild", `Öffne dort die Einstellungen von ${NAME} und tippe bei **Als App** auf **So geht’s**.`)] };
     return { titel: `${NAME} als App`, einleitung: `So bekommt ${NAME} ein eigenes Fenster.`, schritte: [S("startbild", "Klick rechts in der Adresszeile auf das Zeichen zum Installieren."), S("haken", "Bestätige mit **Installieren**.")] };
   }
 

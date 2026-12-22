@@ -1,6 +1,7 @@
 // Gesprächsverlauf v2.1 (gespraeche.js) ohne Browser: Titel, Gruppen, Limit 50, Aufbereiten, Übernahme aus v2.0,
 // Ablagen (localStorage-Ersatz, Arbeitsspeicher) – IndexedDB selbst prüft der Ende-zu-Ende-Test im Browser.
 import { createRequire } from "node:module";
+import { falscheIndexedDB } from "./hilfen-idb.js";
 import { describe, expect, it } from "vitest";
 
 const require = createRequire(import.meta.url);
@@ -308,6 +309,29 @@ describe("Ablagen", () => {
     const a = G.lsAblage("puls.", lsAttrappe({ voll: true }));
     await a.bereit();
     await expect(a.speichern({ id: "a" }, nachrichten)).rejects.toThrow();
+  });
+
+  it("iOS trennt die Verbindung im Hintergrund: einmal neu öffnen und denselben Vorgang wiederholen", async () => {
+    const indexedDB = falscheIndexedDB();
+    const offen = [];
+    const oeffnen = indexedDB.open;
+    indexedDB.open = (...x) => { const q = oeffnen(...x); offen.push(q); return q; };
+    const trennen = () => { for (const q of offen.splice(0)) q.result.close(); };
+    const a = await G.ablageOeffnen({ umgebung: { indexedDB } });
+    expect(a.art).toBe("indexeddb");
+    await a.speichern({ id: "a", titel: "Eins" }, nachrichten);
+    trennen();
+    await a.speichern({ id: "b", titel: "Zwei" }, nachrichten); // vorher: „kann nicht gespeichert werden“ bis zum Neuladen
+    trennen();
+    expect((await a.liste()).map((x) => x.id).sort()).toEqual(["a", "b"]);
+    trennen();
+    expect(await a.laden("b")).toEqual(nachrichten);
+    // lässt sie sich nicht neu öffnen, kommt der Fehler an
+    trennen();
+    indexedDB.oeffnenScheitert = true;
+    await expect(a.liste()).rejects.toThrow();
+    indexedDB.oeffnenScheitert = false;
+    expect((await a.liste()).length).toBe(2);
   });
 
   it("weder IndexedDB noch localStorage → Arbeitsspeicher (nur dieser Tab), Kopien statt Verweise", async () => {

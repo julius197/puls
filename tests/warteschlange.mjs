@@ -19,6 +19,20 @@
 //  14  „Rückgängig“ nach dem Wegziehen ohne Netz → liegt sicher und geht von selbst raus; ohne „Rückgängig“ ist sie weg
 //  15  Server gestört (503) → sagt es, versucht es selbst wieder
 //  16  Demo: ohne Netz ganz normal, nichts wartet
+//  Aus der Fehlersuche der Nacht (jeder Fall war vor der Korrektur rot):
+//  17  Zwei Fenster: Im einen abgemeldet → im anderen geht das wartende Diktat nicht doch noch raus; was dort danach
+//      gesprochen wird, legt nichts mehr auf das Gerät
+//  18  Der Speicher ist beim Start voll → was wartet, ist trotzdem zu sehen, und Abmelden löscht es
+//  19  Status 200, aber die Antwort reißt mittendrin ab → nicht „nichts verstanden“ und gelöscht, sondern noch einmal
+//  20  Das Gespräch lässt sich nicht sichern (Speicher voll) → nach dem Neustart ist das Diktat trotzdem da
+//  21  Ein einzelnes Stück lässt sich nicht schreiben → „Verwerfen“ ist wirklich weg; angekommen bleibt nichts liegen
+//  22  Zurück-Geste, während der Daumen noch hält → das Diktat behält seinen Patienten
+//  23  Die Uhr des Geräts ging beim „Alle löschen“ vor → spätere Aufnahmen gelten nicht als mitgelöscht
+//  24  Ein verstecktes Fenster blockiert das Nachsenden nicht, und im sichtbaren flackert nichts
+//  25  Gesprochene Antwort im Brain-Interview, Neustart ohne Netz → sie landet bei ihrer Frage
+//  26  Ein eingefrorenes Fenster hält die Sperre fest → nach drei Minuten übernimmt das andere
+//  28  App ohne Netz frisch geöffnet, keine Patientenliste → bekannte Patienten zur Auswahl; ohne Auswahl genügt das Kürzel
+//  27  iPhone in der Tasche, während gesendet wird → beim Zurückkommen gleich neu statt minutenlang „Wird gesendet …“
 // Aufruf: PLAYWRIGHT_MODUL=…/playwright-core/index.mjs node tests/warteschlange.mjs [basis-url] [screenshot-ordner]
 //   Eingrenzen: PULS_MOTOREN=chromium,webkit  PULS_NUR=1,2,…
 import { mkdir } from "node:fs/promises";
@@ -35,7 +49,7 @@ await zielPruefen(basis, { live: false });
 await mkdir(aus, { recursive: true });
 const liste = (name, standard) => (process.env[name] || standard).split(",").map((s) => s.trim()).filter(Boolean);
 const MOTOREN = liste("PULS_MOTOREN", "chromium,webkit");
-const NUR = new Set(liste("PULS_NUR", "1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16"));
+const NUR = new Set(liste("PULS_NUR", Array.from({ length: 28 }, (_, i) => i + 1).join(",")));
 const fehler = []; let n = 0;
 const pruefe = (ok, t, zusatz = "") => { n++; if (!ok) { fehler.push(t); console.log(`✗ ${t}${zusatz ? ` – ${zusatz}` : ""}`); } else console.log(`✓ ${t}`); };
 const warte = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -173,6 +187,40 @@ const bis = async (f, ms = 12000) => { const ende = Date.now() + ms; let w; do {
 const diktate = (page) => page.$$eval(".nachricht .blase", (l) => l.map((x) => x.textContent).filter((t) => /Demo ohne Spracherkennung/.test(t)));
 const sekunden = (t) => Number((/, ([\d.]+) s\]/.exec(t || "") || [])[1] || 0);
 const erzeugt = (page) => page.evaluate(() => window.__ton()); // Sekunden Ton, die der Rekorder bekommen hat
+/** Einträge aus einer Datenbank des Geräts (Aufnahme-Stücke ohne ihren Inhalt). */
+const inhalt = (page, db = "puls-warteschlange", st = "eintraege") => page.evaluate(([name, store]) => new Promise((ok) => {
+  const r = indexedDB.open(name);
+  r.onerror = () => ok([]);
+  r.onsuccess = () => {
+    const d = r.result;
+    if (!d.objectStoreNames.contains(store)) { d.close(); ok([]); return; }
+    const q = d.transaction(store).objectStore(store).getAll();
+    q.onsuccess = () => { d.close(); ok(q.result.map((x) => (x.puffer ? { id: x.id, nr: x.nr } : x))); };
+  };
+}), [db, st]);
+/** Diktate, die in den gespeicherten Gesprächen dieses Geräts stehen: [{ gespraech, kuerzel }] */
+const gespeicherteDiktate = async (page) => (await inhalt(page, "puls", "inhalt")).flatMap((g) => g.nachrichten.filter((n) => n.rolle === "nutzer" && /Demo ohne Spracherkennung/.test(n.text || "")).map((n) => ({ gespraech: g.id, art: n.art, kuerzel: n.kuerzel })));
+const abmelden = async (page, { gespraecheBehalten = false } = {}) => {
+  await page.click("#test-badge");
+  await page.click("#info-abmelden");
+  await page.waitForSelector("#dialog-frage[open]");
+  if (gespraecheBehalten) await page.uncheck("#frage-haken");
+  const satz = (await page.locator("#dialog-frage").innerText()).replace(/\s+/g, " ");
+  await page.click("#frage-ja");
+  await page.waitForSelector("#ansicht-zugang:not([hidden])", { timeout: 25000 });
+  return satz;
+};
+/** Schreiben in einen Speicher von IndexedDB scheitert wie bei vollem Gerät (die Transaktion bricht ab), solange localStorage[schalter] = "1" ist. */
+const vollWenn = (schalter, store) => `(() => { const alt = IDBObjectStore.prototype.put; IDBObjectStore.prototype.put = function (...a) { const r = alt.apply(this, a); if (this.name === "${store}" && localStorage.getItem("${schalter}") === "1") { const tx = this.transaction; Promise.resolve().then(() => tx.abort()); } return r; }; })()`;
+/** „Versteckt“ zum Umschalten – Playwright kennt keine Fenster im Hintergrund. */
+const versteckbar = () => {
+  window.__weg = false;
+  Object.defineProperty(document, "hidden", { get: () => window.__weg, configurable: true });
+  Object.defineProperty(document, "visibilityState", { get: () => (window.__weg ? "hidden" : "visible"), configurable: true });
+  window.__verstecken = (ja) => { window.__weg = ja; document.dispatchEvent(new Event("visibilitychange")); };
+};
+/** Uhr des Geräts: um localStorage.versatz verstellt. */
+const uhrVerstellbar = `(() => { const alt = Date.now.bind(Date); Date.now = () => alt() + Number(localStorage.getItem("versatz") || 0); })()`;
 const fuss = (page) => page.$eval(".eingabe-fuss", (e) => [...e.childNodes].filter((k) => k.nodeType === 3 || getComputedStyle(k).display !== "none").map((k) => k.textContent).join("").trim());
 const toastText = (page) => page.$$eval(".toast", (l) => l.map((x) => x.textContent.replace(/\s+/g, " ").trim()).join(" | "));
 const eingabeFrei = (page) => page.evaluate(() => !document.querySelector(".eingabe.erkennt, .eingabe.nimmt-auf") && !document.querySelector("#mikro").disabled);
@@ -501,6 +549,291 @@ const FAELLE = {
     pruefe((await page.locator(".aufnahme-karte").count()) === 0 && !/Netz|wartet/.test(await fuss(page)), `${t} die Demo braucht kein Netz und nichts wartet`, await fuss(page));
     pruefe(await bis(() => leer(page, "puls-demo-warteschlange")), `${t} auch dort bleibt nichts liegen`);
     await h.ctx.setOffline(false);
+    return h;
+  },
+  async 17(b, motor, t) {
+    const h = await handy(b, motor);
+    const a = await h.oeffnen();
+    await anmelden(a);
+    const c = await h.oeffnen();
+    await c.waitForSelector("#ansicht-chat:not([hidden])", { timeout: 15000 });
+    await diktatModus(c);
+    await h.ctx.setOffline(true);
+    await aufnehmen(c);
+    await c.waitForSelector(".aufnahme-karte", { timeout: 6000 });
+    const satz = await abmelden(a, { gespraecheBehalten: true });
+    pruefe(/Eine Aufnahme ist noch nicht gesendet und geht verloren/.test(satz), `${t} Fenster A kündigt an, dass die Aufnahme aus Fenster B verloren geht`, satz);
+    pruefe(await leer(a), `${t} danach liegt sie nicht mehr auf dem Gerät`);
+    await h.ctx.setOffline(false);
+    await warte(3500);
+    pruefe(h.zaehler.erkannt === 0, `${t} Netz wieder da: Fenster B schickt sie nicht doch noch (${h.zaehler.erkannt})`);
+    pruefe(await bis(async () => /nicht mehr auf dem Gerät/.test(await c.locator(".aufnahme-karte").innerText()), 5000), `${t} Fenster B sagt, dass sie weg ist`, (await c.locator(".aufnahme-karte").innerText()).replace(/\n/g, " / "));
+    // Fenster B ist noch offen: Was hier jetzt entsteht, bleibt nur im Fenster
+    await diktatModus(c);
+    await h.ctx.setOffline(true);
+    await aufnehmen(c);
+    await bis(async () => (await c.locator(".aufnahme-karte").count()) === 2, 6000);
+    const karte = await c.locator(".aufnahme-karte").last().innerText();
+    pruefe(await leer(c), `${t} ein neues Diktat in Fenster B liegt nicht auf dem Gerät`, JSON.stringify(await geraet(c)));
+    pruefe(/Bitte lass Puls so lange offen/.test(karte), `${t} und die Karte sagt es`, karte.replace(/\n/g, " / "));
+    await h.ctx.setOffline(false);
+    pruefe(await bis(async () => (await diktate(c)).length === 1, 15000), `${t} gesendet wird es trotzdem`);
+    pruefe(await leer(c), `${t} auch danach ist das Gerät leer`);
+    return h;
+  },
+  async 18(b, motor, t) {
+    const h = await handy(b, motor, { umleiten: true, vorher: vollWenn("voll", "eintraege") });
+    let page = await h.oeffnen();
+    await anmelden(page);
+    let gestoert = true;
+    let versuche = 0;
+    await h.ctx.route("**/api/transkribieren", (route) => { versuche += 1; return gestoert ? route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ fehler: "Die Spracherkennung ist gerade nicht erreichbar." }) }) : route.continue(); });
+    await diktatModus(page);
+    await aufnehmen(page);
+    await page.waitForSelector(".aufnahme-karte", { timeout: 8000 });
+    await page.evaluate(() => localStorage.setItem("voll", "1"));
+    await page.close();
+    page = await h.oeffnen();
+    await page.waitForSelector("#ansicht-chat:not([hidden])", { timeout: 15000 });
+    pruefe(/1 Diktat wartet/.test((await bis(async () => /wartet/.test(await fuss(page)) && fuss(page), 8000)) || ""), `${t} Speicher beim Start voll: Das wartende Diktat ist trotzdem zu sehen`, await fuss(page));
+    const satz = await abmelden(page);
+    pruefe(/Eine Aufnahme ist noch nicht gesendet und geht verloren/.test(satz), `${t} die Rückfrage beim Abmelden kennt es`, satz);
+    pruefe(await leer(page), `${t} abgemeldet → gelöscht, auch bei vollem Speicher`, JSON.stringify(await geraet(page)));
+    gestoert = false;
+    const bisher = versuche;
+    await page.evaluate(() => localStorage.setItem("voll", "0"));
+    await anmelden(page);
+    await warte(2500);
+    pruefe(versuche === bisher, `${t} nach der nächsten Anmeldung geht nichts mehr raus (${versuche - bisher})`);
+    return h;
+  },
+  async 19(b, motor, t) {
+    const h = await handy(b, motor, { umleiten: true });
+    const page = await h.oeffnen();
+    await anmelden(page);
+    await diktatModus(page);
+    let mal = 0;
+    await page.route("**/api/transkribieren", (route) => { mal += 1; return mal === 1 ? route.fulfill({ status: 200, contentType: "application/json", body: '{"text":"Patientin klagt ü' }) : route.continue(); });
+    await aufnehmen(page);
+    await page.waitForSelector(".aufnahme-karte", { timeout: 8000 });
+    pruefe((await geraet(page)).eintraege === 1 && !/nichts verstanden/.test(await page.locator("#nachrichten").innerText()), `${t} abgerissene Antwort: Die Aufnahme bleibt liegen, niemand behauptet „nichts verstanden“`);
+    pruefe(await bis(async () => (await diktate(page)).length === 1, 45000), `${t} beim nächsten Versuch kommt sie an (${mal} Versuche)`);
+    pruefe(await bis(() => leer(page)), `${t} und ist dann vom Gerät weg`);
+    return h;
+  },
+  async 20(b, motor, t) {
+    const h = await handy(b, motor, { vorher: `localStorage.getItem("voll") === null && localStorage.setItem("voll", "1"); ${vollWenn("voll", "inhalt")}` });
+    let page = await h.oeffnen();
+    await anmelden(page);
+    await diktatModus(page);
+    await aufnehmen(page);
+    await page.waitForSelector(".karte-entwurf", { timeout: 20000 });
+    pruefe(await bis(async () => { const l = await inhalt(page); return l.length === 1 && l[0].abgegeben && /Demo ohne/.test(l[0].text || ""); }, 6000), `${t} Gespräch nicht zu sichern: Der erkannte Text bleibt gesichert`, JSON.stringify((await inhalt(page)).map((e) => ({ zustand: e.zustand, abgegeben: e.abgegeben }))));
+    pruefe((await geraet(page)).stuecke === 0 && !/wartet/.test(await fuss(page)), `${t} der Ton ist weg, und niemand sagt „wartet“`, await fuss(page));
+    await page.evaluate(() => localStorage.setItem("voll", "0"));
+    await page.close();
+    page = await h.oeffnen();
+    await page.waitForSelector("#ansicht-chat:not([hidden])", { timeout: 15000 });
+    pruefe(await bis(async () => (await gespeicherteDiktate(page)).length === 1, 12000), `${t} nach dem Neustart steht das Diktat im gespeicherten Gespräch`);
+    pruefe(await bis(() => leer(page)), `${t} und erst dann ist der Eintrag weg`, JSON.stringify(await geraet(page)));
+    await page.locator(".toast .knopf", { hasText: "Ansehen" }).click({ timeout: 8000 });
+    await page.waitForSelector(".karte-entwurf", { timeout: 15000 });
+    pruefe((await diktate(page)).length === 1 && h.zaehler.erkannt === 1, `${t} „Ansehen“ führt zum Entwurf; der Ton ging nur einmal raus (${h.zaehler.erkannt})`);
+    return h;
+  },
+  async 21(b, motor, t) {
+    // genau das dritte Stück lässt sich nicht schreiben („Speicher kurz voll“) – der Rest danach wieder
+    const h = await handy(b, motor, { vorher: () => {
+      const alt = IDBObjectStore.prototype.put;
+      IDBObjectStore.prototype.put = function (v, ...r) { const x = alt.call(this, v, ...r); if (this.name === "stuecke" && v && v.nr === 2) { const tx = this.transaction; Promise.resolve().then(() => tx.abort()); } return x; };
+    } });
+    let page = await h.oeffnen();
+    await anmelden(page);
+    await huelleBereit(page);
+    await diktatModus(page);
+    await h.ctx.setOffline(true);
+    await aufnehmen(page, 3700);
+    await page.waitForSelector(".aufnahme-karte", { timeout: 8000 });
+    pruefe(/Bitte lass Puls so lange offen/.test(await page.locator(".aufnahme-karte").innerText()), `${t} ein Stück fehlt auf dem Gerät: Die Karte sagt, dass Puls offen bleiben soll`);
+    await page.locator('[data-aktion="aufnahme-verwerfen"]').click();
+    await page.locator("#dialog-frage[open] #frage-ja").click();
+    pruefe(await bis(() => leer(page), 6000), `${t} „Verwerfen“ löscht auch den angefangenen Teil vom Gerät`, JSON.stringify(await geraet(page)));
+    await h.ctx.setOffline(false);
+    await diktatModus(page);
+    await aufnehmen(page, 3700);
+    await page.waitForSelector(".karte-entwurf", { timeout: 20000 });
+    pruefe(await bis(() => leer(page), 6000), `${t} angekommen: Auch dann bleibt nichts liegen`, JSON.stringify(await geraet(page)));
+    await page.close();
+    await warte(500);
+    page = await h.oeffnen();
+    await page.waitForSelector("#ansicht-chat:not([hidden])", { timeout: 15000 });
+    await warte(2500);
+    pruefe(h.zaehler.erkannt === 1, `${t} nach dem Neustart wird nichts noch einmal gesendet (${h.zaehler.erkannt})`);
+    return h;
+  },
+  async 22(b, motor, t) {
+    const h = await handy(b, motor);
+    const page = await h.oeffnen();
+    await anmelden(page);
+    await page.locator('[data-schnell="heute"]:visible').first().click();
+    await page.waitForFunction(() => /#\/gespraech\//.test(location.hash), null, { timeout: 8000 });
+    await bis(() => page.evaluate(() => !document.querySelector(".nachricht.laeuft, .nachricht .denkt")), 8000);
+    const erstes = await page.evaluate(() => location.hash.split("/").pop());
+    await page.locator("#kopf-neu:visible, #seite-neu:visible").first().click();
+    await diktatModus(page);
+    await druecken(page);
+    await warte(1200);
+    await page.evaluate(() => history.back()); // Zurück-Geste, während der Daumen noch hält
+    await page.waitForFunction((id) => location.hash.endsWith(id), erstes, { timeout: 6000 });
+    await warte(700);
+    await page.mouse.up();
+    const d = await bis(async () => { const l = await gespeicherteDiktate(page); return l.length ? l : null; }, 15000) || [];
+    pruefe(d.length === 1 && d[0].gespraech !== erstes && d[0].art === "diktat" && d[0].kuerzel === "TP-01", `${t} das Diktat steht in seinem Gespräch und beim richtigen Patienten`, JSON.stringify(d));
+    return h;
+  },
+  async 23(b, motor, t) {
+    const h = await handy(b, motor, { vorher: uhrVerstellbar });
+    let page = await h.oeffnen();
+    await anmelden(page);
+    await huelleBereit(page);
+    await page.locator('[data-schnell="heute"]:visible').first().click();
+    await page.waitForFunction(() => /#\/gespraech\//.test(location.hash), null, { timeout: 8000 });
+    await page.evaluate(() => localStorage.setItem("versatz", String(86400000))); // geht einen Tag vor
+    await page.click("#kopf-menue");
+    await page.waitForSelector("#schublade[open]");
+    await page.click('#schublade [data-gespraeche="alle-loeschen"]');
+    await page.click("#dialog-frage[open] #frage-ja");
+    await bis(async () => (await inhalt(page, "puls", "inhalt")).length === 0, 6000);
+    await page.evaluate(() => localStorage.setItem("versatz", "0")); // wieder richtig gestellt
+    if (await page.locator("#schublade[open]").count()) await page.keyboard.press("Escape");
+    await page.waitForSelector("#schublade:not([open])", { state: "attached" });
+    await diktatModus(page);
+    await h.ctx.setOffline(true);
+    await aufnehmen(page);
+    await page.waitForSelector(".aufnahme-karte", { timeout: 8000 });
+    await page.close();
+    await h.ctx.setOffline(false);
+    page = await h.oeffnen();
+    pruefe(await bis(async () => h.zaehler.erkannt === 1 && (await gespeicherteDiktate(page)).length === 1, 15000), `${t} Uhr ging beim Löschen vor: Das spätere Diktat kommt trotzdem an (${h.zaehler.erkannt})`);
+    return h;
+  },
+  async 24(b, motor, t) {
+    const h = await handy(b, motor, { vorher: versteckbar });
+    const a = await h.oeffnen();
+    await anmelden(a);
+    await diktatModus(a);
+    await h.ctx.setOffline(true);
+    await aufnehmen(a);
+    await a.waitForSelector(".aufnahme-karte", { timeout: 6000 });
+    const hash = await a.evaluate(() => { window.__verstecken(true); return location.hash; });
+    await h.ctx.setOffline(false);
+    await warte(800);
+    const c = await h.oeffnen(`/${hash}`);
+    await c.waitForSelector("#ansicht-chat:not([hidden])", { timeout: 15000 });
+    pruefe(await bis(async () => (await diktate(c)).length === 1, 12000), `${t} das sichtbare Fenster schickt, während das andere versteckt ist`);
+    const zeilen = await c.evaluate(() => window.__mitschrift.filter((x) => /wird gesendet/.test(x)).length);
+    pruefe(zeilen <= 1, `${t} „wird gesendet …“ erscheint dabei höchstens einmal, nichts flackert (${zeilen})`);
+    await a.evaluate(() => window.__verstecken(false));
+    await warte(1500);
+    pruefe(h.zaehler.erkannt === 1 && await leer(c), `${t} und zwar genau einmal (${h.zaehler.erkannt})`);
+    pruefe(await bis(async () => (await diktate(a)).length === 1, 6000), `${t} wieder vorn zeigt auch das andere Fenster das Diktat genau einmal`);
+    return h;
+  },
+  async 25(b, motor, t) {
+    // Das Brain lädt nach dem Neustart langsam – die gesprochene Antwort ist vorher erkannt
+    const h = await handy(b, motor, { umleiten: true });
+    let langsam = false;
+    await h.ctx.route(/\/api\/brain/, async (route) => { if (langsam) await warte(2500); await route.continue().catch(() => {}); });
+    let page = await h.oeffnen();
+    await anmelden(page);
+    await page.fill("#eingabe-text", "Brain füllen");
+    await page.click("#senden");
+    await page.waitForSelector(".modus-pill:not([hidden])", { timeout: 15000 });
+    await warte(600);
+    await h.ctx.setOffline(true);
+    await aufnehmen(page);
+    await page.waitForSelector(".aufnahme-karte", { timeout: 8000 });
+    pruefe((await inhalt(page))[0].modus.typ === "interview", `${t} die Antwort wartet und weiß noch, zu welcher Frage sie gehört`);
+    const hash = await page.evaluate(() => location.hash);
+    await page.close();
+    langsam = true;
+    await h.ctx.setOffline(false);
+    page = await h.oeffnen(`/${hash}`);
+    await page.waitForSelector("#ansicht-chat:not([hidden])", { timeout: 15000 });
+    pruefe(await bis(async () => (await diktate(page)).length === 1, 15000), `${t} nach dem Neustart kommt sie an`);
+    await bis(async () => /inzwischen geklärt|Übernehmen|Passt das so/.test(await page.locator("#nachrichten").innerText()), 12000);
+    const text = await page.locator("#nachrichten").innerText();
+    pruefe(!/inzwischen geklärt/.test(text) && /Übernehmen|Passt das so/.test(text), `${t} und landet bei ihrer Frage, nicht bei „inzwischen geklärt“`, text.replace(/\s+/g, " ").slice(-260));
+    pruefe(await bis(() => leer(page)), `${t} danach liegt nichts mehr auf dem Gerät`);
+    return h;
+  },
+  async 26(b, motor, t) {
+    const h = await handy(b, motor, { vorher: uhrVerstellbar });
+    const a = await h.oeffnen();
+    await anmelden(a);
+    // Fenster A hält die Sperre und rührt sich nicht mehr (iOS hat den Tab mitten im Senden eingefroren)
+    await a.evaluate(() => { navigator.locks.request("puls-nachsenden", () => new Promise(() => {})).catch(() => {}); });
+    const c = await h.oeffnen();
+    await c.waitForSelector("#ansicht-chat:not([hidden])", { timeout: 15000 });
+    await diktatModus(c);
+    await h.ctx.setOffline(true);
+    await aufnehmen(c);
+    await c.waitForSelector(".aufnahme-karte", { timeout: 6000 });
+    await h.ctx.setOffline(false);
+    await warte(3000);
+    pruefe(h.zaehler.erkannt === 0 && /1 Diktat wartet/.test(await fuss(c)), `${t} die Sperre ist belegt: erst einmal warten (${h.zaehler.erkannt})`, await fuss(c));
+    await c.evaluate(() => localStorage.setItem("versatz", String(200000))); // drei Minuten später
+    pruefe(await bis(async () => (await diktate(c)).length === 1, 20000), `${t} nach drei Minuten ohne Lebenszeichen schickt dieses Fenster`);
+    pruefe(await bis(() => leer(c)) && h.zaehler.erkannt === 1, `${t} genau einmal, danach ist das Gerät leer (${h.zaehler.erkannt})`);
+    return h;
+  },
+  async 27(b, motor, t) {
+    const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, userAgent: KENNUNG.webkit, serviceWorkers: "block" });
+    for (const s of [mikrofon, versteckbar, uhrVerstellbar]) await ctx.addInitScript(s);
+    const zaehler = { seite: [] };
+    const page = await ctx.newPage();
+    page.on("pageerror", (e) => { if (!/access control checks/.test(e.message)) zaehler.seite.push(e.message); });
+    await page.goto(`${basis}/`);
+    await anmelden(page);
+    await diktatModus(page);
+    let mal = 0;
+    await page.route("**/api/transkribieren", (route) => { mal += 1; if (mal > 1) return route.continue(); return undefined; }); // die erste Übertragung meldet sich nie mehr
+    await aufnehmen(page);
+    await bis(() => mal === 1, 6000);
+    await page.evaluate(() => { window.__verstecken(true); localStorage.setItem("versatz", String(90000)); }); // eineinhalb Minuten in der Tasche
+    await warte(300);
+    await page.evaluate(() => window.__verstecken(false));
+    pruefe(await bis(async () => (await diktate(page)).length === 1, 12000), `${t} zurück aus der Tasche: gleich neu gesendet statt auf die Zeitgrenze zu warten (${mal} Versuche)`);
+    await page.waitForSelector(".karte-entwurf", { timeout: 15000 });
+    pruefe(mal === 2 && await leer(page), `${t} der Entwurf ist da, auf dem Gerät liegt nichts mehr`);
+    return { zaehler };
+  },
+  async 28(b, motor, t) {
+    const h = await handy(b, motor);
+    let page = await h.oeffnen();
+    await anmelden(page);
+    await huelleBereit(page);
+    await diktatModus(page); // TP-01 kommt damit in einem Gespräch auf diesem Gerät vor
+    await aufnehmen(page);
+    await page.waitForSelector(".karte-entwurf", { timeout: 15000 });
+    await warte(500);
+    await page.close();
+    await h.ctx.setOffline(true);
+    page = await h.oeffnen().catch(() => null) || h.ctx.pages().at(-1); // WebKit meldet beim Start ohne Netz einen Fehler, die Seite kommt trotzdem
+    await page.waitForSelector("#ansicht-chat:not([hidden])", { timeout: 15000 });
+    await page.locator('[data-schnell="diktat"]:visible').first().click();
+    await page.waitForSelector("#nachrichten .hinweis-box", { timeout: 8000 });
+    const karte = await page.locator("#nachrichten .hinweis-box").innerText();
+    pruefe(/diktieren geht trotzdem/.test(karte) && /TP-01/.test(karte) && !/konnten nicht geladen/.test(karte), `${t} statt einer Sackgasse: diktieren geht trotzdem`, karte.replace(/\n/g, " / "));
+    await page.screenshot({ path: join(aus, `${motor}-28-ohne-liste.png`) });
+    await page.locator('#nachrichten .chip[data-aktion="waehle"]', { hasText: "TP-01" }).click();
+    await page.waitForSelector(".modus-pill:not([hidden])", { timeout: 6000 });
+    await aufnehmen(page);
+    await page.waitForSelector(".aufnahme-karte", { timeout: 6000 });
+    pruefe(/Diktat für TP-01/.test(await page.locator(".aufnahme-karte").innerText()), `${t} das Diktat gehört zu TP-01`);
+    await h.ctx.setOffline(false);
+    pruefe(await bis(async () => (await page.locator(".karte-entwurf").count()) === 1, 20000), `${t} Netz da → der Entwurf entsteht`);
+    pruefe(await bis(async () => (await page.locator('#nachrichten [data-aktion="neuer-patient"]').count()) === 1, 6000), `${t} und die Karte zeigt wieder die Liste vom Server`);
     return h;
   },
 };

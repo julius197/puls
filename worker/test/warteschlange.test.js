@@ -87,11 +87,43 @@ describe("belegt: kümmert sich gerade jemand um den Eintrag?", () => {
     expect(frage(geliehen("ich", 1000), { lebende })).toBe(false);
     expect(frage(geliehen("ich", 1000))).toBe(false);
     expect(frage(geliehen("ich", 1000), { lebende: new Set(["ich"]) })).toBe(false);
-    expect(frage(geliehen("andere", 0), { lebende })).toBe(false);
+    expect(frage(geliehen("andere", 0))).toBe(false);
     expect(frage(geliehen("andere", -1))).toBe(false);
     expect(frage(geliehen("tot", 1000), { lebende })).toBe(false);
     expect(frage({ zustand: "wartet", leihe: null }, { lebende })).toBe(false);
     expect(frage({ zustand: "fest" })).toBe(false);
+  });
+  it("Leihe einer Seite, die sicher noch lebt: im Hintergrund gehen ihre Uhren langsamer – erst nach dem Nachlauf frei", () => {
+    const lebende = new Set(["andere"]);
+    expect(W.DROSSEL_MS).toBeGreaterThan(60_000); // Browser wecken Hintergrund-Seiten nur einmal je Minute
+    expect(frage(geliehen("andere", 1 - W.DROSSEL_MS), { lebende })).toBe(true);
+    expect(frage(geliehen("andere", -W.DROSSEL_MS), { lebende })).toBe(false);
+    expect(frage(geliehen("tot", 1 - W.DROSSEL_MS), { lebende })).toBe(false);
+  });
+  it("Uhr verstellt: eine Leihe weit in der Zukunft und eine Aufnahme aus der Zukunft gelten nicht", () => {
+    const lebende = new Set(["andere"]);
+    expect(frage(geliehen("andere", 24 * 3600_000), { lebende })).toBe(false);
+    expect(frage(geliehen("andere", 24 * 3600_000))).toBe(false);
+    expect(frage(geliehen("andere", W.LEIHE_MS), { lebende })).toBe(true); // eine frische dagegen schon
+    expect(frage(laeuft("andere", -24 * 3600_000), { lebende })).toBe(false);
+    expect(frage(laeuft("andere", -1000), { lebende })).toBe(true); // eine Sekunde Unterschied ist normal
+  });
+});
+
+describe("faellig: ist der nächste Versuch dran?", () => {
+  it.each([
+    ["nie festgelegt", undefined, true],
+    ["sofort", 0, true],
+    ["gerade erreicht", 0, true, JETZT],
+    ["in einer Sekunde", 1000, false],
+    ["längste Pause", 300_000, false],
+    ["längste Pause mit Streuung", 390_000, false],
+    ["morgen – die Uhr ging damals vor", 24 * 3600_000, true],
+  ])("%s", (_name, inMs, soll) => {
+    expect(W.faellig(inMs === undefined ? undefined : JETZT + inMs, JETZT)).toBe(soll);
+  });
+  it("passt zu dem, was naechsterVersuch vergibt: nichts davon gilt als verstellte Uhr", () => {
+    for (let v = 0; v < 40; v++) for (const z of [0, 0.5, 0.999]) expect(W.faellig(W.naechsterVersuch(v, JETZT, z), JETZT)).toBe(false);
   });
 });
 
@@ -206,11 +238,18 @@ const vergleich = (a, b) => {
 };
 const Bereich = { bound: (von, bis) => ({ bereich: true, von, bis }) };
 
-/** Schalter: db.scheitern = { beiSchreiben: n } (n-te Schreibanfrage) oder { beimAbschluss: true } – einmalig, QuotaExceededError. */
+/**
+ * Schalter: db.scheitern = { beiSchreiben: n } (n-te Schreibanfrage) oder { beimAbschluss: true } – einmalig, QuotaExceededError.
+ * erstAnfrage: Der Grund steht zuerst nur an der Anfrage, nicht an der Transaktion (so melden es die Browser).
+ * db.immerVoll: put scheitert immer, Löschen geht · db.trennen(): alle Verbindungen sind weg wie nach dem Hintergrund auf iOS.
+ */
 function kleineIndexedDB() {
   const dbs = new Map();
+  const offen = new Set();
   const idb = {
     scheitern: null,
+    immerVoll: false,
+    trennen({ melden = false } = {}) { for (const v of offen) { v.zu = true; if (melden) v.onclose?.(); } offen.clear(); },
     namen: () => [...dbs.keys()].sort(),
     anzahl: (name, store) => dbs.get(name).stores.get(store).daten.size,
     open(name) {
@@ -223,8 +262,9 @@ function kleineIndexedDB() {
           objectStoreNames: { contains: (n) => db.stores.has(n) },
           createObjectStore: (n, { keyPath }) => db.stores.set(n, { keyPath, daten: new Map() }),
           transaction: (namen) => { if (verbindung.zu) throw domFehler("InvalidStateError"); return transaktion(db, namen); },
-          close() { verbindung.zu = true; },
+          close() { verbindung.zu = true; offen.delete(verbindung); },
         };
+        offen.add(verbindung);
         r.result = verbindung;
         if (neu) {
           let abgebrochen = false;
@@ -257,7 +297,8 @@ function kleineIndexedDB() {
         return {
           get: (wahl) => anfrage(() => structuredClone(sortiert().find((x) => trifft(x.k, wahl))?.w)),
           getAll: (wahl) => anfrage(() => structuredClone(sortiert().filter((x) => wahl === undefined || trifft(x.k, wahl)).map((x) => x.w))),
-          put: (wert) => { const w = structuredClone(wert); return anfrage(() => { arbeit.get(n).set(JSON.stringify(schluessel(w)), { k: schluessel(w), w }); }, true); },
+          count: () => anfrage(() => arbeit.get(n).size),
+          put: (wert) => { const w = structuredClone(wert); return anfrage(() => { if (idb.immerVoll) throw domFehler("QuotaExceededError"); arbeit.get(n).set(JSON.stringify(schluessel(w)), { k: schluessel(w), w }); }, true); },
           delete: (wahl) => anfrage(() => { for (const [id, x] of arbeit.get(n)) if (trifft(x.k, wahl)) arbeit.get(n).delete(id); }, true),
           clear: () => anfrage(() => { arbeit.get(n).clear(); }, true),
         };
@@ -268,8 +309,14 @@ function kleineIndexedDB() {
       const abbruch = (fehler) => { t.error = fehler; t.onabort?.(); fertig(); };
       while (anfragen.length && !abgebrochen) {
         const { r, tun, schreibt } = anfragen.shift();
-        if (schreibt && ++geschrieben === scheitern?.beiSchreiben) { idb.scheitern = null; abbruch(domFehler("QuotaExceededError")); return; }
-        r.result = tun();
+        if (schreibt && ++geschrieben === scheitern?.beiSchreiben) {
+          idb.scheitern = null;
+          r.error = domFehler("QuotaExceededError");
+          if (scheitern.erstAnfrage) t.onerror?.({ target: r });
+          abbruch(r.error);
+          return;
+        }
+        try { r.result = tun(); } catch (e) { abbruch(e); return; }
         r.onsuccess?.();
       }
       if (abgebrochen) { abbruch(null); return; }
@@ -295,7 +342,7 @@ const ABLAGEN = {
 };
 
 describe.each(Object.entries(ABLAGEN))("%s: derselbe Vertrag", (_name, neu) => {
-  it("frisch ist sie leer (auch die Schreibprobe bleibt unsichtbar)", async () => {
+  it("frisch ist sie leer", async () => {
     const a = await neu();
     expect(await a.alle()).toEqual([]);
     expect(await a.stuecke("a")).toEqual([]);
@@ -442,11 +489,64 @@ describe("oeffnen und resteLoeschen", () => {
     expect(u.indexedDB.namen()).toEqual(["puls-demo-warteschlange", "puls-warteschlange"]);
   });
 
-  it("ohne IndexedDB oder wenn sie nicht schreiben lässt: nur dieser Tab (art „speicher“)", async () => {
+  it("ohne IndexedDB oder wenn sie sich nicht öffnen lässt: nur dieser Tab (art „speicher“)", async () => {
     expect((await W.oeffnen({ umgebung: {} })).art).toBe("speicher");
     const u = umgebungNeu();
-    u.indexedDB.scheitern = { beimAbschluss: true }; // die Schreibprobe scheitert
+    u.indexedDB.open = () => { throw domFehler("SecurityError"); };
     expect((await W.oeffnen({ umgebung: u })).art).toBe("speicher");
+  });
+
+  it("Speicher beim Start voll: Was dort wartet, ist trotzdem zu sehen, zu lesen und zu löschen", async () => {
+    const u = umgebungNeu();
+    const a = await W.oeffnen({ umgebung: u });
+    await a.neu(eintrag("a"));
+    await a.stueck("a", 0, ton(7));
+    a.schliessen();
+    u.indexedDB.immerVoll = true;
+    const b = await W.oeffnen({ umgebung: u });
+    expect(b.art).toBe("indexeddb");
+    expect((await b.alle()).map((e) => e.id)).toEqual(["a"]);
+    expect(lesbar(await b.stuecke("a"))).toEqual([[7]]);
+    await expect(b.neu(eintrag("b"))).rejects.toMatchObject({ name: "QuotaExceededError" }); // die Seite hält sie dann nur im Fenster
+    await b.loeschen("a");
+    expect(await b.alle()).toEqual([]);
+    expect(u.indexedDB.anzahl("puls-warteschlange", "stuecke")).toBe(0);
+  });
+
+  it("die Verbindung geht verloren (iOS trennt sie im Hintergrund): einmal neu öffnen und denselben Vorgang wiederholen", async () => {
+    const u = umgebungNeu();
+    const a = await W.oeffnen({ umgebung: u });
+    await a.neu(eintrag("a"));
+    u.indexedDB.trennen();
+    expect(await a.stueck("a", 0, ton(3), { dauer: 1000 })).toBe(true);
+    u.indexedDB.trennen();
+    expect((await a.alle()).map((e) => [e.id, e.teile, e.dauer])).toEqual([["a", 1, 1000]]);
+    u.indexedDB.trennen({ melden: true }); // der Browser sagt es (onclose)
+    expect(lesbar(await a.stuecke("a"))).toEqual([[3]]);
+    // absichtlich geschlossen bleibt geschlossen
+    a.schliessen();
+    await expect(a.alle()).rejects.toMatchObject({ name: "InvalidStateError" });
+  });
+
+  it("nennt den Grund eines gescheiterten Schreibens auch dann, wenn die Transaktion ihn noch nicht kennt", async () => {
+    const u = umgebungNeu();
+    const a = await W.oeffnen({ umgebung: u });
+    u.indexedDB.scheitern = { beiSchreiben: 1, erstAnfrage: true };
+    await expect(a.neu(eintrag("a"))).rejects.toMatchObject({ name: "QuotaExceededError" });
+  });
+
+  it("ohneTon löscht nur die Stücke – der erkannte Text bleibt im Eintrag", async () => {
+    for (const neu of Object.values(ABLAGEN)) {
+      const a = await neu();
+      await a.neu(eintrag("a", { text: "Knie besser." }));
+      await a.stueck("a", 0, ton(1));
+      await a.neu(eintrag("b"));
+      await a.stueck("b", 0, ton(2));
+      await a.ohneTon("a");
+      expect(await a.stuecke("a")).toEqual([]);
+      expect((await a.alle()).find((e) => e.id === "a").text).toBe("Knie besser.");
+      expect(lesbar(await a.stuecke("b"))).toEqual([[2]]);
+    }
   });
 
   it("resteLoeschen leert beide Speicher und legt nichts neu an", async () => {

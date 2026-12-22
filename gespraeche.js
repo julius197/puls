@@ -285,6 +285,7 @@
 
   function idbAblage(name, idb) {
     let db = null;
+    const verbinden = async () => { const d = await oeffnen(); d.onclose = () => { if (db === d) db = null; }; db = d; };
     const oeffnen = () => new Promise((ok, nein) => {
       let r;
       try { r = idb.open(name, 1); } catch (e) { nein(e); return; }
@@ -299,7 +300,7 @@
       r.onblocked = () => { clearTimeout(uhr); nein(new Error("IndexedDB blockiert")); };
     });
     // Ergebnis erst bei „complete“ melden – erst dann ist geschrieben
-    const tx = (stores, art, arbeit) => new Promise((ok, nein) => {
+    const einmal = (stores, art, arbeit) => new Promise((ok, nein) => {
       let t;
       try { t = db.transaction(stores, art); } catch (e) { nein(e); return; }
       const ergebnis = { wert: undefined };
@@ -308,10 +309,22 @@
       t.onabort = () => nein(t.error || new Error("IndexedDB abgebrochen"));
       try { arbeit(t, ergebnis); } catch (e) { try { t.abort(); } catch { /* schon zu */ } nein(e); }
     });
+    // v2.12: iOS trennt die Verbindung manchmal, während die App im Hintergrund liegt – einmal neu öffnen und wiederholen
+    // (geschrieben war davon noch nichts). Vorher hieß es bis zum Neuladen „kann nicht gespeichert werden“.
+    async function tx(stores, art, arbeit) {
+      try {
+        if (!db) await verbinden();
+        return await einmal(stores, art, arbeit);
+      } catch (e) {
+        if (!/^(InvalidStateError|UnknownError)$/.test((e && e.name) || "")) throw e;
+        await verbinden();
+        return einmal(stores, art, arbeit);
+      }
+    }
     return {
       art: "indexeddb",
       async bereit() {
-        db = await oeffnen();
+        await verbinden();
         // Schreibprobe: manche privaten Fenster öffnen die Datenbank, lassen aber nicht schreiben
         await tx(["meta"], "readwrite", (t) => { const s = t.objectStore("meta"); s.put({ id: PROBE }); s.delete(PROBE); });
       },

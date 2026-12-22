@@ -406,7 +406,7 @@ describe("Zugang: nie eine Worker-Anfrage ohne Code, Abmelden in fester Reihenfo
     expect([...stellen].sort((a, b) => a - b)).toEqual(stellen);
     // ein abgelegtes Gespräch wird beim Schreiben nie wieder angelegt (nurVorhanden), auch nicht beim Umbenennen
     expect(rumpf("gespraechSchreiben")).toMatch(/\{ nurVorhanden: Boolean\(g\.abgelegt\) \}/);
-    expect(rumpf("gespraechSchreiben")).toMatch(/if \(nachgezogen && nachgezogen\.fehlt\) \{ anderswoGeloescht\(g\); return; \}/);
+    expect(rumpf("gespraechSchreiben")).toMatch(/if \(nachgezogen && nachgezogen\.fehlt\) \{ anderswoGeloescht\(g\); return true; \}/);
     expect(rumpf("umbenennen")).toMatch(/ablageSpeichern\(\{ \.\.\.e \}, null, \{ nurVorhanden: true \}\)/);
   });
 

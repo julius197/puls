@@ -208,7 +208,7 @@
       if (a.phase !== "bereit") return; // inzwischen neu gedrückt
       if (a.verwerfen) { if (mikrofonDa) beiHinweis("Aufnahme verworfen."); return; }
       if (performance.now() - a.startZeit <= 700) beiHinweis("Halte das Mikrofon gedrückt, solange du sprichst.");
-      else beiHinweis(mikrofonDa ? "Das Mikrofon ist bereit. Jetzt gedrückt halten und sprechen." : "Noch nichts aufgenommen: Das Mikrofon startet noch.");
+      else beiHinweis(mikrofonDa ? "Mikrofon bereit. Jetzt halten und sprechen." : "Noch nichts aufgenommen. Moment noch …"); // einzeilig ab 320 px: Das Mikrofon darf dabei nicht verrutschen
     }
 
     async function start() {

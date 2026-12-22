@@ -479,19 +479,31 @@ async function alleFaelle(motor, browser, geraet, modus) {
     const halten = async (id, ms) => { await zeigerEreignis(page, "pointerdown", { id }); await warte(ms); await zeigerEreignis(page, "pointerup", { id }); };
     const sagt = (anfang, ms) => page.waitForFunction((m) => { const f = document.querySelector(".eingabe-fuss"); return f.textContent.startsWith(m) && f.getClientRects().length > 0; }, anfang, { timeout: ms, polling: 50 }).then(() => true, () => false);
     const fussLeer = () => page.waitForFunction(() => !document.querySelector(".eingabe-fuss").classList.contains("hinweis"), null, { timeout: 12000 });
+    // Zwei Zeilen Hinweis schöben das Mikrofon 17 px hoch – genau dann, wenn man drücken soll
+    const zeilen = async () => {
+      let hoch = 0;
+      for (const breit of geraet === "handy" ? [320, 390] : [1440]) {
+        await page.setViewportSize({ width: breit, height: geraet === "handy" ? 844 : 900 });
+        hoch = Math.max(hoch, await page.evaluate(() => document.querySelector(".eingabe-fuss").getBoundingClientRect().height / 17));
+      }
+      return Math.round(hoch);
+    };
     await page.evaluate(() => { window.__mikroMs = 3000; });
     await halten(121, 1200);
     pruefe(await sagt("Noch nichts aufgenommen", 1000), `${name}: langsames Mikrofon – sofort „Noch nichts aufgenommen“`);
-    pruefe(await sagt("Das Mikrofon ist bereit", 5000), `${name}: … und sobald es da ist: „Jetzt gedrückt halten und sprechen“`);
+    const eins = await zeilen();
+    pruefe(await sagt("Mikrofon bereit", 5000), `${name}: … und sobald es da ist: „Mikrofon bereit. Jetzt halten und sprechen“`);
+    const zwei = await zeilen();
+    pruefe(eins === 1 && zwei === 1, `${name}: beide Hinweise einzeilig${geraet === "handy" ? " (auch bei 320 px)" : ""}, das Mikrofon verrutscht nicht (${eins}, ${zwei})`);
     await fussLeer();
     await page.evaluate(() => { window.__mikroMs = 2000; });
     await halten(122, 120);
     pruefe(await sagt("Halte das Mikrofon gedrückt", 1000), `${name}: nur getippt – gleich „Halte das Mikrofon gedrückt“`);
-    await sagt("Das Mikrofon ist bereit", 5000);
+    await sagt("Mikrofon bereit", 5000);
     await fussLeer();
     await page.evaluate(() => { window.__mikroMs = 40; window.__tonHaengt = true; });
     await halten(123, 850);
-    pruefe(await sagt("Das Mikrofon ist bereit", 3000), `${name}: Ton-Prüfung hängt (Safari) – auch dann ein Hinweis`);
+    pruefe(await sagt("Mikrofon bereit", 3000), `${name}: Ton-Prüfung hängt (Safari) – auch dann ein Hinweis`);
     await page.evaluate(() => { window.__tonHaengt = false; });
     await fussLeer();
     if (geraet === "handy" && modus === "gespraech") {

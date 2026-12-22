@@ -90,6 +90,32 @@ async function demoSeite(ctx, hash = "#/brain/graph") {
   return { page, konsole };
 }
 const messen = (page) => page.evaluate(() => window.PulsBrainAnsicht.aktuell.messen());
+/**
+ * Mindestens ms warten, dann weiter, bis Kamera, Knoten und Seite wirklich stehen (acht Bilder lang gleich, höchstens 6 s).
+ * v2.12: Stockt der Rechner, fährt die Kamera weiter, statt zu springen – dann dauert ein Flug länger als sonst.
+ */
+const ruhe = async (page, ms) => {
+  await warte(ms);
+  await page.evaluate(() => new Promise((fertig) => {
+    const stand = () => {
+      const a = window.PulsBrainAnsicht && window.PulsBrainAnsicht.aktuell;
+      const m = a && a.messen();
+      const k = a && a.brain.knoten()[0];
+      const o = k && a.ort(k.id);
+      return `${m ? m.zoom : ""}|${o && o.x != null ? `${Math.round(o.x)},${Math.round(o.y)}` : ""}|${Math.round(window.scrollY)}`;
+    };
+    let letzter = stand();
+    let gleich = 0;
+    const bis = performance.now() + 6000;
+    const bild = () => {
+      const jetzt = stand();
+      gleich = jetzt === letzter ? gleich + 1 : 0;
+      letzter = jetzt;
+      if (gleich >= 8 || performance.now() > bis) fertig(); else requestAnimationFrame(bild);
+    };
+    requestAnimationFrame(bild);
+  }));
+};
 const ort = (page, id) => page.evaluate((i) => window.PulsBrainAnsicht.aktuell.ort(i), id);
 const idVon = (page, titel) => page.evaluate((t) => { const k = window.PulsBrainAnsicht.aktuell.brain.findeTitel(t); return k ? k.id : null; }, titel);
 const graphRuht = (page) => page.waitForFunction(() => { const m = window.PulsBrainAnsicht.aktuell.messen(); return Boolean(m && m.ruht); }, null, { timeout: 30000 });
@@ -98,7 +124,7 @@ async function graphFertig(page) {
   await page.waitForSelector("canvas.brain-graph-flaeche");
   await page.waitForFunction((n) => { const a = window.PulsBrainAnsicht.aktuell; const m = a.messen(); return a.brain.knoten().length === n && m && m.knoten === n; }, DEMO_KNOTEN, { timeout: 20000 });
   await graphRuht(page);
-  await warte(700);
+  await ruhe(page, 700);
 }
 const alleOrte = (page) => page.evaluate(() => {
   const a = window.PulsBrainAnsicht.aktuell;
@@ -192,7 +218,7 @@ const finger = (page, folge, zeigerId = 51) => page.evaluate(async ({ folge: lis
 }, { folge, zeigerId });
 /** Wisch von (x, y) um (dx, dy) in acht Schritten; halten = so lange liegt der Finger vorher still. */
 const wisch = (page, x, y, dx, dy, halten = 0) => finger(page, [["pointerdown", x, y, halten], ...Array.from({ length: 8 }, (_, i) => ["pointermove", x + (dx * (i + 1)) / 8, y + (dy * (i + 1)) / 8, 12]), ["pointerup", x + dx, y + dy, 0]]);
-const einpassen = async (page) => { await page.evaluate(() => document.querySelector('[data-brain="einpassen"]').click()); await warte(450); };
+const einpassen = async (page) => { await page.evaluate(() => document.querySelector('[data-brain="einpassen"]').click()); await ruhe(page, 450); };
 /** Liegt an der Stelle wirklich die Graphfläche (kein Bedienelement darüber)? */
 const aufFlaeche = (page, p) => page.evaluate(({ x, y }) => document.elementFromPoint(x, y) === document.querySelector("canvas.brain-graph-flaeche"), p);
 const zustand = (page) => page.evaluate(() => {
@@ -227,6 +253,45 @@ const ringPunkte = (page, id) => page.evaluate((i) => {
 // ---------------------------------------------------------------------------
 // Fund 1 – Handy: Blatt, Knoten, Kamera nach dem Schließen
 // ---------------------------------------------------------------------------
+/** Ein Eintrag mit Inhalt (das Blatt wird hoch) tief im Graphen – dort läge er nach dem Öffnen unter dem Blatt. */
+async function tieferEintrag(page, hoehe) {
+  const alle = (await alleOrte(page)).filter((k) => k.x != null).sort((a, b) => b.y - a.y);
+  for (const k of alle) {
+    if (k.y > hoehe - 30 || !(await aufFlaeche(page, k))) continue;
+    if (k.art === "praxiswissen" || k.art === "frage") return k;
+  }
+  return null;
+}
+/**
+ * v2.12 – ein älteres Handy, das beim Öffnen stockt (jedes Bild braucht 70 ms): Kamera und Seite gleiten trotzdem in einem
+ * Zug. Bis v2.11 fehlte dann der Anfang, der Graph sprang in einem Bild um vier Fünftel des Wegs. Nachgestellt mit einer
+ * Bremse in jedem Bild – so hängt die Prüfung nicht davon ab, wie beschäftigt der Rechner gerade ist.
+ */
+async function fund1Stocken(browser, motor) {
+  const hoehe = 844;
+  const name = `Fund 1 · ${motor} Handy 390×${hoehe}, stockt (70 ms je Bild)`;
+  const ctx = await kontext(browser, { geraet: "handy", breite: 390, hoehe });
+  const { page, konsole } = await demoSeite(ctx);
+  await graphFertig(page);
+  const ziel = await tieferEintrag(page, hoehe);
+  const vorher = await ort(page, ziel.id);
+  await spurStart(page, ziel.id);
+  await page.evaluate(() => {
+    window.__bremse = true;
+    const bremsen = () => { const bis = performance.now() + 70; while (performance.now() < bis) { /* beschäftigt */ } if (window.__bremse) requestAnimationFrame(bremsen); };
+    requestAnimationFrame(bremsen);
+  });
+  await page.touchscreen.tap(vorher.x, vorher.y);
+  await detailOffen(page);
+  await warte(2500);
+  await page.evaluate(() => { window.__bremse = false; });
+  const bw = bewegung(await spurEnde(page));
+  pruefe(bw.wechsel === 0 && bw.bilder >= 6 && bw.groesster <= Math.abs(bw.weg) * 0.5 + 2,
+    `${name}: der Knoten gleitet trotzdem in einem Zug an seinen Platz (${bw.bilder} Schritte in ${rund(bw.dauer)} ms, Weg ${rund(bw.weg)} px, größter Schritt ${rund(bw.groesster)} px, Richtungswechsel ${bw.wechsel})`);
+  pruefe(imBereich(await ort(page, ziel.id), await freierBereich(page), 8), `${name}: am Ende steht er im freien Streifen über dem Blatt`);
+  pruefe(konsole.length === 0, `${name}: keine Fehler in der Konsole${konsole.length ? ` (${konsole.slice(0, 3).join(" | ")})` : ""}`);
+  await ctx.close();
+}
 async function fund1Handy(browser, motor, { breite = 390, hoehe = 844, wenigBewegung = false } = {}) {
   const name = `Fund 1 · ${motor} Handy ${breite}×${hoehe}${wenigBewegung ? " (Bewegung reduziert)" : ""}`;
   const ctx = await kontext(browser, { geraet: "handy", breite, hoehe, wenigBewegung });
@@ -234,12 +299,7 @@ async function fund1Handy(browser, motor, { breite = 390, hoehe = 844, wenigBewe
   await graphFertig(page);
 
   // --- a) Tipp auf einen Knoten tief im Graphen (dort läge er nach dem Öffnen unter dem Blatt) ---
-  const alle = (await alleOrte(page)).filter((k) => k.x != null).sort((a, b) => b.y - a.y);
-  let ziel = null;
-  for (const k of alle) {
-    if (k.y > hoehe - 30 || !(await aufFlaeche(page, k))) continue;
-    if (k.art === "praxiswissen" || k.art === "frage") { ziel = k; break; } // Einträge mit Inhalt: Das Blatt wird hoch
-  }
+  const ziel = await tieferEintrag(page, hoehe);
   const vorher = { ...(await ort(page, ziel.id)), zoom: (await messen(page)).zoom, roll: await rollY(page), imBild: await imBild(page) };
   await spurStart(page, ziel.id);
   await warte(120);
@@ -299,20 +359,20 @@ async function fund1Handy(browser, motor, { breite = 390, hoehe = 844, wenigBewe
     if (tippbar) {
       await page.touchscreen.tap(eigen.x, eigen.y);
       await detailOffen(page);
-      await warte(900);
+      await ruhe(page, 900);
       const frei2 = await freierBereich(page);
       const offen2 = await ort(page, ziel.id);
       pruefe(imBereich(offen2, frei2, 8) && (await messen(page)).zoom === eigen.zoom, `${name}: eigener Ausschnitt – der getippte Knoten kommt in den freien Streifen, der Zoom bleibt (${eigen.zoom})`);
       await page.tap('[data-brain="detail-zu"]');
       await detailZu(page);
-      await warte(700);
+      await ruhe(page, 700);
       const zurueck = { ...(await ort(page, ziel.id)), zoom: (await messen(page)).zoom };
       pruefe(Math.hypot(zurueck.x - eigen.x, zurueck.y - eigen.y) < 2 && zurueck.zoom === eigen.zoom, `${name}: … und nach dem Schließen steht der eigene Ausschnitt wieder genau so da (Knoten (${rund(eigen.x)}, ${rund(eigen.y)}) → (${rund(zurueck.x)}, ${rund(zurueck.y)}))`);
 
       // --- d) bei offenem Blatt von Hand verschoben: Dann bleibt die Kamera, wo die Hand sie hingestellt hat ---
       await page.touchscreen.tap(zurueck.x, zurueck.y);
       await detailOffen(page);
-      await warte(900);
+      await ruhe(page, 900);
       const frei3 = await freierBereich(page);
       const vorWisch = await ort(page, ziel.id);
       const stelle = await page.evaluate(({ f }) => {
@@ -330,7 +390,7 @@ async function fund1Handy(browser, motor, { breite = 390, hoehe = 844, wenigBewe
       const rollOffen = await rollY(page);
       await page.tap('[data-brain="detail-zu"]');
       await detailZu(page);
-      await warte(700);
+      await ruhe(page, 700);
       const geblieben = await ort(page, ziel.id);
       const rollZu = await rollY(page);
       // im Fenster rückt nur die Seite zurück – die Kamera selbst bleibt: Lage relativ zur Fläche vergleichen
@@ -367,13 +427,13 @@ async function fund1Handy(browser, motor, { breite = 390, hoehe = 844, wenigBewe
     // --- f) Ruhe: Danach wird kein Bild mehr gezeichnet ---
     await warte(6600); // der Puls der „Zu klären“-Knoten läuft aus
     const b1 = (await messen(page)).bilder;
-    await warte(900);
+    await ruhe(page, 900);
     pruefe((await messen(page)).bilder === b1, `${name}: in Ruhe wird kein einziges Bild gezeichnet (${(await messen(page)).bilder - b1} in 0,9 s)`);
   }
   if (wenigBewegung) {
     await warte(500);
     const b1 = (await messen(page)).bilder;
-    await warte(900);
+    await ruhe(page, 900);
     pruefe((await messen(page)).bilder === b1, `${name}: keine dauerhafte Bewegung (${(await messen(page)).bilder - b1} Bilder in 0,9 s)`);
   }
   pruefe(konsole.length === 0, `${name}: keine Fehler in der Konsole${konsole.length ? ` (${konsole.slice(0, 3).join(" | ")})` : ""}`);
@@ -405,7 +465,7 @@ async function fund1Wege(browser, motor) {
     await page.waitForFunction(BEREIT, null, { timeout: 20000 });
     await detailOffen(page);
     await page.waitForFunction((n) => { const m = window.PulsBrainAnsicht.aktuell.messen(); return m && m.knoten === n && m.ruht; }, DEMO_KNOTEN, { timeout: 30000 });
-    await warte(1000);
+    await ruhe(page, 1000);
     const m = await messen(page);
     const frei = await freierBereich(page);
     const o = await ort(page, "s-standorte");
@@ -413,7 +473,7 @@ async function fund1Wege(browser, motor) {
     pruefe(frei.hoehe >= 150 && imBereich(o, frei, 8), `${name}: Deep-Link – der Knoten steht im freien Streifen über dem Blatt (${rund(frei.hoehe)} px frei, Knoten y ${rund(o.y)})`);
     await page.tap('[data-brain="detail-zu"]');
     await detailZu(page);
-    await warte(800);
+    await ruhe(page, 800);
     const b = await imBild(page);
     const m2 = await messen(page);
     pruefe(b.zahl === b.von && m2.zoom > 0.3 && (await rollY(page)) <= 2, `${name}: Deep-Link – nach dem Schließen alle Knoten im Bild, eingepasst in die ganze Fläche (${b.zahl} von ${b.von}, Zoom ${m2.zoom})`);
@@ -432,13 +492,13 @@ async function fund1Wege(browser, motor) {
     await page.touchscreen.tap(o.x, o.y);
     await detailOffen(page).catch(() => {});
     await graphRuht(page);
-    await warte(1000);
+    await ruhe(page, 1000);
     const offen = await detailTitel(page);
     const m = await messen(page);
     const frei = await freierBereich(page);
     const gewaehlt = await page.evaluate(() => location.hash.split("/")[2]);
     pruefe(Boolean(offen) && m.zoom > 0.25 && imBereich(await ort(page, gewaehlt), frei, 8), `${name}: früher Tipp (Layout lief noch: ${lief}) – nach der Ruhe steht der Knoten im freien Streifen, der Zoom bleibt vernünftig (${m.zoom}, vorher 0,1)`);
-    if (offen) { await page.tap('[data-brain="detail-zu"]'); await detailZu(page); await warte(800); }
+    if (offen) { await page.tap('[data-brain="detail-zu"]'); await detailZu(page); await ruhe(page, 800); }
     const b = await imBild(page);
     pruefe(b.zahl === b.von, `${name}: früher Tipp – nach dem Schließen alle Knoten im Bild (${b.zahl} von ${b.von})`);
     await ctx.close();
@@ -460,7 +520,7 @@ async function fund1Wege(browser, motor) {
     await warte(150);
     await page.touchscreen.tap(chip.x, chip.y);
     await detailOffen(page);
-    await warte(1200);
+    await ruhe(page, 1200);
     const spur = (await spurEnde(page)).filter((e) => e.brain);
     const id = await page.evaluate(() => location.hash.split("/")[2]);
     const frei = await freierBereich(page);
@@ -472,7 +532,7 @@ async function fund1Wege(browser, motor) {
     pruefe(spur.length > 5 && rollStaende.length === 1 && rollStaende[0] > 100, `${name}: Sprung vom Chip – die Ansicht erscheint gleich an der richtigen Stelle, kein sichtbarer Scroll-Sprung (Rollstände im Bild: ${rollStaende.join(" → ")})`);
     await page.tap('[data-brain="detail-zu"]');
     await detailZu(page);
-    await warte(800);
+    await ruhe(page, 800);
     const nach = await ort(page, id);
     const f = await rechteck(page, "#brain-graph-rahmen");
     pruefe(nach.x >= f.x && nach.x <= f.rechts && nach.y >= f.y && nach.y <= f.unten && (await rollY(page)) <= 2, `${name}: Sprung vom Chip – nach dem Schließen liegt der Knoten weiter im Bild (y ${rund(nach.y)}, Fläche ${rund(f.y)}–${rund(f.unten)})`);
@@ -497,7 +557,7 @@ async function fund1Laptop(browser, motor) {
   await warte(100);
   await page.mouse.click(vorher.x, vorher.y);
   await detailOffen(page);
-  await warte(900);
+  await ruhe(page, 900);
   const spur = await spurEnde(page);
   const frei = await freierBereich(page);
   const offen = await ort(page, ziel.id);
@@ -506,7 +566,7 @@ async function fund1Laptop(browser, motor) {
   pruefe(bw.wechsel === 0 && bw.bilder >= (motor === "webkit" ? 3 : 6), `${name}: … in einem Zug (${bw.bilder} Schritte, Richtungswechsel ${bw.wechsel})`);
   await page.click('[data-brain="detail-zu"]');
   await detailZu(page);
-  await warte(700);
+  await ruhe(page, 700);
   const nachher = await ort(page, ziel.id);
   pruefe(Math.hypot(nachher.x - vorher.x, nachher.y - vorher.y) < 2 && (await messen(page)).zoom === zoomVorher, `${name}: nach dem Schließen steht die Kamera wieder wie vorher (Knoten x ${rund(vorher.x)} → ${rund(nachher.x)})`);
   // Sprung per Adresse am Laptop (Deep-Link): eingepasst wird in den Bereich neben dem Panel
@@ -516,7 +576,7 @@ async function fund1Laptop(browser, motor) {
   await page2.waitForFunction(BEREIT, null, { timeout: 20000 });
   await detailOffen(page2);
   await page2.waitForFunction((n) => { const m = window.PulsBrainAnsicht.aktuell.messen(); return m && m.knoten === n && m.ruht; }, DEMO_KNOTEN, { timeout: 30000 });
-  await warte(1000);
+  await ruhe(page2, 1000);
   const frei2 = await freierBereich(page2);
   const orte = (await alleOrte(page2)).filter((k) => k.x != null);
   const drin = orte.filter((k) => imBereich(k, frei2)).length;
@@ -529,6 +589,78 @@ async function fund1Laptop(browser, motor) {
 // ---------------------------------------------------------------------------
 // Fund 2 – Doppeltipp/Doppelklick
 // ---------------------------------------------------------------------------
+/** Nach einem Versuch: Rückfragen, Fokus-Modus, Filter und Detail zu, geänderte Status zurück, alles zeigen. */
+async function allesZu(page, alt) {
+  for (let i = 0; i < 2; i++) if (await page.evaluate(() => Boolean(document.querySelector("dialog[open]")))) { await page.keyboard.press("Escape"); await warte(150); }
+  await page.evaluate(async (status) => {
+    const a = window.PulsBrainAnsicht.aktuell;
+    for (const k of a.brain.knoten()) if (status[k.id] && status[k.id] !== k.status && !k.geschuetzt) await a.brain.statusSetzen(k.id, status[k.id]);
+    const klick = (sel) => { const e = document.querySelector(sel); if (e) e.click(); };
+    if (!document.querySelector("#brain-fokus").hidden) klick('[data-brain="fokus-aus"]');
+    klick('[data-brain="filter-weg"]');
+  }, alt.status);
+  await warte(150);
+  await page.evaluate(() => { const zu = document.querySelector('[data-brain="detail-zu"]'); if (zu && !document.querySelector("#brain-detail").hidden) zu.click(); });
+  await warte(250);
+  await einpassen(page);
+}
+/**
+ * Zweimal tippen und messen, wie weit die Tipps wirklich auseinanderlagen (v2.12): Playwright wartet auf die App, unter Last wurden aus
+ * 280 ms leicht 350 – dann waren es zwei getrennte Tipps und kein Doppeltipp. Dazu: Lag der zweite Tipp auf einem Knopf im Detail?
+ */
+const tippsMitschreiben = (page) => page.evaluate(() => {
+  window.__tipps = [];
+  window.__imDetail = false;
+  window.addEventListener("pointerup", (e) => window.__tipps.push(e.timeStamp), true);
+  window.addEventListener("pointerdown", (e) => { window.__imDetail = Boolean(e.target instanceof Element && e.target.closest("#brain-detail button, #brain-detail a[href], #brain-detail summary")); }, true);
+});
+async function zweimalTippen(page, mobil, o, pause) {
+  await page.evaluate(() => { window.__tipps.length = 0; });
+  const tippen = () => (mobil ? page.touchscreen.tap(o.x, o.y) : page.mouse.click(o.x, o.y));
+  const eins = tippen(); await warte(pause); const zwei = tippen(); await Promise.all([eins, zwei]);
+  return page.evaluate(() => Math.round(window.__tipps[1] - window.__tipps[0]));
+}
+/** Was hat sich gegenüber vorher verändert, außer dass ein Detail offen ist? Leer = nichts. */
+function nebenwirkungVon(vorher, nachher) {
+  const geaendert = Object.keys(nachher.status).filter((id) => vorher.status[id] !== nachher.status[id]);
+  return geaendert.length ? `Status ${vorher.status[geaendert[0]]} → ${nachher.status[geaendert[0]]}` : nachher.dialog ? "Dialog offen" : nachher.fokus ? "Fokus-Modus an" : nachher.filter ? "Filter gesetzt" : nachher.bearbeitet ? "Bearbeiten offen" : "";
+}
+/**
+ * v2.12 – langsam doppelt getippt (rund 400 ms, die ältere Kollegin): Für den Graphen sind das zwei Tipps, und die Sperre des Blatts
+ * (350 ms) ist schon vorbei. Der zweite Tipp darf trotzdem nichts auslösen, was eben erst unter dem Finger aufgegangen ist.
+ */
+async function fund2Langsam(browser, motor) {
+  const name = `Fund 2 · ${motor} Handy 390×844, langsam doppelt getippt`;
+  const ctx = await kontext(browser, { geraet: "handy" });
+  const { page, konsole } = await demoSeite(ctx);
+  await graphFertig(page);
+  await tippsMitschreiben(page);
+  const hoehe = page.viewportSize().height;
+  const knoten = (await alleOrte(page)).filter((k) => k.x != null && k.y > hoehe * 0.45 && k.y < hoehe - 20).sort((a, b) => a.y - b.y); // dort liegt gleich das Blatt
+  let gezaehlte = 0;
+  let aufKnopf = 0;
+  const falsch = [];
+  for (const k of knoten) {
+    if (aufKnopf >= 4 || gezaehlte >= 16) break;
+    const o = await ort(page, k.id);
+    if (!o || o.y > hoehe - 20 || !(await aufFlaeche(page, o))) continue;
+    const vorher = await zustand(page);
+    const abstand = await zweimalTippen(page, true, o, 370);
+    const getroffen = await page.evaluate(() => window.__imDetail);
+    await ruhe(page, 500);
+    if (abstand > 350 && abstand < 490) {
+      gezaehlte++;
+      if (getroffen) aufKnopf++;
+      const nachher = await zustand(page);
+      const folge = nebenwirkungVon(vorher, nachher) || (nachher.hash !== `#/brain/${k.id}` ? `offen ist ${nachher.hash}` : "");
+      if (folge) falsch.push(`${k.titel.slice(0, 22)}: ${folge}`);
+    }
+    await allesZu(page, vorher);
+  }
+  pruefe(gezaehlte >= 8 && aufKnopf >= 1 && falsch.length === 0, `${name}: Der zweite Tipp löst im eben aufgegangenen Blatt nichts aus (${gezaehlte} Knoten, ${aufKnopf}-mal lag ein Knopf unter dem Finger, ${falsch.length} falsch${falsch.length ? ` – ${falsch.slice(0, 3).join(" · ")}` : ""})`);
+  pruefe(konsole.length === 0, `${name}: keine Fehler in der Konsole${konsole.length ? ` (${konsole.slice(0, 3).join(" | ")})` : ""}`);
+  await ctx.close();
+}
 async function fund2(browser, motor, geraet) {
   const mobil = geraet === "handy";
   const name = `Fund 2 · ${motor} ${mobil ? "Handy 390×844" : "Laptop 1440×900"}`;
@@ -543,30 +675,10 @@ async function fund2(browser, motor, geraet) {
   kandidaten = kandidaten.sort((a, b) => a.y - b.y).filter((_, i, l) => i % Math.max(1, Math.floor(l.length / 12)) === 0).slice(0, 12);
   const zuKlaeren = (await alleOrte(page)).find((k) => k.status === "zu_klaeren" && k.y < hoehe - 20);
   if (zuKlaeren && !kandidaten.some((k) => k.id === zuKlaeren.id)) kandidaten.push(zuKlaeren);
-  const aufraeumen = async (alt) => {
-    for (let i = 0; i < 2; i++) if (await page.evaluate(() => Boolean(document.querySelector("dialog[open]")))) { await page.keyboard.press("Escape"); await warte(150); }
-    await page.evaluate(async (status) => {
-      const a = window.PulsBrainAnsicht.aktuell;
-      for (const k of a.brain.knoten()) if (status[k.id] && status[k.id] !== k.status && !k.geschuetzt) await a.brain.statusSetzen(k.id, status[k.id]);
-      const klick = (sel) => { const e = document.querySelector(sel); if (e) e.click(); };
-      if (!document.querySelector("#brain-fokus").hidden) klick('[data-brain="fokus-aus"]');
-      klick('[data-brain="filter-weg"]');
-    }, alt.status);
-    await warte(150);
-    await page.evaluate(() => { const zu = document.querySelector('[data-brain="detail-zu"]'); if (zu && !document.querySelector("#brain-detail").hidden) zu.click(); });
-    await warte(250);
-    await einpassen(page);
-  };
-  // Zweimal tippen und messen, wie weit die Tipps wirklich auseinanderlagen (v2.12): Playwright wartet auf die App, unter Last wurden aus
-  // 280 ms leicht 350 – dann waren es zwei getrennte Tipps und kein Doppeltipp
-  await page.evaluate(() => { window.__tipps = []; window.addEventListener("pointerup", (e) => window.__tipps.push(e.timeStamp), true); });
-  const zweimal = async (o, pause) => {
-    await page.evaluate(() => { window.__tipps.length = 0; });
-    const tippen = () => (mobil ? page.touchscreen.tap(o.x, o.y) : page.mouse.click(o.x, o.y));
-    const eins = tippen(); await warte(pause); const zwei = tippen(); await Promise.all([eins, zwei]);
-    return page.evaluate(() => Math.round(window.__tipps[1] - window.__tipps[0]));
-  };
-  const DOPPEL = 320; // brain-graph.js: DOPPEL_MS
+  const aufraeumen = (alt) => allesZu(page, alt);
+  await tippsMitschreiben(page);
+  const zweimal = (o, pause) => zweimalTippen(page, mobil, o, pause);
+  const DOPPEL = 500; // brain-graph.js: DOPPEL_MS (bis v2.11: 320)
   for (const pause of mobil ? [180, 280] : [130]) {
     let zuLangsam = 0;
     let zentriert = 0;
@@ -580,7 +692,7 @@ async function fund2(browser, motor, geraet) {
       const vorher = await zustand(page);
       const z0 = (await messen(page)).zoom;
       const abstand = await zweimal(o, pause);
-      await warte(800);
+      await ruhe(page, 800);
       if (abstand >= DOPPEL) { zuLangsam++; await aufraeumen(vorher); continue; } // kein Doppeltipp – zählt nicht
       const nachher = await zustand(page);
       const m = await messen(page);
@@ -591,8 +703,7 @@ async function fund2(browser, motor, geraet) {
       const istZentriert = m.zoom >= 1.3 && m.zoom > z0 * 1.2 && mitte < 30;
       if (istZentriert) zentriert++;
       if (nachher.hash === `#/brain/${k.id}`) richtigesDetail++;
-      const geaendert = Object.keys(nachher.status).filter((id) => vorher.status[id] !== nachher.status[id]);
-      const folge = geaendert.length ? `Status ${vorher.status[geaendert[0]]} → ${nachher.status[geaendert[0]]}` : nachher.dialog ? "Dialog offen" : nachher.fokus ? "Fokus-Modus an" : nachher.filter ? "Filter gesetzt" : nachher.bearbeitet ? "Bearbeiten offen" : "";
+      const folge = nebenwirkungVon(vorher, nachher);
       if (folge) { nebenwirkung++; faelle.push(`${k.titel.slice(0, 22)}: ${folge}`); } else if (!istZentriert) faelle.push(`${k.titel.slice(0, 22)}: nicht zentriert (Zoom ${m.zoom}, ${rund(mitte)} px neben der Mitte)`);
       await aufraeumen(vorher);
     }
@@ -610,22 +721,30 @@ async function fund2(browser, motor, geraet) {
       const z0 = (await messen(page)).zoom;
       if (sperreMs) await page.evaluate((ms) => { document.querySelector("canvas.brain-graph-flaeche").addEventListener("pointerup", () => { const bis = performance.now() + ms; while (performance.now() < bis); }, { once: true }); }, sperreMs);
       const abstand = await zweimal(o, pause);
-      await warte(1100);
+      await ruhe(page, 1100);
       const m = await messen(page);
       await aufraeumen(await zustand(page));
       return { naeher: m.zoom >= 1.3 && m.zoom > z0 * 1.2, abstand };
     };
     const langsam = await doppelt(450, 120);
-    pruefe(langsam.abstand >= 320 || langsam.naeher, `${name}: auch wenn die App gerade beschäftigt ist, zählt der Doppeltipp (Tipps ${langsam.abstand} ms auseinander, App 450 ms beschäftigt, zentriert: ${langsam.naeher})`);
+    pruefe(langsam.abstand >= DOPPEL || langsam.naeher, `${name}: auch wenn die App gerade beschäftigt ist, zählt der Doppeltipp (Tipps ${langsam.abstand} ms auseinander, App 450 ms beschäftigt, zentriert: ${langsam.naeher})`);
     const getrennt = await doppelt(0, 700);
-    pruefe(getrennt.abstand > 320 && !getrennt.naeher, `${name}: zwei getrennte Tipps sind keiner (${getrennt.abstand} ms auseinander, zentriert: ${getrennt.naeher})`);
+    pruefe(getrennt.abstand > DOPPEL && !getrennt.naeher, `${name}: zwei getrennte Tipps sind keiner (${getrennt.abstand} ms auseinander, zentriert: ${getrennt.naeher})`);
   }
   // die Sperre ist reine CSS-Sache und kurz: gleich nach dem Öffnen nimmt das Detail keine Zeiger an, kurz darauf wieder
   const k = kandidaten[Math.floor(kandidaten.length / 2)];
   const o = await ort(page, k.id);
+  // mitgeschrieben in der Seite: Bis Playwright auf einem vollen Rechner nachfragt, sind die 350 ms schon um
+  await page.evaluate(() => {
+    const a = document.querySelector("#ansicht-brain");
+    const zeigerAus = (sel) => getComputedStyle(document.querySelector(sel)).pointerEvents === "none";
+    window.__sperre = false;
+    const b = new MutationObserver(() => { if (a.classList.contains("tipp-sperre")) { window.__sperre = zeigerAus("#brain-detail") && zeigerAus(".brain-graph-karte"); b.disconnect(); } });
+    b.observe(a, { attributes: true, attributeFilter: ["class"] });
+  });
   if (mobil) await page.touchscreen.tap(o.x, o.y); else await page.mouse.click(o.x, o.y);
   await detailOffen(page);
-  const gesperrt = await page.evaluate(() => { const d = document.querySelector("#brain-detail"); return getComputedStyle(d).pointerEvents === "none" && getComputedStyle(document.querySelector(".brain-graph-karte")).pointerEvents === "none"; });
+  const gesperrt = await page.evaluate(() => window.__sperre);
   // ein Klick direkt nach dem Öffnen geht nicht verloren: Er wartet die Sperre ab (Playwright prüft das Trefferziel)
   if (mobil) await page.tap('[data-brain="detail-zu"]'); else await page.click('[data-brain="detail-zu"]');
   await detailZu(page).catch(() => {});
@@ -639,7 +758,7 @@ async function fund2(browser, motor, geraet) {
     const z = kandidaten[0];
     const oz = await ort(page, z.id);
     await page.mouse.dblclick(oz.x, oz.y);
-    await warte(900);
+    await ruhe(page, 900);
     const freiZ = await freierBereich(page);
     const pz = await ort(page, z.id);
     pruefe((await messen(page)).zoom >= 1.3 && Math.hypot(pz.x - (freiZ.links + freiZ.rechts) / 2, pz.y - (freiZ.oben + freiZ.unten) / 2) < 30 && (await page.evaluate(() => location.hash)) === `#/brain/${z.id}`, `${name}: schneller Doppelklick (ohne Pause) zentriert ebenfalls in der Mitte des freien Bereichs`);
@@ -665,7 +784,7 @@ async function fund3(browser, motor, { breite = 390, hoehe = 844 } = {}) {
   const ctx = await kontext(browser, { geraet: "handy", breite, hoehe });
   const { page, konsole } = await demoSeite(ctx);
   await graphFertig(page);
-  const zurueck = async () => { await page.evaluate(() => document.querySelector('[data-brain="anordnen"]').click()); await warte(300); await graphRuht(page); await warte(700); await einpassen(page); };
+  const zurueck = async () => { await page.evaluate(() => document.querySelector('[data-brain="anordnen"]').click()); await warte(300); await graphRuht(page); await ruhe(page, 700); await einpassen(page); };
   // Ein Knoten mit Platz daneben: Start 15 px neben seiner Mitte, in der Richtung mit dem meisten Abstand zu anderen Knoten
   const stelleNeben = async () => {
     const alle = (await alleOrte(page)).filter((k) => k.x != null);
@@ -842,23 +961,23 @@ async function fund4(browser, motor) {
   let o = await ort(page, standorte);
   await page.mouse.click(o.x, o.y);
   await detailOffen(page);
-  await warte(700);
+  await ruhe(page, 700);
   const draussen = await hinaus(standorte);
   let v = await lage(standorte);
   await page.fill("#brain-suche", "Ring");
-  await warte(700);
+  await ruhe(page, 700);
   let n = await lage(standorte);
   pruefe(draussen && abstand(v, n) < 2 && (await detailTitel(page)) === "Standorte", `${name}: Auswahl außer Sicht geschoben, dann gesucht – die Kamera bleibt (bewegt um ${rund(abstand(v, n), 1)} px, vorher über 500)`);
   v = await lage(standorte);
   await page.click('[data-brain="filter-art"][data-wert="praxiswissen"]');
-  await warte(700);
+  await ruhe(page, 700);
   n = await lage(standorte);
   pruefe(abstand(v, n) < 2, `${name}: Arten-Chip geklickt – die Kamera bleibt (${rund(abstand(v, n), 1)} px)`);
   await page.click('[data-brain="filter-weg"]');
   await warte(400);
   v = await lage(standorte);
   await page.click('[data-brain="filter-auf"]');
-  await warte(700);
+  await ruhe(page, 700);
   n = await lage(standorte);
   pruefe(abstand(v, n) < 2, `${name}: nur die Filterzeile aufgeklappt – die Kamera bleibt (${rund(abstand(v, n), 1)} px relativ zur Flächenmitte)`);
   await page.click('[data-brain="filter-auf"]');
@@ -867,7 +986,7 @@ async function fund4(browser, motor) {
   await warte(500);
   v = await lage(standorte);
   await page.evaluate(async () => { const b = window.PulsBrainAnsicht.aktuell.brain; const k = b.findeTitel("Sensopro"); await b.statusSetzen(k.id, k.status === "entwurf" ? "bestaetigt" : "entwurf"); });
-  await warte(700);
+  await ruhe(page, 700);
   n = await lage(standorte);
   pruefe(abstand(v, n) < 2, `${name}: Änderung an einem anderen Eintrag (neu gezeichnet) – die Kamera bleibt (${rund(abstand(v, n), 1)} px)`);
   await page.evaluate(async () => { const b = window.PulsBrainAnsicht.aktuell.brain; await b.rueckgaengig(); });
@@ -880,7 +999,7 @@ async function fund4(browser, motor) {
   if (andere) {
     await hinaus(andere);
     await page.evaluate((id) => { location.hash = `#/brain/${id}`; }, andere);
-    await warte(900);
+    await ruhe(page, 900);
     pruefe(imBereich(await ort(page, andere), await freierBereich(page), 8), `${name}: Wechsel der Auswahl (Verweis im Detail) holt den neuen Knoten einmal in den Blick`);
   } else pruefe(false, `${name}: kein Verweis im Detail gefunden`);
 
@@ -907,7 +1026,7 @@ async function fund4(browser, motor) {
   await weitereAuf(page);
   await page.click('#brain-detail [data-brain="fokus-an"]');
   await page.waitForSelector("#brain-fokus:not([hidden])");
-  await warte(800);
+  await ruhe(page, 800);
   const zFokus = (await messen(page)).zoom;
   const frei = await freierBereich(page);
   const mitte = { x: (frei.links + frei.rechts) / 2, y: (frei.oben + frei.unten) / 2 };
@@ -916,10 +1035,10 @@ async function fund4(browser, motor) {
   await warte(300);
   const zSelbst = (await messen(page)).zoom;
   await page.fill("#brain-suche", "Nür");
-  await warte(700);
+  await ruhe(page, 700);
   const zNachTippen = (await messen(page)).zoom;
   await page.fill("#brain-suche", "");
-  await warte(700);
+  await ruhe(page, 700);
   const zNachLeeren = (await messen(page)).zoom;
   pruefe(zSelbst > zFokus * 1.1 && zNachTippen === zSelbst && zNachLeeren === zSelbst, `${name}: Fokus-Modus – der eigene Zoom bleibt beim Tippen und Leeren der Suche (${zFokus} → selbst ${zSelbst} → ${zNachTippen} → ${zNachLeeren}; vorher zurück auf ${zFokus})`);
   const nachbarn = (await alleOrte(page)).filter((k) => k.sichtbar !== false && k.id !== standorte);
@@ -927,12 +1046,12 @@ async function fund4(browser, motor) {
   for (const k of nachbarn) { const p = await ort(page, k.id); if (p && p.sichtbar && imBereich(p, frei, 40) && (await aufFlaeche(page, p))) sichtbar.push({ ...k, ...p }); }
   if (sichtbar.length) {
     await page.mouse.click(sichtbar[0].x, sichtbar[0].y);
-    await warte(800);
+    await ruhe(page, 800);
     pruefe((await messen(page)).zoom === zSelbst && (await detailTitel(page)) === sichtbar[0].titel, `${name}: Fokus-Modus – Klick auf einen Nachbarn öffnet ihn, der eigene Zoom bleibt (${(await messen(page)).zoom})`);
   } else pruefe(false, `${name}: kein Nachbar im Fokus sichtbar`);
   // Tiefe ändern passt weiter neu ein (das ist ein Wechsel, kein Neuzeichnen)
   await page.click('[data-brain="fokus-tiefe"][data-wert="3"]');
-  await warte(800);
+  await ruhe(page, 800);
   pruefe((await messen(page)).zoom !== zSelbst, `${name}: Fokus-Modus – eine andere Tiefe passt weiter neu ein (Zoom ${zSelbst} → ${(await messen(page)).zoom})`);
   pruefe(konsole.length === 0, `${name}: keine Fehler in der Konsole${konsole.length ? ` (${konsole.slice(0, 3).join(" | ")})` : ""}`);
   await ctx.close();
@@ -1012,16 +1131,16 @@ async function fund5und7(browser, motor) {
         // mit offenem Panel: Die Minimap rückt neben das Panel – auch dann liegt nach „Alles zeigen“ nichts darunter
         await page.evaluate(() => { location.hash = "#/brain/s-standorte"; });
         await detailOffen(page);
-        await warte(700);
+        await ruhe(page, 700);
         await page.click('[data-brain="einpassen"]');
-        await warte(700);
+        await ruhe(page, 700);
         const mitPanel = await ueberdeckt(page);
         const frei = await freierBereich(page);
         const orte = (await alleOrte(page)).filter((k) => k.x != null);
         pruefe(mitPanel.unter.length === 0 && orte.every((k) => k.x + k.r <= frei.rechts), `Fund 5 · ${name}: mit offenem Panel zeigt „Alles zeigen“ alles links davon, nichts unter der dorthin gerückten Minimap (${mitPanel.unter.length}${mitPanel.unter.length ? `: ${mitPanel.unter.slice(0, 3).join(", ")}` : ""})`);
         await page.click('[data-brain="detail-zu"]');
         await detailZu(page);
-        await warte(700);
+        await ruhe(page, 700);
         const zurueck = await ueberdeckt(page);
         pruefe(zurueck.unter.length === 0 && zurueck.aussen === 0, `Fund 5 · ${name}: Panel wieder zu – das Bild füllt wieder die ganze Fläche, nichts liegt unter einem Bedienelement`);
       }
@@ -1051,9 +1170,10 @@ for (const motor of MOTOREN) {
       await fund1Wege(browser, motor);
       await fund1Handy(browser, motor, { breite: 320, hoehe: 568 });
       await fund1Handy(browser, motor, { wenigBewegung: true });
+      await fund1Stocken(browser, motor);
       await fund1Laptop(browser, motor);
     }
-    if (FUNDE.has("2")) { await fund2(browser, motor, "handy"); await fund2(browser, motor, "laptop"); }
+    if (FUNDE.has("2")) { await fund2(browser, motor, "handy"); await fund2(browser, motor, "laptop"); await fund2Langsam(browser, motor); }
     if (FUNDE.has("3")) { await fund3(browser, motor); await fund3(browser, motor, { breite: 320, hoehe: 568 }); await fund3Maus(browser, motor); }
     if (FUNDE.has("4")) await fund4(browser, motor);
     if (FUNDE.has("5") || FUNDE.has("7")) await fund5und7(browser, motor);

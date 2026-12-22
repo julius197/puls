@@ -1211,8 +1211,10 @@
   const DIMM_HOVER = 0.16;    // Rest beim Zeigen auf einen Knoten
   const DIMM_TREFFER = 0.22;  // Rest bei Suchtreffern
   const FLUG_MS = 200; // v2.9: derselbe Takt wie Dialoge und Seiten (--t)
-  const DOPPEL_MS = 320;      // zwei Tipps an derselben Stelle in dieser Zeit = Doppeltipp
-  const DOPPEL_PX = 24;
+  // Zwei Tipps an derselben Stelle in dieser Zeit = Doppeltipp. Dieselben Werte wie in app.js (DOPPELT_MS/_PX): Wer langsam doppelt
+  // tippt (bis v2.11 galt das ab 320 ms als neuer Tipp), öffnet nicht den Eintrag, der inzwischen unter dem Finger liegt (v2.12)
+  const DOPPEL_MS = 500;
+  const DOPPEL_PX = 32;
   const HALTEN_MS = 250;      // Finger so lange still auf einem Knoten = gegriffen (kürzer als ein Doppeltipp – ein gehaltener Tipp ist nie dessen zweiter)
   const PULS_MS = 6000;       // „zu klären“ pulsiert so lange nach dem Erscheinen – danach steht der Ring still (kein Dauerlauf)
   const PULS_PERIODE = 1700;
@@ -1262,6 +1264,7 @@
     // ---------- Elemente ----------
     const flaeche = dok.createElement("canvas");
     flaeche.className = "brain-graph-flaeche";
+    flaeche.dataset.mehrfach = ""; // hier zählt auch der zweite Tipp (er zentriert) – landet er im eben aufgegangenen Detail, tut er nichts (app.js)
     flaeche.tabIndex = 0;
     flaeche.setAttribute("role", "application");
     flaeche.setAttribute("aria-roledescription", "Wissensgraph");
@@ -2266,6 +2269,16 @@
     }
 
     // ---------- Bildschleife: nur bei Bedarf ----------
+    /**
+     * Fortschritt 0…1 einer Bewegung. Stockt ein Bild (am älteren Handy, während das Detail aufgeht), geht es danach dort
+     * weiter, wo es stand – je Bild höchstens ein Achtel der Dauer. Sonst fehlt der Anfang, und der Graph springt (v2.12).
+     */
+    function fortschritt(lauf, zeit) {
+      if (!lauf.start) lauf.start = zeit;
+      else lauf.start += Math.max(0, zeit - lauf.bild - lauf.dauer / 8);
+      lauf.bild = zeit;
+      return klemmen((zeit - lauf.start) / lauf.dauer, 0, 1);
+    }
     function anfordern() {
       if (rafId || !istAktiv || zerstoert) return;
       rafId = fenster.requestAnimationFrame(bild);
@@ -2277,8 +2290,7 @@
       let weiter = false;
       if (treiber && treiber.tick(6)) weiter = true;
       if (uebergang && uebergang.ziel) {
-        if (!uebergang.start) uebergang.start = zeit;
-        const t = klemmen((zeit - uebergang.start) / uebergang.dauer, 0, 1);
+        const t = fortschritt(uebergang, zeit);
         const e = 1 - Math.pow(1 - t, 3);
         const { von, ziel, hatte } = uebergang;
         if (ziel.length === K.length * 2) {
@@ -2291,8 +2303,7 @@
         if (t >= 1 || ziel.length !== K.length * 2) uebergang = null; else weiter = true;
       }
       if (flug) {
-        if (!flug.start) flug.start = zeit;
-        const t = klemmen((zeit - flug.start) / flug.dauer, 0, 1);
+        const t = fortschritt(flug, zeit);
         const e = 1 - Math.pow(1 - t, 4); // weich auslaufend
         kam = {
           x: flug.von.x + (flug.nach.x - flug.von.x) * e,

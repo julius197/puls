@@ -624,9 +624,12 @@
         if (lauf !== rollLauf) return;
         const von = window.scrollY;
         if (sofort || Math.abs(ziel - von) < 1) { window.scrollTo(0, ziel); rollZiel = null; return; }
+        let start = t0, bild = t0;
         const schritt = (t) => {
           if (lauf !== rollLauf) return;
-          const p = Math.min(1, (t - t0) / 260);
+          start += Math.max(0, t - bild - 260 / 8); // stockt ein Bild, geht es danach dort weiter – wie die Kamera (brain-graph.js)
+          bild = t;
+          const p = Math.min(1, (t - start) / 260);
           window.scrollTo(0, von + (ziel - von) * (1 - Math.pow(1 - p, 4)));
           if (p < 1) requestAnimationFrame(schritt); else rollZiel = null;
         };

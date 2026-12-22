@@ -21,7 +21,7 @@ ANTHROPIC_EFFORT = "low"
 ANTHROPIC_EFFORT_BERICHT = "medium"
 ANTHROPIC_EFFORT_REZEPT = "medium"
 # Modell je Aufgabe (v2.12, gelesen von src/modelle.js): MODELL_… = "modell:aufwand". Keine Zeile = ANTHROPIC_MODELL oben.
-# Nimmt die API ein Modell nicht an, antwortet weiter claude-opus-5-5 (im Log: „Modell für … nicht nutzbar“).
+# Nimmt die API ein Modell nicht an, antwortet weiter claude-opus-5-5 (im Log: „Modell für …: … ging nicht“).
 # VORSCHLAG, NOCH AUS – gilt erst ohne das # davor und nach `npx wrangler deploy`, also erst nach der Freigabe:
 # Schritt 1, kurze Antworten: Sonnet 5.6 (halber Preis; ob auch schneller, vorher messen)
 #MODELL_GESPRAECH = "claude-sonnet-5-6:medium"

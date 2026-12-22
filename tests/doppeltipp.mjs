@@ -19,6 +19,8 @@ const GERAETE = liste("PULS_GERAETE", "handy,laptop");
 const NUR = liste("PULS_NUR", "");
 const BAHNEN = Number(process.env.PULS_BAHNEN) || 6;
 const PAUSE = 150;
+const GEDULD = Number(process.env.PULS_GEDULD) || 30000;
+const UMGEBUNG = /Timeout|crashed|has been closed/; // der Rechner ist voll, nicht die App kaputt: dann bis zu dreimal versuchen
 const fehler = []; let n = 0;
 const pruefe = (ok, t, zusatz = "") => { n++; if (!ok) { fehler.push(t); console.log(`✗ ${t}${zusatz ? ` – ${zusatz}` : ""}`); } else console.log(`✓ ${t}`); };
 const warte = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -125,7 +127,7 @@ async function oeffnen(b, motor, geraet) {
     new MutationObserver((l) => { for (const m of l) for (const k of m.addedNodes) if (k.nodeType === 1 && k.classList.contains("toast")) window.__hinweise.add(k.querySelector(".toast-text").textContent); }).observe(document, { childList: true, subtree: true });
   });
   const page = await ctx.newPage();
-  page.setDefaultTimeout(12000);
+  page.setDefaultTimeout(GEDULD);
   page.fehler = []; page.wahl = 0;
   page.on("pageerror", (e) => page.fehler.push(e.message));
   page.on("filechooser", () => { page.wahl = 1; });
@@ -175,7 +177,7 @@ async function teilD(b, motor, geraet) {
     auftraege.push(async () => {
       const page = await oeffnen(b, motor, geraet);
       let namen = [];
-      try { await WEGE[weg](page); namen = await page.evaluate(knoepfe); } catch (e) { pruefe(false, `${motor} ${geraet} ${weg}: Ansicht öffnet`, String(e.message || e).split("\n")[0]); } finally { await page.context().close(); }
+      try { await WEGE[weg](page); namen = await page.evaluate(knoepfe); } catch (e) { throw new Error(`${weg}: Ansicht öffnet nicht – ${String(e.message || e).split("\n")[0]}`); } finally { await page.context().close(); }
       namen.forEach(({ art, name }) => {
         const schon = gesehen.get(art) || new Set();
         if (schon.size >= 2 && !schon.has(weg)) return;
@@ -191,7 +193,8 @@ async function teilD(b, motor, geraet) {
     });
   }
   let naechster = 0;
-  const bahn = async () => { while (naechster < auftraege.length || laufend) { if (naechster >= auftraege.length) { await warte(100); continue; } const a = auftraege[naechster++]; laufend++; try { await a(); } catch (e) { pruefe(false, `${motor} ${geraet}: abgebrochen`, String(e.message || e).split("\n")[0]); } finally { laufend--; } } };
+  const beharrlich = async (a) => { for (let versuch = 1; ; versuch++) { try { return await a(); } catch (e) { if (versuch === 3 || !UMGEBUNG.test(String(e.message))) throw e; } } };
+  const bahn = async () => { while (naechster < auftraege.length || laufend) { if (naechster >= auftraege.length) { await warte(100); continue; } const a = auftraege[naechster++]; laufend++; try { await beharrlich(a); } catch (e) { pruefe(false, `${motor} ${geraet}: abgebrochen`, String(e.message || e).split("\n")[0]); } finally { laufend--; } } };
   let laufend = 0;
   await Promise.all(Array.from({ length: BAHNEN }, bahn));
 }

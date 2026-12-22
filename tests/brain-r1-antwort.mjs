@@ -201,7 +201,7 @@ async function teilB(browser, motor) {
 }
 
 for (const motor of MOTOREN) {
-  const browser = schonGesehen(await pw[motor].launch());
+  const browser = schonGesehen(await pw[motor].launch(), { tempo: true });
   try {
     await teilA(browser, motor);
     await teilB(browser, motor);

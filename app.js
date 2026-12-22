@@ -161,9 +161,9 @@
   // Wer aus Gewohnheit doppelt tippt, meint EINEN Tipp. Der zweite an derselben Stelle tut darum nichts: Sonst wäre z. B.
   // still ein Patient fürs Diktat gewählt, weil die Auswahl schon unter dem Finger liegt, oder „Notizen“ gleich wieder zu
   // (derselbe Knopf heißt jetzt „Gespräch“). Ausnahmen: in Textfeldern (Wort markieren) und wo jeder Tipp zählen soll
-  // (data-mehrfach, Zoom). Halten am Mikrofon bleibt unberührt: Es hört auf pointerdown, hier geht es um Klick und Fokus.
+  // (data-mehrfach: Zoom, Graph). Halten am Mikrofon bleibt unberührt: Es hört auf pointerdown, hier geht es um Klick und Fokus.
   const DOPPELT_MS = 500, DOPPELT_PX = 32;
-  const BEDIENBAR = "button, a[href], label, input, select, textarea, summary, [role=button], [role=option], [role=menuitem]";
+  const BEDIENBAR = "button, a[href], label, input, select, textarea, summary, [role=button], [role=option], [role=menuitem], [data-mehrfach]";
   const JEDER_ZAEHLT = "input:not([type=checkbox]), textarea, select, [data-mehrfach]";
   let druck = null;   // letztes Aufsetzen: { zeit, x, y, ziel, doppelt }
   let getippt = null; // letzter Tipp, der etwas bedient hat – beim Wischen und Scrollen entsteht keiner

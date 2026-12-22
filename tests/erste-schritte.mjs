@@ -521,11 +521,12 @@ for (const motor of MOTOREN) {
       await laden(page);
       const h = await hinweis(page);
       pruefe(h.da && h.art === "app" && /als App/.test(h.text), `${motor} ${art}: Hinweis „als App“ steht auf der Startseite („${h.text}“)`);
+      // weich: eine Höhen-Animation, am Ende versteckt. Mitgeschrieben statt nach dem Klick nachgesehen – sie dauert nur 200 ms.
+      await page.evaluate(() => { const k = document.querySelector("#start-hinweis"); const los = k.animate; k.animate = function (bilder, zeit) { window.zugeklappt = { hoehe: bilder.some((f) => "height" in f), ms: zeit.duration }; return los.call(this, bilder, zeit); }; });
       await page.click(`${HINWEIS} [data-start="weg"]`);
-      // weich: unterwegs eine Höhen-Animation, am Ende versteckt
-      const weich = await page.evaluate(() => document.querySelector("#start-hinweis").getAnimations().some((a) => a.effect.getKeyframes().some((f) => "height" in f)));
       await page.waitForSelector(HINWEIS, { state: "hidden" });
-      pruefe(weich, `${motor} ${art}: „×“ klappt den Hinweis weich zu`);
+      const lauf = await page.evaluate(() => window.zugeklappt || null);
+      pruefe(Boolean(lauf && lauf.hoehe && lauf.ms >= 120 && lauf.ms <= 300), `${motor} ${art}: „×“ klappt den Hinweis weich zu (${lauf ? lauf.ms : 0} ms)`);
       await neuLaden(page);
       pruefe(!(await hinweis(page)).da && await lager(page, "puls.app-hinweis") === "weg", `${motor} ${art}: nach „×“ und Neuladen bleibt er weg`);
       await zu(ctx);

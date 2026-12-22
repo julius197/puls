@@ -35,6 +35,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { zielPruefen } from "./ziel.mjs";
+import { schonGesehen } from "./hilfen.mjs";
 
 const { chromium, webkit } = await import(process.env.PLAYWRIGHT_MODUL || "playwright");
 const WURZEL = resolve(fileURLToPath(new URL("..", import.meta.url)));
@@ -53,6 +54,10 @@ if (!audio) {
 }
 
 const LIVE = process.env.PULS_LIVE === "1";
+// Nur zum Arbeiten an der Suite: PULS_NUR=3,3b führt nur diese Abschnitte aus (1, 2, 2b, 2v = Verlauf und Schublade,
+// 2z = zwei Tabs/Neues Gespräch/Beispiel-Chip, 3, 3b, 3c, 4, 4b, 5). Ohne die Variable läuft alles.
+const NUR = (process.env.PULS_NUR || "").split(",").map((x) => x.trim()).filter(Boolean);
+const teil = (name) => !NUR.length || NUR.includes(name);
 const fehler = [];
 const pruefe = (ok, text) => { if (!ok) { fehler.push(text); console.log(`✗ ${text}`); } else console.log(`✓ ${text}`); };
 const warte = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -65,6 +70,7 @@ function konsoleBeobachten(page) {
     // WebKit blockiert unter style-src 'self' die eingebauten Stile von <select>/<input type=search> – harmlos (v1 geprüft)
     if (/^Refused to apply a stylesheet because its hash, its nonce, or 'unsafe-inline'/.test(t)) return;
     if (/ERR_FAILED|net::|Failed to load resource|status of 401|status of 502/.test(t)) return; // absichtlich blockiert/abgelehnt
+    if (t === "Service Worker registration blocked by Playwright") return; // Kontexte mit serviceWorkers: "block" (3b, 3c)
     meldungen.push(t);
   });
   page.on("pageerror", (e) => meldungen.push(`pageerror: ${e.message}`));
@@ -162,7 +168,7 @@ const angekommen = (page) => page.waitForFunction(() => {
 const ruhigWarten = (page) => page.waitForFunction(() => !document.querySelector("#senden.stoppt") && !document.querySelector(".von-puls .tippen") && !document.querySelector(".eingabe.erkennt"), null, { timeout: 20000 });
 
 const MIC = ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", `--use-file-for-fake-audio-capture=${audio}`, "--autoplay-policy=no-user-gesture-required", "--mute-audio"];
-const chrome = await chromium.launch({ args: MIC });
+const chrome = schonGesehen(await chromium.launch({ args: MIC }), { umleiten: true });
 
 // ---------------------------------------------------------------------------
 // 1 Demo-Modus komplett – Handy und Laptop, Hell und Dunkel
@@ -339,12 +345,12 @@ async function demoAblauf(geraet, schema) {
   await ctx2.close();
 }
 
-for (const geraet of ["handy", "laptop"]) for (const schema of ["light", "dark"]) await demoAblauf(geraet, schema);
+if (teil("1")) for (const geraet of ["handy", "laptop"]) for (const schema of ["light", "dark"]) await demoAblauf(geraet, schema);
 
 // ---------------------------------------------------------------------------
 // 2 Robustheit
 // ---------------------------------------------------------------------------
-{ // 320 px: nirgends seitliches Scrollen, auch mit Karten
+if (teil("2")) { // 320 px: nirgends seitliches Scrollen, auch mit Karten
   const ctx = await chrome.newContext({ viewport: { width: 320, height: 640 }, isMobile: true, hasTouch: true });
   await stumm(ctx);
   const page = await ctx.newPage();
@@ -374,7 +380,7 @@ for (const geraet of ["handy", "laptop"]) for (const schema of ["light", "dark"]
   await ctx.close();
 }
 
-for (const [fall, antwort, text] of [
+if (teil("2")) for (const [fall, antwort, text] of [
   ["nicht erreichbar", (route) => route.abort("connectionrefused"), "Server nicht erreichbar"],
   ["nicht eingerichtet", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, bereit: false }) }), "noch nicht eingerichtet"],
 ]) {
@@ -398,7 +404,7 @@ for (const [fall, antwort, text] of [
   await ctx.close();
 }
 
-{ // Gerät mit gespeichertem Code + Server nicht eingerichtet → Hinweisseite; „Demo ansehen“ ohne Internet → Demo im selben Tab
+if (teil("2")) { // Gerät mit gespeichertem Code + Server nicht eingerichtet → Hinweisseite; „Demo ansehen“ ohne Internet → Demo im selben Tab
   const ctx = await chrome.newContext({ viewport: { width: 390, height: 844 } });
   await stumm(ctx);
   await ctx.addInitScript(() => { try { localStorage.setItem("puls.zugang", "test"); } catch { /* egal */ } });
@@ -416,7 +422,7 @@ for (const [fall, antwort, text] of [
   await ctx.close();
 }
 
-{ // Gerät mit gespeichertem Code + Server weg → Offline-Seite statt still Demo
+if (teil("2")) { // Gerät mit gespeichertem Code + Server weg → Offline-Seite statt still Demo
   const ctx = await chrome.newContext({ viewport: { width: 390, height: 844 } });
   await ctx.addInitScript(() => { try { localStorage.setItem("puls.zugang", "test"); } catch { /* egal */ } });
   const page = await ctx.newPage();
@@ -428,7 +434,7 @@ for (const [fall, antwort, text] of [
   await ctx.close();
 }
 
-{ // Mikrofon verweigert → Anleitung im Gespräch (iPhone)
+if (teil("2")) { // Mikrofon verweigert → Anleitung im Gespräch (iPhone)
   const ctx = await chrome.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1" });
   await ctx.addInitScript(() => {
     navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException("verweigert", "NotAllowedError"));
@@ -451,7 +457,7 @@ for (const [fall, antwort, text] of [
   await ctx.close();
 }
 
-{ // Stopp während Puls antwortet + Vorlesen (stumm)
+if (teil("2")) { // Stopp während Puls antwortet + Vorlesen (stumm)
   const ctx = await chrome.newContext({ viewport: { width: 1440, height: 900 } });
   await stumm(ctx);
   const page = await ctx.newPage();
@@ -483,7 +489,7 @@ for (const [fall, antwort, text] of [
   await ctx.close();
 }
 
-{ // Push-to-Talk-Kanten und Neuladen (Demo, Handy)
+if (teil("2")) { // Push-to-Talk-Kanten und Neuladen (Demo, Handy)
   const ctx = await chrome.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, permissions: ["microphone"] });
   await stumm(ctx);
   await ctx.addInitScript(() => {
@@ -531,16 +537,19 @@ for (const [fall, antwort, text] of [
   pruefe(z2.text === "Loslassen zum Verwerfen" && z2.verwirft, `Push-to-Talk: Wegziehen nach oben zeigt „Loslassen zum Verwerfen“ (${z2.text})`);
   await page.waitForSelector('#toasts .toast button:has-text("Rückgängig")');
 
-  // c) „Rückgängig“, während Puls antwortet → nicht parallel schicken, sondern als Karte parken
+  // c) „Rückgängig“, während Puls antwortet → die Aufnahme ist gesichert und geht von selbst raus (v2.12) – als Karte im
+  //    Gespräch, ohne dass jemand „Jetzt senden“ tippen muss
+  const vorSenden = await nutzerZahl();
   await fragen(page, "Was kostet Osteopathie?");
+  const mitAufnahme = await page.waitForFunction(() => (/^#\/gespraech\//.test(location.hash) ? location.href : null)).then((h) => h.jsonValue());
   await page.click('#toasts .toast button:has-text("Rückgängig")');
-  await page.waitForSelector('[data-aktion="aufnahme-senden"]:has-text("Jetzt senden")', { timeout: 8000 });
-  pruefe(true, "Rückgängig während einer Antwort: Aufnahme wartet als Karte mit „Jetzt senden“");
+  await page.waitForFunction(() => /Nachgeschickt\./.test(document.querySelector("#nachrichten").textContent), null, { timeout: 30000 });
+  await page.waitForFunction((n) => document.querySelectorAll(".von-nutzer").length >= n + 2, vorSenden, { timeout: 15000 });
+  await ruhig();
+  pruefe((await page.locator('[data-aktion="aufnahme-senden"]').count()) === 0, "Rückgängig während einer Antwort: die Aufnahme geht von selbst raus, „Nachgeschickt.“, kein Knopf nötig");
 
-  // d) nach der Antwort: „Neues Gespräch“ fragt nicht mehr (nichts geht verloren) – die Aufnahme wartet im alten Gespräch
-  await page.waitForFunction(() => !document.querySelector("#senden.stoppt") && !document.querySelector(".von-puls .tippen")
-    && [...document.querySelectorAll(".von-puls .nachricht-text")].some((t) => /85 €/.test(t.textContent)), null, { timeout: 20000 });
-  const mitAufnahme = page.url();
+  // d) „Neues Gespräch“ fragt nicht (nichts geht verloren) – das alte Gespräch bleibt samt Aufnahme in der Liste
+  await page.waitForFunction(() => [...document.querySelectorAll(".von-puls .nachricht-text")].some((t) => /85 €/.test(t.textContent)), null, { timeout: 20000 });
   await page.click("#kopf-neu");
   const fragtDoch = await page.waitForSelector("#dialog-frage[open]", { timeout: 800 }).then(() => true).catch(() => false);
   if (fragtDoch) await page.click("#frage-nein");
@@ -549,15 +558,30 @@ for (const [fall, antwort, text] of [
   await schubladeAuf(page);
   await page.click("#schublade-liste .gespraech-link");
   await page.waitForFunction((a) => location.href === a, mitAufnahme);
-  await page.waitForSelector('[data-aktion="aufnahme-senden"]:has-text("Jetzt senden")');
 
-  // e) „Jetzt senden“ schickt die geparkte Aufnahme (die Park-Karte steht unter der Antwort)
-  const vorSenden = await nutzerZahl();
-  await page.click('[data-aktion="aufnahme-senden"]:has-text("Jetzt senden")');
-  await page.waitForFunction(() => /Nachgeschickt/.test(document.querySelector("#nachrichten").textContent), null, { timeout: 15000 });
-  await page.waitForFunction((n) => document.querySelectorAll(".von-nutzer").length > n, vorSenden, { timeout: 15000 });
-  await ruhig();
-  pruefe(true, "Geparkte Aufnahme: „Jetzt senden“ schickt sie nach");
+  // e) Nach dem Wechsel zurück: die nachgeschickte Aufnahme steht im Gespräch, genau einmal
+  await page.waitForFunction(() => /Nachgeschickt\./.test(document.querySelector("#nachrichten").textContent), null, { timeout: 15000 });
+  pruefe((await nutzerZahl()) === vorSenden + 2, "Nachgeschickte Aufnahme: nach dem Gesprächswechsel da – genau einmal");
+
+  // e2) v2.12: Gesprächswechsel, während ein Diktat-Entwurf entsteht → er läuft im Hintergrund fertig (nicht „Abgebrochen.“),
+  //     ein Hinweis mit „Ansehen“ führt hin
+  await page.click('#chips-leiste [data-schnell="diktat"]');
+  await page.locator('[data-aktion="waehle"]:has-text("TP-01")').last().click();
+  await page.waitForSelector("#modus-pill:not([hidden])");
+  const vorDiktat = await nutzerZahl();
+  await mikroHalten(page, 2500);
+  await page.waitForFunction((n) => document.querySelectorAll(".von-nutzer").length > n && document.querySelector("#senden.stoppt"), vorDiktat, { timeout: 15000 });
+  await page.click("#kopf-neu");
+  await page.waitForFunction(() => location.hash === "#/" && !document.querySelector("#willkommen").hidden);
+  await page.waitForFunction(() => /Der Entwurf für TP-01 ist fertig\./.test(document.querySelector("#toasts").textContent), null, { timeout: 20000 });
+  await page.click('#toasts .toast button:has-text("Ansehen")');
+  await page.waitForSelector('.karte-entwurf:not(.erledigt) [data-aktion="entwurf-speichern"]', { timeout: 8000 });
+  pruefe(page.url() === mitAufnahme && !/Abgebrochen\./.test(await page.textContent("#nachrichten")),
+    "Gesprächswechsel während eines Diktat-Entwurfs: läuft im Hintergrund fertig, „Ansehen“ führt hin");
+  await page.click("#kopf-neu");
+  await page.waitForFunction(() => location.hash === "#/" && !document.querySelector("#willkommen").hidden);
+  await fragen(page, "Was kostet Osteopathie?"); // weiter in einem frischen Gespräch ohne offenen Entwurf (mit Schnellleiste)
+  await antwortAbwarten(page, "85 €");
 
   // f) Neuladen: Beispiel-Chip ohne Diktat-Modus gesperrt; begonnene Bearbeitung bleibt, „Abbrechen“ auch
   await page.click('#chips-leiste [data-schnell="diktat"]');
@@ -591,7 +615,7 @@ for (const [fall, antwort, text] of [
   await ctx.close();
 }
 
-{ // Handy-Kanten (390 px): Bericht aus dem Ordner beendet den Diktat-Modus, Notiz öffnet oben, leere Zustände, „Bitte prüfen“, Info-Fokus
+if (teil("2")) { // Handy-Kanten (390 px): Bericht aus dem Ordner beendet den Diktat-Modus, Notiz öffnet oben, leere Zustände, „Bitte prüfen“, Info-Fokus
   const ctx = await chrome.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   await stumm(ctx);
   const page = await ctx.newPage();
@@ -646,7 +670,7 @@ for (const [fall, antwort, text] of [
   await ctx.close();
 }
 
-{ // Laptop-Kanten (1280 × 600): Enter während einer Antwort, Karte von oben, Mikrofon-Klick, Kopieren, Seitenleiste, Suche
+if (teil("2")) { // Laptop-Kanten (1280 × 600): Enter während einer Antwort, Karte von oben, Mikrofon-Klick, Kopieren, Seitenleiste, Suche
   const ctx = await chrome.newContext({ viewport: { width: 1280, height: 600 }, permissions: ["microphone"] });
   await stumm(ctx);
   await ctx.addInitScript(() => {
@@ -730,7 +754,7 @@ for (const [fall, antwort, text] of [
   await ctx.close();
 }
 
-{ // Übergang: offener v1-Entwurf → Karte; Versionsstempel: andere Version → einmal neu laden, dann Hinweis statt leerer Seite
+if (teil("2")) { // Übergang: offener v1-Entwurf → Karte; Versionsstempel: andere Version → einmal neu laden, dann Hinweis statt leerer Seite
   const ctx = await chrome.newContext({ viewport: { width: 390, height: 844 } });
   await stumm(ctx);
   await ctx.addInitScript(() => {
@@ -891,7 +915,7 @@ async function scheinMessen(page, auswahl) {
   }
   return { zeile, spalte, staerke, ...r };
 }
-for (const [w, h] of [[390, 844], [768, 1024], [1440, 900]]) for (const schema of ["light", "dark"]) {
+if (teil("2b")) for (const [w, h] of [[390, 844], [768, 1024], [1440, 900]]) for (const schema of ["light", "dark"]) {
   const name = `Schein ${w} px ${schema === "dark" ? "dunkel" : "hell"}`;
   const ctx = await chrome.newContext({ viewport: { width: w, height: h }, colorScheme: schema, isMobile: w < 768, hasTouch: w < 1024 });
   await stumm(ctx);
@@ -1006,7 +1030,7 @@ async function ruheRunden(geraet, schema, ziel = basis, { wenigBewegung = false 
   await ctx.close();
   return { name, m, konsole };
 }
-for (const [geraet, schema, wenigBewegung] of [["handy", "light"], ["handy", "dark"], ["laptop", "light"], ["laptop", "dark"], ["laptop", "light", true], ["handy", "dark", true]]) {
+if (teil("2b")) for (const [geraet, schema, wenigBewegung] of [["handy", "light"], ["handy", "dark"], ["laptop", "light"], ["laptop", "dark"], ["laptop", "light", true], ["handy", "dark", true]]) {
   const { name, m, konsole } = await ruheRunden(geraet, schema, basis, { wenigBewegung });
   pruefe(m.durchsichtig === 0, `${name}: 10 schnelle Runden – nie eine halb durchsichtige Ansicht (${m.durchsichtig} von ${m.bilder} Bildern)`);
   pruefe(m.animationen.length === 0, `${name}: keine erneute Einblend-Animation bei späteren Besuchen (${m.animationen.length}${m.animationen.length ? `: ${m.animationen[0]}` : ""})`);
@@ -1084,12 +1108,12 @@ async function hakenRuhe(geraet, { wenigBewegung = false } = {}) {
     `${name}: Gesprächswechsel und Neuladen – Häkchen steht fertig da (${wechsel.starts + neuladen.starts} Starts, ${wechsel.luecken + neuladen.luecken} Bilder mit Lücke)`);
   pruefe(konsole.length === 0, `${name}: keine Fehler in der Konsole${konsole.length ? ` (${konsole.join(" | ")})` : ""}`);
 }
-for (const [geraet, wenigBewegung] of [["handy", false], ["laptop", false], ["laptop", true]]) await hakenRuhe(geraet, { wenigBewegung });
+if (teil("2b")) for (const [geraet, wenigBewegung] of [["handy", false], ["laptop", false], ["laptop", true]]) await hakenRuhe(geraet, { wenigBewegung });
 
 // ---------------------------------------------------------------------------
 // 2b v2.1 C: Gesprächsverlauf am Laptop
 // ---------------------------------------------------------------------------
-{
+if (teil("2v")) {
   const ctx = await chrome.newContext({ viewport: { width: 1440, height: 900 } });
   await stumm(ctx);
   const page = await ctx.newPage();
@@ -1364,7 +1388,7 @@ for (const [geraet, wenigBewegung] of [["handy", false], ["laptop", false], ["la
 // ---------------------------------------------------------------------------
 // 2b v2.1 C: Schublade am Handy (390 px) und bei 320 px
 // ---------------------------------------------------------------------------
-for (const w of [390, 320]) {
+if (teil("2v")) for (const w of [390, 320]) {
   const ctx = await chrome.newContext({ viewport: { width: w, height: 760 }, isMobile: true, hasTouch: true });
   await stumm(ctx);
   const page = await ctx.newPage();
@@ -1485,9 +1509,9 @@ async function entwurfZweiTabs(browser, name, { art = "speichern", verzoegert = 
   `${name}: zwei Tabs – A ${art === "verwerfen" ? "verwirft" : "speichert"} den Entwurf, den B gerade bearbeitet${verzoegert ? " (B erfährt es zu spät und schreibt selbst)" : ""} → B übernimmt es mit Hinweis (Fokus ${fokusB}), nichts öffnet ihn wieder, keine zweite Notiz`);
   await cx.close();
 }
-for (const o of [{ art: "speichern" }, { art: "verwerfen" }, { art: "speichern", verzoegert: true }]) await entwurfZweiTabs(chrome, "Verlauf", o);
+if (teil("2z")) for (const o of [{ art: "speichern" }, { art: "verwerfen" }, { art: "speichern", verzoegert: true }]) await entwurfZweiTabs(chrome, "Verlauf", o);
 
-{ // „Neues Gespräch“ bei bearbeiteter Notiz – erst fragen; „Weiter bearbeiten“ lässt alles beim Alten (alle Wege)
+if (teil("2z")) { // „Neues Gespräch“ bei bearbeiteter Notiz – erst fragen; „Weiter bearbeiten“ lässt alles beim Alten (alle Wege)
   const NOTIZ = "#/notizen/n/7e3c1a52-0102-4000-8000-000000000102";
   for (const weg of ["seitenleiste", "tastatur", "kopf", "schublade"]) {
     const handy = weg === "kopf" || weg === "schublade";
@@ -1539,7 +1563,7 @@ for (const o of [{ art: "speichern" }, { art: "verwerfen" }, { art: "speichern",
   }
 }
 
-{ // Beispiel-Chip gehört zu seinem Diktat-Modus – gesperrt nach Wechsel/Rückkehr, ✕, neuem Patienten, im zweiten Tab;
+if (teil("2z")) { // Beispiel-Chip gehört zu seinem Diktat-Modus – gesperrt nach Wechsel/Rückkehr, ✕, neuem Patienten, im zweiten Tab;
   // Klick + schneller Wechsel → Hinweis statt stillem Verlust, nie im falschen Gespräch oder beim falschen Patienten
   const ctx = await chrome.newContext({ viewport: { width: 1440, height: 900 } });
   await stumm(ctx);
@@ -1609,7 +1633,7 @@ for (const o of [{ art: "speichern" }, { art: "verwerfen" }, { art: "speichern",
 // ---------------------------------------------------------------------------
 // 3 Echte lokale API: Zugang, NDJSON-Strom, Spracherkennung, Fehler + Wiederholen, Speichern
 // ---------------------------------------------------------------------------
-if (!LIVE) {
+if (!LIVE && teil("3")) {
   const ctx = await chrome.newContext({ viewport: { width: 1440, height: 900 }, permissions: ["microphone"], acceptDownloads: true });
   await stumm(ctx);
   // v2.1.1: nie eine Worker-Anfrage ohne Zugangscode (der Worker zählte sie als Fehlversuch) – außer /api/status
@@ -1714,20 +1738,30 @@ if (!LIVE) {
     await page.bringToFront();
   }
 
-  // Diktat mit echter Aufnahme → Spracherkennung fällt einmal aus → Karte „nicht angekommen“ → Nochmal senden → Entwurf
+  // Diktat mit echter Aufnahme → Spracherkennung fällt aus → Karte „Die Aufnahme ist noch da“ → Puls versucht es von selbst,
+  // „Nochmal senden“ → Entwurf (v2.12)
   let erkennungAus = true;
-  await page.route("**/api/transkribieren", (route) => (erkennungAus
-    ? route.fulfill({ status: 502, contentType: "application/json", body: JSON.stringify({ fehler: "Spracherkennung gerade nicht erreichbar. Bitte nochmal versuchen." }) })
-    : route.continue()));
+  let erkennungen = 0;
+  await page.route("**/api/transkribieren", (route) => {
+    erkennungen++;
+    return erkennungAus
+      ? route.fulfill({ status: 502, contentType: "application/json", body: JSON.stringify({ fehler: "Spracherkennung gerade nicht erreichbar. Bitte nochmal versuchen." }) })
+      : route.continue();
+  });
   await page.click('#chips-leiste [data-schnell="diktat"]');
   await page.locator('[data-aktion="waehle"]:has-text("TP-01")').last().click();
   await mikroHalten(page, 4000);
-  await page.waitForSelector('[data-aktion="aufnahme-senden"]', { timeout: 30000 });
-  pruefe((await page.textContent(".hinweis-box.warn")).includes("nicht erreichbar"), "Echte API: Spracherkennung fällt aus → bleibende Karte, Aufnahme bleibt erhalten");
+  await page.waitForSelector('.aufnahme-karte [data-aktion="aufnahme-senden"]', { timeout: 30000 });
+  const karte502 = await page.textContent(".hinweis-box.aufnahme-karte.warn");
+  pruefe(/nicht erreichbar/.test(karte502) && /Die Aufnahme ist noch da/.test(karte502), "Echte API: Spracherkennung fällt aus → bleibende Karte, Aufnahme bleibt erhalten");
+  // der erste Versuch von selbst kommt nach rund 20 s; der übernächste frühestens 45 s später – der Knopf ist dann frei
+  const bisVonSelbst = Date.now() + 90000;
+  while (erkennungen < 2 && Date.now() < bisVonSelbst) await warte(200);
+  pruefe(erkennungen >= 2, `Echte API: … und Puls versucht es auch von selbst noch einmal (${erkennungen} Anfragen)`);
   erkennungAus = false;
-  await page.click('[data-aktion="aufnahme-senden"]');
+  await page.click('.aufnahme-karte [data-aktion="aufnahme-senden"]');
   await page.waitForSelector(".karte-entwurf:not(.erledigt)", { timeout: 120000 });
-  pruefe(/Nachgeschickt/.test(await page.textContent("#nachrichten")), "Echte API: „Nochmal senden“ schickt dieselbe Aufnahme nach, ohne neu zu sprechen");
+  pruefe(/Nachgeschickt\./.test(await page.textContent("#nachrichten")), "Echte API: „Nochmal senden“ schickt dieselbe Aufnahme nach, ohne neu zu sprechen");
   await antwortAbwarten(page, "Entwurf für TP-01", 30000);
   const diktat = await page.evaluate(() => [...document.querySelectorAll(".von-nutzer .blase")].pop().textContent);
   pruefe(/knie|treppe|flexion|schmerz|demo/i.test(diktat), `Echte API: Aufnahme erkannt („${diktat.replace(/\s+/g, " ").slice(0, 70)}…“)`);
@@ -1983,24 +2017,44 @@ if (!LIVE) {
   }, ["Was steht heute an", "Wo sind die Standorte", "Heute ist"]);
   await anmelden();
   const nachAbmelden = { weg, demoWeg, reste };
-  // Abmelden + Löschen, während noch eine Spracherkennung läuft: das Ergebnis darf kein Gespräch zurückbringen
+  // Abmelden + Löschen, während noch eine Spracherkennung läuft: Die Rückfrage nennt die Aufnahme, danach ist sie vom Gerät,
+  // und das Ergebnis darf kein Gespräch zurückbringen
   await fragen(page, "Was steht heute an?");
   await antwortAbwarten(page, "Heute ist");
   let freigeben = null;
-  await page.route("**/api/transkribieren", async (route) => { await new Promise((r) => { freigeben = r; }); await route.continue(); });
+  await page.route("**/api/transkribieren", async (route) => { await new Promise((r) => { freigeben = r; }); await route.continue().catch(() => {}); });
   await mikroHalten(page, 1500);
   await page.waitForFunction(() => Boolean(document.querySelector(".eingabe.erkennt")), null, { timeout: 8000 });
+  const bisAnfrage = Date.now() + 15000;
+  while (!freigeben && Date.now() < bisAnfrage) await warte(50);
   await abmelden();
+  const rueckfrageAufnahme = await page.textContent("#frage-text");
   await page.click("#frage-ja");
   await page.waitForSelector("#ansicht-zugang:not([hidden])");
+  await warte(300);
+  const wartetNoch = await page.isVisible("#zugang-wartet");
   await anmelden();
   freigeben(); // jetzt erst kommt die Spracherkennung zurück
-  await page.waitForFunction(() => /Aufnahme wurde verworfen/.test(document.querySelector("#toasts").textContent), null, { timeout: 30000 });
-  await warte(500);
+  await warte(2000);
   const zurueck = (await ablageTitel(page, "puls")) || [];
+  // die Warteschlange auf dem Gerät: weder Eintrag noch Ton
+  const gesichert = await page.evaluate(() => new Promise((ok) => {
+    const r = indexedDB.open("puls-warteschlange");
+    r.onerror = () => ok(-1);
+    r.onsuccess = () => {
+      const d = r.result;
+      if (!d.objectStoreNames.contains("eintraege")) { d.close(); ok(0); return; }
+      const t = d.transaction(["eintraege", "stuecke"]);
+      const e = t.objectStore("eintraege").count();
+      const st = t.objectStore("stuecke").count();
+      t.oncomplete = () => { d.close(); ok(e.result + st.result); };
+      t.onerror = () => { d.close(); ok(-1); };
+    };
+  }));
   await page.unroute("**/api/transkribieren");
-  pruefe(!zurueck.length && /Noch keine Gespräche/.test(await page.textContent("#seiten-gespraeche")) && (await page.locator("#nachrichten .nachricht").count()) === 0,
-    "Echte API: Spracherkennung, die erst nach „Abmelden + Gespräche löschen“ zurückkommt, bringt nichts zurück (Hinweis, Aufnahme verworfen)");
+  pruefe(!zurueck.length && /Noch keine Gespräche/.test(await page.textContent("#seiten-gespraeche")) && (await page.locator("#nachrichten .nachricht").count()) === 0
+    && gesichert === 0 && !wartetNoch && /Eine Aufnahme ist noch nicht gesendet und geht verloren/.test(rueckfrageAufnahme),
+  `Echte API: „Abmelden + Gespräche löschen“ während der Spracherkennung – die Rückfrage nennt die Aufnahme, danach ist sie weg und nichts kommt zurück (gesichert ${gesichert}, „${rueckfrageAufnahme}“)`);
   pruefe(nachAbmelden.weg.length === 0 && nachAbmelden.demoWeg.length === 0 && !nachAbmelden.reste.length,
     `Echte API: Abmelden mit Häkchen löscht alle Gespräche auf diesem Gerät (IndexedDB echt und Demo, keine Reste in local-/sessionStorage${nachAbmelden.reste.length ? `: ${nachAbmelden.reste.join(", ")}` : ""})`);
   // v2.1.1: Patientenliste beim Start nicht geladen → „Behandlung diktieren“ lädt nach: Platzhalter statt des alten Fehlers
@@ -2161,20 +2215,19 @@ if (!LIVE) {
   pruefe(!reste12.text && !reste12.suche && !reste12.notizen && reste12.hash === "#/" && (await page.inputValue("#eingabe-text")) === "",
     `Echte API: nach dem Abmelden bleiben kein getippter Text, kein Suchbegriff und kein Notizordner im Tab, weiter bei #/ (${JSON.stringify(reste12).slice(0, 160)})`);
 
-  // Fund 11: 401 bei der Spracherkennung (Code am Worker geändert) → nach neuem Anmelden „Jetzt senden“
+  // Fund 11: 401 bei der Spracherkennung (Code am Worker geändert) → die Anmeldeseite sagt, dass die Aufnahme wartet; nach
+  // neuem Anmelden geht sie von selbst raus (v2.12)
   await page.route("**/api/transkribieren", (route) => route.fulfill({ status: 401, contentType: "application/json", body: JSON.stringify({ fehler: "Zugangscode falsch." }) }));
   await mikroHalten(page, 2000);
   await page.waitForSelector("#ansicht-zugang:not([hidden])", { timeout: 30000 });
   const meldung401 = await page.textContent("#zugang-fehler");
+  const wartetText = await page.waitForSelector("#zugang-wartet:not([hidden])", { timeout: 8000 }).then((h) => h.textContent(), () => "");
   await page.unroute("**/api/transkribieren");
   await anmelden();
-  const jetztSenden = await page.waitForSelector('[data-aktion="aufnahme-senden"]:has-text("Jetzt senden")', { timeout: 8000 }).then(() => true, () => false);
-  if (jetztSenden) {
-    await page.click('[data-aktion="aufnahme-senden"]');
-    await page.waitForFunction(() => /Nachgeschickt/.test(document.querySelector("#nachrichten").textContent), null, { timeout: 60000 });
-    await page.waitForFunction(() => !document.querySelector("#senden.stoppt") && !document.querySelector(".von-puls .tippen"), null, { timeout: 30000 });
-  }
-  pruefe(jetztSenden && /gilt nicht mehr/.test(meldung401), "Echte API: 401 bei der Spracherkennung – Aufnahme bleibt, nach neuem Anmelden „Jetzt senden“ (ohne neu zu sprechen)");
+  const vonSelbst = await page.waitForFunction(() => /Nachgeschickt\./.test(document.querySelector("#nachrichten").textContent), null, { timeout: 60000 }).then(() => true, () => false);
+  if (vonSelbst) await page.waitForFunction(() => !document.querySelector("#senden.stoppt") && !document.querySelector(".von-puls .tippen"), null, { timeout: 30000 });
+  pruefe(vonSelbst && /gilt nicht mehr/.test(meldung401) && /nach dem Anmelden wird sie gesendet/.test(wartetText),
+    `Echte API: 401 bei der Spracherkennung – Aufnahme bleibt („${wartetText}“), nach neuem Anmelden geht sie von selbst raus (ohne neu zu sprechen)`);
 
   // Mikrofon: eine per Tastatur gehaltene Aufnahme endet beim Abmelden und schickt danach nichts
   await page.click("#seite-neu");
@@ -2203,10 +2256,12 @@ await chrome.close();
 //    Strom schon vor pagehide ab); ein echter Verbindungsfehler bleibt sichtbar und wird gespeichert; zwei Tabs: die
 //    verzögerte Bestätigung überschreibt nichts, was ein anderer Tab inzwischen geschrieben hat (Fund 9)
 // ---------------------------------------------------------------------------
-if (!LIVE) {
+if (!LIVE && teil("3b")) {
   for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
-    const b = await engine.launch();
-    const c = await b.newContext({ viewport: { width: 1440, height: 900 } });
+    const b = schonGesehen(await engine.launch(), { umleiten: true });
+    // serviceWorkers „block“: WebKit leitet Anfragen einer vom Service Worker (v2.12) gesteuerten Seite an page.route vorbei –
+    // die nachgestellten Netzfehler kämen nach dem Neuladen nie an. Die App-Hülle prüft tests/app-huelle.mjs
+    const c = await b.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: "block" });
     await stumm(c);
     await c.addInitScript(() => { if (!sessionStorage.getItem("test.zugang")) { sessionStorage.setItem("test.zugang", "1"); localStorage.setItem("puls.zugang", "test"); } });
     const p = await c.newPage();
@@ -2229,21 +2284,25 @@ if (!LIVE) {
     const bb = await hinweis();
     pruefe(/unterbrochen, weil die Seite neu geladen wurde/.test(a) && /unterbrochen, weil die Seite neu geladen wurde/.test(bb),
       `${name}: Neuladen mitten in der Antwort (echte API) → „unterbrochen“, nicht „Keine Verbindung“ (${a.slice(0, 45)} · ${bb.slice(0, 45)})`);
-    // c) echter Verbindungsfehler (Seite bleibt) → sofort sichtbar, nach 6 s gespeichert, nach dem Neuladen weiter da
+    // c) echter Verbindungsfehler (Seite bleibt) → sofort sichtbar (v2.12: ruhig, mit Uhr – Puls holt die Antwort von selbst),
+    //    nach 6 s gespeichert, nach dem Neuladen weiter da; ist die Leitung wieder frei, kommt die Antwort
     await p.click("#seite-neu");
     await p.route("**/api/chat", (route) => route.abort("failed"));
     await fragen(p, "Was kannst du?");
     await p.waitForSelector('[data-aktion="wiederholen"]');
     const sofort = await hinweis();
+    const ruhigeBox = await p.evaluate(() => { const x = [...document.querySelectorAll(".von-puls .hinweis-box")].pop(); return x.classList.contains("neutral") && /Jetzt versuchen/.test(x.textContent); });
     await warte(6000);
-    await p.unroute("**/api/chat");
     await p.reload();
     await p.waitForSelector('[data-aktion="wiederholen"]', { timeout: 8000 });
     const gespeichert = await hinweis();
-    await p.click('[data-aktion="wiederholen"]');
-    const weiter = await p.waitForFunction(() => /Ich bin Puls/.test(([...document.querySelectorAll(".von-puls .nachricht-text")].pop() || {}).textContent || "") && !document.querySelector("#senden.stoppt"), null, { timeout: 15000 }).then(() => true).catch(() => false);
-    pruefe(/Keine Verbindung zum Server/.test(sofort) && /Keine Verbindung zum Server/.test(gespeichert) && weiter,
-      `${name}: echter Verbindungsfehler wird gezeigt, bleibt nach dem Neuladen und „Nochmal versuchen“ klappt`);
+    await p.unroute("**/api/chat");
+    // „Jetzt versuchen“ – oder Puls war schneller (dann ist der Knopf schon weg)
+    await p.click('[data-aktion="wiederholen"]', { timeout: 3000 }).catch(() => {});
+    const weiter = await p.waitForFunction(() => /Ich bin Puls/.test(([...document.querySelectorAll(".von-puls .nachricht-text")].pop() || {}).textContent || "") && !document.querySelector("#senden.stoppt"), null, { timeout: 30000 }).then(() => true).catch(() => false);
+    const vonSelbstSatz = /hole die Antwort.* von selbst/;
+    pruefe(vonSelbstSatz.test(sofort) && ruhigeBox && vonSelbstSatz.test(gespeichert) && weiter,
+      `${name}: echter Verbindungsfehler wird gezeigt („hole ich von selbst“), bleibt nach dem Neuladen, die Antwort kommt nach („Jetzt versuchen“)`);
     // d) zwei Tabs: Netzfehler in A, A verlässt das Gespräch gleich, B schreibt darin weiter → nach der Frist ist B's
     //    Frage noch da (der Wechsel bestätigt den Fehler sofort; danach schreibt A nie eine veraltete Kopie)
     await p.click("#seite-neu");
@@ -2277,12 +2336,12 @@ if (!LIVE) {
 //    401 beim Abmelden wird genannt, Ladetext für Screenreader (Fokus, #app nicht inert), Korrektur am Entwurf nach einem
 //    Netzfehler in zwei Tabs (gilt in beiden, geht so zum Server). Notizen beantwortet der Browser.
 // ---------------------------------------------------------------------------
-if (!LIVE) {
+if (!LIVE && teil("3c")) {
   for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
-    const b = await engine.launch();
+    const b = schonGesehen(await engine.launch(), { umleiten: true });
     const ohneCode = [];
     const kontext = async () => {
-      const c = await b.newContext({ viewport: { width: 1440, height: 900 } });
+      const c = await b.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: "block" }); // wie in 3b: sonst greift route in WebKit nicht
       await stumm(c);
       c.on("request", (r) => { const u = new URL(r.url()); if (u.pathname.startsWith("/api/") && u.pathname !== "/api/status" && !r.headers()["x-puls-zugang"]) ohneCode.push(`${r.method()} ${u.pathname}`); });
       return c;
@@ -2351,11 +2410,14 @@ if (!LIVE) {
       const bt = await c.newPage();
       await bt.goto(`${basis}/${x}`);
       await bt.waitForFunction(() => /Erste Frage in X/.test(document.querySelector("#nachrichten").textContent));
-      await a.route("**/api/chat", (route) => route.abort("failed"));
+      // die Frage aus A bleibt am Netz hängen – auch wenn Puls sie von selbst nachholt (v2.12); B's Fragen kommen durch
+      await c.route("**/api/chat", (route) => {
+        const letzte = (JSON.parse(route.request().postData() || "{}").nachrichten || []).slice(-1)[0];
+        return /Zweite Frage aus A/.test(JSON.stringify(letzte || "")) ? route.abort("failed") : route.continue();
+      });
       await fragen(a, "Zweite Frage aus A");
       await a.waitForSelector('.nachricht.von-puls:last-child [data-aktion="wiederholen"]');
-      await a.unroute("**/api/chat");
-      const bKennt = await bt.waitForFunction(() => /Keine Verbindung/.test(document.querySelector("#nachrichten").textContent), null, { timeout: 4000 }).then(() => true).catch(() => false);
+      const bKennt = await bt.waitForFunction(() => /Keine Verbindung|ich hole die Antwort.* von selbst/.test(document.querySelector("#nachrichten").textContent), null, { timeout: 4000 }).then(() => true).catch(() => false);
       await fragen(bt, "Dritte Frage aus B");
       await bt.waitForFunction(() => /Dritte Frage aus B/.test(document.querySelector("#nachrichten").textContent));
       await warte(300);
@@ -2635,8 +2697,8 @@ if (!LIVE) {
 // ---------------------------------------------------------------------------
 // 4 Safari-Engine (WebKit): Demo ohne Mikrofon bis zum PDF
 // ---------------------------------------------------------------------------
-{
-  const safari = await webkit.launch();
+if (teil("4")) {
+  const safari = schonGesehen(await webkit.launch(), { umleiten: true });
   const ctx = await safari.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, acceptDownloads: true });
   await stumm(ctx);
   const page = await ctx.newPage();
@@ -2677,8 +2739,8 @@ if (!LIVE) {
 //    Soll wie Chromium: zurück auf ☰ bzw. ein sinnvolles Ziel; nach Tippen ohne Ring, per Tastatur mit Ring;
 //    nie ein Ring um die ganze Schublade. WebKit und Chromium, Tippen und Tastatur; dazu Safari am Laptop (Maus).
 // ---------------------------------------------------------------------------
-for (const [name, typ] of [["safari", webkit], ["chromium", chromium]]) {
-  const browser = await typ.launch();
+if (teil("4b")) for (const [name, typ] of [["safari", webkit], ["chromium", chromium]]) {
+  const browser = schonGesehen(await typ.launch(), { umleiten: true });
   for (const art of ["tippen", "tastatur"]) {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, ...(art === "tippen" ? { isMobile: true, hasTouch: true } : {}) });
     await stumm(ctx);
@@ -2835,7 +2897,7 @@ for (const [name, typ] of [["safari", webkit], ["chromium", chromium]]) {
 // ---------------------------------------------------------------------------
 // 5 v2.1.2: Eingabefelder ohne Anschnitt – Messung per Bildvergleich (tests/eingabefelder.mjs, auch allein startbar)
 // ---------------------------------------------------------------------------
-{
+if (teil("5")) {
   const { eingabefelderPruefen } = await import("./eingabefelder.mjs");
   await eingabefelderPruefen({ chromium, webkit, basis, aus: join(aus, "eingabefelder"), pruefe, live: LIVE });
 }

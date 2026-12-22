@@ -583,9 +583,10 @@
   /** Einfache Absichtserkennung für den Demo-Modus (ohne KI). */
   // ---------- v2.5: Notiz per Gespräch ändern (Demo: vorbereitete Antworten ohne KI) ----------
   const VORBEREITET = "Vorbereitete Antwort ohne KI (Demo-Modus).";
-  // \b reicht vor Umlauten nicht (JavaScript kennt dort nur ASCII-Wortgrenzen) – darum (?<!\p{L})
-  const WILL_AENDERN = /(?<!\p{L})(?:änder|aender|korrigier|ersetz|setz)\p{L}*/iu;
-  const VAGE = /(?<!\p{L})(?:verbesser|überarbeit|ueberarbeit|optimier|umformulier|aufhübsch)\p{L}*|(?<!\p{L})mach\p{L}*(?!\p{L})[^.?!]*(?<!\p{L})(?:besser|schöner|schoener|professioneller|ordentlicher)(?!\p{L})/iu;
+  // \b reicht vor Umlauten nicht (JavaScript kennt dort nur ASCII-Wortgrenzen) – darum (?:^|[^\p{L}]). Kein „Blick
+  // zurück“ (Lookbehind): Den kennt ein iPhone erst ab iOS 16.4, davor fiele die ganze Datei aus.
+  const WILL_AENDERN = /(?:^|[^\p{L}])(?:änder|aender|korrigier|ersetz|setz)/iu;
+  const VAGE = /(?:^|[^\p{L}])(?:(?:verbesser|überarbeit|ueberarbeit|optimier|umformulier|aufhübsch)|mach\p{L}*(?!\p{L})[^.?!]*[^\p{L}.?!](?:besser|schöner|schoener|professioneller|ordentlicher)(?!\p{L}))/iu;
   const KONKRET = /\b(?:die|den|das|der)\s+([\p{L}][\p{L}\p{N}-]*(?:\s+[\p{L}][\p{L}\p{N}-]*)?)\s+(?:auf|in)\s+(-?\d+(?:[.,]\d+)?)\s*(grad|°|kg|kilo(?:gramm)?|cm|zentimeter|min(?:uten)?|sek(?:unden)?|s)?(?![\p{L}])/iu;
   const EINHEIT = { grad: "°", "°": "°", kg: " kg", kilo: " kg", kilogramm: " kg", cm: " cm", zentimeter: " cm", min: " min", minuten: " min", s: " s", sek: " s", sekunden: " s" };
 

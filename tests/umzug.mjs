@@ -293,7 +293,7 @@ async function sonderfaelle(motor, browser) {
 }
 
 for (const motor of MOTOREN) {
-  const browser = schonGesehen(await pw[motor].launch());
+  const browser = schonGesehen(await pw[motor].launch(), { umleiten: true });
   try {
     for (const geraet of GERAETE) await lauf(motor, browser, geraet);
     await sonderfaelle(motor, browser);

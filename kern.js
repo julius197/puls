@@ -23,9 +23,12 @@
     return esc(text).replace(/\(unklar\)/gi, '<mark class="unklar">(unklar)</mark>');
   }
 
+  /** Ein Kürzel wie TP-01 bricht am Zeilenende nicht auseinander (Browser trennen sonst nach dem Bindestrich). Bekommt schon sicheres HTML. */
+  const kuerzelGanz = (html) => html.replace(/(^|[^\w&#;-])([A-ZÄÖÜ]{2,4}-\d{1,4})(?![\w-])/g, '$1<span class="ganz">$2</span>');
+
   /** Inline: **fett** und (unklar) – alles andere bleibt Text. */
   function inline(text) {
-    return mitUnklar(text).replace(/\*\*([^*\n]+?)\*\*/g, "<strong>$1</strong>");
+    return kuerzelGanz(mitUnklar(text)).replace(/\*\*([^*\n]+?)\*\*/g, "<strong>$1</strong>");
   }
 
   /** Kleiner, sicherer Markdown-Ersatz für Puls’ Antworten: Absätze, Listen, **fett**. */
@@ -207,7 +210,7 @@
   const anzahlUnklar = (strukturiert) => stichpunkte((strukturiert || {})[UNKLAR]).length;
 
   return {
-    ABSCHNITTE, UNKLAR, esc, mitUnklar, formatierterText, ohneFormat, zeilenLeser, karteAlsText, verlaufFuerServer,
+    ABSCHNITTE, UNKLAR, esc, mitUnklar, kuerzelGanz, formatierterText, ohneFormat, zeilenLeser, karteAlsText, verlaufFuerServer,
     tag, datumKurz, datum, uhrzeit, datumLang, wann, dateiDatum, vorschau, anzahlUnklar, stichpunkte,
   };
 });

@@ -352,14 +352,9 @@ const FAELLE = {
     await h.ctx.setOffline(true);
     await aufnehmen(page);
     await page.waitForSelector(".aufnahme-karte");
-    await page.click("#test-badge");
-    await page.click("#info-abmelden");
-    await page.waitForSelector("#dialog-frage[open]");
-    const satz = await page.locator("#dialog-frage").innerText();
+    const satz = await abmelden(page, { gespraecheBehalten: true });
     pruefe(/Eine Aufnahme ist noch nicht gesendet und geht verloren/.test(satz), `${t} die Rückfrage sagt, dass eine Aufnahme verloren geht`, satz.replace(/\n/g, " "));
-    await page.click("#frage-ja");
-    await page.waitForSelector("#ansicht-zugang:not([hidden])", { timeout: 25000 });
-    pruefe(await leer(page), `${t} abgemeldet → vom Gerät gelöscht (ohne Häkchen)`, JSON.stringify(await geraet(page)));
+    pruefe(await leer(page), `${t} abgemeldet, Gespräche behalten → die Aufnahme ist trotzdem vom Gerät gelöscht`, JSON.stringify(await geraet(page)));
     pruefe(await page.locator("#zugang-wartet").isHidden(), `${t} die Anmeldeseite kündigt nichts mehr an`);
     await h.ctx.setOffline(false);
     await anmelden(page);

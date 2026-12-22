@@ -163,6 +163,9 @@
   --t-zu: 150ms;
 
   --rand: 16px;
+  /* Seitenrand links/rechts: quer gehalten mindestens so breit wie die Kamera-Aussparung (v2.12) */
+  --rand-l: max(var(--rand), env(safe-area-inset-left, 0px));
+  --rand-r: max(var(--rand), env(safe-area-inset-right, 0px));
   --kopf-h: 60px;
   --spalte: 760px;
 }
@@ -317,6 +320,7 @@ img { display: block; max-width: 100%; }
 :focus-visible { outline: 2px solid var(--fokus); outline-offset: 2px; border-radius: inherit; }
 .unsichtbar { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .zahl { font-variant-numeric: tabular-nums; }
+.ganz { white-space: nowrap; } /* Kürzel wie TP-01 am Zeilenende nicht trennen (kern.js) */
 .stumm { color: var(--text-3); }
 
 .symbol { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
@@ -349,7 +353,7 @@ img { display: block; max-width: 100%; }
 .knopf .symbol { width: 18px; height: 18px; }
 
 .rund-knopf {
-  display: inline-grid; place-items: center; width: 40px; height: 40px; padding: 0;
+  display: inline-grid; place-items: center; flex: none; width: 40px; height: 40px; padding: 0;
   border: 0; border-radius: var(--rund); background: transparent; color: var(--text-2);
   transition: background-color var(--t-kurz) var(--raus), color var(--t-kurz), transform var(--t-kurz) var(--raus);
 }
@@ -440,7 +444,7 @@ mark.unklar { background: var(--warn-bg); color: var(--warn-text); border-radius
 .kopf {
   position: sticky; top: 0; z-index: 40;
   display: flex; align-items: center; gap: 8px;
-  min-height: var(--kopf-h); padding: 8px var(--rand); padding-top: calc(8px + env(safe-area-inset-top));
+  min-height: var(--kopf-h); padding: calc(8px + env(safe-area-inset-top)) var(--rand-r) 8px var(--rand-l);
   background: var(--glas-kopf); -webkit-backdrop-filter: var(--glas-filter); backdrop-filter: var(--glas-filter);
   border-bottom: 1px solid transparent; transition: border-color var(--t) var(--raus);
 }
@@ -491,12 +495,12 @@ mark.unklar { background: var(--warn-bg); color: var(--warn-text); border-radius
 /* v2.9: Jede neue Seite blendet einmal kurz ein – nur die Deckkraft, nichts darin bewegt sich zusätzlich (app.js:
    seiteEinblenden). Schon Gezeigtes (Nachrichten, Häkchen) blendet dabei nicht noch einmal ein (app.js: beruhigen). */
 .ansicht.einblenden { animation: einblenden var(--t) var(--raus); } /* nur das erste Erscheinen nach dem Laden */
-.spalte { width: 100%; max-width: var(--spalte); margin: 0 auto; padding: 0 var(--rand); }
+.spalte { width: 100%; max-width: var(--spalte); margin: 0 auto; padding: 0 var(--rand-r) 0 var(--rand-l); }
 
 /* 5 Zugang ----------------------------------------------------------------- */
 .zugang {
-  position: relative; isolation: isolate; min-height: calc(100dvh - var(--kopf-h)); display: grid; place-items: center;
-  padding: 24px var(--rand) calc(48px + env(safe-area-inset-bottom)); overflow: hidden;
+  position: relative; isolation: isolate; min-height: calc(100dvh - var(--kopf-h) - env(safe-area-inset-top)); display: grid; place-items: center;
+  padding: 24px var(--rand-r) calc(48px + env(safe-area-inset-bottom)) var(--rand-l); overflow: hidden;
 }
 /* Weicher Schein hinter Inhalten: eigenes Pseudo-Element, deutlich größer als der Inhalt, hinter allem (z-index -1 im
    eigenen Stapel). Der Verlauf folgt in 11 Stufen einer Kosinus-Kurve und läuft am Rand seiner Box flach auf
@@ -541,7 +545,7 @@ mark.unklar { background: var(--warn-bg); color: var(--warn-text); border-radius
 .zugang-fuss a { color: var(--akzent-text); font-weight: 500; text-decoration-color: var(--akzent-rand); text-underline-offset: 3px; }
 
 /* Hinweis-Seiten (offline, Fehler) */
-.hinweis-seite { min-height: calc(100dvh - var(--kopf-h)); display: grid; place-items: center; padding: 24px var(--rand) 48px; }
+.hinweis-seite { min-height: calc(100dvh - var(--kopf-h) - env(safe-area-inset-top)); display: grid; place-items: center; padding: 24px var(--rand-r) calc(48px + env(safe-area-inset-bottom)) var(--rand-l); }
 .hinweis-seite .karte { width: 100%; max-width: 440px; display: grid; gap: 14px; text-align: center; justify-items: center; padding: 28px 24px; }
 .kachel { width: 52px; height: 52px; border-radius: 14px; display: grid; place-items: center; background: var(--akzent-hell-2); color: var(--akzent-symbol); }
 .kachel.warn { background: var(--warn-bg); color: var(--warn-text); }
@@ -554,7 +558,7 @@ mark.unklar { background: var(--warn-bg); color: var(--warn-text); border-radius
 
 /* 6 Gespräch --------------------------------------------------------------- */
 .chat { display: flex; flex-direction: column; min-height: calc(100dvh - var(--kopf-h) - env(safe-area-inset-top)); }
-.verlauf { flex: 1; width: 100%; max-width: var(--spalte); margin: 0 auto; padding: 8px var(--rand) 24px; display: flex; flex-direction: column; gap: 22px; }
+.verlauf { flex: 1; width: 100%; max-width: var(--spalte); margin: 0 auto; padding: 8px var(--rand-r) 24px var(--rand-l); display: flex; flex-direction: column; gap: 22px; }
 
 .willkommen { padding: 28px 0 4px; display: grid; gap: 26px; }
 .willkommen-kopf { display: grid; gap: 10px; }
@@ -645,7 +649,7 @@ mark.unklar { background: var(--warn-bg); color: var(--warn-text); border-radius
 /* 7 Eingabe ---------------------------------------------------------------- */
 .eingabe-bereich {
   position: sticky; bottom: 0; z-index: 30;
-  padding: 8px var(--rand) calc(10px + env(safe-area-inset-bottom));
+  padding: 8px var(--rand-r) calc(10px + env(safe-area-inset-bottom)) var(--rand-l);
 }
 /* Glas-Band: eine einzige Unschärfe-Ebene hinter Chips, Eingabefeld und Hinweis. Der Verlauf läuft darunter durch und
    wird unscharf; oben blendet das Band über 30 px weich ein (Maske) – keine Kante über der letzten Nachricht. */
@@ -693,7 +697,7 @@ mark.unklar { background: var(--warn-bg); color: var(--warn-text); border-radius
   font-size: 16px; line-height: 1.4;
   text-overflow: ellipsis; /* nur für den Platzhalter: Chromium nimmt dessen „…“ vom Textfeld (getippter Text bricht um) */
 }
-.eingabe-text::placeholder { color: var(--text-4); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* 320 px: einzeilig mit „…“ statt unten bzw. rechts angeschnitten */
+.eingabe-text::placeholder { color: var(--text-4); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* einzeilig; am schmalen Handy nimmt app.js (modusAnzeigen) kürzere Sätze, die ganz hineinpassen */
 .eingabe-text:disabled { opacity: 0.6; }
 .mikro, .senden {
   flex: none; width: 40px; height: 40px; border: 0; border-radius: 50%;
@@ -738,7 +742,8 @@ mark.unklar { background: var(--warn-bg); color: var(--warn-text); border-radius
 .eingabe.nimmt-auf .mikro { background: var(--aufnahme); color: var(--auf-aufnahme); transform: scale(1.06); }
 .eingabe.nimmt-auf .mikro::before, .eingabe.nimmt-auf .mikro::after {
   content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--aufnahme);
-  opacity: 0.35; transform: scale(calc(1 + var(--pegel, 0) * 0.9)); transition: transform 90ms linear; z-index: -1;
+  opacity: 0.35; transform: scale(calc(1 + var(--pegel, 0) * (var(--mikro-ring, 1.9) - 1))); transition: transform 90ms linear; z-index: -1;
+  pointer-events: none; /* nur Schmuck: Der Ring liegt am schmalen Handy über „Modus beenden“ */
 }
 .eingabe.nimmt-auf .mikro::after { animation: welle 1.6s var(--raus) infinite; transform: none; }
 .eingabe.erkennt .mikro { background: var(--fuell); color: var(--text-3); }
@@ -870,7 +875,7 @@ ins mark.diff-teil { background: var(--flaeche); color: var(--akzent-text); font
 .karte-aenderung.verworfen .karte-kachel { background: var(--fuell); color: var(--text-3); }
 
 /* 9 Notizen ---------------------------------------------------------------- */
-.notizen { width: 100%; max-width: 1040px; margin: 0 auto; padding: 16px var(--rand) calc(48px + env(safe-area-inset-bottom)); display: grid; gap: 20px; align-content: start; }
+.notizen { width: 100%; max-width: 1040px; margin: 0 auto; padding: 16px var(--rand-r) calc(48px + env(safe-area-inset-bottom)) var(--rand-l); display: grid; gap: 20px; align-content: start; }
 .notizen-kopf { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
 .notizen-kopf .titel-block { flex: 1; min-width: 0; display: grid; gap: 4px; }
 .notizen-kopf h1 { font-size: 28px; letter-spacing: -0.025em; }
@@ -925,7 +930,7 @@ ins mark.diff-teil { background: var(--flaeche); color: var(--akzent-text); font
 .notiz-karte-kopf .badge.warn { margin-left: auto; }
 .notiz-karte p { font-size: 14.5px; color: var(--text-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 
-.zurueck { display: inline-flex; align-items: center; gap: 4px; margin-left: -8px; height: 36px; padding: 0 12px 0 6px; border-radius: var(--rund); color: var(--text-2); text-decoration: none; font-size: 14px; font-weight: 500; transition: background-color var(--t-kurz); }
+.zurueck { display: inline-flex; align-items: center; gap: 4px; margin-left: calc(-8px + min(8px, var(--rand-l) - var(--rand))); height: 36px; padding: 0 12px 0 6px; border-radius: var(--rund); color: var(--text-2); text-decoration: none; font-size: 14px; font-weight: 500; transition: background-color var(--t-kurz); }
 @media (hover: hover) and (pointer: fine) { .zurueck:hover { background: var(--fuell); color: var(--text); } }
 
 .leser { display: grid; gap: 16px; }
@@ -951,7 +956,7 @@ ins mark.diff-teil { background: var(--flaeche); color: var(--akzent-text); font
 /* Dialoge, Schublade, Toasts: kräftigeres Glas – der Hintergrund wird nur abgedunkelt, nicht zusätzlich unscharf
    (eine Unschärfe-Ebene weniger übereinander) */
 dialog.dialog {
-  width: min(420px, calc(100% - 32px)); max-height: min(44rem, calc(100dvh - 32px)); padding: 0;
+  width: min(420px, calc(100% - 32px)); max-height: min(44rem, calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom))); padding: 0;
   border: 0; border-radius: var(--r-xl); color: var(--text);
   background: var(--glas-stark); -webkit-backdrop-filter: var(--glas-filter); backdrop-filter: var(--glas-filter);
   box-shadow: inset 0 0 0 1px var(--glas-kante), inset 0 1px 0 var(--glas-glanz), var(--schatten-dialog);
@@ -1065,6 +1070,12 @@ html:has(dialog.schublade[open]) { overflow: hidden; }
 .schublade-neu, .schublade-ziel { justify-content: flex-start; padding: 0 16px; }
 .schublade-ziel { margin-top: -4px; } /* Notizen und Brain stehen als Paar etwas enger beisammen */
 .schublade .gespraeche-liste { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0 -4px; padding: 2px 4px 8px; }
+/* Wenig Höhe (Tastatur beim Umbenennen, Handy quer): die ganze Schublade scrollt – sonst blieben der Liste keine 20 px (v2.12) */
+@media (max-height: 480px) {
+  dialog.schublade { overflow-y: auto; overscroll-behavior: contain; }
+  .schublade-innen { height: auto; min-height: 100%; }
+  .schublade .gespraeche-liste { flex: 1 0 auto; overflow: visible; }
+}
 
 /* 10b Einstellungen (v2.4) ---------------------------------------------------- */
 /* Glas-Dialog wie die anderen (dialog.dialog), etwas breiter, scrollt in sich. Jeder Abschnitt ist eine
@@ -1215,11 +1226,6 @@ dialog.einstellungen { width: min(520px, calc(100% - 24px)); overflow-y: auto; o
 }
 @media (max-width: 359.98px) {
   :root { --rand: 14px; }
-  /* Platzhalter passt hier nicht ganz in eine Zeile: Chromium zeigt mit Fokus kein „…“ und schnitte hart ab → weich ausblenden */
-  .eingabe-text:placeholder-shown:focus {
-    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent calc(100% - 18px));
-    mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent calc(100% - 18px));
-  }
   .gruss { font-size: 30px; }
   .vorschlag { min-height: 104px; padding: 12px; }
   .vorschlag-text > span { display: none; }
@@ -1231,13 +1237,9 @@ dialog.einstellungen { width: min(520px, calc(100% - 24px)); overflow-y: auto; o
 @media (pointer: coarse) {
   .abschnitt textarea.eingabefeld, .leser textarea.eingabefeld, .sortierung select, .ergebnis-kopf .sortierung select { font-size: 16px; }
 }
-/* Querformat mit Notch: Inhalte nicht unter die Kamera */
-@supports (padding: max(0px)) {
-  .kopf { padding-left: max(var(--rand), env(safe-area-inset-left)); padding-right: max(var(--rand), env(safe-area-inset-right)); }
-  .eingabe-bereich { padding-left: max(var(--rand), env(safe-area-inset-left)); padding-right: max(var(--rand), env(safe-area-inset-right)); }
-}
+/* Querformat mit Notch: Inhalte nicht unter die Kamera (--rand-l/-r); die Seitenleiste am Laptop hat ihren eigenen Rand */
 @media (min-width: 1024px) {
-  @supports (padding: max(0px)) { .kopf { padding-left: max(16px, env(safe-area-inset-left)); padding-right: 16px; } }
+  .kopf { padding-left: max(16px, env(safe-area-inset-left)); padding-right: 16px; }
 }
 
 /* 12 Bewegung -------------------------------------------------------------- */
@@ -1252,7 +1254,7 @@ dialog.einstellungen { width: min(520px, calc(100% - 24px)); overflow-y: auto; o
 @keyframes schublade-raus { to { transform: translateX(-100%); } }
 @keyframes denken { 0%, 80%, 100% { opacity: 0.35; transform: scale(0.8); } 40% { opacity: 1; transform: scale(1); } }
 @keyframes pulsieren { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
-@keyframes welle { from { opacity: 0.4; transform: scale(1); } to { opacity: 0; transform: scale(1.9); } }
+@keyframes welle { from { opacity: 0.4; transform: scale(1); } to { opacity: 0; transform: scale(var(--mikro-ring, 1.9)); } }
 @keyframes locken { 0% { opacity: 0.7; transform: scale(0.92); } 70%, 100% { opacity: 0; transform: scale(1.25); } }
 @keyframes blinken { 50% { opacity: 0; } }
 @keyframes drehen { to { transform: rotate(360deg); } }
@@ -1262,6 +1264,7 @@ dialog.einstellungen { width: min(520px, calc(100% - 24px)); overflow-y: auto; o
 @media (prefers-reduced-motion: reduce) {
   /* ohne Übergänge (transition), Animationen nur noch kurz ein- und ausblenden; Glas deckend (Abschnitt 13) */
   *, *::before, *::after { animation-duration: 120ms !important; animation-iteration-count: 1 !important; transition: none !important; scroll-behavior: auto !important; }
+  dialog::backdrop { animation-duration: 120ms !important; }
   /* nur ein- und ausblenden statt bewegen – bewusst ohne !important: „schon gezeigt“ (animation: none am Element) muss
      gewinnen, sonst blendet z. B. eine laufende Antwort bei jedem Bild neu ein (das blinkte) */
   .nachricht, .ansicht.einblenden, .toast, .modus-pill, .status-zeile, .eingabe-fuss.hinweis,
@@ -1335,6 +1338,10 @@ dialog.einstellungen { width: min(520px, calc(100% - 24px)); overflow-y: auto; o
 .karte-rezept .abschnitt { gap: 10px; }
 .rezept-raster { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
 .rezept-feld[data-feld="diagnose"], .rezept-feld[data-feld="strasse"], .rezept-feld[data-feld="arzt"] { grid-column: 1 / -1; }
+/* v2.12: Am kleinsten Handy blieben im halben Feld 54 px – ein Geburtsdatum passte nicht hinein. Dort steht jedes Feld für
+   sich; das Telefon hat an jedem Handy die ganze Zeile (rechts daneben war sie ohnehin leer). */
+@media (max-width: 439.98px) { .rezept-feld[data-feld="telefon"] { grid-column: 1 / -1; } }
+@media (max-width: 359.98px) { .rezept-raster { grid-template-columns: minmax(0, 1fr); } }
 .rezept-feld > span { font-size: 12.5px; font-weight: 600; color: var(--text-2); }
 .rezept-feld .eingabefeld { min-height: 44px; padding: 9px 12px; font-size: 16px; }
 .rezept-feld.wert-fehlt .eingabefeld { box-shadow: inset 0 0 0 1.5px var(--fehler-rand); }
@@ -1538,15 +1545,15 @@ dialog.rundgang { width: min(440px, calc(100% - 24px)); overflow-y: auto; oversc
 .app-anleitung-kopf img { width: 52px; height: 52px; border-radius: 13px; flex: none; }
 .app-anleitung-kopf div { display: grid; gap: 3px; min-width: 0; }
 .dialog-form .app-anleitung-kopf h2 { font-size: 20px; }
-.schritte { display: grid; gap: 2px; list-style: none; }
-.schritte li { display: flex; align-items: center; gap: 14px; min-height: 56px; font-size: 15.5px; line-height: 1.4; color: var(--text); }
+.schritte { display: grid; gap: 14px; list-style: none; }
+.schritte li { display: flex; align-items: center; gap: 14px; min-height: 44px; font-size: 15.5px; line-height: 1.4; color: var(--text); }
 .schritte li > span:last-child { min-width: 0; }
 .schritt-symbol { flex: none; width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; background: var(--akzent-hell-2); color: var(--akzent-symbol); }
 .dialog-form .app-dazu { font-size: 13.5px; line-height: 1.45; padding-top: 14px; border-top: 1px solid var(--linie); }
 .dialog-form .app-adresse { padding: 12px 14px; border-radius: var(--r-m); background: var(--fuell); color: var(--titel); font-weight: 600; user-select: all; -webkit-user-select: all; overflow-wrap: anywhere; }
 
 /* Hilfe: eine Liste, eine Frage je Zeile; die Antwort klappt weich auf */
-.hilfe { width: 100%; max-width: calc(var(--spalte) + 2 * var(--rand)); margin: 0 auto; padding: 16px var(--rand) calc(48px + env(safe-area-inset-bottom)); display: grid; gap: 20px; align-content: start; }
+.hilfe { width: 100%; max-width: calc(var(--spalte) + var(--rand-l) + var(--rand-r)); margin: 0 auto; padding: 16px var(--rand-r) calc(48px + env(safe-area-inset-bottom)) var(--rand-l); display: grid; gap: 20px; align-content: start; }
 .hilfe-kopf { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; }
 .hilfe-liste { list-style: none; border-radius: var(--r-karte); background: var(--flaeche); box-shadow: var(--schatten); overflow: clip; }
 .hilfe-frage + .hilfe-frage { border-top: 1px solid var(--linie); }
@@ -1570,3 +1577,51 @@ dialog.rundgang { width: min(440px, calc(100% - 24px)); overflow-y: auto; oversc
 .hilfe-mehr { display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap; }
 .hilfe-mehr p { flex: 1 1 260px; color: var(--text-2); }
 @media (min-width: 1024px) { .hilfe { padding-top: 40px; } }
+
+/* ===================================================================================================================
+   v2.12 – Touch: alles Antippbare ist mindestens 44 × 44 px groß (gemessen in jeder Ansicht: tests/handy.mjs)
+   Zwei Wege: Wo Platz ist, wächst der Knopf. Wo eine Zeile ruhig bleiben soll („Kopieren“, Quellen, „Testversion“),
+   wächst nur die unsichtbare Trefferfläche (::after) – gezeichnet bleibt alles, wie es war.
+   =================================================================================================================== */
+@media (pointer: coarse) {
+  .rund-knopf, .rund-knopf.klein, .gespraech-aktionen .rund-knopf { width: 44px; height: 44px; }
+  .knopf.klein, .chip, .chips-leiste .chip, .segment-wahl span, .haken-feld, .haken-zeile, .gespraech-link { min-height: 44px; }
+  .skelett.chip-skelett, .ergebnis-kopf .sortierung select { height: 44px; }
+  .haken-feld, .haken-zeile { align-items: center; }
+  /* gleiche Plätze wie vorher: Der größere Knopf ragt mit negativem Rand in den Abstand daneben */
+  .kopf > .rund-knopf { margin-inline: -2px calc(-2px + min(2px, var(--rand-r) - var(--rand))); } /* neben der Kamera (quer) nicht hinein */
+  .kopf > .kopf-menue { margin-left: calc(-10px + min(10px, var(--rand-l) - var(--rand))); }
+  @media (max-width: 439.98px) { #kopf-wechsel { width: 44px; height: 44px; min-height: 44px; margin-inline: -2px; } }
+  .karte-kopf > .rund-knopf { margin: -8px -10px -2px -2px; }
+  .code-zeile .rund-knopf { right: 2px; top: 2px; }
+  .suche .rund-knopf { right: 1px; top: 1px; width: 44px; height: 44px; }
+  .zurueck { height: 44px; margin-block: -4px; }
+
+  /* nur die Trefferfläche wächst */
+  .badge-test, .quelle, .nachricht-aktionen .knopf, .original summary { position: relative; }
+  .badge-test::after, .quelle::after, .nachricht-aktionen .knopf::after, .original summary::after { content: ""; position: absolute; inset: -6px 0; }
+  .badge-test::after { inset: -12px -4px; }
+  .original summary::after { inset: -10px -8px; }
+  .quelle-s { position: relative; } /* Belege mitten im Text: so viel Platz, wie die Zeilen hergeben */
+  .quelle-s::after { content: ""; position: absolute; inset: -12px -4px; }
+  .nachricht-aktionen { row-gap: 12px; }
+  .quellen { gap: 12px 8px; }
+  .quelle { height: 32px; }
+
+  /* Diktieren mit dem Daumen: Mikrofon und Senden 48 px, im Gehen auf Anhieb getroffen */
+  .eingabe { padding: 4px 4px 4px 0; border-radius: 28px; }
+  .eingabe-text { min-height: 48px; padding: 12px 8px 12px 18px; }
+  .aufnahme-anzeige { min-height: 48px; }
+  .mikro, .senden { width: 48px; height: 48px; }
+  .mikro { --mikro-ring: 1.6; } /* der Ring um das größere Mikrofon bleibt im Bild */
+  .mikro .symbol { width: 24px; height: 24px; }
+  .senden .symbol { width: 22px; height: 22px; }
+  .notaus { margin-block: 2px; }
+}
+.chip[data-aktion="waehle"] strong { white-space: nowrap; } /* „TP-06“ bleibt am schmalen Handy ganz */
+/* Tastatur offen (app.js, Abschnitt 7): Beim Schreiben in einer Karte klebt die Eingabe solange nicht unten – sie behält ihren
+   Platz am Ende des Gesprächs, nichts verschiebt sich. Beim Schreiben unten weichen auf kleiner Höhe Chips und Hinweiszeile. */
+.tippt-karte .eingabe-bereich { position: relative; }
+@media (max-height: 480px) {
+  .tippt-unten .chips-leiste, .tippt-unten .eingabe-fuss { display: none; }
+}

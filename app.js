@@ -27,7 +27,7 @@
   const MERKER = `puls.frisch-geladen.${VERSION}`;
   let geladenAls = null;
   try { geladenAls = new URL(document.currentScript.src).searchParams.get("v"); } catch { geladenAls = null; }
-  if (geladenAls !== VERSION || !document.getElementById("schublade") || !window.PulsKern || !window.PulsGespraeche || !window.PulsMarke || !window.PulsPraxisLogik || !window.PulsHuelle || !window.PulsWarteschlange) {
+  if (geladenAls !== VERSION || !document.getElementById("schublade") || !window.PulsKern || !window.PulsGespraeche || !window.PulsMarke || !window.PulsPraxisLogik || !window.PulsHuelle || !window.PulsWarteschlange || !window.PulsEinfuehrung) {
     let neuLaden = false;
     try { if (!sessionStorage.getItem(MERKER)) { sessionStorage.setItem(MERKER, "1"); neuLaden = true; } } catch { /* Speicher gesperrt */ }
     // v2.12: „frisch“ heißt auch am Service Worker vorbei – sonst käme dieselbe Seite aus der Hülle auf dem Gerät zurück.
@@ -813,11 +813,12 @@
       ichLaden(); // v2.11-Prototyp: „angemeldet als …“ (ohne Zugänge: nichts)
       const patienten = patientenLaden().catch(() => {});
       gruessen();
+      const rundgang = EINFUEHRUNG.rundgangFaellig({ neuAngemeldet, gespraeche: verlauf.eintraege.length }); // vor dem Hinweis: In der iPhone-App wird daraus „Neu hier?“
       EINFUEHRUNG.hinweisZeichnen(); // vor dem ersten Bild: Er steht gleich da und schiebt später nichts weg
       await route();
       nachsenden({ sofort: true });
       standZeigen();
-      if (EINFUEHRUNG.rundgangFaellig({ neuAngemeldet, gespraeche: verlauf.eintraege.length })) EINFUEHRUNG.rundgangZeigen();
+      if (rundgang) EINFUEHRUNG.rundgangZeigen();
       neuAngemeldet = false;
       patienten.then(v1EntwurfUebernehmen); // erst nach der Adresse: der alte Entwurf landet im gezeigten Gespräch
       AUFNAHME.rechtBeobachten((s) => { mikroGesperrt = s === "denied"; });
@@ -969,8 +970,16 @@
   el.einstellungenAlleLoeschen.addEventListener("click", () => { ausEinstellungen(); alleGespraecheLoeschenFragen(einstellungenOeffner); });
   el.einstellungenAbmelden.addEventListener("click", async () => { ausEinstellungen(); await abmeldenFragen(); });
   el.einstellungenVerbinden.addEventListener("click", mitServerVerbinden);
-  el.einstellungenRundgang.addEventListener("click", () => { ausEinstellungen(); EINFUEHRUNG.rundgangZeigen(); });
-  el.einstellungenApp.addEventListener("click", () => { ausEinstellungen(); EINFUEHRUNG.appZeigen(); });
+  // Rundgang und „Als App“: Danach geht es auf der Seite weiter, nicht im Menü – die Schublade darunter geht mit zu. Der
+  // Fokus kommt nach dem Schließen auf den Menü-Knopf (sein alter Platz, der Knopf in der Schublade, ist dann weg).
+  const ausMenue = (zeigen) => {
+    const ausSchublade = el.schublade.open;
+    ausEinstellungen(); schubladeSchliessen();
+    const d = zeigen();
+    if (ausSchublade && d) d.addEventListener("close", () => { if (fokusVerloren()) fokusSetzen(el.kopfMenue); }, { once: true });
+  };
+  el.einstellungenRundgang.addEventListener("click", () => ausMenue(EINFUEHRUNG.rundgangZeigen));
+  el.einstellungenApp.addEventListener("click", () => ausMenue(EINFUEHRUNG.appZeigen));
   el.einstellungenFragen.addEventListener("click", () => { dialogZu(el.einstellungen); schubladeSchliessen(); location.hash = "#/hilfe"; });
   el.einstellungenJetztLaden.addEventListener("click", () => HUELLE.jetztLaden());
 
@@ -2520,24 +2529,29 @@
     eingabeAktualisieren();
   }
 
+  // v2.12: Der Platzhalter passt ganz ins Feld – am schmalen Handy stand dort „Frag Puls oder dikti…“
+  const SCHMAL = window.matchMedia("(max-width: 359.98px)");
+  const HANDY = window.matchMedia("(max-width: 439.98px)");
+  for (const breite of [SCHMAL, HANDY]) if (breite.addEventListener) breite.addEventListener("change", () => modusAnzeigen());
+
   function modusAnzeigen() {
     const m = chat.modus;
     if (m && el.modusPill.hidden) el.modusPill.style.animation = ""; // erscheint: einmal einblenden
     el.modusPill.hidden = !m;
     el.mikro.classList.toggle("lockt", Boolean(m && m.typ === "diktat"));
-    if (!m) { el.text.placeholder = `Frag ${MARKE.NAME} oder diktiere …`; return; }
+    if (!m) { el.text.placeholder = SCHMAL.matches ? "Frag oder diktiere …" : `Frag ${MARKE.NAME} oder diktiere …`; return; }
     if (m.typ === "diktat") {
       el.modusSymbol.innerHTML = '<use href="#i-mikro"/>';
       el.modusText.textContent = `Diktat für ${m.kuerzel}${kurzName(m) ? ` · ${kurzName(m)}` : ""}`;
-      el.text.placeholder = "Sprechen oder tippen …";
+      el.text.placeholder = SCHMAL.matches ? "Sprich oder tipp …" : "Sprechen oder tippen …";
     } else if (m.typ === "interview") {
       el.modusSymbol.innerHTML = '<use href="#i-funke"/>';
       el.modusText.textContent = BRAIN ? BRAIN.gespraech.modusText(m) : "Fragen beantworten";
-      el.text.placeholder = "Antworte per Sprache oder Text …";
+      el.text.placeholder = HANDY.matches ? "Sprich oder tipp …" : "Antworte per Sprache oder Text …";
     } else if (m.typ === "merken") {
       el.modusSymbol.innerHTML = '<use href="#i-plus"/>';
       el.modusText.textContent = `${MARKE.NAME} etwas beibringen`;
-      el.text.placeholder = `Was soll ${MARKE.NAME} wissen?`;
+      el.text.placeholder = SCHMAL.matches ? "Was soll ich wissen?" : `Was soll ${MARKE.NAME} wissen?`;
     } else {
       el.modusSymbol.innerHTML = '<use href="#i-suche"/>';
       el.modusText.textContent = "Suche in deinen Notizen";
@@ -4206,6 +4220,22 @@
   }
   function autoHoeheAlle(wurzel) { if (wurzel) for (const t of wurzel.querySelectorAll("textarea")) autoHoehe(t); }
 
+  // v2.12, Tastatur offen: Android verkleinert das Fenster darum. Zwischen Kopfzeile, Chips und Eingabe blieben zum Bearbeiten
+  // eines Entwurfs am kleinen Handy keine 100 px. Wer in einer Karte schreibt, hat den Platz jetzt für sich; wer unten
+  // schreibt, sieht das Gespräch (style.css, .tippt-karte und .tippt-unten). Zurück geht es erst kurz nach dem Verlassen des
+  // Feldes: Sonst schöbe sich die Eingabe beim Antippen von „Übernehmen“ unter den Finger.
+  if (GROB) {
+    let uhr = 0;
+    const schreibt = (x) => x instanceof HTMLElement && x.matches('textarea, select, input:not([type="checkbox"], [type="radio"], [type="file"])');
+    const zeigen = () => {
+      const a = document.activeElement;
+      document.documentElement.classList.toggle("tippt-unten", a === el.text);
+      document.documentElement.classList.toggle("tippt-karte", schreibt(a) && el.nachrichten.contains(a));
+    };
+    document.addEventListener("focusin", () => { clearTimeout(uhr); if (schreibt(document.activeElement)) zeigen(); else uhr = setTimeout(zeigen, 400); });
+    document.addEventListener("focusout", () => { clearTimeout(uhr); uhr = setTimeout(zeigen, 400); });
+  }
+
   let erkennt = false;
   let mikroGesperrt = false;
 
@@ -5753,7 +5783,7 @@
 
   // ---------- Erste Schritte (v2.12, einfuehrung.js): Rundgang, Hilfe, „als App“ ----------
   const EINFUEHRUNG = window.PulsEinfuehrung.erstelle({
-    esc, symbol, speicher, toast, kopieren, dialogAuf, dialogZu, dialogAnmelden, huelle: HUELLE, wenigBewegung: WENIG_BEWEGUNG,
+    esc, kuerzelGanz: K.kuerzelGanz, symbol, speicher, toast, kopieren, dialogAuf, dialogZu, dialogAnmelden, huelle: HUELLE, wenigBewegung: WENIG_BEWEGUNG,
     brain: () => BRAIN_AN, demo: () => modus.demo,
     zumGespraech: () => { location.hash = chatHash(); if (!GROB) el.text.focus(); },
     el: { startHinweis: el.startHinweis, hilfe: el.hilfe },

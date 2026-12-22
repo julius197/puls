@@ -393,7 +393,7 @@ async function echt(browser, motor) {
 // ---------------------------------------------------------------------------------------------------------------
 const start = Date.now();
 for (const motor of MOTOREN) {
-  const browser = schonGesehen(await pw[motor].launch());
+  const browser = schonGesehen(await pw[motor].launch(), { umleiten: true });
   if (TEILE.includes("1")) for (const breite of [320, 390, 1440]) for (const schema of ["light", "dark"]) await sicher(`${motor} ${breite} ${schema} Matrix`, () => matrix(browser, motor, breite, schema));
   if (TEILE.includes("2")) for (const breite of [1440, 390]) await sicher(`${motor} ${breite} Demo`, () => demoTief(browser, motor, breite));
   if (TEILE.includes("3")) await sicher(`${motor} echt`, () => echt(browser, motor));

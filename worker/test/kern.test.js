@@ -28,6 +28,11 @@ describe("Kern: sicherer Text für Puls’ Antworten", () => {
     expect(K.formatierterText("1. eins\n2. zwei")).toBe("<ol><li>eins</li><li>zwei</li></ol>");
     expect(K.formatierterText("## Titel\nText")).toBe("<p>Titel<br>Text</p>");
     expect(K.formatierterText("**<script>**")).toBe("<p><strong>&lt;script&gt;</strong></p>");
+    // Ein Kürzel bleibt am Zeilenende ganz – auch fett, am Satzanfang und in Klammern. Alles andere bleibt, wie es ist.
+    const ganz = (k) => `<span class="ganz">${k}</span>`;
+    expect(K.formatierterText("**TP-01** und (TP-12), TP-3.")).toBe(`<p><strong>${ganz("TP-01")}</strong> und (${ganz("TP-12")}), ${ganz("TP-3")}.</p>`);
+    for (const t of ["Tel. 0911-123456", "ABCTP-01", "TP-01a", "a-TP-01-b", "L4-L5", "&amp;TP-01"]) expect(K.formatierterText(t), t).not.toContain("ganz");
+    expect(K.ohneFormat("**TP-01**")).toBe("TP-01"); // Kopieren und Vorlesen: reiner Text
     expect(K.ohneFormat("**TP-01**:\n- a\n- b")).toBe("TP-01:\na\nb");
   });
 

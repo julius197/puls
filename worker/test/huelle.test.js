@@ -28,6 +28,16 @@ const attribute = (tag) => Object.fromEntries([...tag.matchAll(/([\w-]+)="([^"]*
 const LINKS = [...HTML.matchAll(/<link\b[^>]*>/g)].map((m) => attribute(m[0]));
 const STARTBILDER = LINKS.filter((l) => l.rel === "apple-touch-startup-image");
 
+describe("Ältere Handys", () => {
+  // Ein iPhone vor iOS 16.4 (iPhone 7, das erste SE) kennt keinen „Blick zurück“ in Ausdrücken. Steht irgendwo einer, liest es
+  // die ganze Datei nicht – bis v2.11 fielen dort die Demo und die Fragen des Brains still aus.
+  it("kein ausgeliefertes Skript enthält etwas, woran ein älteres iPhone schon beim Lesen scheitert", () => {
+    const skripte = NAMEN.map(ohneAbfrage).filter((n) => n.endsWith(".js"));
+    expect(skripte.length).toBeGreaterThan(12);
+    for (const n of [...skripte, "sw.js"]) expect(lies(n), n).not.toMatch(/\(\?<[=!]/);
+  });
+});
+
 describe("sw.js ist aktuell", () => {
   it("Liste und Prüfsummen passen zu den Dateien", () => {
     expect(swText({}) === SW, "sw.js passt nicht zum Stand der Dateien: cd worker && node dev/huelle_erzeugen.mjs").toBe(true);

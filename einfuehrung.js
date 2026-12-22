@@ -153,8 +153,8 @@
 
   // ==========================================================
   function erstelle(app) {
-    const { esc, symbol, speicher, dialogAuf, dialogZu, dialogAnmelden, huelle, toast, el } = app;
-    const text = (t) => esc(t).replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+    const { esc, symbol, speicher, dialogAuf, dialogZu, dialogAnmelden, huelle, toast, el, kuerzelGanz = (html) => html } = app;
+    const text = (t) => kuerzelGanz(esc(t)).replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
     const lesen = (k) => speicher.lesen("lokal", k);
     const merken = (k, v) => speicher.schreiben("lokal", k, v);
 
@@ -232,12 +232,13 @@
     }
     function rundgangZeigen() {
       if (!rund) rundgangBauen();
-      if (rund.d.open) return;
+      if (rund.d.open) return rund.d;
       karteZeigen(0);
       if (lesen(RUNDGANG) !== "gesehen") merken(RUNDGANG, "offen"); // mittendrin weggewischt: beim nächsten Start noch einmal
       dialogAuf(rund.d);
       gewechselt = performance.now();
       rund.karten[0].querySelector("h2").focus({ preventScroll: true, focusVisible: false });
+      return rund.d;
     }
     /**
      * Nach dem Start. Von selbst öffnet sich der Rundgang nur, wenn sich hier gerade jemand zum ersten Mal angemeldet hat
@@ -330,6 +331,7 @@
       }
       appFuellen();
       dialogAuf(appDialog);
+      return appDialog;
     }
     function appFuellen() {
       const da = huelle.installiert();

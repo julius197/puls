@@ -100,7 +100,7 @@ for (const motor of MOTOREN) {
         wahl: [...dlg.querySelectorAll('input[name="thema"]')].find((x) => x.checked)?.value,
       };
     });
-    pruefe(d.abschnitte.join("|") === "Darstellung|Transparenz|Konto und Gerät|Später" && d.spaeter.join("|") === "Benutzerkonto:true:Folgt|Praxis-Einstellungen:true:Folgt|Datenschutz:true:Folgt",
+    pruefe(d.abschnitte.join("|") === "Darstellung|Transparenz|Hilfe|Konto und Gerät|Später" && d.spaeter.join("|") === "Benutzerkonto:true:Folgt|Praxis-Einstellungen:true:Folgt|Datenschutz:true:Folgt",
       `${wo}: Abschnitte und Platzhalter („Folgt“, deaktiviert)`);
     if (!(await page.evaluate(() => Boolean(window.PULS_CONFIG && window.PULS_CONFIG.zugaenge)))) pruefe(d.zugaengeVersteckt, `${wo}: Schalter „zugaenge“ aus → kein Abschnitt „Zugänge im Team“`);
     pruefe(d.inAnsicht && d.seitlich <= 0 && d.innenSeitlich <= 0, `${wo}: Dialog passt, nichts scrollt seitlich (${d.seitlich}/${d.innenSeitlich})`);
